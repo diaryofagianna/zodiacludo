@@ -1,0 +1,334 @@
+# 32 · backend architecture
+
+| chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
+| --- | --- | --- | --- | --- | --- |
+| diaryofagianna | draft | v1.1 | 11, 30, 31 | adr-0004 | 2026-12-20 |
+
+> mục đích: mô tả worker, durable object, alarm, hibernation, giới hạn và chi phí của backend.
+> ngoài phạm vi: schema D1 và retention (xem 33), message (xem 30), vòng đời phòng (xem 31).
+
+yêu cầu miền `req-be-*` phát biểu ở cuối tài liệu này.
+
+## ràng buộc
+
+| ràng buộc | hệ quả |
+| --- | --- |
+| frontend tĩnh trên github pages | không có server node; multiplayer phải chạy trên cloudflare |
+| 100 phòng đồng thời trên gói miễn phí | do duration và storage phải tiết kiệm; bật hibernation |
+| mỗi ván là một đơn vị nhất quán mạnh | single-writer: một durable object cho mỗi ván |
+| mã phòng tra cứu tức thời | `idFromName(roomCode)`, **không** dùng kv |
+| replay 30 ngày | event log chép sang d1 khi ván kết thúc |
+| không lưu ip lâu dài | ip chỉ dùng rate limit, xoá sau 24 h |
+
+## topology
+
+```
+flowchart TB
+    subgraph static["github pages"]
+      s["react + three.js (static)"]
+    end
+    subgraph edge["cloudflare"]
+      w["worker: api + ws upgrade"]
+      r["worker: replay api"]
+    end
+    subgraph state["stateful"]
+      do["room do (1 per roomCode)"]
+    end
+    subgraph data["storage"]
+      d1[("d1: accounts, matches, events, leaderboard, reports")]
+      q[["queue (tuỳ chọn)"]]
+    end
+    s -->|https| w
+    s -->|wss| w
+    w -->|idFromName(roomCode)| do
+    do -->|outbox khi kết thúc| q
+    q --> d1
+    do -->|replay copy| d1
+    s -->|get replay| r
+    r --> d1
+```
+
+nguyên tắc:
+
+1. **room do là nguồn sự thật** của ván đang diễn ra.
+2. **d1 chỉ là read model** cho hồ sơ, lịch sử, xếp hạng, replay.
+3. **github pages không giữ bí mật** và không chạy websocket server.
+4. worker stateless; mọi state đi qua do hoặc d1.
+
+## room durable object
+
+### trách nhiệm
+
+| việc | mô tả |
+| --- | --- |
+| xác thực kết nối | kiểm tra origin, resume token, `rulesVersion` |
+| tạo và tham gia phòng | `intent = create/join`, cấp ghế, cấp resume token |
+| nhận command | parse, rate limit, kiểm tra `controllerEpoch` và `rollId` |
+| áp dụng luật | gọi `apply()` của `@zodiac/rules` |
+| persist | ghi event và snapshot atomically trước khi broadcast |
+| phát sóng | gửi event cho mọi kết nối |
+| đồng hồ | deadline lượt, phát hiện mất kết nối, giữ chỗ, đóng phòng |
+| bot | tự chơi khi timeout, mất kết nối hoặc rời trận |
+| kết thúc | phát `matchended`, chép event log sang d1 |
+
+### vòng đời
+
+```
+create ──▶ lobby ──▶ active ──▶ finished ──▶ retention ──▶ delete
+             │          │
+             └─ close ──┘ (mọi người rời phòng chờ)
+```
+
+- `retention`: giữ phòng sau khi kết thúc để client lấy kết quả và replay, mặc định **10 phút**.
+- xoá do bằng `deleteAll()` sau retention.
+
+### lưu trữ (sqlite-backed do)
+
+```sql
+create table meta (
+  key   text primary key,
+  value text not null
+); -- roomCode, matchId, phase, seq, rulesVersion, createdAt
+
+create table events (
+  seq    integer primary key,
+  type   text not null,
+  at     integer not null,
+  v      integer not null,
+  actor  text not null,          -- userId, guestId hoặc bot:<seat>
+  reason text,                   -- timeout | disconnect | forfeited, với quyết định của bot
+  data   text not null
+);
+
+create table state (
+  id         integer primary key check (id = 1),
+  seq        integer not null,
+  json       text not null,
+  updated_at integer not null
+);
+
+create table seats (
+  seat            integer primary key,
+  user_id         text,
+  guest_id        text,
+  resume_hash     text not null,   -- sha-256 của token, không lưu token thô
+  seat_type       text not null,
+  last_contact_at integer,         -- cho alarm 45 giây
+  created_at      integer not null
+);
+
+create table dedupe (
+  cmd_id     text primary key,     -- cmdId từ 30
+  response   text not null,
+  created_at integer not null
+);
+
+create table rate (
+  bucket     text not null,
+  window_at  integer not null,
+  count      integer not null,
+  primary key (bucket, window_at)
+);
+```
+
+- `state.json` là snapshot mới nhất, ghi sau **mỗi nước đi** và mỗi chuyển trạng thái quan trọng.
+- `events` là log đầy đủ để replay và khôi phục; `actor` và `reason` cần cho kiểm toán quyết định của bot.
+- `resume_hash` thay vì token thô: lộ storage không lộ token.
+- `dedupe` giữ 256 command gần nhất để gửi lại không áp dụng hai lần (`req-proto-013`).
+- không lưu nội dung chat lâu dài; chỉ lưu bản sao tin bị báo cáo trong d1.
+
+### khôi phục
+
+```
+1. đọc state (id = 1)
+2. đọc events where seq > state.seq order by seq
+3. apply từng event (hoặc nạp thẳng state nếu không có event mới)
+4. assertInvariants
+5. nạp seats, meta
+```
+
+nếu bất biến thất bại: log khẩn, đánh dấu phòng `corrupt`, từ chối command, phát `internal_error` (xem risk-007 ở 61).
+
+### ghi bền trước khi trả lời
+
+```
+cmd ─▶ validate ─▶ apply() ─▶ begin
+                              insert events (n)
+                              update state (seq, json)
+                              update meta (phase, seq)
+                              insert dedupe
+                            commit ─▶ broadcast ─▶ phản hồi (nếu có)
+```
+
+- **must not** broadcast trước commit.
+- commit lỗi → `internal_error`; state ram bị bỏ, nạp lại từ storage.
+- `apply` và persist bọc trong `blockConcurrencyWhile` để command khác không chen giữa.
+
+### alarm
+
+một alarm tại một thời điểm, đặt bằng `min` của:
+
+| hạn | khi nào |
+| --- | --- |
+| `lastContactAt + 45s` | ghế `connected` |
+| `seatHoldDeadlineAt` | ghế `disconnected` |
+| `turn.deadlineAt` | phase `active` |
+| `retentionUntil` | phase `finished` |
+
+alarm handler **must** idempotent: kiểm tra `expectedSeq` và `controllerEpoch` trước khi áp dụng timeout hoặc chuyển bot.
+
+### hibernation
+
+- bật websocket hibernation api.
+- state nặng nằm trong storage; ram chỉ giữ khi đang xử lý.
+- `websocketMessage` tự nạp state nếu chưa có.
+- mục tiêu: do duration < 20% thời lượng phòng thực tế.
+
+### bot controller
+
+- bot chạy trong do, dùng `@zodiac/rules` và `bot.ts`.
+- quyết định của bot ghi event với `actor = "bot:<seat>"`, `reason = timeout | disconnect | forfeited`.
+- độ trễ 600–900 ms mô phỏng bằng alarm nhỏ; trong mô phỏng tắt.
+- bot **must** dùng `casual` khi tiếp quản ghế người.
+
+## định tuyến mã phòng
+
+```
+const id = env.room.idFromName(roomCode);   // roomCode đã chuẩn hoá
+const stub = env.room.get(id);
+```
+
+- `create` trên mã tồn tại → `room_exists`; do không ghi gì.
+- `join` trên mã chưa tồn tại → `room_not_found`; do không ghi gì.
+- không dùng kv, không dùng d1 để tra mã phòng.
+- giới hạn dò mã theo 40.
+
+chi tiết message và chuẩn hoá mã ở 30; thuộc tính mã ở 31.
+
+## d1
+
+vai trò và quy tắc:
+
+- d1 **must not** nằm trên đường tới hạn của command; không đọc ghi d1 khi ván đang chơi.
+- ghi d1 chỉ sau khi ván kết thúc (hoặc khi có báo cáo), idempotent theo `matchId`.
+- mọi truy vấn có index; bảng xếp hạng giới hạn `limit 100`.
+- `match_events` xoá sau 30 ngày, `reports` sau 90 ngày, bằng cron.
+
+schema, migration, retention và cách chép event log sang d1 thuộc 33.
+
+### điều kiện tính điểm
+
+```
+function isRankedEligible(m: Match): boolean {
+  return m.serverManaged
+    && m.seatTypes.every(t => t !== "native-bot")
+    && m.humanSeats >= 2
+    && m.allHumansLoggedInBeforeStart
+    && !m.abandoned                       // không phải mọi ghế human đều forfeited
+    && m.reason !== "turn_cap"
+    && m.reason !== "forfeited_seat_finished";
+}
+```
+
+- ván có ghế bot tiếp quản vẫn đủ điều kiện.
+- ghế `forfeited` xếp cuối nhưng ván vẫn tính cho người còn lại.
+- bảy điều kiện sản phẩm ở 01 §6.3; điểm số theo [adr-0008](adr/ADR-0008-leaderboard-scoring.md); chống cày điểm và bảng điểm ở 33.
+
+## replay
+
+- khi `matchended`, do chép `events` sang `match_events` (batch ≤ 100 dòng mỗi transaction).
+- `matches.replay_expires_at = endedAt + 30 ngày`.
+- worker `GET /api/matches/{id}/replay` kiểm tra quyền (người trong ván, hoặc public nếu được bật) và trả json hoặc jsonl.
+- cron xoá `match_events` hết hạn và `reports` quá 90 ngày.
+- replay **must** dựng lại bằng cùng `rulesVersion`; nếu thiếu version, trả `replay_unavailable`.
+
+định dạng và endpoint ở 30; bảng và retention ở 33.
+
+## nhất quán và chế độ lỗi
+
+| tình huống | hành vi |
+| --- | --- |
+| do bị evict | nạp state và replay event; ws tự reconnect |
+| commit lỗi | `internal_error`; client xin snapshot và thử lại |
+| broadcast lỗi | event đã bền; client nhận qua snapshot |
+| chép d1 lỗi | retry qua alarm hoặc outbox; không ảnh hưởng ván |
+| hai kết nối cùng token | kết nối cũ đóng `session_replaced` |
+| alarm trễ | xử lý theo `now`; deadline đã qua thì áp dụng ngay |
+| mã phòng bị dò | rate limit; do không ghi khi từ chối |
+| mất region | ván đang chơi mất kết nối; rto 1 h |
+
+## mở rộng và chi phí
+
+| thành phần | cách mở rộng |
+| --- | --- |
+| room do | tự nhiên theo số phòng |
+| worker | stateless, tự động |
+| d1 | đọc replica; ghi batch sau trận |
+| replay | d1 cộng cron xoá |
+
+ước lượng 100 phòng đồng thời, 4 người:
+
+| hạng mục | ước tính |
+| --- | --- |
+| do requests | ~40/phòng/phút |
+| do duration | < 20% thời lượng phòng (hibernation) |
+| d1 writes | ~10/phòng khi kết thúc |
+| d1 storage | ~50 kb/phòng (events) |
+| worker requests | ~4/phòng/phút |
+
+con số **must** được xác thực bằng load test trước phát hành.
+
+## ngân sách độ trễ
+
+| chặng | p95 |
+| --- | --- |
+| client → edge | 80 ms |
+| edge → do | 20 ms |
+| `apply()` | 1 ms |
+| commit | 30 ms |
+| broadcast 4 client | 30 ms |
+| **tổng** | **≤ 300 ms** |
+
+## yêu cầu
+
+| id | yêu cầu | test |
+| --- | --- | --- |
+| req-be-001 | một do mỗi phòng qua `idFromName`, xử lý tuần tự | test-e2e-002 |
+| req-be-002 | snapshot sau mỗi nước đi, event log đầy đủ | test-unit-041 |
+| req-be-003 | event log có `seq`, `actor`, `at`, `v`, payload | test-unit-042 |
+| req-be-004 | replay chép sang d1, giữ 30 ngày | test-e2e-013 |
+| req-be-005 | quyết định bot ghi event kèm `reason` | test-unit-043 |
+| req-be-006 | deadline lượt do server đặt | test-e2e-007 |
+| req-be-007 | giữ chỗ 45 giây và 60 giây do server | test-e2e-008 |
+| req-be-008 | 100 phòng đồng thời | test-perf-003 |
+| req-be-009 | không dùng kv hoặc d1 để tra mã phòng | test-unit-044 |
+| req-be-010 | phòng đóng sau retention, do bị xoá | test-unit-045 |
+| req-be-011 | điều kiện tính điểm đúng | test-unit-046 |
+| req-be-012 | chống cày điểm theo cặp và theo tuần | test-unit-047 |
+
+### phần bản cũ không dùng
+
+bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. những điểm đã bị thay thế:
+
+| bản cũ | bản hiện tại | lý do |
+| --- | --- | --- |
+| 500+ ván đồng thời | 100 phòng đồng thời | gói miễn phí; con số lớn chưa có nhu cầu |
+| lobbydo, quick match, `ratingBucket` | không có matchmaking | 01 §4: chỉ phòng riêng tư, không hàng đợi ghép trận |
+| elo, mùa giải, cron chốt mùa | điểm theo thứ hạng, không mùa | [adr-0008](adr/ADR-0008-leaderboard-scoring.md) |
+| r2 là nguồn sự thật lịch sử, `archiveKey` | d1 giữ `match_events` 30 ngày | giảm một dịch vụ; 30 ngày là đủ cho replay |
+| kv cho feature flags và config | không dùng kv | chưa có cờ nào cần bật; thêm khi thật cần |
+| ticket JWT | resume token | 30 |
+| snapshot mỗi 50 event, ring buffer 256 | snapshot sau mỗi nước đi | state < 8 kb (11), không cần ring buffer |
+| `presence` table | `seats.last_contact_at` | alarm 45 giây đã cần cột này |
+| p95 ≤ 120 ms | p95 ≤ 300 ms | tính cả mạng tới client, không chỉ edge → do |
+| cron rollup leaderboard theo giờ | không có | điểm cập nhật khi ván kết thúc |
+
+`dedupe` của bản cũ **được giữ** để đáp ứng `req-proto-013` (gửi lại cùng `cmdId` không áp dụng hai lần).
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
+| 2026-12-20 | viết theo bản backend mới: ràng buộc gói miễn phí, topology, room do, sqlite, khôi phục, ghi bền, bốn alarm, hibernation, bot, d1 là read model, replay, chế độ lỗi, chi phí, ngân sách 300 ms, 12 yêu cầu | openhands |
+| 2026-12-20 | tách schema d1 sang 33; thêm cột `actor`, `reason`, `last_contact_at` và bảng `dedupe`; ghi bảng phần bản cũ bị thay thế | openhands |

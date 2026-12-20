@@ -1,0 +1,238 @@
+# 21 · client architecture
+
+| chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
+| --- | --- | --- | --- | --- | --- |
+| diaryofagianna | draft | v1.0 | 02, 11 | adr-0001 | 2026-12-20 |
+
+> mục đích: định nghĩa cấu trúc code client, ranh giới giữa ui, engine và 3d.
+> ngoài phạm vi: giao diện người dùng (xem 20), asset 3d (xem 22), message mạng (xem 30).
+
+yêu cầu miền `req-cli-*` chia ba nơi: bố cục, i18n và tiếp cận ở 20; kiến trúc, state, pwa, lưu cục bộ ở đây; camera và cảnh 3d ở 22.
+
+## mục tiêu và ràng buộc
+
+| mục tiêu | ngân sách |
+| --- | --- |
+| chơi mượt trên mobile tầm trung | ≥ 30 fps đầy đủ hiệu ứng; ≥ 60 fps khi khoá camera và tắt bóng đổ |
+| vào chơi nhanh | tti ≤ 3 s trên 4g |
+| bundle nhẹ | shell ≤ 300 kb; phần 3d tải trễ ≤ 400 kb sau nén |
+| một tay | hành động chính trong vùng ngón cái |
+| ngoại tuyến | ván bot và ván tại chỗ chạy hoàn toàn offline sau lần tải đầu |
+| truy cập | wcag 2.1 aa: 44 px, 16 px, tương phản 4.5:1 và 3:1 |
+| cài được | pwa cài trên ios và android, offline shell |
+
+ràng buộc: chỉ web (không native); webgl2 bắt buộc; thiếu webgl2 thì chỉ hiện màn hình cảnh báo.
+
+## stack
+
+| lớp | công nghệ | lý do |
+| --- | --- | --- |
+| build | vite + typescript strict | nhanh, esm, code splitting |
+| ui | react 18 | hệ sinh thái, concurrent rendering |
+| 3d | three.js + `@react-three/fiber` + `@react-three/drei` | khai báo, tái sử dụng, kiểm soát vòng lặp render |
+| animation | gsap | timeline cho quân, xúc xắc, chuyển cảnh |
+| state | zustand (immer cho apply event) | nhỏ, không re-render toàn cây |
+| i18n | `i18next` + `react-i18next` | vi/en/ru, namespace theo màn hình |
+| pwa | workbox qua `vite-plugin-pwa` | precache shell, mô hình, âm thanh |
+| test | vitest, playwright, axe, lighthouse ci | unit, e2e, a11y, hiệu năng |
+| data | tanstack query (rest) | cache, retry, dedupe |
+| styling | tailwind css + design tokens | nhất quán, bundle nhỏ |
+
+## kiến trúc
+
+```
+flowchart TB
+    subgraph ui["ui layer"]
+      l["lobby / setup / result / settings"]
+      h["hud: lượt, đồng hồ, xúc xắc, chat"]
+    end
+    subgraph scene["3d layer"]
+      b["boardScene"]
+      p["pieces (instanced)"]
+      d["dice"]
+      m["mascots (lobby/hud)"]
+      fx["effects"]
+    end
+    subgraph core["core"]
+      t["transport: ws + rest"]
+      st["match store (zustand)"]
+      en["engine mirror (@zodiac/rules)"]
+      an["animation queue (gsap)"]
+      of["offline engine (bot/local)"]
+    end
+    t -->|event / snapshot| st
+    st --> en
+    en --> st
+    st --> ui
+    st --> an
+    an --> scene
+    ui -->|intent| t
+    of --> st
+```
+
+nguyên tắc:
+
+1. một chiều: `transport → store → view`. view không gọi transport trực tiếp mà qua action.
+2. **server là chân lý**: store chỉ chứa state đã xác nhận; dự đoán nằm ở lớp animation, không ở store.
+3. engine mirror chỉ để đánh dấu nước hợp lệ và kiểm tra snapshot, không quyết định kết quả.
+4. chế độ bot và tại chỗ dùng **cùng** `@zodiac/rules` chạy trong web worker để không chặn ui.
+5. không có business logic trong component.
+
+## cấu trúc module
+
+| module | trách nhiệm | được phụ thuộc vào | không được phụ thuộc vào |
+| --- | --- | --- | --- |
+| engine | luật chơi (11) | — | react, three.js, net |
+| ui | màn hình, i18n | engine | three.js |
+| scene | cảnh 3d (22) | engine, mascots | net |
+| mascots | hình học 12 linh vật, một module mỗi con (22) | kit dùng chung, three.js | engine, ui, net |
+| net | kết nối online (v1.1, 30) | engine | react, three.js |
+| game | hình học bàn, danh mục 12 con giáp (`boardGeometry`, `characters`) | — | react, three.js |
+| scene | cảnh 3d: bàn, xúc xắc, vật liệu, linh vật GLB và builder, boot, ảnh chụp (22) | engine, mascots, game | net |
+| components | màn hình và widget: boot, chọn con giáp, khay xúc xắc, icon | ui, scene | engine |
+
+chiều phụ thuộc một hướng: ui và scene gọi engine, engine không gọi lại. net chỉ chuyển message thành command và event, không chứa luật. mascots là lá: không module nào bị nó gọi ngược, và nó không biết luật.
+
+### hợp đồng giữa ui và cảnh 3d
+
+`ThreeBoardCanvas` là biên duy nhất giữa react và cảnh. nó nhận dữ liệu đã xác nhận và phát ý định lên, không tự sửa state:
+
+| nhóm | trường | chiều |
+| --- | --- | --- |
+| chế độ cảnh | `sceneMode`: `BOOT`, `SHOWCASE`, `PLAYING`, `VICTORY` | ui → cảnh |
+| dữ liệu ván | `gameState`, `seatCharacters`, `legalMoves`, `canHumanAct` | store → cảnh |
+| lựa chọn | `selectedHorse`, `selectedDieFilter` | ui → cảnh |
+| tín hiệu | `rollSignal`, `cameraResetSignal`, `cameraLocked`, `zoomSignal`, `exportImageSignal` | ui → cảnh |
+| ý định | `onRollDice`, `onSelectHorse`, `onExecuteMove`, `onAmbiguousMove` | cảnh → ui |
+| vòng đời | `onSceneReady` | cảnh → ui |
+
+- `legalMoves` do engine tính, cảnh chỉ hiển thị; cảnh không kiểm luật (nguyên tắc 3).
+- `onAmbiguousMove` xảy ra khi một cú chạm ứng với nhiều nước (chế độ hai xúc xắc); ui hiện bảng chọn thay vì đoán.
+- `exportImageSignal` dùng cho ảnh chia sẻ; không ảnh hưởng state ván.
+- linh vật nạp từ GLB qua `zodiacGlbModels`; cảnh chỉ gọi `createCharacterPiece` và không biết quân đến từ GLB hay builder thủ tục.
+
+## quản lý state
+
+| state | nằm ở đâu | vòng đời |
+| --- | --- | --- |
+| trạng thái ván | `match store` (zustand), chỉ state đã xác nhận | từ `matchstarted` đến khi rời màn hình kết quả |
+| hàng đợi animation | lớp animation, không vào store | mỗi event một mục, tua nhanh nếu trễ |
+| trạng thái giao diện | store riêng của màn hình | theo màn hình |
+| cài đặt người dùng | `localStorage` | đến khi người dùng đổi |
+| lịch sử 20 ván gần nhất | `localStorage`, chỉ ván bot và tại chỗ | vòng cuốn, xoá ván cũ nhất |
+
+`store.apply(event)` **must** thuần và nhanh (< 1 ms), không đụng dom. ui số (đồng hồ, lượt) cập nhật ngay; hiệu ứng chạy sau, có thể trễ.
+
+## đồng bộ trạng thái
+
+### khởi động online
+
+```
+1. hello { roomCode, intent, resumeToken?, guestId?, rulesVersion }
+2. welcome { seat, seq, snapshot? }
+3. nếu có snapshot: store.hydrate(snapshot) rồi render ngay
+4. áp dụng event theo seq
+```
+
+ui **must** dựng được từ snapshot đơn thuần, không cần replay trước đó.
+
+### áp dụng event
+
+```
+function onEvent(e: ServerEvent) {
+  if (e.seq !== store.lastReceivedSeq + 1) {
+    transport.requestSnapshot(store.lastReceivedSeq);
+    return;
+  }
+  store.apply(e);
+  animation.enqueue(e);
+}
+```
+
+- animation đang chạy mà event mới đến: xếp hàng và tua nhanh animation cũ, tối đa 1 giây.
+- không có optimistic move: nước đi chỉ hiện sau khi server xác nhận.
+
+### lệnh và epoch
+
+- store giữ `controllerEpoch` và `rollId` hiện tại của ghế mình.
+- `roll`, `move`, `take_control` gửi kèm epoch; `move` gửi kèm `rollId`.
+- nhận `stale_controller_epoch` hoặc `stale_roll` → xin snapshot, **không** tự gửi lại.
+
+### ui trạng thái ghế
+
+- hiển thị đúng bốn trường từ `seatstatechanged` hoặc `snapshot`.
+- không tự suy ra "đã chuyển bot" từ đồng hồ cục bộ.
+- `controller = bot` và `humanStatus != forfeited`: hiện nút "lấy lại quyền điều khiển".
+- `humanStatus = forfeited`: chỉ hiện kết quả, không cho vào lại.
+
+## chế độ bot và local
+
+- toàn bộ ván chạy trong web worker với `@zodiac/rules`; không gọi mạng.
+- bot đi theo mức đã chọn (12); độ trễ 600–900 ms, tắt trong test.
+- guest id là uuid v4 lưu trong `localStorage`.
+- lưu lịch sử 20 ván gần nhất và thành tích trên thiết bị; không đồng bộ lên server.
+- chuyển lượt trong ván tại chỗ không có đồng hồ và không có màn hình chờ.
+
+## lưu cục bộ
+
+| khóa | nội dung | phiên bản schema | xóa khi |
+| --- | --- | --- | --- |
+| `guestId` | uuid v4 định danh khách | 1 | người dùng xoá dữ liệu trình duyệt |
+| `settings` | ngôn ngữ, âm thanh, tay trái, mức chất lượng | 1 | người dùng đặt lại |
+| `history` | 20 ván gần nhất: chế độ, kết quả, thời lượng | 1 | vòng cuốn |
+| `achievements` | thành tích trên thiết bị | 1 | người dùng đặt lại |
+| `seedCommitment` | cam kết seed của ván online đang chơi (30) | 1 | ván kết thúc |
+
+mọi khóa có `version`; gặp version lạ thì bỏ dữ liệu và ghi lại từ đầu thay vì đoán. không lưu resume token trong `localStorage` nếu trình duyệt hỗ trợ nơi lưu an toàn hơn; nếu buộc phải lưu, ghi rõ trong 40.
+
+## pwa và offline
+
+| tài nguyên | chiến lược cache | cách cập nhật phiên bản |
+| --- | --- | --- |
+| shell (html, js, css, font, icon) | precache | bản mới chờ, hiện "có bản mới" rồi `skipWaiting` khi người dùng đồng ý |
+| 12 mô hình, âm thanh | precache khi người dùng chọn "chơi offline" | theo hash tên file, không ghi đè |
+| texture và asset phụ | `stale-while-revalidate`, 30 ngày | theo hash |
+| api rest | `networkOnly` | không cache |
+| websocket và snapshot | **không cache** | — |
+
+- online **must** có mạng; mất mạng thì hiện `reconnecting` (20).
+- bản đặc tả client có một dòng "không hỗ trợ chơi offline" mâu thuẫn với mục tiêu offline ở §1 của chính nó và với 01 §4. tài liệu này hiểu là **không chơi online khi offline**; ván bot và ván tại chỗ vẫn chạy offline.
+- service worker **must not** cache response websocket hay snapshot.
+- manifest: `display: standalone`, `orientation: portrait`, theme color theo ghế.
+- cài đặt: `beforeinstallprompt` trên android, hướng dẫn thủ công trên ios.
+
+## build và hosting
+
+- build tĩnh, deploy bằng github actions lên `gh-pages` hoặc artifact pages (41).
+- `base` của vite theo tên repo; mọi asset dùng đường dẫn tương đối.
+- spa fallback: hash router hoặc bản sao `index.html` thành `404.html`.
+- `apiBase` và `wsBase` lấy từ biến build (`VITE_API_BASE`, `VITE_WS_BASE`); đây không phải secret.
+- github pages **must not** chứa: khóa ký, client secret, service token, thư mục `key/`.
+- csp: pages không cho custom header, nên dùng `<meta http-equiv="content-security-policy">` với `default-src 'self'`, `connect-src` tới worker, `img-src` và `media-src` cho asset. giới hạn của cách này (không bảo vệ được `frame-ancestors`, không áp cho response không phải html) ghi ở 40.
+
+## kết nối online
+
+lớp `net` chỉ tồn tại từ v1.1; message, `seq`, snapshot và reconnect ở 30; vòng đời phòng ở 31.
+
+## yêu cầu
+
+| id | yêu cầu | test |
+| --- | --- | --- |
+| req-cli-001 | stack react, typescript, vite, three, r3f, gsap, zustand, i18next | test-e2e-001 |
+| req-cli-002 | deploy tĩnh trên github pages, không chứa secret | test-sec-001 |
+| req-cli-013 | chỉ dẫn nước hợp lệ; chặn nước sai kèm lý do từ engine | test-e2e-004 |
+| req-cli-014 | đi quân một chạm, không hỏi xác nhận | test-e2e-012 |
+| req-cli-015 | hiển thị đúng bốn trạng thái kết nối | test-e2e-007 |
+| req-cli-016 | hiện nút lấy lại quyền khi bot điều khiển | test-e2e-009 |
+| req-cli-017 | bot và tại chỗ chạy offline sau lần tải đầu | test-e2e-005 |
+
+ngân sách bundle (shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình ≤ 150 kb) là `req-ops-008`, kiểm bằng `test-perf-002`; chi tiết ở 22 và 41.
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
+| 2026-12-20 | thêm module `mascots` vào cấu trúc module | openhands |
+| 2026-12-20 | điền mục tiêu, stack, kiến trúc, state, đồng bộ trạng thái, bot và local, lưu cục bộ, pwa, build và hosting, bảy yêu cầu | openhands |
+| 2026-12-20 | thêm module `game`, `scene`, `components` và hợp đồng `ThreeBoardCanvas` giữa ui và cảnh 3d | openhands |

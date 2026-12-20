@@ -1,0 +1,27 @@
+@startuml
+title zodiac ludo · containers (c4 level 2)
+skinparam componentStyle rectangle
+
+actor "người chơi" as player
+
+rectangle "trình duyệt" {
+  component "client spa\nreact, typescript, vite" as client
+  component "scene 3d\nthree.js" as scene
+  component "rules engine\ntypescript thuần" as engine
+  database "localstorage" as local
+}
+
+component "worker router\ncloudflare worker" as router
+component "game room\ndurable object mỗi phòng" as room
+database "d1" as d1
+
+player --> client
+client --> scene
+client --> engine : command, event
+scene --> engine : đọc state
+client --> local : lưu ván local
+client --> router : websocket (v1.1)
+router --> room
+room --> engine : kiểm command, sinh xúc xắc
+room --> d1 : lưu ván đã kết thúc (v1.2)
+@enduml

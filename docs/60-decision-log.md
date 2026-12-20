@@ -1,0 +1,148 @@
+# 60 · decision log (adr)
+
+| chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
+| --- | --- | --- | --- | --- | --- |
+| diaryofagianna | draft | v1.0 | 00 | — | 2026-12-20 |
+
+> mục đích: ghi mọi quyết định kèm lý do, để tra lại sau này và để biết quyết định nào đã có hiệu lực.
+> ngoài phạm vi: rủi ro và câu hỏi chưa chốt (xem 61).
+
+## vòng đời quyết định
+
+```
+flowchart LR
+    o["open"] --> p["proposed"]
+    p --> a["approved"]
+    p -->|"từ chối"| r["rejected"]
+    a -->|"thay thế"| s["superseded"]
+    a -->|"hết hiệu lực"| d["deprecated"]
+```
+
+| trạng thái | ai duyệt | được code? |
+| --- | --- | --- |
+| open | — | không |
+| proposed | tech lead và một người phản biện | chỉ sau cờ tính năng, mặc định tắt |
+| approved | tech lead và người phụ trách phần liên quan | có |
+| rejected | tech lead | không, giữ lại để tham khảo |
+| superseded hoặc deprecated | tech lead | không |
+
+quy tắc:
+
+- adr **must** được merge cùng pr thay đổi hành vi; không có ngoại lệ "sửa code trước, ghi sau".
+- quyết định mới thay quyết định cũ thì adr cũ đổi sang `superseded` và ghi id của adr mới, không xoá.
+- `open` chỉ sống trong 61; khi chốt thì mở adr và đóng câu hỏi ở 61.
+
+## mẫu một adr
+
+```markdown
+# ADR-nnnn · tiêu đề
+
+| trạng thái | ngày | người quyết định | thay thế |
+| --- | --- | --- | --- |
+| proposed | yyyy-mm-dd | (tên) | — |
+
+## bối cảnh
+vấn đề, ràng buộc, số liệu.
+
+## quyết định
+một câu, kiểm chứng được.
+
+## phương án đã cân nhắc
+| phương án | ưu | nhược |
+
+## hệ quả
+tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
+```
+
+## danh mục adr
+
+| id | tiêu đề | trạng thái | ngày | thay thế bởi |
+| --- | --- | --- | --- | --- |
+| [adr-0001](adr/ADR-0001-client-stack.md) | stack client | approved | 2026-12-20 | — |
+| [adr-0002](adr/ADR-0002-state-format-and-rng.md) | định dạng state và cách sinh rng | approved | 2026-12-20 | — |
+| [adr-0003](adr/ADR-0003-protocol-sequence-snapshot.md) | giao thức: sequence và snapshot | approved | 2026-12-20 | — |
+| [adr-0004](adr/ADR-0004-durable-object-per-room.md) | một durable object cho mỗi phòng | approved | 2026-12-20 | — |
+| [adr-0005](adr/ADR-0005-persistent-storage.md) | lưu trữ dữ liệu bền vững | approved | 2026-12-20 | — |
+| [adr-0006](adr/ADR-0006-identity-and-fair-play.md) | mô hình danh tính và fair play | approved | 2026-12-20 | — |
+| [adr-0007](adr/ADR-0007-cicd-and-environments.md) | ci/cd và môi trường | approved | 2026-12-20 | — |
+| [adr-0008](adr/ADR-0008-leaderboard-scoring.md) | điểm bảng xếp hạng | approved | 2026-12-20 | — |
+| [adr-0009](adr/ADR-0009-hosting-static-pages-cloudflare.md) | nền tảng chạy: pages tĩnh và cloudflare | approved | 2026-12-20 | — |
+| [adr-0010](adr/ADR-0010-board-52-cells-no-safe.md) | bàn cờ: 52 ô, một quân mỗi ô, không ô an toàn | approved | 2026-12-20 | — |
+| [adr-0011](adr/ADR-0011-coordinate-o-and-gate.md) | toạ độ `o` 0..51 và ô cửa `o = 51` | approved | 2026-12-20 | — |
+| [adr-0012](adr/ADR-0012-deploy-on-one-or-six.md) | xuất quân bằng 1 hoặc 6 | approved | 2026-12-20 | — |
+| [adr-0013](adr/ADR-0013-bonus-rolls-two-dice-only.md) | lượt thưởng chỉ có ở chế độ hai xúc xắc | approved | 2026-12-20 | — |
+| [adr-0014](adr/ADR-0014-max-three-rolls.md) | tối đa 3 lần tung mỗi lượt gốc | approved | 2026-12-20 | — |
+| [adr-0015](adr/ADR-0015-sum-or-split-maximal.md) | hai xúc xắc: chọn tổng hoặc tách, tách theo ràng buộc cực đại | approved | 2026-12-20 | — |
+| [adr-0016](adr/ADR-0016-no-home-entry-same-session.md) | không vào đường đích trong cùng phiên tung sau khi tới cửa | approved | 2026-12-20 | — |
+| [adr-0017](adr/ADR-0017-target-order-six-to-three.md) | nấc đích giao 6, 5, 4, 3 theo thứ tự vào | approved | 2026-12-20 | — |
+| [adr-0018](adr/ADR-0018-no-overtaking-in-home.md) | không vượt nhau trong đường đích | approved | 2026-12-20 | — |
+| [adr-0019](adr/ADR-0019-turn-cap-400.md) | trần 400 lượt gốc mỗi ván | approved | 2026-12-20 | — |
+| [adr-0020](adr/ADR-0020-ranking-groups-and-progress.md) | xếp hạng nhóm a/b cộng điểm tiến độ | approved | 2026-12-20 | — |
+| [adr-0021](adr/ADR-0021-seat-fields-and-controller-epoch.md) | bốn trường trạng thái ghế và `controllerEpoch` | approved | 2026-12-20 | — |
+| [adr-0022](adr/ADR-0022-seat-hold-45-60.md) | 45 giây phát hiện, 60 giây giữ chỗ, rồi bot tiếp quản | approved | 2026-12-20 | — |
+| [adr-0023](adr/ADR-0023-resume-token.md) | resume token 128-bit, một kết nối mỗi ghế | approved | 2026-12-20 | — |
+| [adr-0024](adr/ADR-0024-room-code-six-chars.md) | mã phòng 6 ký tự, `idFromName`, không dùng kv | approved | 2026-12-20 | — |
+| [adr-0025](adr/ADR-0025-snapshot-every-move.md) | snapshot sau mỗi nước đi cộng event log đầy đủ | approved | 2026-12-20 | — |
+| [adr-0026](adr/ADR-0026-replay-30-days-d1.md) | replay chép sang d1, giữ 30 ngày | approved | 2026-12-20 | — |
+| [adr-0027](adr/ADR-0027-pwa-offline-bot-local.md) | pwa precache; offline chỉ cho bot và tại chỗ | approved | 2026-12-20 | — |
+| [adr-0037](adr/ADR-0037-glb-mascots-with-procedural-fallback.md) | linh vật lấy từ GLB, builder thủ tục là dự phòng | approved | 2026-12-20 | — |
+| [adr-0038](adr/ADR-0038-bot-smart-win-rate-band.md) | bot `smart` phải thắng 35-55% trên 1000 ván 4 người | approved | 2026-12-20 | — |
+| [adr-0039](adr/ADR-0039-one-mascot-per-match.md) | mỗi con giáp chỉ thuộc một ghế trong một ván, `classic` được miễn | approved | 2026-12-20 | — |
+| [adr-0028](adr/ADR-0028-three-languages.md) | ba ngôn ngữ vi, en, ru | approved | 2026-12-20 | — |
+| [adr-0029](adr/ADR-0029-stop-retry-after-60s.md) | sau 60 giây thất bại thì dừng hẹn giờ tự thử | proposed | 2026-12-20 | — |
+| [adr-0030](adr/ADR-0030-chat-and-reports.md) | chat có lọc, báo cáo có hạn 7 ngày, tắt chat khi quá tải | approved | 2026-12-20 | — |
+| [adr-0031](adr/ADR-0031-default-one-die.md) | mặc định một xúc xắc | approved | 2026-12-20 | — |
+| [adr-0032](adr/ADR-0032-guest-local-and-linking.md) | guest lưu cục bộ, liên kết tài khoản theo quy tắc hợp nhất | approved | 2026-12-20 | — |
+| [adr-0033](adr/ADR-0033-bot-takeover-casual.md) | bot tiếp quản ghế người luôn dùng mức casual | approved | 2026-12-20 | — |
+| [adr-0034](adr/ADR-0034-mascots-are-cosmetic.md) | 12 linh vật chỉ là ngoại hình | approved | 2026-12-20 | — |
+| [adr-0035](adr/ADR-0035-no-matchmaking-friends-tournaments.md) | không matchmaking công khai, không bạn bè, không giải đấu | rejected | 2026-12-20 | — |
+| [adr-0036](adr/ADR-0036-block-by-seat.md) | chặn người chơi theo ghế | proposed | 2026-12-20 | — |
+
+## đối chiếu với sổ quyết định nguồn
+
+bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ khác. bảng dưới để tra khi đọc lại tài liệu cũ:
+
+| nguồn | adr ở đây | ghi chú |
+| --- | --- | --- |
+| adr-001 engine chạy server-side | adr-0004 | gộp vào quyết định durable object và luật server-authoritative |
+| adr-002 frontend tĩnh và cloudflare | adr-0009 | |
+| adr-003 stack react, ts, vite, three | adr-0001 | |
+| adr-004 bàn 52 ô, một quân mỗi ô | adr-0010 | bản nguồn còn nói "không ô an toàn" ở adr-008, đã gộp |
+| adr-005 toạ độ `o` và ô cửa | adr-0011 | |
+| adr-006 xuất quân 1 hoặc 6 | adr-0012 | |
+| adr-007 không thưởng khi ra 6 | adr-0013 | |
+| adr-008 tối đa 3 lần tung | adr-0014 | |
+| adr-009 tổng hoặc tách, ràng buộc cực đại | adr-0015 | |
+| adr-010 không vào đích cùng phiên | adr-0016 | |
+| adr-011 nấc đích 6, 5, 4, 3 | adr-0017 | |
+| adr-012 không vượt trong đích | adr-0018 | |
+| adr-013 trần 400 lượt | adr-0019 | |
+| adr-014 xếp hạng nhóm a/b | adr-0020 | |
+| adr-015 bốn trường ghế và epoch | adr-0021 | |
+| adr-016 45 giây, 60 giây, take control | adr-0022 | |
+| adr-017 resume token | adr-0023 | |
+| adr-018 mã phòng 6 ký tự, không kv | adr-0024 | |
+| adr-019 snapshot và event log | adr-0025 | |
+| adr-020 replay 30 ngày | adr-0026 | |
+| adr-021 pwa offline cho bot và local | adr-0027 | |
+| adr-022 ba ngôn ngữ | adr-0028 | |
+| adr-023 dừng tự thử sau 60 giây | adr-0029 | giữ `proposed` |
+| adr-024 công thức điểm xếp hạng | adr-0008 | bản nguồn để `open`, ở đây đã chốt |
+| adr-025 ngưỡng win rate của bot smart | — | còn mở: q-008 ở 61 |
+| adr-026 chat, báo cáo, tắt chat khi quá tải | adr-0030 | |
+| adr-027 vật phẩm, nhiệm vụ, thành tích | — | ngoài phạm vi 01 §8.1, chưa mở adr |
+| adr-028 chặn theo ghế | adr-0036 | giữ `proposed`, làm ở v1.2 |
+| adr-029 không matchmaking, bạn bè, giải đấu | adr-0035 | giữ `rejected` để nhắc lại lý do |
+| adr-030 mặc định một xúc xắc | adr-0031 | |
+| adr-031 guest cục bộ và liên kết tài khoản | adr-0032 | |
+| adr-032 bot tiếp quản dùng casual | adr-0033 | |
+| adr-033 12 linh vật chỉ là ngoại hình | adr-0034 | |
+| adr-034 lộ trình v1.0, v1.1, v1.2 | — | sống ở 01 §9 và q-006 |
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-20 | tạo khung và bảy adr đầu tiên | openhands |
+| 2026-12-20 | thêm adr-0008 (điểm bảng xếp hạng) để đóng q-007 | openhands |
+| 2026-12-20 | thêm vòng đời quyết định, mẫu adr, 28 adr từ sổ quyết định nguồn, bảng đối chiếu số hiệu, chuyển tám adr đầu sang approved | openhands |

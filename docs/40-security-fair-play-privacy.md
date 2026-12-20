@@ -1,0 +1,289 @@
+# 40 · security, fair play & privacy
+
+| chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
+| --- | --- | --- | --- | --- | --- |
+| diaryofagianna | draft | v1.1 | 01, 30, 32, 33 | adr-0006 | 2026-12-20 |
+
+> mục đích: định nghĩa mối đe doạ, biên giới tin cậy, chống gian lận và dữ liệu cá nhân.
+> ngoài phạm vi: pipeline và giám sát (xem 41), cấu trúc backend (xem 32).
+
+yêu cầu miền `req-sec-*` phát biểu ở cuối tài liệu này. rủi ro đánh số `risk-NNN` sống ở 61, tài liệu này chỉ trích.
+
+## mô hình mối đe doạ
+
+### tài sản
+
+| tài sản | mức nhạy cảm | nơi lưu |
+| --- | --- | --- |
+| tài khoản liên kết (provider sub, tên, con giáp) | trung bình | d1 |
+| kết quả trận, điểm xếp hạng | thấp | d1 |
+| resume token | cao | client và hash trong do |
+| seed xúc xắc | cao trong ván | do, event log |
+| báo cáo chat | cao | d1 |
+| nội dung chat | trung bình | chỉ bản sao tin bị báo cáo |
+
+### tác nhân
+
+| tác nhân | khả năng | động cơ |
+| --- | --- | --- |
+| người chơi tò mò | sửa js, xem network | thử giới hạn, thắng |
+| kẻ gian lận | script tự động, nhiều tài khoản | leo bảng xếp hạng, phá ván |
+| kẻ quấy rối | chat, tên hiển thị | quấy rối |
+| bot dò mã phòng | dò 6 ký tự | vào phòng lạ, phá ván |
+| kẻ tấn công | ddos, xss, khai thác lỗi | phá dịch vụ, đánh cắp token |
+
+### stride
+
+| mối đe doạ | kịch bản | biện pháp |
+| --- | --- | --- |
+| **s**poofing | dùng resume token của người khác | token 128-bit, lưu hash, một kết nối mỗi ghế |
+| **t**ampering | sửa `move` hoặc giá trị xúc xắc | server-authoritative, `controllerEpoch`, `rollId`, kiểm tra luật |
+| **r**epudiation | phủ nhận chat hoặc báo cáo | event log, bảng `reports`, audit |
+| **i**nformation disclosure | lộ token hoặc dữ liệu cá nhân qua log, url | không log token; token không trong url công khai (q-009) |
+| **d**enial of service | spam command, mở nhiều kết nối | rate limit, giới hạn kết nối mỗi người, cloudflare ddos |
+| **e**levation of privilege | guest gọi quyền host hoặc quản trị | kiểm tra host ở do; không có quyền quản trị nào ngoài host ở v1.1 |
+| **s**poofing (xúc xắc) | server thiên vị kết quả | seed trong event log, cam kết trước ván, replay kiểm chứng được |
+
+### rủi ro
+
+| id | rủi ro | mức | giảm thiểu |
+| --- | --- | --- | --- |
+| risk-008 | dò mã phòng để vào phòng lạ | trung bình | 32⁶ mã, rate limit, do không ghi khi từ chối |
+| risk-009 | chat độc hại | cao | lọc ba ngôn ngữ, báo cáo, tắt chat khi quá tải |
+| risk-010 | lộ secret trong frontend | cao | không có secret ở pages, ci quét `dist/` |
+| risk-011 | cày điểm bằng phòng riêng | trung bình | 3 ván mỗi cặp mỗi tuần, 3 đối thủ, 5 ván |
+| risk-012 | replay làm lộ tên người chơi | thấp | chỉ người trong ván, giữ 30 ngày |
+
+các rủi ro về state hỏng, chi phí, hiệu năng và dữ liệu guest ở 61 (`risk-001`, `risk-006`, `risk-007`).
+
+## biên giới tin cậy
+
+- github pages chỉ phục vụ file tĩnh. **must not** chứa khóa ký, client secret, service token, thư mục `key/`.
+- mọi thao tác đặc quyền nằm ở worker hoặc durable object.
+- build client chỉ nhận biến công khai (`VITE_API_BASE`, `VITE_WS_BASE`).
+- ci **must** quét `dist/` tìm chuỗi giống secret trước khi deploy (`req-sec-001`).
+
+## origin, csp, xss
+
+- websocket **must** kiểm tra `origin` theo allowlist: domain github pages và `localhost` khi dev.
+- csp đặt bằng thẻ meta vì pages không cho custom header:
+
+```
+default-src 'self';
+script-src 'self';
+style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob:;
+media-src 'self';
+connect-src 'self' wss://<worker-host> https://<worker-host>;
+font-src 'self';
+base-uri 'self';
+```
+
+- `frame-ancestors` **không** có tác dụng trong thẻ meta; trình duyệt bỏ qua. muốn chặn nhúng iframe phải có header từ worker, hoặc chấp nhận khoảng trống và ghi vào checklist.
+- `style-src 'unsafe-inline'` là nhượng bộ cho tailwind và style runtime; `script-src` **must not** có `unsafe-inline` hay `unsafe-eval`.
+- react tự escape; **must not** dùng `dangerouslySetInnerHTML` cho nội dung người dùng.
+- chat, tên hiển thị, tên phòng chỉ hiện dạng text thuần và làm sạch trước khi lưu hoặc hiển thị.
+
+## giới hạn tốc độ
+
+theo ip và guest id:
+
+| hành động | giới hạn |
+| --- | --- |
+| tạo phòng | 5 phòng mỗi 10 phút; 20 phòng mỗi ngày |
+| tham gia phòng | 20 lần mỗi 10 phút |
+| chat | 5 tin mỗi 10 giây, tối đa 120 ký tự |
+| reaction | 10 lần mỗi 10 giây |
+| yêu cầu snapshot | 30 lần mỗi phút |
+| kết nối lại | 30 lần mỗi phút |
+
+- vượt → `rate_limited` kèm `retryAfter`.
+- tái phạm nhiều lần → tạm chặn ip hoặc guest id 15 phút.
+- bộ đếm lưu trong durable object theo phòng (bảng `rate` ở 32); **must not** dùng kv.
+
+## xác thực và phân quyền
+
+chỉ áp dụng từ v1.2 khi có tài khoản (01 §6.2). v1.1 chơi bằng guest id và resume token.
+
+| thành phần | quy tắc |
+| --- | --- |
+| guest | tạo ngay khi vào, không mật khẩu; nâng cấp thành tài khoản mà không mất dữ liệu |
+| đăng nhập | google hoặc apple oidc, authorization code kèm pkce |
+| access token | jwt es256, ttl 15 phút, giữ trong bộ nhớ, **must not** vào `localStorage` |
+| refresh token | opaque 256-bit, xoay mỗi lần dùng, 30 ngày, cookie `httpOnly`, `secure`, `sameSite=lax` |
+| phát hiện dùng lại refresh token | thu hồi cả họ token và buộc đăng nhập lại |
+| khoá ký | xoay 90 ngày, hai khoá song song theo `kid` |
+| kết nối realtime | dùng resume token của ghế (30); bản cũ dùng ticket dùng một lần, đã bỏ |
+
+quyền:
+
+| hành động | guest | người chơi có tài khoản | moderator |
+| --- | --- | --- | --- |
+| chơi bot, tại chỗ, phòng riêng | có | có | có |
+| tính điểm xếp hạng | không | có | có |
+| chat | có, bị lọc | có, bị lọc | có |
+| báo cáo người chơi | có | có | có |
+| xem hàng đợi báo cáo | không | không | có |
+| mute hoặc cấm tạm | không | không | có, tối đa 7 ngày |
+| xoá dữ liệu của mình | có | có | có |
+
+- kiểm tra quyền ở worker hoặc do, không ở client.
+- mỗi command kiểm tra người gửi có sở hữu ghế không.
+- không có vai trò admin ở v1.1 và v1.2 ngoài host phòng; thao tác kiểm duyệt do người vận hành làm trực tiếp trên d1, có ghi audit.
+
+## fair play
+
+| cơ chế | mô tả |
+| --- | --- |
+| server-authoritative | xúc xắc, luật và đồng hồ đều do server |
+| cam kết seed | `sha256(seed)` công bố trước ván, seed lộ khi kết thúc (11) |
+| replay audit | mọi ván online có event log 30 ngày, dựng lại được |
+| phát hiện thống kê | tỷ lệ thắng và thời gian phản hồi bất thường |
+| nhiều tài khoản | heuristic theo ip, asn, thiết bị và đồ thị cặp đấu lặp lại |
+| cổng vào bảng xếp hạng | cần tài khoản liên kết và tối thiểu 5 ván đủ điều kiện |
+
+ngưỡng cảnh báo để xem xét thủ công: thắng trên 70% trong 50 ván trở lên, hoặc trên 90% trong 20 ván trở lên. ván bị gắn cờ vẫn chơi tiếp được nhưng không cộng điểm cho đến khi xem xong.
+
+## bảng xếp hạng và chống lạm dụng
+
+điều kiện tính điểm (bảy điều kiện ở 01 §6.3, hàm ở 32) và giới hạn chống cày điểm (3 ván mỗi cặp mỗi tuần, 3 đối thủ, 5 ván, `pair_history`) ở 33. điểm theo thứ hạng, không elo: [adr-0008](adr/ADR-0008-leaderboard-scoring.md).
+
+- guest không xuất hiện trên bảng xếp hạng.
+- ván có ghế bot tiếp quản vẫn tính; ghế `forfeited` xếp cuối nhưng ván vẫn tính cho người còn lại.
+- bảng xếp hạng nằm sau cờ `leaderboard` cho đến khi v1.2 xong; bật cờ là quyết định phát hành, không phải quyết định kỹ thuật.
+- mọi ván vẫn ghi lịch sử và `ranking_eligible` dù bảng chưa hiển thị.
+
+## chat và kiểm duyệt
+
+### lọc
+
+- danh sách từ cấm cho cả ba ngôn ngữ vi, en, ru; chuẩn hoá unicode và bỏ dấu tiếng việt trước khi so.
+- chặn link, chuỗi quá dài, ký tự điều khiển.
+- tên hiển thị, tên phòng và chat dùng chung một bộ lọc.
+
+### báo cáo
+
+```
+người chơi bấm báo cáo
+  → reports: open, giữ 90 ngày
+  → hàng đợi còn xử lý được?
+       có  → xử lý thủ công trong 7 ngày
+       không → tắt chat trước khi nhận thêm người chơi
+  → actioned hoặc dismissed, có ghi audit
+```
+
+- báo cáo lưu: người báo, người bị báo, ván, `seq` tin nhắn, bản sao nội dung, thời điểm.
+- mục tiêu xử lý **7 ngày**. nếu hàng đợi vượt khả năng xử lý thủ công thì **must** tắt chat trước khi nhận thêm người chơi.
+- chặn theo từng ghế hoặc từng người là việc của v1.2.
+
+### hình phạt
+
+| mức | thời hạn | ai áp dụng |
+| --- | --- | --- |
+| cảnh cáo | — | moderator |
+| mute chat | 24 giờ hoặc 7 ngày | moderator |
+| cấm chơi phòng online | 7 hoặc 30 ngày | moderator |
+
+- mọi hình phạt **must** có lý do, người thực hiện và thời điểm, ghi vào audit.
+- người chơi **must** có đường khiếu nại; phản hồi trong 7 ngày.
+- không tiết lộ danh tính người báo cáo.
+
+## dữ liệu và quyền riêng tư
+
+### dữ liệu ở d1
+
+- định danh tài khoản, tên hiển thị, con giáp.
+- lịch sử ván, thành tích, điểm xếp hạng.
+- báo cáo kiểm duyệt.
+
+### dữ liệu trên thiết bị
+
+- guest id, cài đặt, 20 ván gần nhất, thành tích guest (21).
+- resume token trong nơi lưu riêng của trình duyệt, không trong url và không trong chat.
+
+### ip
+
+- chỉ dùng cho rate limit và chống lạm dụng.
+- **must not** lưu lâu dài; xoá sau **24 giờ**.
+- log không chứa ip thô.
+
+### xoá tài khoản
+
+- người chơi có tài khoản **must** yêu cầu được xoá tài khoản và dữ liệu liên quan.
+- xử lý trong 30 ngày; giữ kết quả ván ở dạng ẩn danh để bảo toàn lịch sử bảng xếp hạng.
+- trang thông tin dữ liệu nói rõ dữ liệu nào ở thiết bị, dữ liệu nào ở server.
+
+### trẻ vị thành niên
+
+- tối thiểu 13 tuổi; 16 tuổi ở nơi luật yêu cầu.
+- không quảng cáo, không mua bán, chat bị lọc mặc định.
+- phát hiện tài khoản dưới tuổi tối thiểu thì khoá và xoá dữ liệu.
+
+## bí mật
+
+| bí mật | lưu ở | xoay |
+| --- | --- | --- |
+| khoá ký access token | cloudflare secrets store | 90 ngày |
+| client secret của oidc | cloudflare secrets store | 180 ngày |
+| token triển khai cho ci | github oidc, ngắn hạn theo job | mỗi job |
+| thông tin d1 | binding của worker, không có secret rời | — |
+
+- không secret trong repo, không secret trong biến build của client.
+- ci dùng oidc federation, không lưu token dài hạn.
+
+## log an toàn
+
+- **must not** log: access token, refresh token, resume token, seed, email, ip thô, nội dung chat đầy đủ.
+- **must** log: `traceId`, `userId` (ulid), `matchId`, `cmd`, `errorCode`, độ trễ.
+- có test tự động kiểm mẫu log (`test-sec-009`).
+
+## checklist tuân thủ
+
+- [ ] không secret trong repo; `gitleaks` chạy trong ci.
+- [ ] phụ thuộc không có lỗ hổng high hoặc critical chưa xử lý.
+- [ ] csp chặt, `script-src` không có `unsafe-inline` và `unsafe-eval`.
+- [ ] cookie `httpOnly`, `secure`, `sameSite`.
+- [ ] rate limit hoạt động ở biên.
+- [ ] log không chứa dữ liệu cá nhân, có test.
+- [ ] trang chính sách dữ liệu và cơ chế xoá tài khoản tồn tại.
+- [ ] kiểm tra quyền ở worker hoặc do cho mọi command.
+- [ ] diễn tập khôi phục trong 90 ngày gần nhất (41).
+
+## yêu cầu
+
+| id | yêu cầu | test |
+| --- | --- | --- |
+| req-sec-001 | frontend không chứa secret; ci quét `dist/` | test-sec-001 |
+| req-sec-002 | kiểm tra `origin` cho websocket | test-sec-002 |
+| req-sec-003 | csp đúng, không `unsafe-eval` | test-sec-003 |
+| req-sec-004 | chat và tên hiển thị được làm sạch, không html | test-sec-005 |
+| req-sec-005 | rate limit theo bảng ở trên | test-load-004 |
+| req-sec-006 | báo cáo giữ 90 ngày, mục tiêu xử lý 7 ngày | test-sec-006 |
+| req-sec-007 | ip xoá sau 24 giờ, log không có ip thô | test-sec-007 |
+| req-sec-008 | xoá tài khoản trong 30 ngày | test-sec-008 |
+| req-sec-009 | danh mục dữ liệu cá nhân đúng, không thừa | test-sec-009 |
+| req-sec-010 | dò mã phòng bị giới hạn, không tạo dữ liệu rác | test-sec-010 |
+| req-sec-011 | resume token không lộ trong url, chat hay log | test-sec-004 |
+| req-sec-012 | client không gửi và không quyết định giá trị xúc xắc | test-sec-011 |
+
+### phần bản cũ không dùng
+
+| bản cũ | bản hiện tại | lý do |
+| --- | --- | --- |
+| ws ticket dùng một lần, ttl 60 s | resume token của ghế | 30 |
+| access 15 phút cộng refresh rotate | giữ, nhưng chỉ từ v1.2 | 01 §6.2: chưa có tài khoản ở v1.1 |
+| ip lưu 30 ngày dạng băm | ip xoá sau 24 giờ | 32: chỉ dùng cho rate limit |
+| event log casual 90 ngày, ranked 2 năm trong r2 | `match_events` 30 ngày trong d1 | 32 và 33 |
+| ranked mở cho người chơi có tài khoản ngay | bảng xếp hạng sau cờ, mở ở v1.2 | 01 §6.3 |
+| `rating_delta = 0` chờ công thức | điểm theo thứ hạng | [adr-0008](adr/ADR-0008-leaderboard-scoring.md) |
+| chat 1 tin mỗi 2 giây | 5 tin mỗi 10 giây | thống nhất với 30 |
+| vai trò admin với mfa và hostname riêng | chưa có | chưa có bề mặt quản trị nào ở v1.x |
+| cloudflare turnstile khi tạo tài khoản guest | chưa cần | rate limit đã đủ ở quy mô 100 phòng |
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
+| 2026-12-20 | viết theo bản bảo mật mới: mối đe doạ, stride, biên giới tin cậy, csp, rate limit, xác thực v1.2, fair play, kiểm duyệt, dữ liệu cá nhân, bí mật, log, checklist, 12 yêu cầu | openhands |
+| 2026-12-20 | ghi bảng phần bản cũ bị thay thế; nêu `frame-ancestors` không có tác dụng trong thẻ meta | openhands |

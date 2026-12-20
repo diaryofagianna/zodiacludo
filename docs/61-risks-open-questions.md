@@ -1,0 +1,87 @@
+# 61 · risks & open questions
+
+| chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
+| --- | --- | --- | --- | --- | --- |
+| diaryofagianna | draft | v1.0 | 60 | — | 2026-12-20 |
+
+> mục đích: gom rủi ro, nợ kỹ thuật, giả định và câu hỏi chưa chốt, mỗi mục có người chịu trách nhiệm.
+> ngoài phạm vi: quyết định đã chốt (xem 60).
+
+## rủi ro
+
+| id | rủi ro | khả năng | tác động | biện pháp | chủ sở hữu | trạng thái |
+| --- | --- | --- | --- | --- | --- | --- |
+| risk-001 | chi phí cloudflare vượt dự kiến do nhiều phòng nhàn rỗi vẫn giữ durable object và alarm | trung bình | cao | hibernation, alarm thưa, ngưỡng cảnh báo chi phí (41) | diaryofagianna | open |
+| risk-002 | cảnh 3d không đạt ngân sách hiệu năng trên điện thoại tầm thấp | cao | cao | ngân sách đo được ở 22, mức chất lượng thấp, phương án 2d | diaryofagianna | open |
+| risk-003 | dấu tiếng việt và chữ cyrillic hiển thị sai trong texture 3d | trung bình | trung bình | chọn font đủ glyph, kiểm bằng ảnh chụp trong test | diaryofagianna | open |
+| risk-004 | github pages không hỗ trợ định tuyến động, link chia sẻ bị hỏng khi tải thẳng | cao | thấp | định tuyến phía client, kiểm link sâu trong ci | diaryofagianna | open |
+| risk-005 | 14 tài liệu gate v1.0 thành nút cổ chai trước khi bắt đầu code | trung bình | trung bình | viết theo thứ tự phụ thuộc ở 00; gate chặn release, không chặn thử nghiệm | diaryofagianna | open |
+| risk-006 | người chơi hiểu "không bắt buộc đăng ký" là dữ liệu guest được giữ vĩnh viễn, rồi mất lịch sử khi xoá dữ liệu trình duyệt | cao | trung bình | màn hình "dữ liệu khách" ở lần chơi đầu và trong cài đặt (req-prod-009), nút liên kết tài khoản đặt ngay đó | diaryofagianna | open |
+| risk-007 | khôi phục durable object từ `state` cộng event log có thể ra state vi phạm bất biến nếu một lần ghi từng thiếu; phòng phải bị đánh dấu `corrupt` và người chơi mất ván | thấp | cao | kiểm `assertInvariants` khi khôi phục, ghi state và event trong cùng transaction, test khôi phục giả lập ở 50 | diaryofagianna | open |
+| risk-008 | bot dò mã phòng 6 ký tự để vào phòng lạ hoặc phá ván | trung bình | trung bình | 32⁶ tổ hợp, rate limit tạo và tham gia phòng, durable object không ghi khi từ chối | diaryofagianna | open |
+| risk-009 | chat và tên hiển thị độc hại, đặc biệt khi chỉ một người kiểm duyệt | cao | cao | lọc ba ngôn ngữ, báo cáo có hạn 7 ngày, tắt chat khi hàng đợi quá tải (40) | diaryofagianna | open |
+| risk-010 | secret lọt vào bundle frontend qua biến build | cao | cao | không secret ở pages, ci quét `dist/` bằng gitleaks (40) | diaryofagianna | open |
+| risk-011 | cày điểm bằng phòng riêng giữa các tài khoản của cùng một người | trung bình | trung bình | 3 ván mỗi cặp mỗi tuần, tối thiểu 3 đối thủ, `pair_history` (33) | diaryofagianna | open |
+| risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được, endpoint kiểm quyền (30) | diaryofagianna | open |
+| risk-013 | 16 quân GLB cho 80-160 draw call, vượt ngân sách 80 của 22; 5 file vượt 150 kb | cao | trung bình | instancing theo ghế, hoặc gộp về một vật liệu bằng vertex color cho 10 mô hình không texture; nén bằng gltf-transform trước khi phát hành | diaryofagianna | open |
+
+## nợ kỹ thuật
+
+| id | mô tả | lý do chấp nhận | hạn xử lý | trạng thái |
+| --- | --- | --- | --- | --- |
+| DEBT-001 | `shared.ts` mà 12 module linh vật import chưa có trong repo | chưa cần để viết tài liệu | trước khi build client | closed: `zodiacludo/src/shared.ts` có `ZodiacSculptFn` và các kiểu kit, `tsc --strict` chạy sạch trên 12 module |
+| DEBT-002 | 12 file linh vật ở gốc repo, import `'../shared.ts'` không giải được | chưa ảnh hưởng tài liệu | trước khi build client | closed: đã chuyển vào `zodiacludo/src/mascots/` |
+| DEBT-003 | kit vật liệu dùng tên cũ `mats.goat*` (`goatBeardCream` dùng cho 7 con) | đổi tên phải sửa cả 12 module | v1.0 | open |
+| DEBT-004 | linh vật và `shared.ts` đang ở `zodiacludo/src/`, nhưng 11 §2 đặt client ở `apps/web/` | monorepo chưa dựng | v1.0, khi tạo `packages/rules` và `apps/web` | open |
+| DEBT-005 | 12 file client mới ở gốc repo import những module chưa có: `../game/characters.ts`, `./horseModel.ts`, `./horseAvatarSnapshots.ts`, `./tapGesture.ts`, `./cosmicVictory.ts`. riêng chuỗi dự phòng linh vật còn hai lỗ: `zodiacModels.ts` import `./zodiac/shared.ts` và `./zodiac/builders/<id>.ts`, trong khi 12 builder thật nằm ở `zodiacludo/src/mascots/<id>.ts`; và hàm `buildZodiacPiece` mà `zodiacModels.ts` gọi thì không tồn tại ở đâu trong repo | đường GLB chạy được, nên thiếu builder chưa chặn v1.0 | trước khi cần chế độ offline không có GLB | open |
+| DEBT-006 | 5 file `.glb` vượt ngân sách 150 kb: `suu-trau` 243 kb, `than-khi` 228 kb, `mao-meo` 206 kb, `mui-de` 200 kb, `dan-ho` 151 kb; hai file `mui-de` và `tuat-cho` có texture PNG nhúng chưa chuyển ktx2 | GLB đã là nguồn chính (adr-0037) | trước v1.0 | open |
+| DEBT-007 | 22 mô tả builder ở `src/mascots/`, code mới import `./zodiac/builders/<id>.ts` | đường dẫn đổi khi gom vào `scene/` | khi dựng cây `src/` thật | open |
+
+## giả định
+
+| id | giả định | nếu sai thì | cách kiểm chứng |
+| --- | --- | --- | --- |
+| a-001 | 100 phòng đồng thời vừa gói miễn phí của cloudflare | chi phí tăng hoặc phải giảm trần phòng; risk-001 | test-perf-003 và theo dõi duration ở 41 |
+| a-002 | mobile tầm trung đạt 30 fps với 16 quân instanced | phải hạ mức chất lượng mặc định hoặc bỏ particle; risk-002 | test-perf-002 trên thiết bị tham chiếu |
+| a-003 | người chơi chấp nhận chờ tối đa 105 giây trước khi bot tiếp quản | phải giảm 45 hoặc 60 giây; ảnh hưởng 31 | test-e2e-008 và phản hồi người chơi |
+| a-004 | một người vận hành đủ xử lý hàng đợi báo cáo | phải tắt chat (ADR-0030); risk-009 | đếm `reports_open` ở 41 |
+| a-005 | 30 ngày replay là đủ để giải quyết tranh chấp | phải tăng hạn và tính lại chi phí d1 | số tranh chấp thực tế sau v1.1 |
+
+## câu hỏi mở
+
+| id | câu hỏi | chặn gate nào | người trả lời | hạn | trạng thái |
+| --- | --- | --- | --- | --- | --- |
+| q-001 | dùng react-three-fiber hay three.js trực tiếp? | — | 21 và [adr-0001](adr/ADR-0001-client-stack.md): three.js cộng `@react-three/fiber` và `drei` | — | answered |
+| q-002 | tên và tạo hình 12 linh vật là gì? | — | 03 chốt tên và `mascot id`; 22 chốt 12 module và hợp đồng `ZodiacSculptFn` | — | answered |
+| q-003 | ai là chủ sở hữu từng tài liệu? | — | diaryofagianna: một người sở hữu cả 19 tài liệu và 36 adr; tách theo nhóm là việc của tổ chức, không chặn tài liệu | — | answered |
+| q-004 | hình học bàn cờ và bộ luật chi tiết lấy từ nguồn nào? | — | 10 chốt hình học 52 ô; [adr-0010](adr/ADR-0010-board-52-cells-no-safe.md) và [adr-0011](adr/ADR-0011-coordinate-o-and-gate.md) ghi quyết định | — | answered |
+| q-005 | v1.2 có tài khoản thật hay chỉ tên hiển thị gắn với thiết bị? | — | 01 trả lời: tài khoản liên kết là tuỳ chọn, guest chơi được mọi chế độ trừ bảng xếp hạng | — | answered |
+| q-006 | chia release nào cho phòng online, tài khoản và replay? | — | 01 §9 chốt v1.0, v1.1, v1.2; cột release gate của cả 19 tài liệu đã bám theo phân bổ này, nên đổi là phải đổi gate toàn bộ | — | answered |
+| q-007 | bảng xếp hạng tính bằng `progresspoints` hay bằng elo? | — | [adr-0008](adr/ADR-0008-leaderboard-scoring.md): điểm theo thứ hạng, không elo | — | answered |
+| q-008 | ngưỡng tỷ lệ thắng tối thiểu của `smart` so với `casual` để coi là mức khó có nghĩa? | — | [adr-0038](adr/ADR-0038-bot-smart-win-rate-band.md): 1000 ván 4 người, `smart` phải thắng 35-55%, mục tiêu 40%; ngoài dải thì sửa trọng số | — | answered |
+| q-009 | `ac-03` cấm resume token trong url, 30 lại cho query là fallback khi hạ tầng không cho header. chốt: chỉ header, hay nới `ac-03` thành "header là chính, query là ngoại lệ có ghi log"? | — | 30: token chỉ đi trong message `hello`; trình duyệt không cho đặt header cho websocket, còn query và subprotocol đều vào log của proxy. `ac-03` giữ nguyên | — | answered |
+| q-010 | linh vật dùng mô hình `.glb` (≤ 150 kb/con, tổng ≤ 2 mb) hay module dựng hình thủ tục đã có? đặc tả client liệt kê cả hai cho cùng một con | — | [adr-0037](adr/ADR-0037-glb-mascots-with-procedural-fallback.md): GLB là nguồn chính, builder thủ tục là dự phòng, `classic` là bậc cuối | — | answered |
+| q-011 | hai người trong phòng online có được chọn cùng con giáp? 01 §5.2 cho phép, đặc tả client lại từ chối trùng và khoá con giáp đã có người chọn | — | [adr-0039](adr/ADR-0039-one-mascot-per-match.md): tiền đề sai, 01 §5.2 đã cấm trùng; nay áp cho mọi chế độ, `classic` được miễn, `ready` mang `characterId` | — | answered |
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-20 | tạo khung, ghi năm rủi ro và năm câu hỏi mở đầu tiên | openhands |
+| 2026-12-20 | đóng q-005 theo 01; thêm risk-006 (hiểu sai dữ liệu guest) và q-006 (chia release) | openhands |
+| 2026-12-20 | thêm q-007 (elo hay progresspoints) và q-008 (ngưỡng mức khó bot) | openhands |
+| 2026-12-20 | đóng q-007 bằng adr-0008 | openhands |
+| 2026-12-20 | đóng q-002 theo 03 và 22; thêm ba mục nợ kỹ thuật của bộ linh vật | openhands |
+| 2026-12-20 | đóng DEBT-001 và DEBT-002 sau khi dựng `src/shared.ts` và chuyển 12 module vào `src/mascots/` | openhands |
+| 2026-12-20 | thêm DEBT-004: vị trí linh vật chưa khớp cấu trúc monorepo ở 11 | openhands |
+| 2026-12-20 | thêm q-009: xung đột giữa `ac-03` và cách truyền resume token ở 30 | openhands |
+| 2026-12-20 | thêm risk-007 (khôi phục phòng hỏng) theo 32 | openhands |
+| 2026-12-20 | thêm q-010 (glb hay module thủ tục) và q-011 (trùng con giáp trong phòng) | openhands |
+| 2026-12-20 | thêm risk-008..risk-012 từ mô hình mối đe doạ ở 40 | openhands |
+| 2026-12-20 | đóng q-001, q-004, q-006, q-009; ghi hạn cho q-003, q-008, q-010, q-011 | openhands |
+| 2026-12-20 | điền bảng giả định a-001..a-005 | openhands |
+| 2026-12-20 | gán chủ sở hữu diaryofagianna cho 19 tài liệu và 36 adr, đóng q-003; thêm bằng chứng cho q-010 và q-011; thêm DEBT-005..DEBT-007 | openhands |
+| 2026-12-20 | đóng q-010 theo adr-0037; thêm risk-013 và cập nhật DEBT-006 sau khi tích hợp 12 mô hình GLB | openhands |
+| 2026-12-20 | đóng q-008 và q-011 theo adr-0038 và adr-0039 | openhands |
+| 2026-12-20 | chuyển việc kiểm độ khó cảm nhận sang 41 mục kiểm sau phát hành thành pc-001; không còn câu hỏi mở | openhands |
+| 2026-12-20 | DEBT-005 ghi rõ builder nằm ở `zodiacludo/src/mascots` và `buildZodiacPiece` chưa tồn tại, nên bậc dự phòng thủ tục chưa gọi được | openhands |

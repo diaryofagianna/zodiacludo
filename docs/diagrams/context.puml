@@ -1,0 +1,14 @@
+@startuml
+title zodiac ludo · context (c4 level 1)
+skinparam componentStyle rectangle
+
+actor "người chơi" as player
+
+rectangle "zodiac ludo\nbot, local, phòng online riêng" as ludo
+cloud "github pages\nfrontend tĩnh" as pages
+cloud "cloudflare\nworker, durable object, d1" as cf
+
+player --> ludo : chơi ván
+ludo --> pages : tải file tĩnh (v1.0)
+ludo --> cf : đồng bộ ván online (v1.1)
+@enduml

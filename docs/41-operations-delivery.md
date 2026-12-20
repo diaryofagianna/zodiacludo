@@ -1,0 +1,177 @@
+# 41 · operations & delivery
+
+| chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
+| --- | --- | --- | --- | --- | --- |
+| diaryofagianna | draft | v1.0 | 21, 22, 32, 40 | adr-0007 | 2026-12-20 |
+
+> mục đích: định nghĩa cách build, deploy, giám sát, cảnh báo và khôi phục.
+> ngoài phạm vi: mối đe doạ và dữ liệu cá nhân (xem 40), hạ tầng runtime (xem 32).
+
+yêu cầu miền `req-ops-*` phát biểu ở cuối tài liệu này.
+
+## pipeline
+
+```
+flowchart LR
+    a["pr"] --> b["lint + typecheck"]
+    b --> c["unit + property + fixture"]
+    c --> d["build + bundle budget"]
+    d --> e["e2e + a11y + i18n layout"]
+    e --> f["deploy preview (pages)"]
+    f --> g["merge main"]
+    g --> h["deploy pages"]
+    g --> i["deploy worker + migrations"]
+```
+
+- github actions dùng oidc, không lưu token cloudflare dài hạn.
+- gate bắt buộc: 0 lỗi typecheck, 100% fixture xanh, bundle trong ngân sách, e2e xanh, 0 vi phạm tiếp cận mức serious.
+- d1 migration: chỉ thêm cột hoặc bảng trong một release; xoá ở release sau (33).
+- mọi bước chạy trên pr trước khi merge; không có bước nào chỉ chạy trên main.
+
+## môi trường
+
+| môi trường | mục đích | dữ liệu |
+| --- | --- | --- |
+| `dev` | local: vite và `wrangler dev` | giả lập |
+| `preview` | mỗi pr, pages preview cộng worker preview | tách biệt, tự xoá |
+| `prod` | người dùng thật | thật |
+
+chỉ ba môi trường; không có staging riêng vì preview đã chạy đủ bộ e2e và ngân sách bundle.
+
+## rollback
+
+| kịch bản | cách | mục tiêu |
+| --- | --- | --- |
+| frontend lỗi | revert deploy pages | < 5 phút |
+| worker lỗi | `wrangler rollback` | < 2 phút |
+| migration lỗi | rollback worker, sửa tiến về phía trước ở d1 | < 30 phút |
+| sự cố diện rộng | tắt cờ `online` hoặc `chat` | < 5 phút |
+
+ván đang chơi **must** tiếp tục sau rollback worker, vì state nằm trong durable object chứ không trong code.
+
+## cờ tính năng
+
+cờ là biến môi trường của worker; đổi cờ là một lần deploy (khoảng 1 phút). **must not** dùng kv cho cờ, theo 32.
+
+| cờ | mặc định | tác dụng |
+| --- | --- | --- |
+| `online` | bật ở v1.1 | kill switch cho phòng online |
+| `chat` | bật | tắt chat khi hàng đợi báo cáo quá tải (40) |
+| `leaderboard` | tắt | bật bảng xếp hạng ở v1.2 |
+
+## giám sát
+
+| loại | nội dung |
+| --- | --- |
+| metrics | `event_latency_ms`, `rooms_active`, `ws_errors`, `do_errors`, `reconnect_total`, `reports_open`, `bundle_kb` |
+| logs | json có `traceId`, `matchId`, `seat`, `level`; không token, không dữ liệu cá nhân |
+| traces | worker → do → d1 khi ván kết thúc |
+
+### slo
+
+| sli | mục tiêu |
+| --- | --- |
+| availability (command thành công) | 99.5% |
+| độ trễ event p95 | ≤ 300 ms |
+| reconnect thành công | ≥ 99% |
+| replay có sẵn trong 24 giờ | ≥ 99% |
+
+### cảnh báo
+
+| mức | điều kiện | phản hồi |
+| --- | --- | --- |
+| p1 | availability dưới 99% trong 5 phút | ≤ 15 phút |
+| p1 | mất dữ liệu trận hoặc replay trên 1% | ≤ 15 phút |
+| p2 | p95 trên 800 ms trong 10 phút | ≤ 1 giờ |
+| p2 | hàng đợi báo cáo trên 50 | ≤ 1 ngày |
+| p3 | tỷ lệ reconnect trên 10% | ≤ 1 tuần |
+
+mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng.
+
+## ứng phó sự cố
+
+| mức | định nghĩa | ví dụ |
+| --- | --- | --- |
+| sev-1 | mất dịch vụ hoặc mất dữ liệu | không vào được ván, replay mất |
+| sev-2 | suy giảm nghiêm trọng | p95 trên 1 giây, reconnect trên 20% |
+| sev-3 | ảnh hưởng một phần | một region lỗi, chat không gửi được |
+| sev-4 | không ảnh hưởng người dùng | cảnh báo nội bộ |
+
+1. phát hiện → mở incident, chỉ định người phụ trách.
+2. giảm thiểu trước (rollback, tắt cờ), điều tra sau.
+3. cập nhật trạng thái mỗi 30 phút với sev-1.
+4. khắc phục, xác nhận bằng smoke test.
+5. postmortem không đổ lỗi trong 5 ngày, có hành động kèm người phụ trách và hạn.
+
+## sao lưu và khôi phục
+
+| hạng mục | cơ chế | rpo | rto |
+| --- | --- | --- | --- |
+| d1 | time travel 30 ngày của cloudflare | 5 phút | 1 giờ |
+| d1, bản sao ngoài | export định kỳ | 24 giờ | 4 giờ |
+| state của phòng | replicate tự động của durable object | 0 | tự động |
+| bí mật | versioned trong secrets store | 0 | 15 phút |
+| mã nguồn | git cộng tag release | 0 | 10 phút |
+
+- nơi lưu bản sao ngoài của d1 chưa chốt; khi chốt phải ghi ở đây và ở 33. rpo và rto ở bảng trên là mục tiêu, chưa đo.
+- diễn tập mỗi quý: khôi phục d1 từ time travel, rollback worker, tắt và bật lại cờ `online`.
+- mất region: ván đang chơi mất kết nối, không migrate; rto 1 giờ (32).
+
+## checklist trước phát hành
+
+- [ ] cổng ci xanh trên đúng commit sẽ deploy.
+- [ ] ngân sách bundle và draw call trong giới hạn (21, 22).
+- [ ] migration đã chạy thử trên bản sao d1 đã ẩn danh.
+- [ ] cờ tính năng đúng trạng thái mong muốn cho release.
+- [ ] cảnh báo p1 có người nhận và runbook.
+- [ ] diễn tập khôi phục trong 90 ngày gần nhất.
+- [ ] trang chính sách dữ liệu cập nhật nếu release đụng dữ liệu cá nhân.
+
+## kiểm sau phát hành
+
+những điều không kiểm được trong ci vì cần người thật hoặc thiết bị thật. mỗi mục có mốc thời gian và ngưỡng; trượt thì mở risk mới ở 61, không sửa ngưỡng tại chỗ.
+
+| id | việc kiểm | cách kiểm | mốc | ngưỡng | người |
+| --- | --- | --- | --- | --- | --- |
+| pc-001 | độ khó cảm nhận của bot `smart` | 10 người ngoài nhóm chơi 5 ván mỗi người với `smart`, chấm "dễ", "vừa" hoặc "khó" | trong 4 tuần sau v1.0 | ≥ 60% chọn "vừa" hoặc "khó" | diaryofagianna |
+| pc-002 | draw call và fps trên thiết bị thật | iphone 17 pro max, safari, mức chất lượng `cao`, đủ 16 quân GLB: đọc `renderer.info.render.calls` và fps trung bình 60 giây | trong 2 tuần sau v1.0 | ≤ 160 draw call, ≥ 60 fps; nếu vượt thì làm theo risk-013 | diaryofagianna |
+
+pc-001 xuất phát từ chỗ dải 35-55% ở adr-0038 đo bằng bot đấu bot, nên nó không chứng minh được cảm nhận của người chơi; việc kiểm ấy thuộc về sau phát hành chứ không phải một câu hỏi mở trong 61.
+
+pc-002 đo trên máy cao cấp, nên sàn là 60 fps chứ không phải 30: trên iphone 17 pro max, 30 fps nghĩa là đã có hồi quy, không phải "máy yếu". đo bằng safari là đủ cho mọi trình duyệt trên ios vì tất cả đều chạy webkit. việc kiểm này **không** thay cho sàn 30 fps trên android tầm trung ở ma trận thiết bị của 50, và không đóng risk-002.
+
+## yêu cầu
+
+| id | yêu cầu | test |
+| --- | --- | --- |
+| req-ops-001 | ci chạy lint, typecheck, test, bundle, build | test-perf-002 |
+| req-ops-002 | deploy pages tự động từ main | test-e2e-014 |
+| req-ops-003 | deploy worker kèm migration | test-e2e-014 |
+| req-ops-004 | giám sát và cảnh báo theo bảng ở trên | test-perf-003 |
+| req-ops-005 | rollback dưới 5 phút, không mất ván đang chơi | test-e2e-015 |
+| req-ops-006 | 100 phòng đồng thời trên gói miễn phí | test-perf-003 |
+| req-ops-007 | độ trễ event p95 ≤ 300 ms | test-perf-001 |
+| req-ops-008 | bundle shell, 3d và mô hình trong ngân sách | test-perf-002 |
+
+### phần bản cũ không dùng
+
+| bản cũ | bản hiện tại | lý do |
+| --- | --- | --- |
+| bốn môi trường gồm `staging` | ba môi trường | preview đã chạy đủ bộ kiểm |
+| canary 5% rồi 100% | deploy thẳng sau khi gate xanh | quy mô 100 phòng không cần canary |
+| slo 99.9%, p95 ≤ 120 ms | 99.5%, p95 ≤ 300 ms | thống nhất với 32 |
+| cờ đọc từ kv, cache 60 giây | cờ là biến môi trường của worker | 32 không dùng kv |
+| cờ `matchmaking`, `spectator`, `sixplayer`, `newdiceanim` | không có | không có matchmaking, không có khán giả, không có bàn 6 người |
+| sao lưu replay sang r2, giữ 2 năm | `match_events` 30 ngày trong d1 | 32 và 33 |
+| error budget 0.1% với đóng băng tính năng | chưa đặt | chưa có dữ liệu vận hành thật |
+| p1 phản hồi ≤ 5 phút | ≤ 15 phút | một người vận hành, không có trực 24/7 |
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
+| 2026-12-20 | viết pipeline, ba môi trường, rollback, cờ tính năng, giám sát, slo, cảnh báo, sự cố, sao lưu, checklist, tám yêu cầu | openhands |
+| 2026-12-20 | ghi bảng phần bản cũ bị thay thế | openhands |
+| 2026-12-20 | thêm mục kiểm sau phát hành với pc-001 (độ khó cảm nhận) và pc-002 (draw call trên thiết bị thật) | openhands |
+| 2026-12-20 | pc-002 chốt thiết bị đo: iphone 17 pro max, safari, sàn 60 fps | openhands |

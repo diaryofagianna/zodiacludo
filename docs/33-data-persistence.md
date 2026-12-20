@@ -1,0 +1,188 @@
+# 33 · data & persistence
+
+| chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
+| --- | --- | --- | --- | --- | --- |
+| diaryofagianna | draft | v1.2 | 11, 30, 32 | adr-0005 | 2026-12-20 |
+
+> mục đích: định nghĩa dữ liệu được lưu lâu dài, lưu ở đâu và giữ bao lâu.
+> ngoài phạm vi: state tạm của phòng đang chơi (xem 32), bảo mật dữ liệu (xem 40).
+
+## mô hình dữ liệu
+
+| bảng | mục đích | khóa chính | release |
+| --- | --- | --- | --- |
+| `matches` | một dòng mỗi ván, gồm lý do kết thúc và hạn replay | `id` | v1.1 |
+| `match_players` | kết quả từng ghế: số quân hoàn tất, điểm tiến độ, hạng | `(match_id, seat)` | v1.1 |
+| `match_events` | event log đã xác thực để replay | `(match_id, seq)` | v1.1 |
+| `accounts` | tài khoản liên kết, thay cho guest id | `id` | v1.2 |
+| `leaderboard` | điểm cộng dồn theo tài khoản | `account_id` | v1.2 |
+| `pair_history` | số ván tính điểm mỗi cặp trong tuần, chống cày điểm | `(season_week, account_a, account_b)` | v1.2 |
+| `reports` | báo cáo tin nhắn và hành vi | `id` | v1.2 |
+
+d1 là read model (32): không bảng nào ở đây nằm trên đường tới hạn của command. state đang chơi nằm trong durable object.
+
+## schema d1
+
+```
+create table matches (
+  id                text primary key,          -- matchId
+  room_code         text not null,
+  dice_mode         integer not null,
+  rules_version     text not null,
+  started_at        integer not null,
+  ended_at          integer,
+  reason            text,                      -- human_finished | turn_cap | remaining_human_wins | no_human_remaining
+  human_winner_seat integer,
+  ranking_eligible  integer not null default 0,
+  replay_expires_at integer                    -- ended_at + 30 ngày
+);
+create index idx_matches_ended on matches(ended_at);
+
+create table match_players (
+  match_id        text not null,
+  seat            integer not null,
+  account_id      text,
+  seat_type       text not null,               -- human | native-bot
+  controller      text not null,               -- human | bot
+  human_status    text,                        -- connected | disconnected | forfeited
+  completed       integer not null,            -- số quân hoàn tất
+  progress_points integer not null,
+  rank            integer,                     -- null với native-bot
+  tied_rank       integer,
+  points_earned   integer,                     -- điểm xếp hạng của ván này
+  primary key (match_id, seat)
+);
+create index idx_mp_account on match_players(account_id);
+
+create table match_events (
+  match_id text not null,
+  seq      integer not null,
+  type     text not null,
+  at       integer not null,
+  v        integer not null,
+  actor    text not null,
+  payload  text not null,
+  primary key (match_id, seq)
+);
+
+create table accounts (
+  id           text primary key,               -- ulid
+  provider     text not null,                  -- google | apple | email
+  provider_sub text not null,
+  display_name text not null,
+  mascot       text not null,                  -- một trong 12 mascot id ở 03
+  created_at   integer not null,
+  deleted_at   integer
+);
+create unique index idx_accounts_provider on accounts(provider, provider_sub);
+
+create table leaderboard (
+  account_id text primary key,
+  points     integer not null,
+  games      integer not null,                 -- số ván đủ điều kiện
+  wins       integer not null,
+  updated_at integer not null
+);
+create index idx_lb_points on leaderboard(points desc);
+
+create table pair_history (
+  season_week text not null,                   -- tuần iso, ví dụ 2026-W51
+  account_a   text not null,                   -- luôn là chuỗi nhỏ hơn
+  account_b   text not null,
+  rated_games integer not null,
+  primary key (season_week, account_a, account_b)
+);
+
+create table reports (
+  id           text primary key,
+  reporter_id  text,
+  target_id    text,
+  match_id     text,
+  message_seq  integer,
+  message_text text,                           -- bản sao tin bị báo cáo
+  category     text not null,
+  status       text not null default 'open',
+  created_at   integer not null,
+  resolved_at  integer
+);
+create index idx_reports_status on reports(status, created_at);
+```
+
+- không có cột `rating` hay `rating_delta`: điểm theo thứ hạng, không elo ([adr-0008](adr/ADR-0008-leaderboard-scoring.md)).
+- `pair_history` luôn lưu cặp theo thứ tự chuỗi để một cặp chỉ có một dòng mỗi tuần.
+
+## migration
+
+- tên file: `NNNN-mm-dd-mo-ta.sql`, ví dụ `0001-12-20-matches.sql`.
+- chỉ thêm bảng, thêm cột, thêm index; không đổi tên hay xoá cột trong cùng một migration.
+- mỗi migration chạy một lần, ghi lại trong bảng `migrations` do wrangler quản lý.
+- quay lui: viết migration mới đảo ngược thay vì sửa migration đã chạy.
+- trước khi chạy trên production, chạy trên d1 local với một bản sao dữ liệu thật đã ẩn danh.
+- migration **must** chạy được khi hệ thống đang phục vụ: không khoá bảng lâu hơn 5 giây.
+
+## retention
+
+| dữ liệu | giữ bao lâu | xóa thế nào |
+| --- | --- | --- |
+| `match_events` (replay) | 30 ngày kể từ `ended_at` | cron xoá theo `replay_expires_at` |
+| `matches`, `match_players` | 2 năm | cron xoá theo `ended_at` |
+| `reports` | 90 ngày sau khi đóng | cron xoá theo `resolved_at` |
+| `pair_history` | 8 tuần | cron xoá tuần cũ hơn 8 tuần |
+| log kỹ thuật của worker | 7 ngày | retention của cloudflare |
+| ip dùng cho rate limit | 24 giờ | xoá theo cửa sổ rate limit, không ghi vào d1 |
+| nội dung chat | không lưu | chỉ lưu bản sao tin bị báo cáo, trong `reports` |
+
+## archive và replay
+
+- nguồn: bảng `events` trong durable object (32), chép sang `match_events` khi `matchended`, batch ≤ 100 dòng mỗi transaction.
+- định dạng: một dòng mỗi event, `{ seq, type, at, v, actor, payload }`; danh sách này cộng `seed` và `rulesVersion` là đủ để dựng lại ván (11).
+- truy xuất: `GET /api/matches/{matchId}/replay` (30) đọc `match_events` và kiểm `replay_expires_at`.
+- replay **must** dựng lại bằng cùng `rulesVersion`; thiếu version → `replay_unavailable`.
+- idempotent theo `matchId`: chép lại không tạo dòng trùng.
+
+## tài khoản
+
+| trường | bắt buộc | là dữ liệu cá nhân | ghi chú |
+| --- | --- | --- | --- |
+| `id` | có | không | ulid, không chứa thông tin người dùng |
+| `provider`, `provider_sub` | có | có | định danh bên thứ ba, không hiển thị |
+| `display_name` | có | có | người chơi tự đặt, hiển thị trong ván |
+| `mascot` | có | không | một trong 12 mascot id ở 03 |
+| `created_at` | có | không | thời điểm tạo |
+| `deleted_at` | không | không | xoá mềm; dữ liệu cá nhân bị xoá cứng sau 30 ngày |
+
+guest id **không** nằm trong `accounts`; guest chỉ có trong durable object và mất khi ván kết thúc. chi tiết về dữ liệu cá nhân và quyền xoá ở 40.
+
+## bảng xếp hạng
+
+cách tính điểm và thứ tự xếp hạng theo [adr-0008](adr/ADR-0008-leaderboard-scoring.md); tài liệu này chỉ giữ bảng dẫn xuất `account`, `points`, `matches`, `wins` và cách cập nhật từ `matchended`.
+
+replay: event log của ván online được chép sang d1 khi ván kết thúc và giữ **30 ngày**; endpoint và định dạng ở 30. bảng `matches` giữ `matchId`, `rulesVersion`, `finishedAt` để replay tìm được log.
+
+### cập nhật
+
+- cập nhật khi ván kết thúc và chỉ khi `matches.ranking_eligible = 1`.
+- idempotent theo `matchId`: ghi lại không cộng điểm hai lần.
+- điểm mỗi ván theo thứ hạng (`1 → 3`, `2 → 2`, `3 → 1`, `4 → 0`); ghế nhóm b luôn 0; `native-bot` không nhận điểm.
+- xếp hạng: `points` giảm dần, đồng điểm thì so `wins`, rồi `games`.
+- chỉ hiển thị người có `games ≥ 10`; truy vấn `limit 100`.
+
+### chống cày điểm
+
+| giới hạn | giá trị |
+| --- | --- |
+| ván tính điểm mỗi cặp trong 7 ngày | 3 |
+| số đối thủ khác nhau tối thiểu | 3 |
+| số ván đủ điều kiện tối thiểu để hiện trên bảng | 5 |
+| lịch sử cặp | `pair_history` theo tuần iso |
+
+ván vượt ngưỡng vẫn được ghi vào `matches` và `match_players` nhưng `ranking_eligible = 0` và không cộng điểm. điều kiện đủ tư cách tính điểm ở 32; hành vi gian lận khác ở 40.
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
+| 2026-12-20 | trỏ cách tính điểm bảng xếp hạng về adr-0008 | openhands |
+| 2026-12-20 | thêm mốc retention 30 ngày cho replay theo 30 | openhands |
+| 2026-12-20 | điền bảy bảng d1, quy tắc migration, retention, archive và replay, tài khoản, cập nhật và chống cày điểm bảng xếp hạng | openhands |

@@ -1,0 +1,27 @@
+# ADR-0013 · lượt thưởng chỉ có ở chế độ hai xúc xắc
+
+| trạng thái | ngày | người quyết định | thay thế |
+| --- | --- | --- | --- |
+| approved | 2026-12-20 | diaryofagianna | — |
+
+## bối cảnh
+
+lượt thưởng làm ván dài; ở chế độ một xúc xắc, mỗi lượt thưởng gần như nhân đôi thời gian của một người.
+
+## quyết định
+
+một xúc xắc không có lượt thưởng; hai xúc xắc thưởng khi bộ đôi hoặc cặp 1 và 6, tối đa 3 lần tung mỗi lượt gốc.
+
+## phương án đã cân nhắc
+
+| phương án | ưu | nhược |
+| --- | --- | --- |
+| thưởng khi ra 6 | quen thuộc | ván một xúc xắc dài gấp rưỡi |
+| thưởng theo mọi cặp đôi | nhiều hành động | dễ vượt trần lượt |
+
+## hệ quả
+
+- hai chế độ có nhịp khác nhau rõ rệt; simulation báo cáo riêng (50).
+- cần `rollsThisTurn` và `bonusRollsUsed` trong state (11).
+
+liên kết: 10 §5; req-dice-003, req-dice-004; test-unit-024, test-unit-025.

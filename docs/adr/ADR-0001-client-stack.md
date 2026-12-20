@@ -1,0 +1,37 @@
+# ADR-0001 · stack client
+
+| trạng thái | ngày | người quyết định | thay thế |
+| --- | --- | --- | --- |
+| approved | 2026-12-20 | diaryofagianna | — |
+
+## bối cảnh
+
+- frontend là file tĩnh trên github pages: không server node, không biến môi trường lúc chạy.
+- cần cảnh 3d chạy được trên điện thoại tầm trung, tải nhanh trên mạng di động.
+- cần ba ngôn ngữ vi/en/ru, có dấu tiếng việt và chữ cyrillic.
+- cùng một bộ luật phải chạy ở client (bot, local) và ở server (phòng online, v1.1), nên engine phải tách khỏi ui.
+- đội nhỏ, muốn một ngôn ngữ và một bộ công cụ cho cả client lẫn engine.
+
+ràng buộc liên quan: 02 (ràng buộc nền tảng), 21 (cấu trúc client), 22 (ngân sách 3d), 41 (deploy tĩnh).
+
+## quyết định
+
+chưa chốt. đề xuất: react + typescript + vite, three.js dùng trực tiếp, engine là package typescript riêng không import react. câu hỏi dùng react-three-fiber hay không để mở ở q-001 (61).
+
+## phương án đã cân nhắc
+
+| phương án | ưu | nhược |
+| --- | --- | --- |
+| react + typescript + vite + three.js trực tiếp | kiểm soát vòng render, ít lớp trừu tượng, build tĩnh đơn giản | phải tự nối react với scene |
+| react + typescript + vite + react-three-fiber | viết cảnh 3d theo component, dễ tái sử dụng | thêm lớp trừu tượng, khó chẩn đoán hiệu năng |
+| svelte hoặc vue | bundle nhỏ hơn | lệch khỏi stack đã nêu ở 21 |
+| babylon.js thay three.js | nhiều tính năng sẵn | nặng hơn, ít ví dụ cho nhu cầu này |
+
+## hệ quả
+
+- 21 ghi ranh giới ui/engine theo hướng engine là thư viện thuần.
+- 22 tự quản vòng render và vòng đời scene.
+- 41 chỉ cần build tĩnh và deploy github pages.
+- xem lại quyết định nếu ngân sách hiệu năng ở 22 không đạt trên thiết bị mục tiêu.
+
+chốt trạng thái `approved` khi đối chiếu với sổ quyết định ở 60.

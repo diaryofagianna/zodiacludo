@@ -1,0 +1,337 @@
+# 50 · test strategy
+
+| chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
+| --- | --- | --- | --- | --- | --- |
+| diaryofagianna | draft | v1.0 | 01, 10, 11 | — | 2026-12-20 |
+
+> mục đích: định nghĩa cách kiểm chứng sản phẩm và truy vết yêu cầu tới test.
+> ngoài phạm vi: nội dung luật (xem 10) và thiết kế engine (xem 11).
+
+## chiến lược theo tầng
+
+| tầng | phạm vi | công cụ | chạy khi nào | gate |
+| --- | --- | --- | --- | --- |
+| `unit` | engine, tiện ích, quy tắc biên | vitest | mỗi push | v1.0 |
+| `prop` | bất biến của luật: 52 ô, không xuyên quân, không vượt trong đường đích | vitest và fast-check | mỗi push | v1.0 |
+| `sim` | simulation hàng loạt bot đấu bot | `@zodiac/sim` | nightly và trước release | v1.0 |
+| `proto` | envelope, seq, idempotency, reconnect, `controllerEpoch` | vitest với mock websocket | mỗi push | v1.1 |
+| `e2e` | luồng người chơi, khoá camera, `take_control` | playwright | mỗi pr và trước release | v1.0 |
+| `perf` | ngân sách bundle và khung hình ở 22 | lighthouse ci và bài đo fps | mỗi pr | v1.0 |
+| `sec` | resume token, origin, rate limit | vitest và playwright | mỗi push | v1.1 |
+| `i18n` | 5 khung hình quy định, vi/en/ru | playwright screenshot | mỗi pr | v1.0 |
+| `a11y` | 44 px, tương phản, bàn phím | axe-core và kiểm tay | mỗi pr | v1.0 |
+| `load` | 100 phòng đồng thời, rate limit | k6 | trước release | v1.1 |
+
+tên test mang tầng và id: `test-<tầng>-NNN`, ví dụ `test-unit-011` cho luật xuất quân, `test-prop-002` cho bất biến không xuyên quân. id test được cấp một lần và không tái sử dụng.
+
+## fixtures luật
+
+*định dạng một fixture: state đầu, danh sách command, state hoặc event mong đợi.*
+
+định dạng một fixture:
+
+```
+{
+  "name": "maximal-dice-rejects-greedy",
+  "doc": "req-dice-008",
+  "diceMode": 2,
+  "seed": "9f2c...",
+  "state": { "...": "matchstate đầy đủ" },
+  "commands": [
+    { "type": "roll", "actorId": "u0", "at": 1000, "payload": { "controllerEpoch": 0 } },
+    { "type": "move", "actorId": "u0", "at": 1100,
+      "payload": { "rollId": "r1", "controllerEpoch": 0, "pieceId": 3, "die": 1 } }
+  ],
+  "expect": { "events": ["rolled", "moved"], "stateHash": "sha256:...", "error": null }
+}
+```
+
+quy tắc:
+
+- mỗi `req-rule-*`, `req-dice-*`, `req-seat-*` **must** có ít nhất một fixture, ghi id yêu cầu ở trường `doc`.
+- fixture âm **must** khẳng định state không đổi: `stateHash` bằng state ban đầu và `error` khác `null`.
+- `stateHash` = sha-256 của canonical json (key sắp xếp, không khoảng trắng).
+- fixture chạy offline; `at` và `deadlineAt` là dữ liệu, không đọc đồng hồ.
+
+fixture then chốt:
+
+| file | nội dung | yêu cầu |
+| --- | --- | --- |
+| `001-deploy-one-six.json` | chỉ 1 hoặc 6 mới xuất quân | req-rule-005 |
+| `002-start-blocked-by-own.json` | quân mình chặn ô xuất phát | req-rule-006 |
+| `003-no-jump.json` | không đi xuyên quân | req-rule-008 |
+| `004-capture.json` | bắt quân, mất toàn bộ tiến độ | req-rule-010 |
+| `005-gate-exact.json` | vượt ô cửa bị từ chối | req-rule-012 |
+| `006-target-order.json` | gán nấc đích 6, 5, 4, 3 | req-rule-013 |
+| `007-no-overtake.json` | không vượt nhau trong đường đích | req-rule-014 |
+| `008-turn-cap.json` | dừng ở 400 lượt gốc | req-rule-017 |
+| `009-forfeit-last.json` | nhóm b xếp cuối | req-rule-018 |
+| `010-maximal-dice.json` | từ chối nước tham lam | req-dice-008 |
+| `011-no-home-same-session.json` | cấm vào đích trong cùng phiên tung | req-dice-010 |
+| `012-take-control.json` | trả quyền sau khi bot hoàn tất lượt | req-seat-007 |
+
+## simulation hàng loạt
+
+| mục tiêu | số ván | cách chọn seed | bất biến phải đúng |
+| --- | --- | --- | --- |
+| ván luôn kết thúc, không treo | 1000 ván 4 người (`smart` + 3 `casual`), tối thiểu 200 ván `casual` | seed cố định, tăng dần theo ván | 100% kết thúc; 0 vi phạm `inv-01..inv-14`; `turnCount ≤ 400` |
+| phân bố độ dài ván | như trên | như trên | báo cáo p50, p75, p95 |
+| công bằng xúc xắc | ≥ 10⁶ lần đổ | — | chi-square với `α = 0.01` |
+| tỷ lệ thắng `smart` so với `casual` | như trên | như trên | đo, chưa đặt ngưỡng: xem q-008 ở 61 |
+
+lệnh tham chiếu:
+
+```
+pnpm --filter @zodiac/sim run -- \
+  --games 1000 --seed 42 --dice 2 \
+  --agents smart,casual,casual,casual \
+  --out reports/sim-42.json
+```
+
+đầu ra json: histogram độ dài ván, số lượt bị chặn, số lần bắt quân, số ván chạm trần, tỷ lệ thắng theo ghế.
+
+## test giao thức
+
+| kịch bản | mong đợi | message liên quan |
+| --- | --- | --- |
+| message gửi trùng | chỉ xử lý một lần | `move` cùng `cmdId` |
+| mất thứ tự hoặc lỗ hổng `seq` | client xin snapshot | `moved`, `requestsnapshot` |
+| reconnect giữa ván | khôi phục đúng state | `hello`, `welcome` |
+| lệnh mang `controllerEpoch` cũ | bị từ chối, state không đổi | `move`, `roll` |
+| lệnh mang `rollId` cũ | bị từ chối | `move` |
+| hai kết nối cùng token | kết nối cũ bị đóng | `hello` |
+
+## end to end
+
+| luồng | thiết bị hoặc trình duyệt | mong đợi |
+| --- | --- | --- |
+| chơi trọn ván với bot, không tài khoản | chrome android | ván kết thúc, có xếp hạng |
+| chơi tại chỗ 4 người trên một máy | chrome android | chuyển lượt đúng, không có đồng hồ |
+| tạo phòng và chơi 2 người (v1.1) | chrome và safari | mã phòng vào được, ván bắt đầu |
+| rớt mạng rồi quay lại (v1.1) | chrome android | `reconnecting` rồi phục hồi, không mất lượt |
+| ghế bị bot tiếp quản rồi lấy lại | chrome | `take_control` thành công |
+
+## cổng chất lượng
+
+| cổng | ngưỡng | chặn merge? |
+| --- | --- | --- |
+| typecheck | 0 lỗi | có |
+| lint | 0 lỗi | có |
+| unit, prop và fixture | 100% xanh | có |
+| coverage `packages/rules` | line ≥ 95%, branch ≥ 90% | có |
+| coverage toàn repo | line ≥ 80% | có |
+| e2e smoke | 100% | có |
+| tiếp cận (axe) | 0 vi phạm serious hoặc critical | có |
+| bundle | shell ≤ 300 kb, 3d ≤ 400 kb | có |
+| i18n 5 khung hình | không tràn, không cắt | có |
+| simulation 200 ván | 0 vi phạm, 100% kết thúc | chặn release |
+| load 100 phòng | p95 ≤ 300 ms | chặn release |
+| lighthouse hiệu năng mobile | ≥ 85 | không, chỉ cảnh báo |
+
+## danh mục test
+
+### unit
+
+| id | nội dung | req |
+| --- | --- | --- |
+| test-unit-001 | guest id là uuid v4, lưu cục bộ, không gửi trong ván bot | req-prod-002 |
+| test-unit-002 | hợp nhất tài khoản giữ cài đặt, lịch sử, thành tích | req-prod-004 |
+| test-unit-010 | `start(k)` và `gate(k)` đúng cho mọi ghế | req-rule-002 |
+| test-unit-011 | xuất quân bằng 1 hoặc 6, bắt quân, bị quân mình chặn | req-rule-005, req-rule-006 |
+| test-unit-012 | không đáp lên quân mình; bắt quân làm mất toàn bộ tiến độ | req-rule-008, req-rule-009, req-rule-010 |
+| test-unit-013 | vào đường đích từ ô cửa; vượt cửa bị từ chối | req-rule-011, req-rule-012 |
+| test-unit-014 | gán nấc đích 6, 5, 4, 3 theo thứ tự vào | req-rule-013 |
+| test-unit-015 | dừng tạm, hoàn tất, khoá quân | req-rule-015, req-rule-016 |
+| test-unit-016 | trần 400 lượt gốc | req-rule-017 |
+| test-unit-017 | xếp hạng nhóm a và b, đồng hạng | req-rule-018 |
+| test-unit-018 | số ghế theo số người, thứ tự lượt | req-rule-003, req-rule-004 |
+| test-unit-019 | một hành động mỗi lần tung; xuất quân không di chuyển thêm | req-rule-007, req-rule-020 |
+| test-unit-020 | ràng buộc cực đại khi tách hai xúc xắc | req-dice-006, req-dice-008 |
+| test-unit-021 | không vào đường đích trong cùng phiên tung | req-dice-010 |
+| test-unit-022 | không có ô an toàn: mọi ô đều bị bắt | req-rule-019 |
+| test-unit-023 | số xúc xắc cố định trước ván | req-dice-002 |
+| test-unit-024 | một xúc xắc: ra 6 không có lượt thưởng | req-dice-003 |
+| test-unit-030 | `apply` thuần, không i/o, không đọc đồng hồ | req-eng-001 |
+| test-unit-031 | state json round-trip không mất dữ liệu | req-eng-002 |
+| test-unit-032 | một `generateMoves` cho người, bot, server | req-eng-003 |
+| test-unit-033 | bot `casual` đúng thứ tự ưu tiên | req-eng-007 |
+| test-unit-034 | bot `smart` đúng bảng điểm | req-eng-008 |
+| test-unit-035 | độ trễ bot 600–900 ms, tắt được | req-eng-009 |
+| test-unit-036 | công thức `progressPoints` | req-eng-010 |
+| test-unit-040 | bốn trường trạng thái ghế tách biệt | req-seat-001 |
+| test-unit-041 | snapshot cộng event khôi phục đúng state | req-be-002 |
+| test-unit-042 | event có `seq`, `actor`, `at`, `v`, payload | req-be-003 |
+| test-unit-043 | quyết định của bot ghi event kèm lý do | req-be-005 |
+| test-unit-044 | không dùng kv hoặc d1 để tra mã phòng | req-be-009 |
+| test-unit-045 | phòng đóng sau retention và do bị xoá | req-be-010 |
+| test-unit-046 | điều kiện tính điểm đúng bảy điều kiện | req-be-011 |
+| test-unit-047 | chống cày điểm theo cặp và theo tuần | req-be-012 |
+| test-unit-003 | cài đặt âm thanh, hiệu ứng và camera được lưu và áp dụng ngay | req-prod-008 |
+| test-unit-025 | hai xúc xắc: xuất quân khi có 1, 6 hoặc bộ đôi; tối đa một quân mỗi lần tung | req-dice-004 |
+| test-unit-026 | dùng tổng `d1 + d2` trên một quân, tiêu thụ cả hai viên | req-dice-005 |
+| test-unit-027 | server tính toàn bộ chuỗi và cho biết viên nào còn dùng được | req-dice-007 |
+| test-unit-028 | không có lệnh bỏ viên còn dùng; server quyết định phiên tung kết thúc | req-dice-009 |
+| test-unit-029 | lượt thưởng hai xúc xắc: bộ đôi hoặc cặp 1–6, tối đa ba lần tung | req-dice-011 |
+| test-unit-048 | ba lần hết giờ liên tiếp thì `controller = bot` với `botReason = timeout` | req-seat-008 |
+| test-unit-051 | hợp đồng 12 module linh vật: cùng chữ ký, không phụ thuộc ngoài, `tsc --strict` sạch | req-cli-004 |
+| test-unit-052 | mọi geometry của module linh vật đi qua `trackGeo` và được giải phóng khi gỡ cảnh | req-cli-005 |
+| test-unit-053 | không có nước hợp lệ thì lượt kết thúc ngay, không chờ người chơi | req-rule-021 |
+| test-unit-054 | `native-bot` không bao giờ là host và không có `humanStatus` | req-seat-003 |
+| test-unit-055 | bảng 52 toạ độ, `startTrackIndex`, `gateTrackIndex` và 6 `finishCells` khớp 10 §2 | req-rule-001, req-rule-002 |
+| test-unit-056 | 12 builder linh vật nạp theo chunk; chưa nạp xong thì trả `classic`, không vỡ cảnh | req-cli-004 |
+| test-unit-057 | 12 GLB nạp được, chuẩn hoá cao 1.0, chân ở `y = 0`, tâm ở gốc | req-cli-004 |
+| test-unit-058 | vật liệu `plastic_seat` được nhuộm đúng `SEAT_THEMES[seat].primary` cho cả 4 ghế | req-cli-004, req-rule-020 |
+| test-unit-059 | `dispose()` một quân không phá hình học chia sẻ của quân khác | req-cli-006 |
+| test-unit-060 | GLB lỗi hoặc thiếu thì rơi về builder, rồi về `classic` | req-cli-004 |
+| test-unit-061 | hai ghế không thể giữ cùng một con giáp; `classic` không bị khoá | req-seat-010 |
+| test-proto-015 | `ready` trùng con giáp trả `character_taken`; `ready` lại sau khi rời ghế thì nhận | req-seat-010 |
+
+### property
+
+| id | tính chất | req |
+| --- | --- | --- |
+| test-prop-001 | mỗi ô vòng ngoài tối đa một quân | req-rule-001 |
+| test-prop-002 | không nước đi nào đi xuyên qua quân | req-rule-008 |
+| test-prop-003 | không vượt nhau trong đường đích | req-rule-014 |
+| test-prop-004 | xúc xắc trong [1,6] và phân phối đều | req-dice-001 |
+| test-prop-005 | không tồn tại trạng thái treo lượt | req-rule-022 |
+| test-prop-006 | `seq` tăng đúng bằng số event | req-eng-004 |
+| test-prop-007 | bất biến inv-01..inv-14 giữ sau mọi command | req-eng-005 |
+| test-prop-008 | replay cho cùng state hash; `matchended` đúng một lần | req-eng-006 |
+
+### simulation
+
+| id | nội dung | ngưỡng |
+| --- | --- | --- |
+| test-sim-001 | 200 ván `casual` 4 người | 100% kết thúc, 0 vi phạm bất biến |
+| test-sim-002 | 1000 ván 1 `smart` và 3 `casual`, seed cố định, ghế `smart` luân phiên 250 ván mỗi vị trí | tỷ lệ thắng của `smart` trong 35-55% (mục tiêu 40%, adr-0038); báo cáo cả độ dài ván và số lần bắt quân |
+
+### protocol
+
+| id | nội dung | req |
+| --- | --- | --- |
+| test-proto-001 | json có `type` và `v`, field lạ bị bỏ qua | req-proto-001 |
+| test-proto-002 | `hello` và `welcome` đúng schema, cấp resume token; guest id không phải bằng chứng sở hữu | req-prod-003, req-proto-002 |
+| test-proto-003 | `rulesVersion` lệch bị từ chối | req-proto-003 |
+| test-proto-004 | `create` và `join` trả đúng mã lỗi | req-proto-004 |
+| test-proto-005 | lệnh mang `controllerEpoch` cũ bị từ chối | req-proto-008, req-seat-002 |
+| test-proto-006 | reconnect bằng token nhận snapshot khớp | req-proto-007 |
+| test-proto-007 | thiếu `seq` thì yêu cầu snapshot | req-proto-005 |
+| test-proto-008 | snapshot đủ trường | req-proto-006 |
+| test-proto-009 | `rollId` cũ bị từ chối | req-proto-009 |
+| test-proto-010 | bảng mã lỗi đầy đủ, không lộ dữ liệu cá nhân | req-proto-011 |
+| test-proto-011 | token mới đóng kết nối cũ | req-proto-012 |
+| test-proto-012 | gửi lại cùng `cmdId` không áp dụng hai lần | req-proto-013 |
+| test-proto-014 | deadline do server phát, client không tự đếm | req-seat-005 |
+
+### end to end
+
+| id | nội dung | req |
+| --- | --- | --- |
+| test-e2e-001 | ván bot đầu tiên không cần tài khoản | req-cli-001 |
+| test-e2e-002 | một do mỗi phòng, xử lý tuần tự; bot lấp ghế trống trước khi bắt đầu; tạo phòng và chia sẻ mã | req-be-001, req-prod-010, req-prod-011 |
+| test-e2e-003 | màn hình dữ liệu khách ở lần chơi đầu, hướng dẫn nhập môn | req-prod-007, req-prod-009 |
+| test-e2e-004 | đánh dấu nước hợp lệ, đi một chạm, nước sai có lý do | req-cli-013 |
+| test-e2e-005 | bot và tại chỗ chạy offline sau lần tải đầu | req-cli-017 |
+| test-e2e-006 | khoá camera về mặc định, chặn xoay và zoom | req-cli-003 |
+| test-e2e-007 | hiển thị bốn trạng thái kết nối; deadline lượt do server đặt | req-be-006, req-cli-015 |
+| test-e2e-008 | 45 giây disconnected, 60 giây bot tiếp quản | req-seat-004, req-be-007 |
+| test-e2e-009 | `take_control` trả quyền từ lần tung kế tiếp | req-seat-007, req-cli-016 |
+| test-e2e-010 | rời trận, xếp cuối | req-seat-006 |
+| test-e2e-011 | chuyển host khi host rời | req-seat-009 |
+| test-e2e-012 | đi quân một chạm, không hỏi xác nhận | req-cli-014 |
+| test-e2e-013 | replay dựng lại đúng `matchended` | req-eng-006, req-be-004 |
+| test-e2e-014 | deploy pages và worker | req-ops-002, req-ops-003 |
+| test-e2e-015 | rollback không mất ván đang chơi | req-ops-005 |
+
+### security
+
+| id | nội dung | req |
+| --- | --- | --- |
+| test-sec-001 | không secret trong `dist/` | req-sec-001, req-cli-002 |
+| test-sec-002 | origin sai bị từ chối | req-sec-002 |
+| test-sec-003 | csp không `unsafe-eval` | req-sec-003 |
+| test-sec-004 | resume token không lộ trong url, chat hay log | req-sec-011 |
+| test-sec-005 | chat và tên hiển thị được làm sạch | req-sec-004 |
+| test-sec-006 | rate limit chat và báo cáo | req-sec-006, req-proto-010 |
+| test-sec-007 | log không chứa dữ liệu cá nhân hay ip thô | req-sec-007 |
+| test-sec-008 | xoá tài khoản trong 30 ngày | req-sec-008 |
+| test-sec-009 | danh mục dữ liệu cá nhân đúng | req-sec-009 |
+| test-sec-010 | dò mã phòng bị chặn, không tạo dữ liệu rác | req-sec-010 |
+| test-sec-011 | client không gửi và không quyết định xúc xắc | req-sec-012 |
+
+### tiếp cận, i18n, hiệu năng, tải
+
+| id | nội dung | req |
+| --- | --- | --- |
+| test-a11y-001 | axe 0 serious hoặc critical; 44 px; 16 px; tương phản | req-cli-008, req-prod-006 |
+| test-a11y-003 | reduced motion, âm thanh tắt mặc định | req-cli-009 |
+| test-a11y-004 | biểu tượng khác nhau cả màu và hình | req-cli-010 |
+| test-i18n-001 | vi, en, ru đủ key, không hard-code | req-cli-011, req-prod-005 |
+| test-i18n-002 | 5 khung hình không tràn, không cắt | req-cli-012 |
+| test-perf-001 | độ trễ event p95 ≤ 300 ms | req-ops-007 |
+| test-perf-002 | bundle shell, 3d và mô hình trong ngân sách; draw call ≤ 80; ci chạy đủ bước | req-cli-006, req-ops-001, req-ops-008 |
+| test-perf-003 | 100 phòng đồng thời; cảnh báo theo 41 | req-be-008, req-ops-004, req-ops-006 |
+| test-load-004 | rate limit 20 lần vào phòng mỗi 10 phút, 5 tin chat mỗi 10 giây | req-sec-005 |
+
+## client
+
+| lớp | công cụ | phạm vi |
+| --- | --- | --- |
+| unit | vitest | `store.apply`, hàng đợi animation, định dạng số và ngày |
+| component | testing library | hud, modal, trạng thái lỗi |
+| e2e | playwright | bot, tại chỗ, phòng online, reconnect, `take_control` |
+| visual | playwright screenshot | 5 khung hình × 3 ngôn ngữ |
+| hiệu năng | lighthouse ci và bài đo fps | ngân sách ở 21 và 22 |
+| tiếp cận | axe-core | 0 vi phạm mức serious hoặc critical |
+
+khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 (ngang); ngôn ngữ: vi, en, ru.
+
+## release gate
+
+- [ ] mọi cổng chất lượng ở trên xanh.
+- [ ] không adr `open` nào được bật trong bản phát hành; `proposed` chỉ chạy sau cờ, mặc định tắt.
+- [ ] ma trận truy vết đã cập nhật cho mọi `req` mới.
+- [ ] simulation 200 ván và 1000 ván `smart`/`casual` đã chạy trên commit sẽ phát hành.
+- [ ] load 100 phòng với p95 ≤ 300 ms.
+- [ ] replay dựng lại khớp `matchended`.
+- [ ] i18n 5 khung hình nhân 3 ngôn ngữ.
+- [ ] bundle và draw call trong ngân sách.
+- [ ] hàng đợi báo cáo dưới 50 trước khi mở chat.
+- [ ] rollback đã diễn tập trong 30 ngày gần nhất.
+
+## ma trận thiết bị
+
+| thiết bị | hệ điều hành và trình duyệt | mức chất lượng 3d | trạng thái |
+| --- | --- | --- | --- |
+| điện thoại tầm trung android (tham chiếu sàn 30 fps) | android 13, chrome | vừa hoặc thấp theo fps | bắt buộc |
+| iphone đời cũ | ios 16, safari | vừa | bắt buộc |
+| iphone 17 pro max (tham chiếu chính, cổng 60 fps ở 41 pc-002) | ios 26, safari | cao | bắt buộc |
+| máy tính để bàn | chrome và firefox | cao | bắt buộc |
+| máy tính bảng | android, chrome | vừa | nên có |
+
+## ma trận truy vết
+
+*sinh từ tag trong test (rule id trong tên test), không điền tay.*
+
+| req | ac | luật | module | test | kết quả |
+| --- | --- | --- | --- | --- | --- |
+| req-prod-001 | ac-01 | — | `apps/web/src/modes/bot` | test-e2e-001 | pass |
+
+script đọc tag trong test để sinh bảng này; không sửa tay. một test không có tag `req`/`ac`/`r` thì không xuất hiện trong ma trận và bị coi là thiếu truy vết.
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
+| 2026-12-20 | đổi mẫu id test sang test-<tầng>-NNN theo bản đặc tả 01, thêm tầng prop, sec, i18n, a11y | openhands |
+| 2026-12-20 | điền định dạng fixture, 12 fixture then chốt và ngưỡng simulation từ 11 | openhands |
+| 2026-12-20 | thêm sáu lớp kiểm thử client và ma trận khung hình, ngôn ngữ | openhands |
+| 2026-12-20 | điền cổng chất lượng, danh mục test theo tầng, kịch bản giao thức, luồng e2e, release gate | openhands |
+| 2026-12-20 | cấp test id cho 11 yêu cầu còn `(chưa cấp)`; mọi yêu cầu giờ có dòng trong danh mục | openhands |
+| 2026-12-20 | điền ma trận thiết bị và dòng ví dụ của ma trận truy vết | openhands |
+| 2026-12-20 | thêm test-unit-055 và test-unit-056 cho hình học và bộ nạp linh vật | openhands |
+| 2026-12-20 | thêm test-unit-057..060 cho bộ nạp GLB, nhuộm theo ghế và chuỗi dự phòng | openhands |
+| 2026-12-20 | test-sim-002 có ngưỡng theo adr-0038; thêm test-unit-061 và test-proto-015 cho con giáp duy nhất | openhands |
+| 2026-12-20 | ma trận thiết bị nêu tên máy: iphone 17 pro max giữ cổng 60 fps, android tầm trung giữ sàn 30 fps | openhands |

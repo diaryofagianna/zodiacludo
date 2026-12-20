@@ -1,0 +1,12 @@
+@startuml
+title zodiac ludo · room state machine
+
+[*] --> waiting : tạo phòng, cấp mã
+waiting --> ready : đủ người tối thiểu
+ready --> waiting : người rời phòng
+ready --> playing : chủ phòng bắt đầu
+playing --> finished : có người thắng
+finished --> expired : hết thời gian lưu
+waiting --> expired : không ai vào
+expired --> [*]
+@enduml
