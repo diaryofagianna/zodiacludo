@@ -2,7 +2,7 @@
   "name": "zodiac-ludo",
   "private": true,
   "version": "0.1.0",
-  "description": "Zodiac Ludo \u2014 a 3D zodiac-themed ludo horse race (React + Three.js + pure rules engine).",
+  "description": "zodiac ludo \u2014 a 3D zodiac-themed ludo horse race (React + Three.js + pure rules engine).",
   "type": "module",
   "scripts": {
     "dev": "vite",
