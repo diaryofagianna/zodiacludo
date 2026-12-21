@@ -16,6 +16,10 @@ PUBLIC_REPLAY_ENABLED = "false"
 # Kill switch for online rooms (docs/41). Set to "false" via `wrangler deploy --var ONLINE_ENABLED:false`
 # to disable room routes in an incident; redeploy with "true" to restore. /health stays available.
 ONLINE_ENABLED = "true"
+# Chat kill switch (docs/41): disable chat when the report queue is overloaded.
+CHAT_ENABLED = "true"
+# v1.2 leaderboard read endpoint; stays off until the account/standings pipeline exists.
+LEADERBOARD_ENABLED = "false"
 
 [[durable_objects.bindings]]
 name = "ROOM"

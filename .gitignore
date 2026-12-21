@@ -8,8 +8,9 @@ coverage/
 !.env.example
 !.env.test
 reports/*
-# Production rollback drill evidence is durable release evidence, not a generated artifact.
+# Production rollback / flag drill evidence is durable release evidence, not a generated artifact.
 !reports/prod-rollback-drill.json
+!reports/prod-flags-continuity.json
 test-results/
 playwright-report/
 .wrangler/

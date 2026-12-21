@@ -196,4 +196,40 @@ check('test-sec-012 [req-ops-005]: online kill switch is a default-on Worker var
   assert.equal(isWorkerFlagEnabled(undefined, false), false);
 });
 
+check('test-sec-013 [req-sec-005]: chat kill switch rejects chat without changing the v2 error contract', () => {
+  const now = 1_700_000_000_000;
+  const hello = JSON.stringify({
+    v: 2,
+    type: 'hello',
+    roomCode: 'K7M2QX',
+    intent: 'create',
+    guestId: 'chat-drill-guest',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'ChatDrill',
+  });
+  const chatFrame = JSON.stringify({ v: 2, type: 'chat', cmdId: 'chat-drill-1', text: 'xin chao' });
+
+  const disabled = new RoomCore('K7M2QX', null, { chatEnabled: false });
+  const handshake = disabled.handleRawMessage('c1', hello, 'ip1', now);
+  assert.equal(handshake.direct[0].type, 'welcome');
+  const blocked = disabled.handleRawMessage('c1', chatFrame, 'ip1', now);
+  assert.equal(blocked.mutated, false);
+  assert.equal(blocked.direct[0].code, 'unsupported_type');
+  assert.match(blocked.direct[0].message, /Chat is temporarily disabled/);
+
+  // Default-on: an absent flag must not silently mute chat.
+  const defaultRoom = new RoomCore('K7M2QX');
+  defaultRoom.handleRawMessage('c1', hello, 'ip1', now);
+  const allowed = defaultRoom.handleRawMessage('c1', chatFrame, 'ip1', now);
+  assert.notEqual(allowed.direct[0]?.message, 'Chat is temporarily disabled');
+});
+
+check('test-sec-014 [r-adr-0008]: leaderboard flag is default-off and only an explicit true enables the v1.2 read model', () => {
+  assert.equal(isWorkerFlagEnabled(undefined, false), false);
+  assert.equal(isWorkerFlagEnabled('', false), false);
+  assert.equal(isWorkerFlagEnabled('false', false), false);
+  assert.equal(isWorkerFlagEnabled('true', false), true);
+});
+
 console.log(`\nsec.test.mjs: ${passed} passed`);

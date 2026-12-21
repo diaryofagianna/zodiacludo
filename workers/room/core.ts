@@ -281,10 +281,21 @@ export class RoomCore {
   private chat: Array<{ id: string; seat: SeatIndex; sender: string; text: string; timestamp: number; seq: number }> = [];
   private dedupe = new Map<string, DedupeEntry>();
   private corrupt = false;
+  private readonly chatEnabled: boolean;
   private readonly rateLimiter = new RateLimiter();
   private readonly connections = new Map<string, ConnectionContext>();
 
-  constructor(roomCode: string, restored?: PersistedRoomState | null) {
+  /**
+   * Runtime flags live in the Worker env (docs/41), never KV. They are passed in
+   * at construction so a rehydrated Durable Object honours the currently deployed
+   * flag value instead of a value captured when the room was first created.
+   */
+  constructor(
+    roomCode: string,
+    restored?: PersistedRoomState | null,
+    options: { chatEnabled?: boolean } = {},
+  ) {
+    this.chatEnabled = options.chatEnabled ?? true;
     this.roomCode = normalizeRoomCode(roomCode) ?? roomCode.toUpperCase();
     this.seats = {
       0: emptySeat(0),
@@ -1531,6 +1542,14 @@ export class RoomCore {
     clientIpKey: string,
     nowMs: number,
   ): RoomActionOutcome {
+    // `chat` kill switch (docs/41). Uses an existing v2 code so the frozen
+    // protocol contract does not change when an operator disables chat.
+    if (!this.chatEnabled) {
+      return {
+        ...this.emptyOutcome(false),
+        direct: [makeError('unsupported_type', 'Chat is temporarily disabled')],
+      };
+    }
     const cached = this.getDedupe(msg.cmdId, nowMs);
     if (cached) return { ...this.emptyOutcome(false), direct: cached };
 

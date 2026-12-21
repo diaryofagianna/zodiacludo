@@ -1,0 +1,81 @@
+{
+  "drilledAt": "2026-12-21T16:59:00Z",
+  "environment": "Cloudflare production (account 6e156d947f68ebbd8448703ac21d68dc)",
+  "worker": "https://zodiac-ludo-worker.diaryofagianna.workers.dev",
+  "reference": "docs/41 flags + quarterly drill; docs/50 release gate checklist; ADR-0008 leaderboard",
+  "flagsImplemented": {
+    "ONLINE_ENABLED": { "default": true, "route": "/room, /api/rooms", "disabledResponse": "503 online_disabled" },
+    "CHAT_ENABLED": { "default": true, "scope": "RoomCore.handleChat", "disabledResponse": "error unsupported_type 'Chat is temporarily disabled'" },
+    "LEADERBOARD_ENABLED": { "default": false, "route": "GET /api/leaderboard", "disabledResponse": "403 leaderboard_disabled" }
+  },
+  "scenarios": [
+    {
+      "scenario": "chat and leaderboard flag toggle",
+      "baselineVersion": "dc847be2-7ee8-47c2-95af-2df91062afee",
+      "toggledVersion": "50c7245b-f899-40e7-81d6-74ffcdbaae4d",
+      "command": "wrangler deploy --var CHAT_ENABLED:false --var LEADERBOARD_ENABLED:true --var ONLINE_ENABLED:true",
+      "deployMs": 12164,
+      "verification": {
+        "chatDisabled": { "result": "chat_disabled", "frames": ["welcome", "error unsupported_type: Chat is temporarily disabled"] },
+        "leaderboardEnabled": { "status": 200, "body": "{\"entries\":[]}" },
+        "note": "first leaderboard curl still returned 403 from the pre-deploy edge; settled to 200 on subsequent requests"
+      },
+      "restoreVersion": "dc847be2-7ee8-47c2-95af-2df91062afee",
+      "restoreMs": 4793,
+      "restoreVerification": {
+        "chatEnabled": { "result": "chat_accepted", "frames": ["welcome", "chat"] },
+        "leaderboardDisabled": { "status": 403, "body": "{\"error\":\"leaderboard_disabled\"}" },
+        "note": "flag propagation took roughly 8-10s after both the deploy and the rollback"
+      },
+      "result": "pass"
+    },
+    {
+      "scenario": "live match continuity across rollback to different code",
+      "canaryVersion": "0b603ae6-670b-43db-ad81-7ea232f98ccc",
+      "canaryMarker": "/health included build=continuity-canary",
+      "rollbackToVersion": "dc847be2-7ee8-47c2-95af-2df91062afee",
+      "rollbackMs": 4599,
+      "rollbackMarker": "/health no longer includes build field (different code actively serving)",
+      "matchBefore": {
+        "roomCode": "CNTR24",
+        "matchId": "m_8e1835749fa54cb59e520338d5a18772",
+        "snapshotSeq": 6,
+        "activeRollId": "1",
+        "controllerEpoch": 0,
+        "gamePhase": "MOVE",
+        "seenTypes": ["welcome", "playerjoined", "settingsupdated", "matchstarted", "turnstarted", "rolled", "snapshot"]
+      },
+      "matchAfter": {
+        "matchId": "m_8e1835749fa54cb59e520338d5a18772",
+        "seq": 6,
+        "activeRollId": "1",
+        "controllerEpoch": 0,
+        "gamePhase": "MOVE",
+        "seenTypes": ["welcome", "snapshot", "pong"]
+      },
+      "checks": {
+        "matchIdPreserved": true,
+        "seqNotRegressed": true,
+        "activeRollIdPreserved": true,
+        "gamePhasePreserved": true,
+        "controllerEpochPreserved": true,
+        "commandsStillWork": true
+      },
+      "result": "pass"
+    }
+  ],
+  "finalState": {
+    "activeVersion": "dc847be2-7ee8-47c2-95af-2df91062afee",
+    "health": { "ok": true, "protocol": "zodiac-ludo.v2" },
+    "onlineEnabled": true,
+    "chatEnabled": true,
+    "leaderboardEnabled": false,
+    "canaryMarkerRemovedFromSource": true
+  },
+  "remainingNotes": [
+    "Leaderboard endpoint only reads the v1.2-ready leaderboard table; no ranking ingestion pipeline exists yet, so entries stay empty.",
+    "The canary difference was a build marker in the Worker code, deliberately not a rules change, so no mid-match rule semantics were altered.",
+    "Off-site D1 backup location was also finalized in this round: git branch backups/d1, see docs/33 and docs/41."
+  ],
+  "interpretation": "Chat/leaderboard flags are implemented and rehearsed on prod; an in-progress match survived rollback to code with a different build."
+}

@@ -58,10 +58,10 @@ cờ là biến môi trường của worker; đổi cờ là một lần deploy 
 | cờ | mặc định | tác dụng | trạng thái |
 | --- | --- | --- | --- |
 | `online` | bật ở v1.1 (`ONLINE_ENABLED = "true"`) | kill switch cho phòng online: tắt route `/room` và `/api/rooms` bằng `503 online_disabled`, `/health` vẫn sống để giám sát | đã triển khai + diễn tập prod |
-| `chat` | bật | tắt chat khi hàng đợi báo cáo quá tải (40) | chưa triển khai (mới có tài liệu) |
-| `leaderboard` | tắt | bật bảng xếp hạng ở v1.2 | chưa triển khai (mới có tài liệu) |
+| `chat` | bật (`CHAT_ENABLED = "true"`) | tắt chat khi hàng đợi báo cáo quá tải (40); lệnh chat bị từ chối bằng `unsupported_type` (không đổi hợp đồng v2) | đã triển khai + diễn tập prod |
+| `leaderboard` | tắt (`LEADERBOARD_ENABLED = "false"`) | bật endpoint đọc `GET /api/leaderboard` từ bảng d1 đã có sẵn | đã triển khai + diễn tập prod; pipeline tính điểm v1.2 chưa có nên bảng vẫn rỗng |
 
-đổi cờ `online`: `wrangler deploy --var ONLINE_ENABLED:false` để tắt, `wrangler deploy` để bật lại theo `[vars]`; không cần sửa mã. `isWorkerFlagEnabled` mặc định bật khi biến vắng mặt để deploy thiếu biến không tự tắt game.
+đổi cờ: `wrangler deploy --var ONLINE_ENABLED:false`, `--var CHAT_ENABLED:false`, `--var LEADERBOARD_ENABLED:true` (có thể gộp nhiều `--var` trong một lần deploy); `wrangler deploy` không kèm `--var` sẽ khôi phục toàn bộ giá trị trong `[vars]`, không cần sửa mã. `isWorkerFlagEnabled` mặc định bật khi biến vắng mặt để deploy thiếu biến không tự tắt game; riêng `leaderboard` gọi hàm với `defaultValue = false` vì là tính năng v1.2. Sau đổi cờ cần đợi ~10 giây để lan tới edge trước khi khẳng định kết quả.
 
 ## giám sát
 
@@ -117,10 +117,11 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng.
 | bí mật | versioned trong secrets store | 0 | 15 phút |
 | mã nguồn | git cộng tag release | 0 | 10 phút |
 
-- nơi lưu bản sao ngoài của d1 chưa chốt; khi chốt phải ghi ở đây và ở 33. rpo và rto ở bảng trên là mục tiêu, chưa đo.
+- **nơi lưu bản sao ngoài của d1 đã chốt (2026-12-21): nhánh git `backups/d1`** trong cùng repo, tách khỏi đường deploy. R2 chưa được bật trên tài khoản (`wrangler r2 bucket list` trả `10042`), nên không dùng R2. Workflow `.github/workflows/d1-backup.yml` chạy 03:30 UTC mỗi ngày (sau sweep 03:00), export `wrangler d1 export DB --remote` và đẩy file SQL theo ngày lên nhánh này với `keep_files: true` — git history là cơ chế giữ bản cũ. Cần repo secret `CLOUDFLARE_API_TOKEN` (quyền `D1:Read` + `Account:Read`); khi secret chưa có, workflow báo đỏ ngay chứ không im lặng. RPO 24 giờ; RTO 4 giờ là mục tiêu, chưa đo đầu-cuối (đã kiểm file dump replay được vào sqlite trống). Khôi phục: `git show backups/d1:<ngày>.sql | wrangler d1 execute DB --remote --file=-` — **chỉ** làm khi time travel không đủ, vì lệnh ghi đè dữ liệu hiện tại. Xem thêm 33.
 - diễn tập mỗi quý: khôi phục d1 từ time travel, rollback worker, tắt và bật lại cờ `online`.
 - *đã diễn tập 2026-12-21 (local):* `npm run rehearse:rollback` đổi bản đang phục vụ từ bản lỗi sang bản tốt và kiểm state người chơi trong localStorage sống qua hai lần đổi; `reports/rollback-rehearsal.json` ghi 87 ms từ lúc quyết định rollback tới lúc xác nhận bản tốt, 7/7 kiểm đạt. Đây là diễn tập cơ chế frontend.
-- *đã diễn tập 2026-12-21 (prod, lần đầu):* `reports/prod-rollback-drill.json` ghi ba kịch bản trên chính tài khoản Cloudflare prod. **rollback worker** 4,4 s (v2 → v1 rồi rollback ngược về v2 7,0 s), **tắt/bật cờ `online`** 24,4 s (12,5 s tắt + 11,9 s bật), **khôi phục d1 từ time travel** 3,1 s (chèn dòng canary rồi restore về bookmark trước đó, canary biến mất). Sau mỗi bước: `/health` = `zodiac-ludo.v2`, origin hợp lệ `101`, origin lạ `403`; 10 bảng d1 còn nguyên, `d1 migrations list` báo không còn migration, 4 bảng nghiệp vụ 0 dòng. Trước khi restore đã `wrangler d1 export DB --remote` ra bản backup. **must** lưu ý: rollback worker không đụng vào d1/durable object (cảnh báo của wrangler); diễn tập dùng hai version cùng mã nên chưa kiểm chứng ván đang chơi với mã khác nhau; cờ `chat`/`leaderboard` chưa có trong mã.
+- *đã diễn tập 2026-12-21 (prod, lần đầu):* `reports/prod-rollback-drill.json` ghi ba kịch bản trên chính tài khoản Cloudflare prod. **rollback worker** 4,4 s (v2 → v1 rồi rollback ngược về v2 7,0 s), **tắt/bật cờ `online`** 24,4 s (12,5 s tắt + 11,9 s bật), **khôi phục d1 từ time travel** 3,1 s (chèn dòng canary rồi restore về bookmark trước đó, canary biến mất). Sau mỗi bước: `/health` = `zodiac-ludo.v2`, origin hợp lệ `101`, origin lạ `403`; 10 bảng d1 còn nguyên, `d1 migrations list` báo không còn migration, 4 bảng nghiệp vụ 0 dòng. Trước khi restore đã `wrangler d1 export DB --remote` ra bản backup. **must** lưu ý: rollback worker không đụng vào d1/durable object (cảnh báo của wrangler).
+- *bổ sung cùng ngày:* cờ `chat`/`leaderboard` đã được triển khai và diễn tập (`reports/prod-flags-continuity.json`) — chat từ chối rồi chấp nhận lại, leaderboard `403` → `200 {"entries":[]}` → `403`. Đã rollback từ bản có build tag `continuity-canary` sang bản không có tag **khi ván đang ở pha `MOVE` có roll hoạt động**: `matchId`, `seq = 6`, `activeRollId = "1"`, `controllerEpoch = 0`, `gamePhase = MOVE` giữ nguyên; `ping` và `requestsnapshot` vẫn trả lời. Như vậy điều bắt buộc "ván đang chơi phải tiếp tục sau rollback worker" đã được kiểm chứng với mã khác nhau. Cờ thay đổi trên prod có độ trễ lan ~8–10 giây, phải sleep trước khi khẳng định kết quả.
 - mất region: ván đang chơi mất kết nối, không migrate; rto 1 giờ (32).
 
 ## checklist trước phát hành
@@ -198,3 +199,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-21 | thêm hướng dẫn đo pc-002 bằng công cụ `?perf=1` và bản mẫu kết quả; ghi diễn tập rollback frontend local (`rehearse:rollback`), worker/d1/cờ vẫn chờ prod | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-21 | triển khai kill switch `online` trên worker; diễn tập trực tiếp rollback worker, time travel d1 và tắt/bật cờ trên prod, ghi số đo vào bảng rollback và `reports/prod-rollback-drill.json` | diaryofagianna |
+| 2026-12-21 | triển khai nốt cờ `chat`/`leaderboard`; diễn tập chat tắt/bật và leaderboard đóng/mở, kiểm ván đang chơi sống qua rollback sang mã khác; chốt bản sao ngoài d1 trên nhánh `backups/d1` | diaryofagianna |

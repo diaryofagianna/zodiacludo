@@ -71,6 +71,10 @@ export interface Env {
   PUBLIC_REPLAY_ENABLED?: string;
   /** Kill switch for online rooms (docs/41); default-on when absent. */
   ONLINE_ENABLED?: string;
+  /** Chat kill switch (docs/41); default-on when absent. */
+  CHAT_ENABLED?: string;
+  /** Leaderboard read endpoint (docs/41); default-off until v1.2. */
+  LEADERBOARD_ENABLED?: string;
 }
 
 const STORAGE_KEY_ROOM = 'room_state_v2';
@@ -162,7 +166,9 @@ export class RoomDurableObject {
   private async ensureCore(roomCode: string): Promise<RoomCore> {
     if (this.core) return this.core;
     const saved = await this.state.storage.get<PersistedRoomState>(STORAGE_KEY_ROOM);
-    this.core = new RoomCore(roomCode, saved ?? null);
+    this.core = new RoomCore(roomCode, saved ?? null, {
+      chatEnabled: isWorkerFlagEnabled(this.env.CHAT_ENABLED),
+    });
     return this.core;
   }
 
@@ -348,7 +354,9 @@ export class RoomDurableObject {
     await this.state.blockConcurrencyWhile(async () => {
       const saved = await this.state.storage.get<PersistedRoomState>(STORAGE_KEY_ROOM);
       if (!saved) return;
-      const core = new RoomCore(saved.roomCode, saved);
+      const core = new RoomCore(saved.roomCode, saved, {
+        chatEnabled: isWorkerFlagEnabled(this.env.CHAT_ENABLED),
+      });
       this.core = core;
       const outcome = core.processTimers(Date.now());
       await this.commitAndDispatch(core, null, outcome);
@@ -408,6 +416,18 @@ export default {
         .bind(matchId)
         .all();
       return jsonResponse({ match: row, events: eventsRes.results }, 200, corsOrigin);
+    }
+
+    // Leaderboard is a v1.2 read model behind a Worker var (docs/41); default off.
+    if (url.pathname === '/api/leaderboard' && request.method === 'GET') {
+      if (!isWorkerFlagEnabled(env.LEADERBOARD_ENABLED, false)) {
+        return jsonResponse({ error: 'leaderboard_disabled' }, 403, corsOrigin);
+      }
+      const rows = await env.DB.prepare(
+        `SELECT account_id, points, games, wins, updated_at FROM leaderboard
+         ORDER BY points DESC, wins DESC LIMIT 50`,
+      ).all();
+      return jsonResponse({ entries: rows.results }, 200, corsOrigin);
     }
 
     // Room lookup & WebSocket upgrade: strict `idFromName(roomCode)` routing (no KV/D1 lookup).

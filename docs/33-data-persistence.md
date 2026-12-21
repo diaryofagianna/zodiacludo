@@ -178,6 +178,13 @@ replay: event log của ván online được chép sang d1 khi ván kết thúc 
 
 ván vượt ngưỡng vẫn được ghi vào `matches` và `match_players` nhưng `ranking_eligible = 0` và không cộng điểm. điều kiện đủ tư cách tính điểm ở 32; hành vi gian lận khác ở 40.
 
+## sao lưu ngoài và khôi phục
+
+- **vị trí đã chốt (2026-12-21): nhánh git `backups/d1`** trong repo này, tách khỏi commit deploy. R2 chưa được bật trên tài khoản Cloudflare, nên không dùng R2 làm nơi lưu bản sao.
+- `.github/workflows/d1-backup.yml` chạy lúc 03:30 UTC hằng ngày (sau sweep retention 03:00 của Worker) và trên `workflow_dispatch`: export production D1 bằng `wrangler d1 export DB --remote` ra file `<YYYY-MM-DD>.sql`, đẩy lên nhánh `backups/d1` với `keep_files: true`. Git history đóng vai trò retention; RPO mục tiêu 24 giờ, RTO mục tiêu 4 giờ (chưa đo đầu-cuối).
+- Workflow cần repo secret `CLOUDFLARE_API_TOKEN` với quyền `D1:Read` + `Account:Read`; `CLOUDFLARE_ACCOUNT_ID` được khai báo cố định trong workflow. Thiếu secret là job fail ngay — không được bỏ qua hoặc tắt schedule.
+- Đã kiểm chứng file export replay được vào sqlite trống (9 bảng, 0 dòng). Khôi phục ngoài time travel: lấy SQL từ nhánh backup rồi `wrangler d1 execute DB --remote --file=<file>`. Thao tác này **ghi đè** dữ liệu hiện tại; ưu tiên `wrangler d1 time-travel restore` trước, vì đã diễn tập 3,1 s ở `41`.
+
 ## lịch sử thay đổi
 
 | ngày | thay đổi | người |
@@ -187,3 +194,4 @@ ván vượt ngưỡng vẫn được ghi vào `matches` và `match_players` nh�
 | 2026-12-20 | thêm mốc retention 30 ngày cho replay theo 30 | openhands |
 | 2026-12-20 | điền bảy bảng d1, quy tắc migration, retention, archive và replay, tài khoản, cập nhật và chống cày điểm bảng xếp hạng | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-21 | chốt nơi lưu bản sao ngoài là nhánh git `backups/d1`; thêm workflow export hằng ngày 03:30 UTC và hướng dẫn khôi phục | diaryofagianna |

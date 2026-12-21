@@ -1,0 +1,51 @@
+name: D1 off-site backup
+
+# Off-site copy of the production D1 database (docs/41, docs/33).
+# Target: RPO 24 h, RTO ~10 min. Artifacts live on branch `backups/d1`
+# outside the deploy path, with git history as retention.
+# Requires repo secret CLOUDFLARE_API_TOKEN with D1:Read + Account:Read.
+
+on:
+  schedule:
+    # 03:30 UTC = 10:30 ICT, after the Worker's 03:00 UTC retention sweep.
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Export production D1 to SQL
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '6e156d947f68ebbd8448703ac21d68dc'
+        run: |
+          set -euo pipefail
+          mkdir -p .d1-backup
+          date -u +%Y-%m-%d > .d1-backup/LATEST_DATE
+          npx wrangler d1 export DB --remote -y \
+            --output ".d1-backup/$(cat .d1-backup/LATEST_DATE).sql"
+
+      - name: Publish to backups/d1 (keep history)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: backups/d1
+          publish_dir: .d1-backup
+          keep_files: true
+          commit_message: 'chore(backup): D1 export ${{ github.run_id }}'
