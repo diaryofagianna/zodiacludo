@@ -615,6 +615,8 @@ function bonusEligible(state: GameState): boolean {
   const roll = state.roll;
   if (!roll) return false;
   if (state.rollsThisTurn >= MAX_ROLLS_PER_TURN) return false;
+  // Lượt gốc thứ 400 kết thúc là ván kết thúc: không phát thêm lượt thưởng (10, turn_cap).
+  if (state.turnCount + 1 >= TURN_CAP) return false;
   if (state.diceMode === 'one') {
     return roll.dice[0] === 6 && state.sixStreak < MAX_ROLLS_PER_TURN;
   }

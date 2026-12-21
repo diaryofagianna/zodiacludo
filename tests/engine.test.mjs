@@ -432,4 +432,60 @@ test('four-seat bot game terminates and produces ranking', () => {
   console.log('   4-seat game ended in', s.turnCount, 'turns, winner seat', s.winner, 'reason', s.endReason);
 });
 
+// 8. turn cap: the 400th base turn ends the match, no bonus roll is issued
+test('turn cap: no bonus roll after the 400th base turn ends (one die, roll 6)', () => {
+  let s = baseGame();
+  s.turnCount = TURN_CAP - 1; // the 400th base turn is in progress
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
+  s = rollDice(s, seqRng([6]));
+  assert.equal(s.phase, 'MOVE');
+  const after = applyMove(s, legalMoves(s)[0]);
+  assert.equal(after.phase, 'ENDED', 'match must end instead of granting a bonus roll');
+  assert.equal(after.endReason, 'turn_cap');
+  assert.equal(after.turnCount, TURN_CAP);
+  assert.equal(after.bonusRollsUsed, 0);
+  assert.equal(after.roll, null);
+  assert.equal(after.winner, null);
+  assert.ok(Array.isArray(after.ranking));
+  assertInvariants(after);
+});
+
+test('turn cap: no bonus roll after the 400th base turn ends (two dice, doubles)', () => {
+  let s = createGame({
+    diceMode: 'two',
+    seats: [
+      { control: 'human', character: 'ty' },
+      { control: 'off' },
+      { control: 'human', character: 'dan' },
+      { control: 'off' },
+    ],
+    firstSeat: 0,
+  });
+  s.turnCount = TURN_CAP - 1; // the 400th base turn is in progress
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
+  s = rollDice(s, () => 0.5); // 4,4 doubles -> bonus eligible
+  assert.deepEqual(s.lastDice, [4, 4]);
+  const sum = legalMoves(s).find((m) => m.kind === 'track' && m.dieIndices.length === 2);
+  assert.ok(sum, 'sum move available');
+  const after = applyMove(s, sum);
+  assert.equal(after.phase, 'ENDED', 'match must end instead of granting a bonus roll');
+  assert.equal(after.endReason, 'turn_cap');
+  assert.equal(after.turnCount, TURN_CAP);
+  assert.equal(after.bonusRollsUsed, 0);
+  assert.equal(after.roll, null);
+  assertInvariants(after);
+});
+
+test('turn cap: bonus roll still granted in the 399th base turn', () => {
+  let s = baseGame();
+  s.turnCount = TURN_CAP - 2; // the 399th base turn is in progress
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
+  s = rollDice(s, seqRng([6]));
+  const after = applyMove(s, legalMoves(s)[0]);
+  assert.equal(after.phase, 'ROLL');
+  assert.equal(after.currentSeat, 0);
+  assert.equal(after.turnCount, TURN_CAP - 2);
+  assert.equal(after.bonusRollsUsed, 1);
+});
+
 console.log(`\n${passed} tests passed`);
