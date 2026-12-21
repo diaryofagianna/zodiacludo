@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Bot, ChevronLeft, Dices, Play, Users } from 'lucide-react';
 import { SEAT_THEMES, type SeatIndex } from '../game/boardGeometry.ts';
 import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from '../game/characters.ts';
@@ -50,7 +50,12 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   onBack,
 }) => {
   const t = I18N[lang];
-  const activeSeats = seatsForPlayers(config.players);
+  const activeSeats = useMemo(() => seatsForPlayers(config.players), [config.players]);
+  // Chỉ tính linh vật của các ghế đang chơi để không khóa oan lựa chọn của ghế trống.
+  const takenCharacters = useMemo(
+    () => new Set<CharacterId>(activeSeats.map((seat) => seatCharacters[seat] ?? DEFAULT_SEAT_CHARACTERS[seat])),
+    [activeSeats, seatCharacters]
+  );
 
   const patch = (partial: Partial<SetupConfig>) => {
     const next = { ...config, ...partial };
@@ -239,6 +244,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
               seatCharacters={seatCharacters}
               onSelectCharacter={onSelectCharacter}
               canEditSeat={(seat) => activeSeats.includes(seat)}
+              disabledCharacters={takenCharacters}
             />
           </section>
 

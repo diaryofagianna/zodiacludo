@@ -39,6 +39,48 @@ export interface I18nStrings {
   homeFootnote: string;
   languageLabel: string;
 
+  // Home kiểu mới: chọn linh vật + CTA + hồ sơ
+  startPlaying: string;
+  playWithFriends: string;
+  onlineComingSoon: string;
+  careerStats: (games: number, wins: number, kicks: number) => string;
+  /** Nhãn nút loa khi đang tắt tiếng (hành động là bật lại). */
+  muteOn: string;
+  /** Nhãn nút loa khi đang bật tiếng (hành động là tắt đi). */
+  muteOff: string;
+  wakingServerTitle: string;
+  connectingRoomStatus: string;
+  homeHint: string;
+  recordsButton: string;
+  rulesButton: string;
+
+  modeTitle: string;
+  modePickHint: string;
+
+  rulesTitle: string;
+  rulesClose: string;
+  rulesSections: { title: string; body: string }[];
+
+  recordsTitle: string;
+  recordsTabProfile: string;
+  recordsTabMatches: string;
+  recordsGames: string;
+  recordsWins: string;
+  recordsWinRate: string;
+  recordsKicks: string;
+  recordsProfileNote: string;
+  recordsNoMatches: string;
+  recordsNoMatchesHint: string;
+  recordsWin: string;
+  recordsLoss: string;
+  recordsDraw: string;
+  recordsTurns: (turns: number) => string;
+  recordsKicksInMatch: (kicks: number) => string;
+
+  onlineEntryTitle: string;
+  onlineEntryBody: string;
+  onlineEntryNote: string;
+
   setupTitle: string;
   setupBot: string;
   setupLocal: string;
@@ -241,6 +283,70 @@ const vn: I18nStrings = {
   homeFootnote: 'Không cần tài khoản · Một chạm để đi quân',
   languageLabel: 'Ngôn ngữ',
 
+  startPlaying: 'Bắt đầu chơi',
+  playWithFriends: 'Chơi với bạn bè',
+  onlineComingSoon: 'Online sắp ra mắt',
+  careerStats: (games, wins, kicks) => `${games} ván · ${wins} thắng · ${kicks} lần bắt quân`,
+  muteOn: 'Bật âm thanh',
+  muteOff: 'Tắt âm thanh',
+  wakingServerTitle: 'Đang đánh thức máy chủ…',
+  connectingRoomStatus: 'Đang kết nối phòng…',
+  homeHint: 'Chạm vào từng ghế để đổi linh vật, rồi bấm Bắt đầu chơi',
+  recordsButton: 'Thành tích',
+  rulesButton: 'Luật chơi',
+
+  modeTitle: 'Chọn cách chơi',
+  modePickHint: 'Đấu với máy, hoặc chuyền tay 2–4 người trên cùng một thiết bị',
+
+  rulesTitle: 'Luật chơi',
+  rulesClose: 'Đóng luật chơi',
+  rulesSections: [
+    {
+      title: 'Bàn cờ',
+      body: 'Vòng ngoài gồm 52 ô. Bốn ghế xuất phát ở ô 0, 13, 26, 39 và vào chuồng qua ô cổng 51, 12, 25, 38. Mỗi ô chỉ chứa một quân và không có ô an toàn.',
+    },
+    {
+      title: 'Xuất quân',
+      body: 'Một viên: ra 1 hoặc 6 để đưa quân từ chuồng ra ô xuất phát, và dùng hết lượt tung. Hai viên: ra 1, 6 hoặc đôi cũng xuất quân được.',
+    },
+    {
+      title: 'Di chuyển',
+      body: 'Quân đi theo vòng ngoài và không được nhảy qua quân khác. Dừng đúng ô có quân đối thủ là bắt — quân bị bắt quay về chuồng.',
+    },
+    {
+      title: 'Vào chuồng',
+      body: 'Quân phải dừng đúng ô cổng, sang lượt sau mới vào đường đích. Mỗi quân nhận một đích 6, 5, 4, 3 và không vượt nhau trong chuồng.',
+    },
+    {
+      title: 'Xúc xắc',
+      body: 'Một viên: ra 6 được tung tiếp, ba lần 6 liên tiếp thì mất lượt. Hai viên: cộng hoặc tách, ưu tiên chuỗi dài nhất; ra đôi hoặc cặp 1–6 được tung thêm, tối đa 3 lượt.',
+    },
+    {
+      title: 'Kết thúc',
+      body: 'Ván dừng khi có người đưa đủ 4 quân về đích hoặc chạm giới hạn 400 lượt. Xếp hạng theo số quân về đích, rồi đến điểm tiến độ.',
+    },
+  ],
+
+  recordsTitle: 'Thành tích & lịch sử',
+  recordsTabProfile: 'Hồ sơ',
+  recordsTabMatches: 'Ván gần đây',
+  recordsGames: 'Số ván',
+  recordsWins: 'Thắng',
+  recordsWinRate: 'Tỉ lệ thắng',
+  recordsKicks: 'Lần bắt quân',
+  recordsProfileNote: 'Thành tích được lưu ngay trên thiết bị này.',
+  recordsNoMatches: 'Chưa có ván nào',
+  recordsNoMatchesHint: 'Hoàn thành một ván đấu để bắt đầu ghi lại hành trình của bạn.',
+  recordsWin: 'Thắng',
+  recordsLoss: 'Thua',
+  recordsDraw: 'Hết lượt',
+  recordsTurns: (turns) => `${turns} lượt`,
+  recordsKicksInMatch: (kicks) => `${kicks} lần bắt quân`,
+
+  onlineEntryTitle: 'Phòng online',
+  onlineEntryBody: 'Chơi cùng bạn bè qua mã phòng sẽ có ở phiên bản v1.1 (Cloudflare Worker + Durable Object).',
+  onlineEntryNote: 'Trong lúc chờ, bạn có thể chơi chuyền tay 2–4 người trên cùng một thiết bị.',
+
   setupTitle: 'Thiết lập ván',
   setupBot: 'Đấu với máy',
   setupLocal: 'Chơi cùng máy',
@@ -335,6 +441,70 @@ const en: I18nStrings = {
   homeFootnote: 'No account needed · One tap to move',
   languageLabel: 'Language',
 
+  startPlaying: 'Start playing',
+  playWithFriends: 'Play with friends',
+  onlineComingSoon: 'Online soon',
+  careerStats: (games, wins, kicks) => `${games} games · ${wins} wins · ${kicks} captures`,
+  muteOn: 'Turn sound on',
+  muteOff: 'Turn sound off',
+  wakingServerTitle: 'Waking the server…',
+  connectingRoomStatus: 'Connecting to room…',
+  homeHint: 'Tap a seat to change its mascot, then hit Start playing',
+  recordsButton: 'Records',
+  rulesButton: 'Rules',
+
+  modeTitle: 'Pick a way to play',
+  modePickHint: 'Race the bot, or pass the device between 2–4 friends',
+
+  rulesTitle: 'How to play',
+  rulesClose: 'Close rules',
+  rulesSections: [
+    {
+      title: 'The board',
+      body: 'The outer ring has 52 cells. The four seats start at 0, 13, 26 and 39, and enter home through gates 51, 12, 25 and 38. One piece per cell, and no safe cells.',
+    },
+    {
+      title: 'Deploying',
+      body: 'One die: roll 1 or 6 to bring a piece out to your start cell, and the whole roll is consumed. Two dice: 1, 6 or doubles also deploy.',
+    },
+    {
+      title: 'Moving',
+      body: 'Pieces travel along the ring and may not jump over any piece. Landing on an opponent sends that piece back to its stable.',
+    },
+    {
+      title: 'Going home',
+      body: 'You must stop exactly on the gate cell, then enter the home lane on a later roll. Targets are assigned 6, 5, 4 and 3, and pieces cannot overtake inside.',
+    },
+    {
+      title: 'Dice rules',
+      body: 'One die: a 6 grants an extra roll, three 6s in a row lose the turn. Two dice: sum or split, longest chain wins; doubles or a 1–6 pair grant a bonus roll, capped at 3 rolls per turn.',
+    },
+    {
+      title: 'Ending a match',
+      body: 'The match ends when someone brings all 4 pieces home or the 400-turn cap is reached. Standings go by pieces home, then progress points.',
+    },
+  ],
+
+  recordsTitle: 'Records & history',
+  recordsTabProfile: 'Profile',
+  recordsTabMatches: 'Recent matches',
+  recordsGames: 'Games',
+  recordsWins: 'Wins',
+  recordsWinRate: 'Win rate',
+  recordsKicks: 'Captures',
+  recordsProfileNote: 'Your stats are stored on this device only.',
+  recordsNoMatches: 'No matches yet',
+  recordsNoMatchesHint: 'Finish a match to start tracking your journey.',
+  recordsWin: 'Win',
+  recordsLoss: 'Loss',
+  recordsDraw: 'Turn cap',
+  recordsTurns: (turns) => `${turns} turns`,
+  recordsKicksInMatch: (kicks) => `${kicks} captures`,
+
+  onlineEntryTitle: 'Online rooms',
+  onlineEntryBody: 'Playing friends by room code ships in v1.1 (Cloudflare Worker + Durable Object).',
+  onlineEntryNote: 'Until then you can pass the device between 2–4 players locally.',
+
   setupTitle: 'Match setup',
   setupBot: 'Play vs Bot',
   setupLocal: 'Pass & Play',
@@ -428,6 +598,70 @@ const ru: I18nStrings = {
   modeOnlineSoon: 'Скоро',
   homeFootnote: 'Без аккаунта · Одно касание — ход',
   languageLabel: 'Язык',
+
+  startPlaying: 'Начать игру',
+  playWithFriends: 'Играть с друзьями',
+  onlineComingSoon: 'Онлайн скоро',
+  careerStats: (games, wins, kicks) => `${games} матчей · ${wins} побед · ${kicks} съест.`,
+  muteOn: 'Включить звук',
+  muteOff: 'Выключить звук',
+  wakingServerTitle: 'Будим сервер…',
+  connectingRoomStatus: 'Подключение к комнате…',
+  homeHint: 'Нажмите на место, чтобы сменить маскота, затем «Начать игру»',
+  recordsButton: 'Рекорды',
+  rulesButton: 'Правила',
+
+  modeTitle: 'Выберите режим',
+  modePickHint: 'Скачки с ботом или 2–4 игрока по очереди на одном устройстве',
+
+  rulesTitle: 'Правила игры',
+  rulesClose: 'Закрыть правила',
+  rulesSections: [
+    {
+      title: 'Поле',
+      body: 'Внешнее кольцо состоит из 52 клеток. Четыре места стартуют с 0, 13, 26 и 39, а входят домой через ворота 51, 12, 25 и 38. На клетке — одна фишка, безопасных клеток нет.',
+    },
+    {
+      title: 'Вывод фишек',
+      body: 'Одна кость: выпало 1 или 6 — фишка выходит на стартовую клетку, бросок расходуется целиком. Две кости: 1, 6 или дубль тоже выводят фишку.',
+    },
+    {
+      title: 'Ход',
+      body: 'Фишки идут по кольцу и не могут перепрыгивать другие фишки. Остановка на клетке соперника съедает его фишку — она возвращается в стойло.',
+    },
+    {
+      title: 'Вход домой',
+      body: 'Нужно встать точно на клетку ворот, а войти в домашний коридор можно только следующим броском. Цели распределяются 6, 5, 4, 3, обгонять внутри нельзя.',
+    },
+    {
+      title: 'Кости',
+      body: 'Одна кость: 6 даёт дополнительный бросок, три шестёрки подряд отнимают ход. Две кости: сумма или разделение, приоритет у самой длинной цепочки; дубль или пара 1–6 дают бонусный бросок, максимум 3 броска за ход.',
+    },
+    {
+      title: 'Конец матча',
+      body: 'Матч заканчивается, когда кто-то приведёт все 4 фишки домой, или по лимиту в 400 ходов. Места — по фишкам дома, затем по очкам прогресса.',
+    },
+  ],
+
+  recordsTitle: 'Рекорды и история',
+  recordsTabProfile: 'Профиль',
+  recordsTabMatches: 'Последние матчи',
+  recordsGames: 'Матчи',
+  recordsWins: 'Победы',
+  recordsWinRate: 'Процент побед',
+  recordsKicks: 'Съеденные фишки',
+  recordsProfileNote: 'Статистика хранится только на этом устройстве.',
+  recordsNoMatches: 'Матчей пока нет',
+  recordsNoMatchesHint: 'Завершите матч, чтобы начать свою историю.',
+  recordsWin: 'Победа',
+  recordsLoss: 'Поражение',
+  recordsDraw: 'Лимит ходов',
+  recordsTurns: (turns) => `${turns} ходов`,
+  recordsKicksInMatch: (kicks) => `${kicks} съест.`,
+
+  onlineEntryTitle: 'Онлайн-комнаты',
+  onlineEntryBody: 'Игра с друзьями по коду комнаты появится в версии v1.1 (Cloudflare Worker + Durable Object).',
+  onlineEntryNote: 'Пока что можно играть вчетвером по очереди на одном устройстве.',
 
   setupTitle: 'Настройка матча',
   setupBot: 'Игра с ботом',
