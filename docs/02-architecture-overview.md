@@ -101,7 +101,7 @@ nguyên tắc xuyên suốt:
 
 mục tiêu 1, 2, 3, 9 và 10 chặn merge; 4, 5, 7 và 8 chặn release (50).
 
-> *trạng thái thực thi v1.0 (chưa miễn trừ):* mục tiêu 3 (bundle) đã kiểm tự động trong CI; mục tiêu 1 (TTI 4G), 2 (FPS thiết bị thật), 9 (WCAG/axe) và 10 (5 khung hình × 3 ngôn ngữ) chưa đo được trong CI hiện tại — cần chạy kiểm chứng ngoài hoặc ghi quyết định miễn trừ chính thức ở 61 trước khi gắn nhãn v1.0 (xem 50).
+> *trạng thái thực thi v1.0 (chưa miễn trừ):* ngân sách bundle (`ac-28` / `check:bundles`) đã kiểm tự động trong CI, nhưng không thuộc mục tiêu #3. mục tiêu 1 (TTI 4G), 2 (FPS thiết bị thật), 9 (WCAG/axe) và 10 (5 khung hình × 3 ngôn ngữ) chưa đo được trong CI hiện tại — cần chạy kiểm chứng ngoài hoặc ghi quyết định miễn trừ chính thức ở 61 trước khi gắn nhãn v1.0 (xem 50). mục tiêu 3 (độ trễ event online p95 ≤ 300 ms, `test-perf-001`) cũng chưa đo được vì thuộc phạm vi backend v1.1 (`ONLINE_ENABLED = false`), dù dòng trên vẫn xếp 3 vào nhóm chặn merge.
 
 ## runtime view
 
