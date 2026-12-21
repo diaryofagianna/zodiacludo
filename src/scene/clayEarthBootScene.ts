@@ -1370,7 +1370,11 @@ export function mountClayEarthBootScene(
       lastTimeMs = performance.now();
       if (animationFrame) window.cancelAnimationFrame(animationFrame);
       if (afterDrawTimer) window.clearTimeout(afterDrawTimer);
-      animationFrame = window.requestAnimationFrame(renderTick);
+      if (isSoftwareGl) {
+        afterDraw(() => renderTick(performance.now()));
+      } else {
+        animationFrame = window.requestAnimationFrame(renderTick);
+      }
     }
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
@@ -1420,8 +1424,15 @@ export function mountClayEarthBootScene(
       }
       pmremTarget?.dispose();
       pmremTarget = null;
-      renderer?.dispose();
-      renderer = null;
+      if (renderer) {
+        try {
+          renderer.forceContextLoss();
+        } catch {
+          // ignore if context was already lost
+        }
+        renderer.dispose();
+        renderer = null;
+      }
       stage.replaceChildren();
     },
   };

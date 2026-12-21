@@ -78,18 +78,24 @@ zodiacludo/
 
 ## Rules engine (`src/game/rules.ts`)
 
-Pure functions over a JSON-serialisable `GameState` — no I/O, no `Date.now()`, no `Math.random()` inside reducers (dice values are injected):
+Pure functions over a JSON-serialisable `GameState` — no I/O, no `Date.now()`, no `Math.random()`. Callers supply `matchId` and `seed`; rolls default to an embedded **PCG32** PRNG with rejection sampling stored in `state.rng` (or accept an injected `rng` override):
 
 ```ts
-import { createGame, rollDice, legalMoves, legalChains, applyMove, assertInvariants } from './game/rules.ts';
+import { createGame, apply, rollDice, legalMoves, replayGame, assertInvariants } from './game/rules.ts';
 import { chooseBotMove } from './game/bot.ts';
 
-let state = createGame({ diceMode: 'one', seats: [...], firstSeat: 0 });
-state = rollDice(state, rng);                 // ROLL → MOVE (or next seat / bonus roll)
-const moves = legalMoves(state);              // first moves of maximal chains
-state = applyMove(state, moves[0]);           // validates, captures, assigns home targets…
-assertInvariants(state);                      // inv-01..inv-14 (dev/test)
+let state = createGame({ diceMode: 'one', seats: [...], firstSeat: 0, matchId: 'm1', seed: 's1' });
+const rollResult = apply(state, { type: 'roll' }); // pure PCG32 + rejection sampling → { state, events }
+state = rollResult.state;
+const moves = legalMoves(state);                   // first moves of maximal chains
+const moveResult = apply(state, { type: 'move', move: moves[0] });
+state = moveResult.state;
+assertInvariants(state, { prevSeq: rollResult.state.seq, events: moveResult.events });
+// always checks: inv-01..07, inv-08 (control !== 'off'), inv-09 (phase-aware), inv-11 (>= 0), inv-12 (ENDED consistency), inv-13..14
+// with context: inv-10 (seq delta), inv-11 (monotonic epoch), inv-12 (single trailing matchended)
 ```
+
+`rollDice(state, rng?)` and `applyMove(state, move)` remain as convenience wrappers over `apply`. `replayGame(config, commands)` replays a command log to reproduce the exact final state and event sequence.
 
 Implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 

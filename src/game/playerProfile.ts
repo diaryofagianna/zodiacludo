@@ -157,7 +157,7 @@ function sanitizeRecord(raw: unknown): MatchRecord | null {
     winnerCharacter: isCharacterId(item.winnerCharacter) ? item.winnerCharacter : null,
     winnerName: typeof item.winnerName === 'string' ? item.winnerName : undefined,
     participantNames: participantNames && participantNames.length > 0 ? participantNames : undefined,
-    humanWon: item.humanWon === true,
+    humanWon: mode === 'bot' && item.humanWon === true,
     turns: toCount(item.turns),
     kicks: toCount(item.kicks),
     reason,
@@ -233,21 +233,24 @@ export function savePlayerProfile(profile: PlayerProfile): void {
   }
 }
 
-/** Hàm thuần: cộng dồn một ván vừa kết thúc vào hồ sơ, trả về hồ sơ mới. */
+/** Hàm thuần: cộng dồn một ván vừa kết thúc vào hồ sơ, trả về hồ sơ mới.
+ * Ván chơi chuyền tay (local) chỉ được lưu vào lịch sử/replay để không làm lệch thống kê cá nhân. */
 export function recordMatch(profile: PlayerProfile, record: MatchRecord): PlayerProfile {
   const trimmedReplay =
     Array.isArray(record.replay) && record.replay.length > 0
       ? record.replay.slice(-MAX_REPLAY_EVENTS)
       : undefined;
+  const countsTowardStats = record.mode === 'bot';
   const nextRecord: MatchRecord = {
     ...record,
+    humanWon: countsTowardStats && record.humanWon,
     ...(trimmedReplay ? { replay: trimmedReplay } : {}),
   };
   return {
     ...profile,
-    gamesPlayed: profile.gamesPlayed + 1,
-    wins: profile.wins + (record.humanWon ? 1 : 0),
-    kicks: profile.kicks + Math.max(0, Math.floor(record.kicks)),
+    gamesPlayed: profile.gamesPlayed + (countsTowardStats ? 1 : 0),
+    wins: profile.wins + (countsTowardStats && record.humanWon ? 1 : 0),
+    kicks: profile.kicks + (countsTowardStats ? Math.max(0, Math.floor(record.kicks)) : 0),
     history: pruneOldReplays([nextRecord, ...profile.history].slice(0, MAX_HISTORY)),
   };
 }

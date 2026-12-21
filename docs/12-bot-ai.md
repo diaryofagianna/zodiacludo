@@ -46,18 +46,18 @@ chấm điểm từng nước đi:
 | vào đường đích | +25 |
 | xuất quân | +20 |
 | mỗi bước tiến | +5 |
-| đáp xuống ô có nguy cơ bị ăn trong lượt kế tiếp | −30 |
+| đáp xuống ô có nguy cơ bị ăn trong lượt kế tiếp | `−30 × p(cell)` |
 | nước đi làm một quân khác của mình bị chặn | −15 |
 
-- "nguy cơ bị ăn" là xác suất một quân đối thủ đáp đúng ô đó trong lượt kế tiếp, xét theo đường đi không bị chặn:
+- "nguy cơ bị ăn" là xác suất một quân đối thủ đáp đúng ô đó (hoặc xuất quân đè lên ô xuất phát của đối thủ) trong lượt kế tiếp, xét theo đường đi không bị chặn:
 
 ```
-p(cell) = (# kết quả xúc xắc của đối thủ có ít nhất một nước hợp lệ tới cell) / tổng kết quả
+p(cell) = 1 − ∏_{đối thủ o} (1 − #kết_quả_ăn(o, cell) / tổng_kết_quả)
   1 xúc xắc: 6 kết quả
-  2 xúc xắc: 36 kết quả (xét cả tổng và từng viên)
+  2 xúc xắc: 36 kết quả (xét từng viên, tổng hai viên và điều kiện xuất quân 1/6/đôi)
 ```
 
-điểm nguy cơ là `−30` nếu `p(cell) > 0`; nhiều quân đối thủ thì lấy `p` lớn nhất. đây là heuristic, không phải xác suất chính xác: nó bỏ qua thứ tự lượt và chặn động.
+điểm nguy cơ trong `src/game/bot.ts` (`computeCaptureProbability`) là `−30 × p(cell)`. đây là heuristic, không phải xác suất chính xác toàn cục: nó bỏ qua thứ tự lượt và chặn động.
 - nếu nhiều nước bằng điểm, chọn ngẫu nhiên.
 - chế độ hai xúc xắc: chấm điểm trên tập chuỗi hợp lệ đã lọc theo ràng buộc cực đại ở 10, chọn chuỗi tổng điểm cao nhất.
 
@@ -82,6 +82,8 @@ bản luật cũ mô tả một comparator riêng cho auto-move (captures, finis
 ## giao diện với engine
 
 bot là hàm thuần: nhận state, mức khó và seed, trả về một command. bot không đọc rng trực tiếp, không đọc đồng hồ hệ thống, không sửa state.
+
+ở biến thể cục bộ (`src/game/bot.ts`), `chooseBotMove(state, level, rng?)` không dùng `Math.random`: khi không truyền `rng`, tie-break được rút xác định bằng `pcg32` + rejection sampling suy từ `state.rng` (cùng nguồn hạt giống với xúc xắc).
 
 ## tính lặp lại và kiểm thử
 

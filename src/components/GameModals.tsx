@@ -246,6 +246,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
     window.setTimeout(() => setShared(false), 2000);
   };
 
+  const resultAnnouncement =
+    winnerSeat !== null ? t.victoryWinner(winnerName) : t.victoryDrawTitle;
+
   return (
     <div
       role="dialog"
@@ -253,6 +256,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
       aria-labelledby="victory-title"
       className="absolute inset-0 z-40 flex flex-col items-center justify-between safe-frame pointer-events-none"
     >
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {resultAnnouncement}
+      </div>
       <div className="relative w-full flex items-start justify-center mt-0.5 sm:mt-2 select-none">
         <div className="text-center px-14 sm:px-44 md:px-48 min-w-0">
           <div

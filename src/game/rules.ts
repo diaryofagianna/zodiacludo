@@ -2,10 +2,13 @@ import { SEAT_THEMES, type SeatIndex } from './boardGeometry.ts';
 import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from './characters.ts';
 
 /**
- * Bộ luật thuần cho Zodiac Ludo (xem docs/10 và docs/11).
+ * Bộ luật thuần cho Zodiac Ludo (biến thể cục bộ — xem docs/10 và docs/11).
  *
- * - `apply`/`rollDice`/`applyMove` là hàm thuần: không i/o, không đọc đồng hồ hệ thống.
- * - State là JSON thuần, không class/Map/Set.
+ * - `createGame`/`apply`/`rollDice`/`applyMove`/`replayGame` là hàm thuần:
+ *   không i/o, không đọc đồng hồ hệ thống, không `Math.random()`.
+ * - Ngẫu nhiên mặc định dùng PCG32 (XSH-RR) với rejection sampling, state 64-bit
+ *   lưu dạng hex string trong `state.rng` để phát lại và kiểm chứng.
+ * - State và event là JSON thuần, không class/Map/Set.
  * - Hình học bàn cờ lấy từ `boardGeometry.ts` (52 ô, start 0/13/26/39, gate 51/12/25/38).
  * - Toạ độ vòng ngoài `o ∈ [0, 51]`, đường đích `s ∈ [1, target]`, `target ∈ {6,5,4,3}`.
  */
@@ -19,11 +22,51 @@ export type BotLevel = 'casual' | 'smart';
 export type BotDifficulty = BotLevel;
 
 export const RULES_VERSION = '1.0.0';
+export const EVENT_SCHEMA_VERSION = 1;
 export const TRACK_LAST = 51;
 export const GATE_INDEX = 51;
 export const HOME_TARGETS = [6, 5, 4, 3] as const;
 export const TURN_CAP = 400;
 export const MAX_ROLLS_PER_TURN = 3;
+
+const DEFAULT_MATCH_ID = 'local-default';
+const DEFAULT_SEED = 'default';
+const MASK_64 = (1n << 64n) - 1n;
+const MASK_32 = 0xffffffffn;
+const PCG_MULT = 6364136223846793005n;
+const PCG_INC = 1442695040888963407n;
+
+export interface RngState {
+  seed: string;
+  /** Trạng thái PCG32 64-bit lưu dạng chuỗi hex 16 ký tự thường. */
+  state: string;
+  /** Số lần rút uint32 đã tiêu thụ từ PCG32. */
+  draws: number;
+}
+
+export type GameEventType = 'matchstarted' | 'rolled' | 'moved' | 'turnended' | 'matchended';
+
+export interface DomainEvent<T = Record<string, unknown>> {
+  seq: number;
+  type: GameEventType;
+  v: number;
+  payload: T;
+}
+
+export type GameCommand =
+  | { type: 'roll'; rng?: Rng }
+  | { type: 'move'; move: MoveOption };
+
+export interface ApplyResult {
+  state: GameState;
+  events: DomainEvent[];
+}
+
+export interface InvariantContext {
+  prevSeq?: number;
+  events?: readonly DomainEvent[];
+  prevControllerEpochs?: Partial<Record<SeatIndex, number>>;
+}
 
 export type EngineErrorCode =
   | 'not_awaiting_roll'
@@ -59,6 +102,8 @@ export interface PlayerState {
   botLevel: BotLevel;
   character: CharacterId;
   name: string;
+  /** Đơn điệu không giảm (inv-11); ở bản cục bộ luôn bắt đầu từ 0. */
+  controllerEpoch: number;
 }
 
 export interface RollSession {
@@ -87,6 +132,7 @@ export interface GameState {
   winner: SeatIndex | null;
   endReason: 'finished' | 'turn_cap' | null;
   ranking: SeatRank[] | null;
+  rng: RngState;
   seq: number;
 }
 
@@ -137,7 +183,10 @@ export interface GameConfig {
   diceMode: DiceMode;
   seats: [SeatConfig, SeatConfig, SeatConfig, SeatConfig];
   firstSeat?: SeatIndex;
+  /** Định danh ván do bên gọi cung cấp; engine không đọc đồng hồ hệ thống. */
   matchId?: string;
+  /** Hạt giống PRNG do bên gọi cung cấp để đảm bảo tính xác định và phát lại. */
+  seed?: string;
 }
 
 const SEAT_LIST: SeatIndex[] = [0, 1, 2, 3];
@@ -162,6 +211,100 @@ export function activeSeats(state: GameState): SeatIndex[] {
   return SEAT_LIST.filter((seat) => state.players[seat].control !== 'off');
 }
 
+function hashSeed64(input: string): bigint {
+  // FNV-1a 64-bit thuần, xác định trên mọi runtime (không phụ thuộc Node/WebCrypto).
+  let hash = 0xcbf29ce484222325n;
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    hash ^= BigInt(code & 0xff);
+    hash = (hash * 0x100000001b3n) & MASK_64;
+    if (code > 0xff) {
+      hash ^= BigInt((code >> 8) & 0xff);
+      hash = (hash * 0x100000001b3n) & MASK_64;
+    }
+  }
+  return hash;
+}
+
+function stepPcg32(stateBig: bigint): { value: number; nextState: bigint } {
+  const nextState = (stateBig * PCG_MULT + PCG_INC) & MASK_64;
+  const xorshifted = Number((((stateBig >> 18n) ^ stateBig) >> 27n) & MASK_32);
+  const rot = Number((stateBig >> 59n) & 31n);
+  const value = ((xorshifted >>> rot) | (xorshifted << ((-rot) & 31))) >>> 0;
+  return { value, nextState };
+}
+
+function formatHex64(value: bigint): string {
+  return (value & MASK_64).toString(16).padStart(16, '0');
+}
+
+/** Khởi tạo trạng thái PCG32 xác định từ `seed` (và `matchId` để tránh trùng giữa hai ván). */
+export function createRngState(seed: string, matchId?: string): RngState {
+  const material = matchId ? `${matchId}:${seed}` : seed;
+  const init = hashSeed64(material);
+  const s1 = stepPcg32(PCG_INC & MASK_64).nextState;
+  const s2 = stepPcg32((s1 + init) & MASK_64).nextState;
+  return {
+    seed,
+    state: formatHex64(s2),
+    draws: 0,
+  };
+}
+
+/** Rút một `uint32` tiếp theo từ PCG32 (thuần, không sửa state cũ). */
+export function nextUint32(rngState: RngState): { value: number; rng: RngState } {
+  const stateBig = BigInt(`0x${rngState.state}`) & MASK_64;
+  const step = stepPcg32(stateBig);
+  return {
+    value: step.value,
+    rng: {
+      seed: rngState.seed,
+      state: formatHex64(step.nextState),
+      draws: rngState.draws + 1,
+    },
+  };
+}
+
+/** Rút số nguyên trong `[0, max)` bằng rejection sampling (không lệch modulo). */
+export function nextIntFromRngState(
+  rngState: RngState,
+  max: number
+): { value: number; rng: RngState } {
+  if (!Number.isInteger(max) || max <= 0 || max > 0x100000000) {
+    throw new RangeError(`max must be an integer in [1, 2^32], got ${max}`);
+  }
+  const limit = 4294967296 - (4294967296 % max);
+  let stateBig = BigInt(`0x${rngState.state}`) & MASK_64;
+  let draws = rngState.draws;
+  while (true) {
+    const step = stepPcg32(stateBig);
+    stateBig = step.nextState;
+    draws += 1;
+    if (step.value < limit) {
+      return {
+        value: step.value % max,
+        rng: {
+          seed: rngState.seed,
+          state: formatHex64(stateBig),
+          draws,
+        },
+      };
+    }
+  }
+}
+
+/** Suy ra một `RngState` con xác định từ trạng thái hiện tại + salt (dùng cho chọn tie-break của bot). */
+export function deriveRngState(rngState: RngState, salt: string): RngState {
+  const mixed = hashSeed64(`${rngState.state}:${rngState.draws}:${salt}`);
+  const s1 = stepPcg32(PCG_INC & MASK_64).nextState;
+  const s2 = stepPcg32((s1 + mixed) & MASK_64).nextState;
+  return {
+    seed: rngState.seed,
+    state: formatHex64(s2),
+    draws: 0,
+  };
+}
+
 export function createGame(config: GameConfig): GameState {
   const players = {} as Record<SeatIndex, PlayerState>;
   const horses = {} as Record<SeatIndex, HorseState[]>;
@@ -177,6 +320,7 @@ export function createGame(config: GameConfig): GameState {
       botLevel: cfg?.botLevel ?? 'casual',
       character: cfg?.character ?? DEFAULT_SEAT_CHARACTERS[seat],
       name: cfg?.name ?? `Seat ${seat + 1}`,
+      controllerEpoch: 0,
     };
     horses[seat] = [0, 1, 2, 3].map((id) => ({
       id,
@@ -193,8 +337,11 @@ export function createGame(config: GameConfig): GameState {
       ? config.firstSeat
       : (firstActive ?? 0);
 
+  const matchId = config.matchId ?? DEFAULT_MATCH_ID;
+  const seed = config.seed ?? DEFAULT_SEED;
+
   return {
-    matchId: config.matchId ?? `local-${Date.now().toString(36)}`,
+    matchId,
     rulesVersion: RULES_VERSION,
     phase: 'ROLL',
     currentSeat: firstSeat,
@@ -210,6 +357,7 @@ export function createGame(config: GameConfig): GameState {
     winner: null,
     endReason: null,
     ranking: null,
+    rng: createRngState(seed, matchId),
     seq: 0,
   };
 }
@@ -247,32 +395,57 @@ export function progressPoints(state: GameState, seat: SeatIndex): number {
   return total;
 }
 
-export function rankSeats(state: GameState): SeatRank[] {
-  const rows = activeSeats(state).map((seat) => {
-    const player = state.players[seat];
-    return {
-      seat,
-      control: player.control,
-      character: player.character,
-      completedPieces: completedPieces(state, seat),
-      progressPoints: progressPoints(state, seat),
-      rank: null as number | null,
-      tiedRank: null as number | null,
-      group: (player.control === 'bot' ? 'excluded' : 'a') as SeatRank['group'],
-    };
-  });
+const GROUP_SORT_ORDER: Record<SeatRank['group'], number> = {
+  a: 0,
+  b: 1,
+  excluded: 2,
+};
 
-  const ranked = rows
-    .filter((row) => row.group === 'a')
+/**
+ * Xếp hạng các ghế đang hoạt động theo thứ tự:
+ * nhóm `a` → `b` → `excluded`, sau đó `completedPieces` giảm dần, `progressPoints` giảm dần, `seat` tăng dần.
+ *
+ * - `rank` và `tiedRank` cùng dùng thứ hạng cạnh tranh (ví dụ 1, 1, 3, 4); ghế bot (`excluded`) có `rank = tiedRank = null`.
+ * - Truyền `forfeitedSeats` (cho backend online v1.1 hoặc kiểm thử) để xếp ghế người thật đã bỏ cuộc vào nhóm `b`,
+ *   luôn đứng sau nhóm `a` và trước ghế bot (`excluded`).
+ */
+export function rankSeats(
+  state: GameState,
+  forfeitedSeats: ReadonlySet<SeatIndex> = new Set()
+): SeatRank[] {
+  const rows: SeatRank[] = activeSeats(state)
+    .map((seat) => {
+      const player = state.players[seat];
+      const group: SeatRank['group'] =
+        player.control === 'bot' ? 'excluded' : forfeitedSeats.has(seat) ? 'b' : 'a';
+      return {
+        seat,
+        control: player.control,
+        character: player.character,
+        completedPieces: completedPieces(state, seat),
+        progressPoints: progressPoints(state, seat),
+        rank: null as number | null,
+        tiedRank: null as number | null,
+        group,
+      };
+    })
     .sort((a, b) => {
+      const groupDiff = GROUP_SORT_ORDER[a.group] - GROUP_SORT_ORDER[b.group];
+      if (groupDiff !== 0) return groupDiff;
       if (b.completedPieces !== a.completedPieces) return b.completedPieces - a.completedPieces;
       if (b.progressPoints !== a.progressPoints) return b.progressPoints - a.progressPoints;
       return a.seat - b.seat;
     });
 
+  const ranked = rows.filter((row) => row.group !== 'excluded');
   ranked.forEach((row, idx) => {
     const prev = ranked[idx - 1];
-    if (prev && prev.completedPieces === row.completedPieces && prev.progressPoints === row.progressPoints) {
+    if (
+      prev &&
+      prev.group === row.group &&
+      prev.completedPieces === row.completedPieces &&
+      prev.progressPoints === row.progressPoints
+    ) {
       row.rank = prev.rank;
       row.tiedRank = prev.rank;
     } else {
@@ -328,6 +501,7 @@ function cloneState(state: GameState): GameState {
     roll: state.roll ? cloneRoll(state.roll) : null,
     lastDice: [...state.lastDice],
     ranking: state.ranking ? state.ranking.map((row) => ({ ...row })) : null,
+    rng: { ...state.rng },
   };
 }
 
@@ -552,20 +726,24 @@ function moveKey(move: MoveOption): string {
   return `${move.seat}|${move.horseId}|${move.kind}|${move.toZone}|${move.toProgress}|${move.dieIndices.join(',')}`;
 }
 
-function splitFirstKey(move: MoveOption): string {
+function splitStepKey(move: MoveOption): string {
   return `${move.horseId}|${move.kind}|${move.toZone}|${move.toProgress}|${move.diceValues.join(',')}`;
+}
+
+function splitChainKey(chain: readonly MoveOption[]): string {
+  return chain.map(splitStepKey).join('>>');
 }
 
 interface TwoDiceOptions {
   /** Nước tổng (dùng cả hai viên) và nước xuất quân (một nước, tiêu cả hai viên). */
   singleStep: MoveOption[];
-  /** Nước đầu của các chuỗi tách cực đại; mỗi nước là [nước đầu, ...các bước còn lại]. */
+  /** Toàn bộ các chuỗi tách cực đại khác nhau; mỗi chuỗi là [nước đầu, ...các bước còn lại]. */
   splitChains: MoveOption[][];
 }
 
 /**
  * Lựa chọn khi còn đủ hai viên xúc xắc (mode null): nước tổng, nước xuất quân và các
- * chuỗi tách cực đại. `legalMoves` chỉ cần nước đầu; `legalChains` cần cả chuỗi.
+ * chuỗi tách cực đại. `legalMoves` lọc trùng theo nước đầu; `legalChains` giữ toàn bộ chuỗi khác nhau.
  */
 function twoDiceOptions(state: GameState, seat: SeatIndex): TwoDiceOptions {
   const [d1, d2] = state.roll!.dice;
@@ -579,7 +757,7 @@ function twoDiceOptions(state: GameState, seat: SeatIndex): TwoDiceOptions {
   // Dùng tổng: một nước với d1 + d2, tiêu thụ cả hai viên.
   singleStep.push(...movesForDie(state, seat, d1 + d2, [0, 1], [d1, d2], false));
 
-  // Tách viên: chỉ giữ chuỗi cực đại, mỗi nước đầu khác nhau một lần.
+  // Tách viên: chỉ giữ chuỗi cực đại, khử trùng theo toàn bộ trình tự bước đi.
   const chains = enumerateSplit(state, [0, 1]);
   const maxLen = chains.reduce((best, chain) => Math.max(best, chain.length), 0);
   const splitChains: MoveOption[][] = [];
@@ -587,7 +765,7 @@ function twoDiceOptions(state: GameState, seat: SeatIndex): TwoDiceOptions {
     const seen = new Set<string>();
     for (const chain of chains) {
       if (chain.length !== maxLen) continue;
-      const key = splitFirstKey(chain[0]);
+      const key = splitChainKey(chain);
       if (seen.has(key)) continue;
       seen.add(key);
       splitChains.push(chain);
@@ -652,10 +830,19 @@ export function legalMoves(state: GameState): MoveOption[] {
     return movesForCurrentState(state, remaining);
   }
 
-  // Hai xúc xắc: nước tổng, nước xuất quân và nước đầu của các chuỗi tách cực đại.
+  // Hai xúc xắc: nước tổng, nước xuất quân và các nước đầu khác nhau của chuỗi tách cực đại.
   if (remaining.length === 2 && roll.mode === null) {
     const { singleStep, splitChains } = twoDiceOptions(state, seat);
-    return [...singleStep, ...splitChains.map((chain) => chain[0])];
+    const seenFirst = new Set<string>();
+    const firstMoves: MoveOption[] = [];
+    for (const chain of splitChains) {
+      const first = chain[0];
+      const key = splitStepKey(first);
+      if (seenFirst.has(key)) continue;
+      seenFirst.add(key);
+      firstMoves.push(first);
+    }
+    return [...singleStep, ...firstMoves];
   }
 
   return [];
@@ -674,21 +861,58 @@ function bonusEligible(state: GameState): boolean {
   return d1 === d2 || (d1 === 1 && d2 === 6) || (d1 === 6 && d2 === 1);
 }
 
-function finalizeMatch(state: GameState, reason: 'finished' | 'turn_cap', winner: SeatIndex | null): GameState {
+function makeEvent<T extends Record<string, unknown>>(
+  seq: number,
+  type: GameEventType,
+  payload: T
+): DomainEvent<T> {
+  return { seq, type, v: EVENT_SCHEMA_VERSION, payload };
+}
+
+function finalizeMatchWithEvents(
+  state: GameState,
+  reason: 'finished' | 'turn_cap',
+  winner: SeatIndex | null,
+  events: DomainEvent[]
+): GameState {
+  const nextSeq = state.seq + 1;
+  const ranking = rankSeats(state);
+  events.push(
+    makeEvent(nextSeq, 'matchended', {
+      winner,
+      endReason: reason,
+      ranking,
+    })
+  );
   return {
     ...state,
     phase: 'ENDED',
     winner,
     endReason: reason,
-    ranking: rankSeats(state),
+    ranking,
     roll: null,
-    seq: state.seq + 1,
+    seq: nextSeq,
   };
 }
 
-function advanceTurn(state: GameState): GameState {
-  const nextSeat = nextActiveSeat(state.players, state.currentSeat);
+function advanceTurnWithEvents(
+  state: GameState,
+  reason: string,
+  events: DomainEvent[]
+): GameState {
+  const prevSeat = state.currentSeat;
   const turnCount = state.turnCount + 1;
+  const reachingTurnCap = turnCount >= TURN_CAP;
+  const nextSeat = reachingTurnCap ? prevSeat : nextActiveSeat(state.players, prevSeat);
+  const nextSeq = state.seq + 1;
+  events.push(
+    makeEvent(nextSeq, 'turnended', {
+      seat: prevSeat,
+      nextSeat: reachingTurnCap ? null : nextSeat,
+      reason,
+      turnCount,
+    })
+  );
   const base: GameState = {
     ...state,
     currentSeat: nextSeat,
@@ -697,16 +921,20 @@ function advanceTurn(state: GameState): GameState {
     bonusRollsUsed: 0,
     sixStreak: 0,
     roll: null,
-    seq: state.seq + 1,
+    seq: nextSeq,
   };
-  if (turnCount >= TURN_CAP) {
-    return finalizeMatch(base, 'turn_cap', null);
+  if (reachingTurnCap) {
+    return finalizeMatchWithEvents(base, 'turn_cap', null, events);
   }
   return { ...base, phase: 'ROLL' };
 }
 
 /** Kết thúc phiên tung hiện tại: thưởng lượt nếu đủ điều kiện, ngược lại chuyển ghế. */
-function finishSession(state: GameState): GameState {
+function finishSessionWithEvents(
+  state: GameState,
+  reason: string,
+  events: DomainEvent[]
+): GameState {
   if (!state.roll) return state;
   if (bonusEligible(state)) {
     return {
@@ -714,102 +942,216 @@ function finishSession(state: GameState): GameState {
       phase: 'ROLL',
       roll: null,
       bonusRollsUsed: state.bonusRollsUsed + 1,
-      seq: state.seq + 1,
     };
   }
-  return advanceTurn(state);
+  return advanceTurnWithEvents(state, reason, events);
 }
 
 export type Rng = () => number;
 
-function drawDie(rng: Rng): number {
+function drawDieFromExternalRng(rng: Rng): number {
   const value = Math.floor(rng() * 6);
   return 1 + Math.max(0, Math.min(5, value));
 }
 
-/** Tung xúc xắc (server/client local gọi khi phase = ROLL). Giá trị luôn 1..6. */
-export function rollDice(state: GameState, rng: Rng = Math.random): GameState {
-  if (state.phase === 'ENDED') throw new EngineError('match_finished');
-  if (state.phase !== 'ROLL') throw new EngineError('not_awaiting_roll');
-
-  const dice = state.diceMode === 'one' ? [drawDie(rng)] : [drawDie(rng), drawDie(rng)];
-  const nextStreak = state.diceMode === 'one' ? (dice[0] === 6 ? state.sixStreak + 1 : 0) : 0;
-
-  // Ba lần 6 liên tiếp trong cùng một lượt: lượt kết thúc ngay, lần 6 thứ ba không tạo nước đi.
-  if (state.diceMode === 'one' && nextStreak >= MAX_ROLLS_PER_TURN) {
-    const ended: GameState = {
-      ...state,
-      lastDice: dice,
-      roll: null,
-      seq: state.seq + 1,
-    };
-    return advanceTurn(ended);
+function drawDiceForRoll(state: GameState, rng?: Rng): { dice: number[]; nextRng: RngState } {
+  const count = state.diceMode === 'one' ? 1 : 2;
+  if (rng) {
+    const dice: number[] = [];
+    for (let i = 0; i < count; i++) dice.push(drawDieFromExternalRng(rng));
+    return { dice, nextRng: { ...state.rng } };
   }
-
-  const roll: RollSession = {
-    id: (state.roll?.id ?? 0) + 1,
-    dice,
-    used: dice.map(() => false),
-    mode: null,
-    reachedGate: [],
-  };
-
-  const base: GameState = {
-    ...state,
-    lastDice: dice,
-    roll,
-    rollsThisTurn: state.rollsThisTurn + 1,
-    sixStreak: nextStreak,
-    phase: 'MOVE',
-    seq: state.seq + 1,
-  };
-
-  if (legalMoves(base).length === 0) {
-    // e1: một xúc xắc tung 6 mà không còn nước hợp lệ thì mất lượt, không nhận thưởng.
-    if (state.diceMode === 'one') return advanceTurn(base);
-    return finishSession(base);
+  const dice: number[] = [];
+  let cursor: RngState = state.rng;
+  for (let i = 0; i < count; i++) {
+    const drawn = nextIntFromRngState(cursor, 6);
+    dice.push(1 + drawn.value);
+    cursor = drawn.rng;
   }
-  return base;
+  return { dice, nextRng: cursor };
 }
 
-/** Thực hiện một nước đi hợp lệ đã chọn từ `legalMoves(state)`. */
-export function applyMove(state: GameState, move: MoveOption): GameState {
+/**
+ * Reducer thuần duy nhất của engine cục bộ: `apply(state, cmd) → { state, events }`.
+ * - Mọi lệnh hợp lệ sinh ≥ 1 event; `seq` tăng đúng 1 cho mỗi event.
+ * - Mọi lệnh bị từ chối ném `EngineError` (0 event, không sửa state).
+ * - Không đọc `Date.now()` hoặc `Math.random()`; khi `roll` không truyền `rng`,
+ *   xúc xắc được rút từ `state.rng` (PCG32 + rejection sampling).
+ */
+export function apply(state: GameState, cmd: GameCommand): ApplyResult {
+  const events: DomainEvent[] = [];
+
+  if (cmd.type === 'roll') {
+    if (state.phase === 'ENDED') throw new EngineError('match_finished');
+    if (state.phase !== 'ROLL') throw new EngineError('not_awaiting_roll');
+
+    const { dice, nextRng } = drawDiceForRoll(state, cmd.rng);
+    const nextStreak = state.diceMode === 'one' ? (dice[0] === 6 ? state.sixStreak + 1 : 0) : 0;
+    const rollId = (state.roll?.id ?? 0) + 1;
+    const rollIndex = state.rollsThisTurn + 1;
+    const actingSeat = state.currentSeat;
+
+    // Ba lần 6 liên tiếp trong cùng một lượt: lượt kết thúc ngay, lần 6 thứ ba không tạo nước đi.
+    if (state.diceMode === 'one' && nextStreak >= MAX_ROLLS_PER_TURN) {
+      const rollSeq = state.seq + 1;
+      events.push(
+        makeEvent(rollSeq, 'rolled', {
+          seat: actingSeat,
+          rollId,
+          dice: [...dice],
+          rollIndex,
+          bonusGranted: false,
+          skipped: true,
+        })
+      );
+      const ended: GameState = {
+        ...state,
+        lastDice: dice,
+        roll: null,
+        rng: nextRng,
+        seq: rollSeq,
+      };
+      return {
+        state: advanceTurnWithEvents(ended, 'three_sixes', events),
+        events,
+      };
+    }
+
+    const roll: RollSession = {
+      id: rollId,
+      dice,
+      used: dice.map(() => false),
+      mode: null,
+      reachedGate: [],
+    };
+
+    const rollSeq = state.seq + 1;
+    const base: GameState = {
+      ...state,
+      lastDice: dice,
+      roll,
+      rollsThisTurn: rollIndex,
+      sixStreak: nextStreak,
+      phase: 'MOVE',
+      rng: nextRng,
+      seq: rollSeq,
+    };
+
+    const hasMoves = legalMoves(base).length > 0;
+    const skipped = !hasMoves;
+    const bonusGranted = hasMoves
+      ? bonusEligible(base)
+      : state.diceMode === 'two' && bonusEligible(base);
+
+    events.push(
+      makeEvent(rollSeq, 'rolled', {
+        seat: actingSeat,
+        rollId,
+        dice: [...dice],
+        rollIndex,
+        bonusGranted,
+        skipped,
+      })
+    );
+
+    if (skipped) {
+      // e1: một xúc xắc tung 6 mà không còn nước hợp lệ thì mất lượt, không nhận thưởng.
+      const next =
+        state.diceMode === 'one'
+          ? advanceTurnWithEvents(base, 'no_moves', events)
+          : finishSessionWithEvents(base, 'no_moves', events);
+      return { state: next, events };
+    }
+    return { state: base, events };
+  }
+
+  // cmd.type === 'move'
   if (state.phase === 'ENDED') throw new EngineError('match_finished');
   if (state.phase !== 'MOVE' || !state.roll) throw new EngineError('not_awaiting_move');
 
   const legal = legalMoves(state);
-  const key = moveKey(move);
+  const key = moveKey(cmd.move);
   const matched = legal.find((candidate) => moveKey(candidate) === key);
   if (!matched) throw new EngineError('illegal_move', `Illegal move: ${key}`);
 
+  const moveSeq = state.seq + 1;
+  const rollId = state.roll.id;
   let next = simulateMove(state, matched);
-  next.seq = state.seq + 1;
+  next.seq = moveSeq;
+
+  const remaining = next.roll ? next.roll.dice.map((_, i) => i).filter((i) => !next.roll!.used[i]) : [];
+  events.push(
+    makeEvent(moveSeq, 'moved', {
+      seat: matched.seat,
+      rollId,
+      pieceId: matched.pieceId,
+      horseId: matched.horseId,
+      kind: matched.kind,
+      toZone: matched.toZone,
+      toProgress: matched.toProgress,
+      captured: matched.kicks.length > 0,
+      capturedPieceIds: [...matched.kicks],
+      diceUsed: [...matched.diceValues],
+      remainingDice: remaining.map((idx) => next.roll!.dice[idx]),
+      finishes: matched.finishes,
+    })
+  );
 
   const seat = state.currentSeat;
   if (completedPieces(next, seat) === 4) {
-    next = finalizeMatch(next, 'finished', seat);
-    return next;
+    next = finalizeMatchWithEvents(next, 'finished', seat, events);
+    return { state: next, events };
   }
 
-  const roll = next.roll;
-  const remaining = roll ? roll.dice.map((_, i) => i).filter((i) => !roll.used[i]) : [];
-  if (!roll || remaining.length === 0) {
-    return finishSession(next);
+  if (!next.roll || remaining.length === 0 || legalMoves(next).length === 0) {
+    next = finishSessionWithEvents(next, 'session_complete', events);
   }
-  if (legalMoves(next).length === 0) {
-    return finishSession(next);
-  }
-  return next;
+  return { state: next, events };
 }
 
-/** Kiểm tra bất biến inv-01..inv-14 (dùng ở dev/test). Ném lỗi nếu vi phạm. */
-export function assertInvariants(state: GameState): void {
+/**
+ * Tung xúc xắc (hàm thuần bọc quanh `apply`).
+ * Không truyền `rng` sẽ rút bằng PCG32 + rejection sampling từ `state.rng` (không `Math.random`).
+ */
+export function rollDice(state: GameState, rng?: Rng): GameState {
+  return apply(state, rng ? { type: 'roll', rng } : { type: 'roll' }).state;
+}
+
+/** Thực hiện một nước đi hợp lệ đã chọn từ `legalMoves(state)` (hàm thuần bọc quanh `apply`). */
+export function applyMove(state: GameState, move: MoveOption): GameState {
+  return apply(state, { type: 'move', move }).state;
+}
+
+/** Phát lại toàn bộ ván từ `config` (cùng `matchId` và `seed`) và danh sách command. */
+export function replayGame(config: GameConfig, commands: readonly GameCommand[]): ApplyResult {
+  let state = createGame(config);
+  const events: DomainEvent[] = [];
+  for (const cmd of commands) {
+    const result = apply(state, cmd);
+    state = result.state;
+    events.push(...result.events);
+  }
+  return { state, events };
+}
+
+/**
+ * Kiểm tra bất biến cho engine cục bộ (dev/test):
+ * - Luôn kiểm trên `state`: `inv-01..inv-07`, `inv-08` (chỉ kiểm `control !== 'off'`, bản cục bộ chưa có `forfeited`),
+ *   `inv-09` (`rollsThisTurn ∈ [1,3]` khi đang trong phiên tung/bonus, `0` khi chưa tung lượt mới; `bonusRollsUsed ∈ [0,2]`),
+ *   `inv-11` (`controllerEpoch >= 0`), `inv-12` (nhất quán `phase === 'ENDED'` với kết quả), `inv-13`, `inv-14` (`lastDice` và `roll.dice`).
+ * - Kiểm khi truyền `context`: `inv-10` (liên tiếp `seq` theo `events`), `inv-11` (`controllerEpoch` không giảm),
+ *   `inv-12` (`matchended` xuất hiện tối đa một lần và là event cuối).
+ */
+export function assertInvariants(state: GameState, context?: InvariantContext): void {
   const fail = (id: string, detail: string): never => {
     throw new Error(`[invariants] ${id}: ${detail}`);
   };
 
   let total = 0;
   for (const seat of SEAT_LIST) {
+    if (state.horses[seat].length !== 4) {
+      fail('inv-01', `expected 4 pieces for seat ${seat}, got ${state.horses[seat].length}`);
+    }
     total += state.horses[seat].length;
   }
   if (total !== 16) fail('inv-01', `expected 16 pieces, got ${total}`);
@@ -818,8 +1160,16 @@ export function assertInvariants(state: GameState): void {
   const homeCells = new Set<string>();
   for (const seat of SEAT_LIST) {
     for (const horse of state.horses[seat]) {
-      if (horse.zone === 'TRACK') {
+      if (horse.zone === 'STABLE') {
+        if (horse.progress !== 0) fail('inv-04', `stable piece has non-zero progress: ${horse.progress}`);
+        if (horse.target !== null || horse.entryOrder !== null) {
+          fail('inv-05', `stable piece has stale target/entryOrder for seat ${seat} horse ${horse.id}`);
+        }
+      } else if (horse.zone === 'TRACK') {
         if (horse.progress < 0 || horse.progress > GATE_INDEX) fail('inv-04', `o out of range: ${horse.progress}`);
+        if (horse.target !== null || horse.entryOrder !== null) {
+          fail('inv-05', `track piece has stale target/entryOrder for seat ${seat} horse ${horse.id}`);
+        }
         const g = trackGlobalIndex(seat, horse.progress);
         if (trackCells.has(g)) fail('inv-02', `two pieces on track cell ${g}`);
         trackCells.add(g);
@@ -849,12 +1199,68 @@ export function assertInvariants(state: GameState): void {
         fail('inv-07', `overtaking in home lane for seat ${seat}`);
       }
     }
+
+    // inv-11: controllerEpoch không giảm (bản cục bộ luôn bằng 0; kiểm đơn điệu khi có context.prevControllerEpochs)
+    const epoch = state.players[seat].controllerEpoch;
+    if (!Number.isInteger(epoch) || epoch < 0) {
+      fail('inv-11', `invalid controllerEpoch for seat ${seat}: ${epoch}`);
+    }
+    const prevEpoch = context?.prevControllerEpochs?.[seat];
+    if (prevEpoch !== undefined && epoch < prevEpoch) {
+      fail('inv-11', `controllerEpoch decreased for seat ${seat}: ${prevEpoch} -> ${epoch}`);
+    }
   }
 
+  // inv-08: ở bản cục bộ chưa có trạng thái forfeited, chỉ kiểm ghế đang đi không bị tắt ('off').
   if (state.players[state.currentSeat].control === 'off') fail('inv-08', 'current seat is off');
-  if (state.rollsThisTurn < 0 || state.rollsThisTurn > MAX_ROLLS_PER_TURN) fail('inv-09', 'rollsThisTurn');
+
+  // inv-09: khi đang trong phiên tung/nhận lượt thưởng thì rollsThisTurn ∈ [1, 3]; đầu lượt mới hoặc ENDED cho phép 0.
+  const inActiveRoll = state.phase === 'MOVE' || (state.phase === 'ROLL' && state.bonusRollsUsed > 0);
+  const minRolls = inActiveRoll ? 1 : 0;
+  if (state.rollsThisTurn < minRolls || state.rollsThisTurn > MAX_ROLLS_PER_TURN) {
+    fail('inv-09', `rollsThisTurn out of range [${minRolls}, ${MAX_ROLLS_PER_TURN}]: ${state.rollsThisTurn}`);
+  }
   if (state.bonusRollsUsed < 0 || state.bonusRollsUsed > 2) fail('inv-09', 'bonusRollsUsed');
+
+  // inv-10: seq tăng đúng bằng số event (khi truyền context.events)
+  if (context?.events) {
+    const startSeq = context.prevSeq ?? (context.events.length > 0 ? context.events[0].seq - 1 : state.seq);
+    if (state.seq !== startSeq + context.events.length) {
+      fail('inv-10', `expected seq ${startSeq + context.events.length}, got ${state.seq}`);
+    }
+    for (let i = 0; i < context.events.length; i++) {
+      const expectedSeq = startSeq + i + 1;
+      if (context.events[i].seq !== expectedSeq) {
+        fail('inv-10', `event[${i}] seq expected ${expectedSeq}, got ${context.events[i].seq}`);
+      }
+    }
+
+    // inv-12: matchended xuất hiện tối đa một lần và là event cuối của ván
+    const endIndices: number[] = [];
+    for (let i = 0; i < context.events.length; i++) {
+      if (context.events[i].type === 'matchended') endIndices.push(i);
+    }
+    if (endIndices.length > 1) {
+      fail('inv-12', `matchended appeared ${endIndices.length} times`);
+    }
+    if (endIndices.length === 1 && endIndices[0] !== context.events.length - 1) {
+      fail('inv-12', 'matchended is not the last event');
+    }
+  }
+
+  // inv-12 (trạng thái): nhất quán phase ENDED với endReason / winner / ranking
+  if (state.phase === 'ENDED') {
+    if (state.endReason === null || state.ranking === null) {
+      fail('inv-12', 'ENDED state missing endReason or ranking');
+    }
+  } else if (state.endReason !== null || state.winner !== null || state.ranking !== null) {
+    fail('inv-12', 'non-ENDED state carries match end result');
+  }
+
   if (state.turnCount > TURN_CAP) fail('inv-13', 'turnCount over cap');
+  for (const die of state.lastDice) {
+    if (die < 1 || die > 6) fail('inv-14', `lastDice out of range: ${die}`);
+  }
   if (state.roll) {
     for (const die of state.roll.dice) {
       if (die < 1 || die > 6) fail('inv-14', `die out of range: ${die}`);

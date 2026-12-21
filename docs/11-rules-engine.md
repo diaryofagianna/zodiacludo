@@ -6,6 +6,8 @@
 
 > mục đích: mô tả engine thuần, xác định, dùng chung cho client, bot và server.
 > ngoài phạm vi: luật chơi (xem 10), message mạng (xem 30), fixtures và simulation (xem 50).
+>
+> **phạm vi triển khai hiện tại (biến thể cục bộ):** repo này chỉ chạy biến thể cục bộ tại `src/game/rules.ts` và `src/game/bot.ts`. kiến trúc online đầy đủ trong tài liệu này (durable object, csprng phía server, commit–reveal `sha256`, các lệnh `take_control`/`leave`/`timeout`, các event `seatstatechanged`/`hostchanged` và schema `MatchState`) áp dụng cho backend v1.1 ngoài phạm vi scaffold cục bộ. bản cục bộ vẫn giữ thuần/xác định: bên gọi cung cấp `matchId` và `seed`, `apply(state, cmd) → { state, events }`, `rng` dùng `pcg32` + rejection sampling, `replayGame` phát lại từ command log, và `assertInvariants` kiểm `inv-01..inv-14` (gồm `inv-10..inv-12` khi truyền `context`).
 
 yêu cầu miền `req-eng-*` phát biểu ở cuối tài liệu này; 01 trích `req-eng-006` cho replay.
 
@@ -289,22 +291,22 @@ tính công bằng: xác suất mỗi mặt là `1/6` ± sai số thống kê ch
 
 `assertInvariants(state)` **must** chạy ở dev/test và khi khôi phục snapshot.
 
-| id | bất biến |
-| --- | --- |
-| inv-01 | mỗi ghế có đúng 4 quân, `pieces.length = 16` |
-| inv-02 | mỗi ô track tối đa 1 quân |
-| inv-03 | mỗi nấc home tối đa 1 quân của ghế sở hữu |
-| inv-04 | `o ∈ [0, 51]`, `s ∈ [1, 6]` |
-| inv-05 | `zone = completed` ⇔ `s = target` |
-| inv-06 | trong một ghế, các `target` đã gán là duy nhất và theo thứ tự 6, 5, 4, 3 |
-| inv-07 | không vượt nhau trong đường đích (theo `entryOrder`) |
-| inv-08 | ghế đang đi chưa `forfeited` |
-| inv-09 | `rollsThisTurn ∈ [1, 3]`, `bonusRollsUsed ∈ [0, 2]` |
-| inv-10 | `seq` tăng đúng bằng số event |
-| inv-11 | `controllerEpoch` không giảm |
-| inv-12 | `matchended` xuất hiện tối đa một lần |
-| inv-13 | `turnCount ≤ 400` |
-| inv-14 | `d1, d2 ∈ [1, 6]` |
+| id | bất biến | phạm vi kiểm trong `assertInvariants` cục bộ |
+| --- | --- | --- |
+| inv-01 | mỗi ghế có đúng 4 quân, `pieces.length = 16` | luôn kiểm theo từng ghế và tổng |
+| inv-02 | mỗi ô track tối đa 1 quân | luôn kiểm |
+| inv-03 | mỗi nấc home tối đa 1 quân của ghế sở hữu | luôn kiểm |
+| inv-04 | `STABLE`: `progress = 0`; `TRACK`: `o ∈ [0, 51]`; `FINISH`: `s ∈ [1, 6]` | luôn kiểm |
+| inv-05 | `STABLE`/`TRACK`: `target = null`, `entryOrder = null`; `FINISH`: có `target`, `s ≤ target`, `completed` ⇔ `s = target` | luôn kiểm |
+| inv-06 | trong một ghế, các `target` đã gán là duy nhất và theo thứ tự 6, 5, 4, 3 | luôn kiểm |
+| inv-07 | không vượt nhau trong đường đích (theo `entryOrder`) | luôn kiểm |
+| inv-08 | ghế đang đi chưa `forfeited` | bản cục bộ chưa có `forfeited` — kiểm `control !== 'off'` |
+| inv-09 | `rollsThisTurn ∈ [1, 3]` khi đang trong phiên tung/lượt thưởng (`0` khi đầu lượt mới hoặc `ENDED`), `bonusRollsUsed ∈ [0, 2]` | luôn kiểm |
+| inv-10 | `seq` tăng đúng bằng số event | kiểm khi truyền `context.events` |
+| inv-11 | `controllerEpoch` không giảm | luôn kiểm `>= 0`; kiểm không giảm khi truyền `context.prevControllerEpochs` (bản cục bộ luôn bằng `0`) |
+| inv-12 | `matchended` xuất hiện tối đa một lần | luôn kiểm nhất quán `phase === 'ENDED'` với `endReason`/`winner`/`ranking`; kiểm duy nhất & cuối chuỗi khi truyền `context.events` |
+| inv-13 | `turnCount ≤ 400` | luôn kiểm |
+| inv-14 | `d1, d2 ∈ [1, 6]` (`lastDice` và `roll.dice`) | luôn kiểm |
 
 ## xếp hạng
 
@@ -319,7 +321,9 @@ function rankSeats(state): MatchEnded["seats"] {
 }
 ```
 
-`rank` và `tiedRank` là thứ hạng cạnh tranh (1, 2, 2, 4); `native-bot` có `rank = null`.
+mảng trả về **must** được sắp theo đúng thứ tự xếp hạng: nhóm `a` → `b` → `excluded`, rồi `completedPieces` giảm dần, `progressPoints` giảm dần, `seat` tăng dần. `rank` và `tiedRank` cùng biểu diễn thứ hạng cạnh tranh (ví dụ `1, 2, 2, 4`, nên hai trường bằng nhau theo thiết kế); `native-bot` (`excluded`) có `rank = tiedRank = null`.
+
+> ghi chú phạm vi cục bộ: `rankSeats(state, forfeitedSeats?)` đã hỗ trợ tách nhóm `b` khi truyền tập ghế bỏ cuộc `forfeitedSeats` (dùng cho kiểm thử và backend online v1.1); luồng lệnh bỏ cuộc và luân chuyển `controllerEpoch` vẫn thuộc phạm vi backend online v1.1.
 
 ## bot
 

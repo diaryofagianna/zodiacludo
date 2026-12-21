@@ -34,10 +34,10 @@ export const ZODIAC_IDS: readonly ZodiacId[] = [
 export const CHARACTER_IDS: readonly CharacterId[] = [...ZODIAC_IDS] as const;
 
 export const DEFAULT_SEAT_CHARACTERS: Record<SeatIndex, CharacterId> = {
-  3: 'thin', // Mint -> Rồng (Thìn)
-  2: 'mao',  // Coral -> Mèo (Mão)
-  0: 'dan',  // Orange -> Hổ (Dần)
-  1: 'mui',  // Purple -> Dê (Mùi)
+  3: 'thin', // Xanh Dương -> Rồng (Thìn)
+  2: 'mao',  // Vàng -> Mèo (Mão)
+  0: 'dan',  // Đỏ -> Hổ (Dần)
+  1: 'mui',  // Xanh Lá -> Dê (Mùi)
 };
 
 const STORAGE_KEY = 'zodiacludo_characters';

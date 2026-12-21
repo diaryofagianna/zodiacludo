@@ -159,8 +159,21 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
     roll.dice.length === 2 &&
     roll.mode === null;
 
+  const latestLog = logs[0] ?? null;
+  const liveAnnouncement =
+    activeGameState.phase === 'ENDED'
+      ? activeGameState.winner !== null
+        ? t.victoryWinner(activeGameState.players[activeGameState.winner].name)
+        : t.victoryDrawTitle
+      : latestLog
+        ? `${t.turnLabel(activeGameState.turnCount)}. ${formatGameLog(lang, latestLog)}`
+        : `${t.turnLabel(activeGameState.turnCount)}. ${currentPlayer.name}`;
+
   return (
     <div className="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between safe-hud">
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
       {/* Top HUD Bar */}
       <header className="flex flex-col gap-1.5 sm:gap-2 [@media(max-height:500px)]:gap-1">
         <div className="flex items-center justify-between gap-2">

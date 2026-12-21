@@ -4,13 +4,16 @@
   "version": "0.1.0",
   "description": "zodiac ludo \u2014 a 3D zodiac-themed ludo horse race (React + Three.js + pure rules engine).",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "node tests/engine.test.mjs && node tests/assets.test.mjs && node tests/pregame.test.mjs"
+    "test": "node tests/engine.test.mjs && node tests/assets.test.mjs && node tests/pregame.test.mjs && node tests/roomEntryRetry.test.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.94.0",

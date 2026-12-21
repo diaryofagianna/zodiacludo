@@ -6,7 +6,7 @@ import { I18N, type Lang } from '../i18n.ts';
 import { loadSeatCharacterGallery3D } from '../scene/avatarSnapshotClient.ts';
 import { HorsePiece } from './HorsePiece.tsx';
 
-// Display order matching the 4 seat tabs: MINT, CORAL, ORANGE, PURPLE
+// Display order matching the 4 seat tabs: Blue (3), Yellow (2), Red (0), Green (1)
 const DISPLAY_SEATS: SeatIndex[] = [3, 2, 0, 1];
 
 interface CharacterSelectorProps {
@@ -157,7 +157,7 @@ export const CharacterSelector: React.FC<CharacterSelectorProps> = ({
         </div>
       )}
 
-      {/* 4 Seat Character Tabs: Mint · Coral · Orange · Purple */}
+      {/* 4 Seat Character Tabs: Blue · Yellow · Red · Green */}
       <div
         role="group"
         aria-label={t.characterSelectorTitle}

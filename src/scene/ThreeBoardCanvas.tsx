@@ -28,6 +28,7 @@ import {
   ensureCharactersLoaded,
   isCharacterModelReady,
 } from './zodiacModels.ts';
+import { disposeZodiacGlbCache } from './zodiacGlbModels.ts';
 import { createToyBoard } from './boardModel.ts';
 import { create3DDice } from './diceModel.ts';
 import { createTapGestureTracker } from './tapGesture.ts';
@@ -36,7 +37,7 @@ import { createGoatMascot } from './goatMascotModel.ts';
 import { soundFx } from '../utils/sound.ts';
 import { I18N, type Lang } from '../i18n.ts';
 
-export type SceneMode = 'BOOT' | 'SHOWCASE' | 'PLAYING' | 'VICTORY';
+export type SceneMode = 'SHOWCASE' | 'PLAYING' | 'VICTORY';
 
 interface ThreeBoardCanvasProps {
   lang?: Lang;
@@ -56,7 +57,6 @@ interface ThreeBoardCanvasProps {
   onSelectHorse: (seat: SeatIndex, horseId: number) => void;
   onExecuteMove: (move: MoveOption) => void;
   onAmbiguousMove?: (moves: MoveOption[]) => void;
-  onTapSleepyGoat?: () => void;
   onSceneReady?: () => void;
 }
 
@@ -159,7 +159,6 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
   onSelectHorse,
   onExecuteMove,
   onAmbiguousMove,
-  onTapSleepyGoat,
   onSceneReady,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -181,7 +180,6 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     onSelectHorse,
     onExecuteMove,
     onAmbiguousMove,
-    onTapSleepyGoat,
   });
   latestRef.current = {
     sceneMode,
@@ -195,7 +193,6 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     onSelectHorse,
     onExecuteMove,
     onAmbiguousMove,
-    onTapSleepyGoat,
   };
 
   const diceTriggerRef = useRef<((vals: number[]) => void) | null>(null);
@@ -326,7 +323,6 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     const onContextRestored = () => {
       contextLost = false;
       setContextLostUi(false);
-      setWebglError(false);
       const w = Math.max(1, Math.floor(container.clientWidth || initW));
       const h = Math.max(1, Math.floor(container.clientHeight || initH));
       camera.aspect = w / h;
@@ -940,7 +936,6 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
         onSelectHorse: selectCb,
         onExecuteMove: moveCb,
         onAmbiguousMove: ambiguousCb,
-        onTapSleepyGoat: sleepyGoatCb,
       } = latestRef.current;
 
       updatePointerNdc(e.clientX, e.clientY);
@@ -952,7 +947,6 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
         if (goatHits.length > 0) {
           sleepyGoat.triggerInteraction();
           soundFx.playMascotChime();
-          sleepyGoatCb?.();
           return;
         }
       } else if (mode === 'VICTORY') {
@@ -1273,13 +1267,12 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
         syncCharacters();
       }
 
-      // Toggle tabletop vs showcase vs boot/cosmic diorama visibility
-      const isBoot = mode === 'BOOT';
+      // Toggle tabletop vs showcase vs cosmic victory diorama visibility
       const isVictory = mode === 'VICTORY';
       const isShowcase = mode === 'SHOWCASE';
-      tabletopGroup.visible = !isVictory && !isBoot;
+      tabletopGroup.visible = !isVictory;
       showcaseMascotsGroup.visible = isShowcase;
-      cosmicHandle.group.visible = isVictory || isBoot;
+      cosmicHandle.group.visible = isVictory;
 
       // Position the Hero Sleepy Goat mascot in the Home showcase
       if (isShowcase) {
@@ -1293,20 +1286,14 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
 
       }
 
-      // Smooth sky/fog transition (transparent over BootScreen cosmic illustration when in BOOT mode)
-      if (isBoot) {
-        scene.background = null;
-        scene.fog = null;
-        renderer.setClearColor(0x000000, 0);
-      } else {
-        scene.background = currentBg;
-        scene.fog = sceneFog;
-        renderer.setClearColor(currentBg, 1);
-        const desiredBg = isVictory ? bgCosmic : bgTerracotta;
-        currentBg.lerp(desiredBg, 1 - Math.exp(-5 * dt));
-        sceneFog.color.copy(currentBg);
-        sceneFog.density = isVictory ? 0.008 : 0.014;
-      }
+      // Smooth sky/fog transition
+      scene.background = currentBg;
+      scene.fog = sceneFog;
+      renderer.setClearColor(currentBg, 1);
+      const desiredBg = isVictory ? bgCosmic : bgTerracotta;
+      currentBg.lerp(desiredBg, 1 - Math.exp(-5 * dt));
+      sceneFog.color.copy(currentBg);
+      sceneFog.density = isVictory ? 0.008 : 0.014;
 
       const aspect = camera.aspect || 1;
       const isPortrait = aspect < 0.9;
@@ -1314,13 +1301,7 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
         ? Math.min(1.42, 0.88 / Math.max(0.42, aspect))
         : 1;
 
-      if (isBoot) {
-        cosmicHandle.updateBoot(elapsed, dt);
-        const swayX = Math.sin(elapsed * 0.45) * 0.65;
-        const swayY = 1.15 + Math.cos(elapsed * 0.38) * 0.35;
-        camera.position.set(swayX, swayY, 11.4 * portraitScale);
-        controls.target.set(0, 0.15, 0);
-      } else if (isVictory) {
+      if (isVictory) {
         cosmicHandle.update(elapsed, dt, gs.winner);
         if (camTransitionActive) {
           _targetCamPos.set(0, isPortrait ? 2.5 : 2.2, 11.2 * portraitScale);
@@ -1586,6 +1567,12 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       sparkGeo.dispose();
       sparkMat.dispose();
       envTex.dispose();
+      disposeZodiacGlbCache();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // ignore if context was already lost
+      }
       renderer.dispose();
     };
   }, []);

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import {
+  apply,
   createGame,
+  createRngState,
+  nextIntFromRngState,
+  replayGame,
   rollDice,
   applyMove,
   legalMoves,
@@ -12,7 +16,13 @@ import {
   rankSeats,
   TURN_CAP,
 } from '../src/game/rules.ts';
-import { chooseBotMove } from '../src/game/bot.ts';
+import {
+  chooseBotChain,
+  chooseBotMove,
+  computeCaptureProbability,
+  scoreChain,
+} from '../src/game/bot.ts';
+import { EMPTY_PROFILE, recordMatch, winRate } from '../src/game/playerProfile.ts';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -342,6 +352,35 @@ test('progress points and ranking', () => {
   assert.equal(ranking.find((r) => r.seat === 2).rank, 2);
 });
 
+test('rankSeats returns sorted order with competitive ties and excluded bots last', () => {
+  const s = createGame({
+    diceMode: 'one',
+    seats: [
+      { control: 'human', character: 'ty' }, // seat 0: 0 pts -> tied 3rd (wait: rank 3 after two 1sts)
+      { control: 'bot', character: 'suu' },  // seat 1: bot -> excluded last with null rank
+      { control: 'human', character: 'dan' }, // seat 2: 5 pts -> tied 1st
+      { control: 'human', character: 'mao' }, // seat 3: 5 pts -> tied 1st
+    ],
+    firstSeat: 0,
+    matchId: 'rank-sort',
+    seed: 'rank-seed',
+  });
+  s.horses[2][0] = { ...s.horses[2][0], zone: 'TRACK', progress: 4 }; // 5 pts
+  s.horses[3][0] = { ...s.horses[3][0], zone: 'TRACK', progress: 4 }; // 5 pts
+  s.horses[1][0] = { ...s.horses[1][0], zone: 'TRACK', progress: 30 }; // bot with highest progress still excluded
+
+  const ranking = rankSeats(s);
+  assert.deepEqual(
+    ranking.map((r) => ({ seat: r.seat, group: r.group, rank: r.rank, tiedRank: r.tiedRank })),
+    [
+      { seat: 2, group: 'a', rank: 1, tiedRank: 1 },
+      { seat: 3, group: 'a', rank: 1, tiedRank: 1 },
+      { seat: 0, group: 'a', rank: 3, tiedRank: 3 },
+      { seat: 1, group: 'excluded', rank: null, tiedRank: null },
+    ]
+  );
+});
+
 // 7. random playouts with both dice modes and bot levels, invariants + termination
 test('random playouts keep invariants and terminate (one die)', () => {
   for (let g = 0; g < 60; g++) {
@@ -439,15 +478,17 @@ test('turn cap: no bonus roll after the 400th base turn ends (one die, roll 6)',
   s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
   s = rollDice(s, seqRng([6]));
   assert.equal(s.phase, 'MOVE');
-  const after = applyMove(s, legalMoves(s)[0]);
+  const { state: after, events } = apply(s, { type: 'move', move: legalMoves(s)[0] });
   assert.equal(after.phase, 'ENDED', 'match must end instead of granting a bonus roll');
+  assert.equal(after.currentSeat, 0, 'currentSeat must stay on the seat that played the 400th turn');
   assert.equal(after.endReason, 'turn_cap');
   assert.equal(after.turnCount, TURN_CAP);
   assert.equal(after.bonusRollsUsed, 0);
   assert.equal(after.roll, null);
   assert.equal(after.winner, null);
+  assert.equal(events.find((e) => e.type === 'turnended')?.payload.nextSeat, null);
   assert.ok(Array.isArray(after.ranking));
-  assertInvariants(after);
+  assertInvariants(after, { prevSeq: s.seq, events });
 });
 
 test('turn cap: no bonus roll after the 400th base turn ends (two dice, doubles)', () => {
@@ -467,13 +508,15 @@ test('turn cap: no bonus roll after the 400th base turn ends (two dice, doubles)
   assert.deepEqual(s.lastDice, [4, 4]);
   const sum = legalMoves(s).find((m) => m.kind === 'track' && m.dieIndices.length === 2);
   assert.ok(sum, 'sum move available');
-  const after = applyMove(s, sum);
+  const { state: after, events } = apply(s, { type: 'move', move: sum });
   assert.equal(after.phase, 'ENDED', 'match must end instead of granting a bonus roll');
+  assert.equal(after.currentSeat, 0, 'currentSeat must stay on the seat that played the 400th turn');
   assert.equal(after.endReason, 'turn_cap');
   assert.equal(after.turnCount, TURN_CAP);
   assert.equal(after.bonusRollsUsed, 0);
   assert.equal(after.roll, null);
-  assertInvariants(after);
+  assert.equal(events.find((e) => e.type === 'turnended')?.payload.nextSeat, null);
+  assertInvariants(after, { prevSeq: s.seq, events });
 });
 
 test('turn cap: bonus roll still granted in the 399th base turn', () => {
@@ -500,6 +543,7 @@ test('split chain: second home entry gets the next free target, not 6 again', ()
     firstSeat: 0,
   });
   s.phase = 'MOVE';
+  s.rollsThisTurn = 1;
   s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 51 };
   s.horses[0][1] = { ...s.horses[0][1], zone: 'TRACK', progress: 51 };
   s.roll = { id: 1, dice: [6, 5], used: [false, false], mode: null, reachedGate: [] };
@@ -517,6 +561,390 @@ test('split chain: second home entry gets the next free target, not 6 again', ()
   assert.deepEqual(t.horses[0].map((h) => h.target), [6, 5, null, null]);
   assert.equal(completedPieces(t, 0), 2);
   assertInvariants(t);
+});
+
+// 9. purity, determinism, PCG32 RNG, apply() events, replay, inv-10..inv-12
+test('createGame is deterministic and JSON-serializable with PCG32 rng state', () => {
+  const cfg = {
+    diceMode: 'two',
+    seats: [
+      { control: 'human', character: 'ty' },
+      { control: 'off' },
+      { control: 'bot', botLevel: 'smart', character: 'dan' },
+      { control: 'off' },
+    ],
+    firstSeat: 0,
+  };
+  const a = createGame(cfg);
+  const b = createGame(cfg);
+  assert.deepEqual(a, b);
+  assert.deepEqual(JSON.parse(JSON.stringify(a)), a);
+  assert.equal(a.rng.draws, 0);
+  assert.match(a.rng.state, /^[0-9a-f]{16}$/);
+});
+
+test('rollDice and chooseBotMove without injected rng are deterministic via PCG32', () => {
+  const cfg = {
+    diceMode: 'two',
+    seats: [
+      { control: 'bot', botLevel: 'smart', character: 'ty' },
+      { control: 'bot', botLevel: 'casual', character: 'suu' },
+      { control: 'bot', botLevel: 'smart', character: 'dan' },
+      { control: 'bot', botLevel: 'casual', character: 'mao' },
+    ],
+    firstSeat: 0,
+    matchId: 'det-match',
+    seed: 'fixed-seed-123',
+  };
+
+  function runWithDefaults(config) {
+    let s = createGame(config);
+    const commands = [];
+    const allEvents = [];
+    let steps = 0;
+    while (s.phase !== 'ENDED' && steps < 400) {
+      const prevSeq = s.seq;
+      const prevEpochs = {
+        0: s.players[0].controllerEpoch,
+        1: s.players[1].controllerEpoch,
+        2: s.players[2].controllerEpoch,
+        3: s.players[3].controllerEpoch,
+      };
+      const cmd =
+        s.phase === 'ROLL'
+          ? { type: 'roll' }
+          : { type: 'move', move: chooseBotMove(s, s.players[s.currentSeat].botLevel) };
+      commands.push(cmd);
+      const res = apply(s, cmd);
+      assertInvariants(res.state, {
+        prevSeq,
+        events: res.events,
+        prevControllerEpochs: prevEpochs,
+      });
+      allEvents.push(...res.events);
+      s = res.state;
+      steps++;
+    }
+    return { state: s, commands, events: allEvents };
+  }
+
+  const run1 = runWithDefaults(cfg);
+  const run2 = runWithDefaults(cfg);
+  assert.deepEqual(run1.state, run2.state);
+  assert.deepEqual(run1.events, run2.events);
+  assert.ok(run1.state.rng.draws > 0);
+  assertInvariants(run1.state, { prevSeq: 0, events: run1.events });
+
+  const replayed = replayGame(cfg, run1.commands);
+  assert.deepEqual(replayed.state, run1.state);
+  assert.deepEqual(replayed.events, run1.events);
+
+  // Different seed produces a different RNG stream / roll sequence.
+  const alt = runWithDefaults({ ...cfg, seed: 'other-seed-456' });
+  assert.notEqual(alt.state.rng.state, run1.state.rng.state);
+});
+
+test('PCG32 nextIntFromRngState respects bounds and survives JSON round-trip', () => {
+  let rng = createRngState('seed-abc', 'match-1');
+  const counts = [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < 600; i++) {
+    if (i === 300) rng = JSON.parse(JSON.stringify(rng));
+    const step = nextIntFromRngState(rng, 6);
+    assert.ok(step.value >= 0 && step.value <= 5);
+    counts[step.value] += 1;
+    rng = step.rng;
+  }
+  assert.ok(rng.draws >= 600);
+  assert.ok(counts.every((c) => c > 50));
+});
+
+test('assertInvariants enforces inv-10, inv-11, and inv-12', () => {
+  const s = baseGame({ matchId: 'inv-check', seed: 'inv-seed' });
+  const r = apply(s, { type: 'roll', rng: seqRng([6]) });
+  assertInvariants(r.state, { prevSeq: 0, events: r.events });
+
+  // inv-10: seq mismatch
+  assert.throws(
+    () => assertInvariants({ ...r.state, seq: r.state.seq + 1 }, { prevSeq: 0, events: r.events }),
+    /inv-10/
+  );
+
+  // inv-11: controllerEpoch decrease
+  assert.throws(
+    () => assertInvariants(r.state, { prevControllerEpochs: { 0: 1 } }),
+    /inv-11/
+  );
+
+  // inv-12: duplicate matchended events
+  const endEvent = { seq: 2, type: 'matchended', v: 1, payload: {} };
+  assert.throws(
+    () =>
+      assertInvariants(
+        { ...r.state, seq: 3 },
+        {
+          prevSeq: 0,
+          events: [...r.events, endEvent, { ...endEvent, seq: 3 }],
+        }
+      ),
+    /inv-12/
+  );
+});
+
+test('assertInvariants catches STABLE/TRACK stale fields, per-seat inv-01, inv-09, and inv-14 lastDice', () => {
+  const s = baseGame({ matchId: 'inv-strict', seed: 'inv-strict-seed' });
+  assertInvariants(s);
+
+  // inv-01: uneven piece counts still totaling 16
+  const uneven = structuredClone(s);
+  uneven.horses[0].push(uneven.horses[1].pop());
+  assert.throws(() => assertInvariants(uneven), /inv-01/);
+
+  // inv-04 / inv-05: STABLE piece with non-zero progress or stale target
+  const stableProg = structuredClone(s);
+  stableProg.horses[0][0].progress = 3;
+  assert.throws(() => assertInvariants(stableProg), /inv-04/);
+
+  const stableTarget = structuredClone(s);
+  stableTarget.horses[0][0].target = 6;
+  assert.throws(() => assertInvariants(stableTarget), /inv-05/);
+
+  // inv-05: TRACK piece with stale entryOrder
+  const trackStale = structuredClone(s);
+  trackStale.horses[0][0] = { ...trackStale.horses[0][0], zone: 'TRACK', progress: 2, entryOrder: 1 };
+  assert.throws(() => assertInvariants(trackStale), /inv-05/);
+
+  // inv-09: rollsThisTurn === 0 rejected in MOVE or during bonus ROLL
+  const moveZero = structuredClone(s);
+  moveZero.phase = 'MOVE';
+  moveZero.rollsThisTurn = 0;
+  assert.throws(() => assertInvariants(moveZero), /inv-09/);
+
+  const bonusZero = structuredClone(s);
+  bonusZero.phase = 'ROLL';
+  bonusZero.bonusRollsUsed = 1;
+  bonusZero.rollsThisTurn = 0;
+  assert.throws(() => assertInvariants(bonusZero), /inv-09/);
+
+  // inv-14: out-of-range lastDice
+  const badLastDice = structuredClone(s);
+  badLastDice.lastDice = [7];
+  assert.throws(() => assertInvariants(badLastDice), /inv-14/);
+});
+
+test('two dice doubles: legalChains keeps distinct tails sharing the same first move while legalMoves deduplicates', () => {
+  const s = createGame({
+    diceMode: 'two',
+    seats: [
+      { control: 'human', character: 'ty' },
+      { control: 'off' },
+      { control: 'human', character: 'dan' },
+      { control: 'off' },
+    ],
+    firstSeat: 0,
+    matchId: 'dbl-chains',
+    seed: 'dbl-seed',
+  });
+  s.phase = 'MOVE';
+  s.rollsThisTurn = 1;
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
+  s.horses[0][1] = { ...s.horses[0][1], zone: 'TRACK', progress: 20 };
+  s.horses[0][2] = { ...s.horses[0][2], zone: 'TRACK', progress: 30 };
+  s.roll = { id: 1, dice: [4, 4], used: [false, false], mode: null, reachedGate: [] };
+
+  const h0FirstChains = legalChains(s).filter(
+    (c) => c.length === 2 && c[0].horseId === 0
+  );
+  const tails = new Set(h0FirstChains.map((c) => `${c[1].horseId}:${c[1].toProgress}`));
+  assert.ok(tails.has('0:18'), 'tail advancing horse 0 again must be kept');
+  assert.ok(tails.has('1:24'), 'tail advancing horse 1 must be kept');
+  assert.ok(tails.has('2:34'), 'tail advancing horse 2 must be kept');
+
+  const h0FirstMoves = legalMoves(s).filter(
+    (m) => m.horseId === 0 && m.dieIndices.length === 1
+  );
+  assert.equal(h0FirstMoves.length, 1, 'legalMoves must deduplicate identical first moves');
+});
+
+test('scoreChain evaluates tail moves on the simulated intermediate state and chooseBotChain returns full chain', () => {
+  const s = createGame({
+    diceMode: 'two',
+    seats: [
+      { control: 'bot', botLevel: 'smart', character: 'ty' },
+      { control: 'off' },
+      { control: 'human', character: 'dan' },
+      { control: 'off' },
+    ],
+    firstSeat: 0,
+    matchId: 'score-chain',
+    seed: 'score-chain-seed',
+  });
+  s.phase = 'MOVE';
+  s.rollsThisTurn = 1;
+  // Seat 0 horse 0 at o=10 (global 10); seat 2 horse 0 at global 14 (seat2 start 26 => o=40).
+  // Seat 0 horse 1 at o=15 (global 15); step 1 (die 4) kicks opponent at global 14,
+  // so step 2 (die 4) landing at global 19 is no longer threatened by the kicked piece!
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
+  s.horses[0][1] = { ...s.horses[0][1], zone: 'TRACK', progress: 15 };
+  s.horses[2][0] = { ...s.horses[2][0], zone: 'TRACK', progress: 40 };
+  s.roll = { id: 1, dice: [4, 4], used: [false, false], mode: null, reachedGate: [] };
+
+  const chain = legalChains(s).find(
+    (c) => c.length === 2 && c[0].horseId === 0 && c[1].horseId === 1
+  );
+  assert.ok(chain, 'expected kick + advance chain');
+  assert.deepEqual(chain[0].kicks, [8]);
+
+  // Step 1: kick (+100) + 4*5 (+20) = 120.
+  // Step 2 on intermediate state: 4*5 (+20), opponent at 14 was kicked (no -30 penalty),
+  // and horse 0 at 14 is 5 behind horse 1 at 19 -> blocksOwnPiece (-15) => 125.
+  // (On stale initial state, opponent at 14 would give -30 and horse 0 at 10 wouldn't block => 110.)
+  assert.equal(scoreChain(s, chain), 125);
+
+  const chosen = chooseBotChain(s, 'smart');
+  assert.ok(chosen && chosen.length === 2);
+  let cursor = s;
+  for (const move of chosen) {
+    const res = apply(cursor, { type: 'move', move });
+    assertInvariants(res.state, { prevSeq: cursor.seq, events: res.events });
+    cursor = res.state;
+  }
+  assert.equal(cursor.phase, 'ROLL');
+});
+
+test('recordMatch keeps local pass-and-play matches in history without skewing personal stats', () => {
+  let profile = EMPTY_PROFILE;
+  profile = recordMatch(profile, {
+    id: 'local-1',
+    finishedAt: 1000,
+    mode: 'local',
+    players: 2,
+    diceMode: 'one',
+    winnerSeat: 0,
+    winnerCharacter: 'dan',
+    humanWon: true, // even if caller passes true, local mode must not count as a personal win
+    turns: 42,
+    kicks: 5,
+    reason: 'finished',
+  });
+
+  assert.equal(profile.gamesPlayed, 0);
+  assert.equal(profile.wins, 0);
+  assert.equal(profile.kicks, 0);
+  assert.equal(winRate(profile), 0);
+  assert.equal(profile.history.length, 1);
+  assert.equal(profile.history[0].id, 'local-1');
+  assert.equal(profile.history[0].humanWon, false);
+
+  profile = recordMatch(profile, {
+    id: 'bot-1',
+    finishedAt: 2000,
+    mode: 'bot',
+    players: 2,
+    diceMode: 'two',
+    winnerSeat: 0,
+    winnerCharacter: 'dan',
+    humanWon: true,
+    turns: 30,
+    kicks: 3,
+    reason: 'finished',
+  });
+  profile = recordMatch(profile, {
+    id: 'bot-2',
+    finishedAt: 3000,
+    mode: 'bot',
+    players: 2,
+    diceMode: 'two',
+    winnerSeat: 2,
+    winnerCharacter: 'mao',
+    humanWon: false,
+    turns: 35,
+    kicks: 1,
+    reason: 'finished',
+  });
+
+  assert.equal(profile.gamesPlayed, 2);
+  assert.equal(profile.wins, 1);
+  assert.equal(profile.kicks, 4);
+  assert.equal(winRate(profile), 50);
+  assert.equal(profile.history.length, 3);
+});
+
+test('rankSeats places forfeited human seats in group b after group a and before excluded bots', () => {
+  const s = createGame({
+    diceMode: 'one',
+    seats: [
+      { control: 'human', character: 'ty' },
+      { control: 'bot', botLevel: 'smart', character: 'suu' },
+      { control: 'human', character: 'dan' },
+      { control: 'human', character: 'mao' },
+    ],
+    firstSeat: 0,
+    matchId: 'forfeit-rank',
+    seed: 'forfeit-seed',
+  });
+  // Seat 0 (forfeited) has 2 completed pieces; seats 2 and 3 (active) tie at 0.
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'FINISH', progress: 6, target: 6, entryOrder: 1 };
+  s.horses[0][1] = { ...s.horses[0][1], zone: 'FINISH', progress: 5, target: 5, entryOrder: 2 };
+  s.horses[1][0] = { ...s.horses[1][0], zone: 'FINISH', progress: 6, target: 6, entryOrder: 1 };
+
+  const ranking = rankSeats(s, new Set([0]));
+  assert.deepEqual(
+    ranking.map((r) => [r.seat, r.group, r.rank, r.tiedRank]),
+    [
+      [2, 'a', 1, 1],
+      [3, 'a', 1, 1],
+      [0, 'b', 3, 3],
+      [1, 'excluded', null, null],
+    ]
+  );
+});
+
+test('computeCaptureProbability matches exact 1-die and 2-dice reach and deploy odds', () => {
+  // 1-die mode: seat 0 at opponent seat 2's start cell (global 26)
+  const oneDie = createGame({
+    diceMode: 'one',
+    seats: [
+      { control: 'human', character: 'ty' },
+      { control: 'off' },
+      { control: 'human', character: 'dan' },
+      { control: 'off' },
+    ],
+    firstSeat: 0,
+    matchId: 'prob-1',
+    seed: 'prob-1',
+  });
+  oneDie.horses[0][0] = { ...oneDie.horses[0][0], zone: 'TRACK', progress: 26 };
+  // Only deploy on 1 or 6 => 2/6
+  assert.ok(Math.abs(computeCaptureProbability(oneDie, 0, 26) - 2 / 6) < 1e-9);
+
+  // 2-dice mode: deploy on 1, 6, or double => 24/36
+  const twoDice = createGame({
+    diceMode: 'two',
+    seats: [
+      { control: 'human', character: 'ty' },
+      { control: 'off' },
+      { control: 'human', character: 'dan' },
+      { control: 'off' },
+    ],
+    firstSeat: 0,
+    matchId: 'prob-2',
+    seed: 'prob-2',
+  });
+  twoDice.horses[0][0] = { ...twoDice.horses[0][0], zone: 'TRACK', progress: 26 };
+  assert.ok(Math.abs(computeCaptureProbability(twoDice, 0, 26) - 24 / 36) < 1e-9);
+
+  // 2-dice mode: exact sum gap = 7 (6/36), no deploy risk
+  twoDice.horses[0][0] = { ...twoDice.horses[0][0], zone: 'TRACK', progress: 10 };
+  twoDice.horses[2][0] = { ...twoDice.horses[2][0], zone: 'TRACK', progress: 29 }; // global (26+29)%52 = 3
+  assert.ok(Math.abs(computeCaptureProbability(twoDice, 0, 10) - 6 / 36) < 1e-9);
+
+  // 2-dice mode: gap = 4 (single die 4 = 11 outcomes + (1,3),(2,2),(3,1) = 14/36)
+  twoDice.horses[2][0] = { ...twoDice.horses[2][0], zone: 'TRACK', progress: 32 }; // global (26+32)%52 = 6
+  assert.ok(Math.abs(computeCaptureProbability(twoDice, 0, 10) - 14 / 36) < 1e-9);
+
+  // Blocker between opponent (global 6) and target (global 10) reduces risk to 0
+  twoDice.horses[0][1] = { ...twoDice.horses[0][1], zone: 'TRACK', progress: 8 };
+  assert.equal(computeCaptureProbability(twoDice, 0, 10), 0);
 });
 
 console.log(`\n${passed} tests passed`);

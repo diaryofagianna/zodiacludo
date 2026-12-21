@@ -15,6 +15,7 @@ import { createCharacterPiece, ensureCharacterModelLoaded } from './zodiacModels
  */
 
 const SNAPSHOT_SIZE = 128;
+const IDLE_RIG_TTL_MS = 15_000;
 
 interface SnapshotRig {
   renderer: THREE.WebGLRenderer;
@@ -29,6 +30,7 @@ interface SnapshotRig {
 let rig: SnapshotRig | null = null;
 let rigFailed = false;
 let rigGeneration = 0;
+let idleDisposeTimer: ReturnType<typeof setTimeout> | null = null;
 
 const pending = new Map<string, Promise<string | null>>();
 const resetListeners = new Set<() => void>();
@@ -50,7 +52,44 @@ function notifyRigReset(): void {
   }
 }
 
+function clearIdleTimer(): void {
+  if (idleDisposeTimer !== null) {
+    clearTimeout(idleDisposeTimer);
+    idleDisposeTimer = null;
+  }
+}
+
+function releaseRigGpu(active: SnapshotRig): void {
+  active.renderer.domElement.removeEventListener('webglcontextlost', active.onContextLost);
+  for (const light of active.lights) {
+    active.scene.remove(light);
+    light.dispose?.();
+  }
+  active.mats.dispose();
+  active.geos.dispose();
+  try {
+    active.renderer.forceContextLoss();
+  } catch {
+    // context có thể đã mất trước đó
+  }
+  active.renderer.dispose();
+}
+
+/** Giải phóng GPU rig sau khi rảnh mà KHÔNG xoá cache URL ở avatarSnapshotClient.ts. */
+function scheduleIdleRigTeardown(): void {
+  clearIdleTimer();
+  if (!rig || pending.size > 0) return;
+  idleDisposeTimer = setTimeout(() => {
+    idleDisposeTimer = null;
+    if (!rig || pending.size > 0) return;
+    const active = rig;
+    rig = null;
+    releaseRigGpu(active);
+  }, IDLE_RIG_TTL_MS);
+}
+
 export function disposeCharacterAvatarRig(): void {
+  clearIdleTimer();
   rigGeneration += 1;
   pending.clear();
 
@@ -59,14 +98,7 @@ export function disposeCharacterAvatarRig(): void {
   rigFailed = false;
 
   if (active) {
-    active.renderer.domElement.removeEventListener('webglcontextlost', active.onContextLost);
-    for (const light of active.lights) {
-      active.scene.remove(light);
-      light.dispose?.();
-    }
-    active.mats.dispose();
-    active.geos.dispose();
-    active.renderer.dispose();
+    releaseRigGpu(active);
   }
 
   notifyRigReset();
@@ -197,6 +229,7 @@ export function ensureCharacterAvatar3D(
   const running = pending.get(key);
   if (running) return running;
 
+  clearIdleTimer();
   const startGen = rigGeneration;
   const task = renderAvatar(seat, character)
     .then((url) => (startGen === rigGeneration ? url : null))
@@ -204,6 +237,9 @@ export function ensureCharacterAvatar3D(
     .finally(() => {
       if (pending.get(key) === task) {
         pending.delete(key);
+      }
+      if (pending.size === 0) {
+        scheduleIdleRigTeardown();
       }
     });
 
@@ -307,6 +343,11 @@ export function createMascotExportSession(size = 512): MascotExportSession | nul
       }
       mats.dispose();
       geos.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // context có thể đã mất trước đó
+      }
       renderer.dispose();
     };
 

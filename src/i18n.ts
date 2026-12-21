@@ -32,6 +32,7 @@ export interface I18nStrings {
   bootReady: string;
   bootLoading: string;
   bootEnter: string;
+  bootAutoDismissPaused: string;
   webglErrorTitle: string;
   webglErrorDesc: string;
 
@@ -317,6 +318,7 @@ export interface I18nStrings {
   recordsHistoryEmpty: string;
   recordsWonBadge: string;
   recordsLostBadge: string;
+  recordsLocalBadge: string;
   recordsModeAi: string;
   recordsModeLocal: string;
   recordsModeOnline: string;
@@ -465,6 +467,7 @@ const vn: I18nStrings = {
   bootReady: 'Sẵn sàng vào cuộc đua',
   bootLoading: 'Đang thắp sáng vũ trụ…',
   bootEnter: 'Vào chơi',
+  bootAutoDismissPaused: 'Đang giữ · thả tay để tiếp tục',
   webglErrorTitle: 'Trình duyệt chưa hỗ trợ 3D',
   webglErrorDesc: 'Hãy bật WebGL hoặc thử trình duyệt khác để xem bàn cờ 3D.',
 
@@ -764,13 +767,14 @@ const vn: I18nStrings = {
   recordsStatWins: 'Thắng',
   recordsStatWinRate: 'Tỉ lệ',
   recordsStatKicks: 'Lần đá',
-  recordsLocalStatsNote: 'Hồ sơ và lịch sử được lưu cục bộ trên thiết bị này.',
+  recordsLocalStatsNote: 'Hồ sơ và lịch sử được lưu cục bộ trên thiết bị này. Chỉ các ván đấu Bot được tính vào tỉ lệ thắng cá nhân; ván chuyền tay vẫn được lưu trong lịch sử.',
   recordsSaveProfile: 'Lưu hồ sơ',
   recordsSavedNotice: 'Đã lưu hồ sơ',
   recordsHistoryGuestNote: 'Lưu tối đa 20 ván gần nhất trên thiết bị.',
   recordsHistoryEmpty: 'Chưa có ván đấu nào được lưu.',
   recordsWonBadge: 'Thắng',
   recordsLostBadge: 'Thua',
+  recordsLocalBadge: 'Tại chỗ',
   recordsModeAi: 'Đấu Bot',
   recordsModeLocal: 'Chuyền tay',
   recordsModeOnline: 'Trực tuyến',
@@ -817,6 +821,7 @@ const en: I18nStrings = {
   bootReady: 'Ready to race',
   bootLoading: 'Lighting up the cosmos…',
   bootEnter: 'Enter',
+  bootAutoDismissPaused: 'Paused · release to continue',
   webglErrorTitle: '3D is not available',
   webglErrorDesc: 'Enable WebGL or try another browser to see the 3D board.',
 
@@ -1116,13 +1121,14 @@ const en: I18nStrings = {
   recordsStatWins: 'Wins',
   recordsStatWinRate: 'Win rate',
   recordsStatKicks: 'Kicks',
-  recordsLocalStatsNote: 'Stats and history are stored locally on this device.',
+  recordsLocalStatsNote: 'Stats and history are stored locally on this device. Only Bot matches count toward personal stats; pass-and-play matches stay in history.',
   recordsSaveProfile: 'Save profile',
   recordsSavedNotice: 'Profile saved',
   recordsHistoryGuestNote: 'Up to 20 recent matches stored on this device.',
   recordsHistoryEmpty: 'No matches recorded yet.',
   recordsWonBadge: 'Win',
   recordsLostBadge: 'Loss',
+  recordsLocalBadge: 'Local',
   recordsModeAi: 'vs Bot',
   recordsModeLocal: 'Pass & Play',
   recordsModeOnline: 'Online',
@@ -1169,6 +1175,7 @@ const ru: I18nStrings = {
   bootReady: 'Готовы к гонке',
   bootLoading: 'Зажигаем космос…',
   bootEnter: 'Войти',
+  bootAutoDismissPaused: 'Пауза · отпустите, чтобы продолжить',
   webglErrorTitle: '3D недоступно',
   webglErrorDesc: 'Включите WebGL или откройте другой браузер, чтобы увидеть 3D-поле.',
 
@@ -1468,13 +1475,14 @@ const ru: I18nStrings = {
   recordsStatWins: 'Побед',
   recordsStatWinRate: 'Винрейт',
   recordsStatKicks: 'Срубл.',
-  recordsLocalStatsNote: 'Статистика и история хранятся локально на этом устройстве.',
+  recordsLocalStatsNote: 'Статистика и история хранятся локально на этом устройстве. В личную статистику идут только матчи с ботом; локальные партии остаются в истории.',
   recordsSaveProfile: 'Сохранить',
   recordsSavedNotice: 'Сохранено',
   recordsHistoryGuestNote: 'До 20 последних матчей на устройстве.',
   recordsHistoryEmpty: 'Матчей пока нет.',
   recordsWonBadge: 'Победа',
   recordsLostBadge: 'Поражение',
+  recordsLocalBadge: 'Лок.',
   recordsModeAi: 'с ботом',
   recordsModeLocal: 'На одном устр.',
   recordsModeOnline: 'Онлайн',

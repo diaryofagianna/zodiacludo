@@ -19,7 +19,7 @@ import {
   type CharacterId,
 } from './game/characters.ts';
 import { CLOCKWISE_SEATS, SEAT_THEMES, type SeatIndex } from './game/boardGeometry.ts';
-import { chooseBotMove } from './game/bot.ts';
+import { chooseBotChain } from './game/bot.ts';
 import {
   MAX_REPLAY_EVENTS,
   PROFILE_STORAGE_KEY,
@@ -32,10 +32,9 @@ import {
   type ReplayEvent,
 } from './game/playerProfile.ts';
 import {
-  applyMove,
+  apply,
   createGame,
   legalMoves,
-  rollDice,
   type BotDifficulty,
   type DiceMode,
   type GameState,
@@ -81,6 +80,23 @@ function readInitialTurnHandoff(): boolean {
   } catch {
     return false;
   }
+}
+
+function createLocalMatchIdentity(): { matchId: string; seed: string } {
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    const now = Date.now();
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = (now + i * 31) & 0xff;
+    }
+  }
+  const seed = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return {
+    matchId: `local-${seed.slice(0, 12)}`,
+    seed,
+  };
 }
 
 function playMoveFeedback(move: MoveOption): void {
@@ -129,7 +145,6 @@ export const App: React.FC = () => {
   const [pauseOpen, setPauseOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [matchLogs, setMatchLogs] = useState<GameLogEntry[]>([]);
-  const [sceneReady, setSceneReady] = useState(false);
   const [profile, setProfile] = useState<PlayerProfile>(loadPlayerProfile);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [mascotExportOpen, setMascotExportOpen] = useState(false);
@@ -146,6 +161,7 @@ export const App: React.FC = () => {
   // Màn chuyển lượt (pass-and-play): ghế + khoá lượt của lần trước để phát hiện đổi người.
   const lastHandoffSeatRef = useRef<SeatIndex | null>(null);
   const lastHandoffTurnKeyRef = useRef<string>('');
+  const botChainQueueRef = useRef<MoveOption[]>([]);
   const t = I18N[lang];
 
   // Đồng bộ ngôn ngữ / âm thanh ra ngoài
@@ -172,6 +188,7 @@ export const App: React.FC = () => {
           character: seatCharacters[seat],
         })) as [SeatConfig, SeatConfig, SeatConfig, SeatConfig],
         matchId: 'showcase',
+        seed: 'showcase',
       }),
     [seatCharacters, setup.diceMode]
   );
@@ -207,7 +224,8 @@ export const App: React.FC = () => {
       logSeqRef.current = 0;
       soundFx.unlock();
       setMatchKind(kind);
-      const initial = createGame({ diceMode, seats, firstSeat });
+      const { matchId, seed } = createLocalMatchIdentity();
+      const initial = createGame({ diceMode, seats, firstSeat, matchId, seed });
       replayEventsRef.current = [
         {
           seat: initial.currentSeat,
@@ -226,6 +244,7 @@ export const App: React.FC = () => {
       setHandoffPendingSeat(null);
       lastHandoffSeatRef.current = null;
       lastHandoffTurnKeyRef.current = '';
+      botChainQueueRef.current = [];
       setScreen('playing');
     },
     []
@@ -314,6 +333,7 @@ export const App: React.FC = () => {
     setHandoffPendingSeat(null);
     lastHandoffSeatRef.current = null;
     lastHandoffTurnKeyRef.current = '';
+    botChainQueueRef.current = [];
     setScreen('home');
   }, []);
 
@@ -323,7 +343,7 @@ export const App: React.FC = () => {
     const actingSeat = game.currentSeat;
     soundFx.unlock();
     soundFx.playDiceRoll();
-    const next = rollDice(game);
+    const { state: next } = apply(game, { type: 'roll' });
     const skipped = next.phase === 'ROLL' && next.currentSeat !== actingSeat;
     if (skipped) soundFx.playNoMoves();
     pushLog({
@@ -363,7 +383,7 @@ export const App: React.FC = () => {
       if (game.players[game.currentSeat].control !== 'human') return;
       let next: GameState;
       try {
-        next = applyMove(game, move);
+        next = apply(game, { type: 'move', move }).state;
       } catch (error) {
         console.warn('[engine] nước đi bị từ chối', error);
         return;
@@ -581,7 +601,7 @@ export const App: React.FC = () => {
       if (game.phase === 'ROLL') {
         const actingSeat = game.currentSeat;
         soundFx.playDiceRoll();
-        const next = rollDice(game);
+        const { state: next } = apply(game, { type: 'roll' });
         const skipped = next.phase === 'ROLL' && next.currentSeat !== actingSeat;
         if (skipped) soundFx.playNoMoves();
         pushLog({
@@ -600,10 +620,22 @@ export const App: React.FC = () => {
         return;
       }
       if (game.phase === 'MOVE') {
-        const move = chooseBotMove(game, player.botLevel);
-        if (!move) return;
+        let move: MoveOption | null = null;
+        if (botChainQueueRef.current.length > 0 && game.roll?.mode === 'split') {
+          const [queued, ...rest] = botChainQueueRef.current;
+          botChainQueueRef.current = rest;
+          move = queued;
+        } else {
+          const chain = chooseBotChain(game, player.botLevel);
+          if (!chain || chain.length === 0) return;
+          move = chain[0];
+          botChainQueueRef.current = chain.slice(1);
+        }
         try {
-          const next = applyMove(game, move);
+          const { state: next } = apply(game, { type: 'move', move });
+          if (next.phase !== 'MOVE' || next.currentSeat !== move.seat) {
+            botChainQueueRef.current = [];
+          }
           playMoveFeedback(move);
           if (move.kicks.length > 0) {
             kicksBySeatRef.current = {
@@ -635,6 +667,7 @@ export const App: React.FC = () => {
           });
           setGame(next);
         } catch (error) {
+          botChainQueueRef.current = [];
           console.warn('[bot] nước đi không hợp lệ', error);
         }
       }
@@ -699,9 +732,9 @@ export const App: React.FC = () => {
       winnerCharacter: winnerPlayer?.character ?? null,
       winnerName: winnerPlayer?.name,
       participantNames: activeSeats.map((seat) => game.players[seat].name),
-      humanWon: winnerPlayer !== null && winnerPlayer.control === 'human',
+      humanWon: matchMode === 'bot' && winnerPlayer !== null && winnerPlayer.control === 'human',
       turns: game.turnCount,
-      kicks: matchKicksRef.current,
+      kicks: matchMode === 'bot' ? matchKicksRef.current : 0,
       reason: game.endReason,
       replay: replayEventsRef.current.length > 0 ? [...replayEventsRef.current] : undefined,
     };
@@ -746,10 +779,6 @@ export const App: React.FC = () => {
       document.body.style.overflow = previous;
     };
   }, [rulesOpen, recordsTab, replayMatch]);
-
-  const handleSceneReady = useCallback(() => {
-    setSceneReady(true);
-  }, []);
 
   const handleStartVsAi = useCallback(() => {
     setSetup((prev) => ({ ...prev, mode: 'bot' }));
@@ -901,7 +930,6 @@ export const App: React.FC = () => {
             onSelectHorse={handleSelectHorse}
             onExecuteMove={handleExecuteMove}
             onAmbiguousMove={handleAmbiguousMove}
-            onSceneReady={handleSceneReady}
           />
         </div>
       )}
@@ -910,7 +938,6 @@ export const App: React.FC = () => {
         <BootScreen
           lang={lang}
           onChangeLang={handleChangeLang}
-          sceneReady={sceneReady}
           onComplete={() => setScreen('home')}
         />
       )}

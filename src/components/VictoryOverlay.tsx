@@ -52,6 +52,9 @@ export const VictoryOverlay: React.FC<VictoryOverlayProps> = ({ lang, game, onPl
 
   return (
     <div className="pointer-events-none absolute inset-0 z-40 flex flex-col justify-end safe-frame">
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {title}
+      </div>
       <div className="mx-auto w-full max-w-md animate-rise-in">
         <div className="pointer-events-auto rounded-3xl border-2 border-[#321E14] bg-[#FAF0DC]/96 p-4 shadow-toy sm:p-5">
           <div className="flex items-center gap-3">

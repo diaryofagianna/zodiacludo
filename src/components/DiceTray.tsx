@@ -94,7 +94,7 @@ export const DieFace: React.FC<DieFaceProps> = ({
       type="button"
       onClick={onClick}
       disabled={used}
-      aria-label={label ?? `Xúc xắc ${safeVal}`}
+      aria-label={label ?? `Die ${safeVal}`}
       className={`focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49BBA4] rounded-2xl ${
         used ? 'cursor-default' : 'cursor-pointer hover:-translate-y-0.5 active:translate-y-0.5'
       }`}

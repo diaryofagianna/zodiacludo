@@ -9,7 +9,6 @@ import type { BootSceneHandle } from '../scene/clayEarthBootScene.ts';
 interface BootScreenProps {
   lang: Lang;
   onChangeLang: (lang: Lang) => void;
-  sceneReady: boolean;
   parallaxRef?: React.RefObject<HTMLDivElement | null>;
   onStartLeave?: () => void;
   onComplete: () => void;
@@ -65,7 +64,6 @@ export const BootArtBackdrop: React.FC<{
 export const BootScreen: React.FC<BootScreenProps> = ({
   lang,
   onChangeLang,
-  sceneReady,
   parallaxRef: externalParallaxRef,
   onStartLeave,
   onComplete,
@@ -88,7 +86,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({
   const internalParallaxRef = useRef<HTMLDivElement | null>(null);
   const parallaxRef = externalParallaxRef ?? internalParallaxRef;
 
-  const effectiveReady = claySceneReady || sceneReady || timedFallbackReady;
+  const effectiveReady = claySceneReady || timedFallbackReady;
 
   const dismiss = useCallback(() => {
     if (dismissedRef.current) return;
@@ -146,7 +144,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({
   // Dwell briefly once 3D scene reports ready (paused while user drags the globe)
   useEffect(() => {
     if (draggingGlobe) return;
-    if (claySceneReady || sceneReady) {
+    if (claySceneReady) {
       const autoTimer = window.setTimeout(() => {
         dismiss();
       }, 3600);
@@ -161,12 +159,32 @@ export const BootScreen: React.FC<BootScreenProps> = ({
     return () => {
       window.clearTimeout(fallbackTimer);
     };
-  }, [claySceneReady, sceneReady, draggingGlobe, dismiss]);
+  }, [claySceneReady, draggingGlobe, dismiss]);
 
-  // Allow Enter / Space / Escape to enter immediately
+  // Allow Enter / Space / Escape to enter immediately without hijacking focused controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName ?? '';
+      const isEditable =
+        target !== null &&
+        (target.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
+      const isInteractive =
+        target !== null &&
+        (tag === 'BUTTON' ||
+          tag === 'A' ||
+          target.getAttribute('role') === 'button' ||
+          target.closest('button, a, [role="button"]') !== null);
+
+      if (e.key === 'Escape') {
+        if (isEditable) return;
+        e.preventDefault();
+        dismiss();
+        return;
+      }
+
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (isEditable || isInteractive) return;
         e.preventDefault();
         dismiss();
       }
@@ -254,12 +272,16 @@ export const BootScreen: React.FC<BootScreenProps> = ({
               {t.brandTitle}
             </h1>
             <p className="text-xs font-bold text-[#5B4435] truncate">
-              {effectiveReady ? t.bootReady : t.bootLoading}
+              {draggingGlobe
+                ? t.bootAutoDismissPaused
+                : effectiveReady
+                  ? t.bootReady
+                  : t.bootLoading}
             </p>
           </div>
         </div>
 
-        {/* Authentic state-driven progress bar: indeterminate while loading WebGL, full when sceneReady */}
+        {/* Authentic state-driven progress bar: indeterminate while loading WebGL, full when scene is ready */}
         <div
           role="progressbar"
           aria-busy={!effectiveReady}

@@ -265,12 +265,18 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${
-                                m.humanWon
-                                  ? 'bg-[#C3DCCA] text-[#321E14]'
-                                  : 'bg-[#FAB4B4]/55 text-[#321E14]'
+                                m.mode === 'local'
+                                  ? 'bg-[#FAD282]/75 text-[#321E14]'
+                                  : m.humanWon
+                                    ? 'bg-[#C3DCCA] text-[#321E14]'
+                                    : 'bg-[#FAB4B4]/55 text-[#321E14]'
                               }`}
                             >
-                              {m.humanWon ? t.recordsWonBadge : t.recordsLostBadge}
+                              {m.mode === 'local'
+                                ? t.recordsLocalBadge
+                                : m.humanWon
+                                  ? t.recordsWonBadge
+                                  : t.recordsLostBadge}
                             </span>
                             <span className="text-xs font-extrabold text-[#321E14]">
                               {t.victoryWinner(winnerLabel)}

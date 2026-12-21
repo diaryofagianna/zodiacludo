@@ -222,17 +222,20 @@ export function createCosmicVictoryDiorama(
 
   // --- 4 quân thắng cuộc bay quanh đài sen ---
   const orbitMascots: (ReturnType<typeof createCharacterPiece> | null)[] = [null, null, null, null];
+  const builtCharacters: (CharacterId | null)[] = [null, null, null, null];
   let characters: Record<SeatIndex, CharacterId> = { 0: 'ty', 1: 'suu', 2: 'dan', 3: 'mao' };
 
   const buildOrbitMascots = () => {
     SEATS.forEach((seat, index) => {
+      const nextChar = characters[seat];
+      if (orbitMascots[index] && builtCharacters[index] === nextChar) return;
       const old = orbitMascots[index];
       if (old) {
         group.remove(old.group);
         old.dispose();
         orbitMascots[index] = null;
       }
-      const handle = createCharacterPiece(characters[seat], seat, 0, mats, horseGeos, false);
+      const handle = createCharacterPiece(nextChar, seat, 0, mats, horseGeos, false);
       handle.group.scale.setScalar(0.62);
       handle.hitMesh.visible = false;
       const angle = (index / 4) * Math.PI * 2;
@@ -240,6 +243,7 @@ export function createCosmicVictoryDiorama(
       handle.group.rotation.y = -angle + Math.PI / 2;
       group.add(handle.group);
       orbitMascots[index] = handle;
+      builtCharacters[index] = nextChar;
     });
   };
   buildOrbitMascots();
@@ -252,7 +256,8 @@ export function createCosmicVictoryDiorama(
   group.add(goat.group);
 
   let orbitAngle = 0;
-  let ringColor = new THREE.Color('#FAD282');
+  const ringColor = new THREE.Color('#FAD282');
+  const targetColorObj = new THREE.Color();
 
   const handle: CosmicVictoryHandle = {
     group,
@@ -288,7 +293,8 @@ export function createCosmicVictoryDiorama(
       coreMat.emissiveIntensity = 1.1 + Math.sin(elapsed * 2.4) * 0.25;
 
       const targetColor = winner !== null ? SEAT_THEMES[winner].primary : '#FAD282';
-      ringColor = ringColor.lerp(new THREE.Color(targetColor), Math.min(1, dt * 3));
+      targetColorObj.set(targetColor);
+      ringColor.lerp(targetColorObj, Math.min(1, dt * 3));
       orbitRingMat.color.copy(ringColor);
       orbitRingMat.opacity = 0.65 + Math.sin(elapsed * 3) * 0.18;
 
