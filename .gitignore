@@ -7,7 +7,9 @@ coverage/
 .env*
 !.env.example
 !.env.test
-reports/
+reports/*
+# Production rollback drill evidence is durable release evidence, not a generated artifact.
+!reports/prod-rollback-drill.json
 test-results/
 playwright-report/
 .wrangler/

@@ -2,6 +2,7 @@ import { PROTOCOL_SUBPROTOCOL, PROTOCOL_VERSION, type ServerToClientMessage } fr
 import { RoomCore, type MatchArchivePayload, type PersistedRoomState } from './core.ts';
 import {
   isAllowedOrigin,
+  isWorkerFlagEnabled,
   normalizeRoomCode,
   parseAllowedOrigins,
   redactForLog,
@@ -68,6 +69,8 @@ export interface Env {
   DB: D1DatabaseLike;
   ALLOWED_ORIGINS?: string;
   PUBLIC_REPLAY_ENABLED?: string;
+  /** Kill switch for online rooms (docs/41); default-on when absent. */
+  ONLINE_ENABLED?: string;
 }
 
 const STORAGE_KEY_ROOM = 'room_state_v2';
@@ -409,6 +412,11 @@ export default {
 
     // Room lookup & WebSocket upgrade: strict `idFromName(roomCode)` routing (no KV/D1 lookup).
     const roomMatch = url.pathname.match(/^\/(?:api\/rooms|room)\/([^/]+)$/);
+    // Kill switch (docs/41): `online` is a Worker var toggled by a deploy, never KV (docs/32).
+    // /health stays available so monitors can observe a disabled-but-healthy Worker.
+    if (roomMatch && !isWorkerFlagEnabled(env.ONLINE_ENABLED)) {
+      return jsonResponse({ error: 'online_disabled' }, 503, corsOrigin);
+    }
     if (roomMatch) {
       if (urlContainsForbiddenTokenParam(request.url)) {
         return jsonResponse({ error: 'token_in_url_forbidden' }, 400, corsOrigin);

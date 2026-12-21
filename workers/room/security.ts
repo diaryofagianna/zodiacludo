@@ -88,6 +88,16 @@ export function parseAllowedOrigins(envValue: string | undefined): string[] {
     .filter((entry) => entry.length > 0);
 }
 
+/**
+ * Runtime feature flags are Worker environment variables (docs/41), never KV (docs/32).
+ * Default-on so a missing variable cannot silently disable the game on a partial deploy.
+ */
+export function isWorkerFlagEnabled(value: string | undefined, defaultValue = true): boolean {
+  if (value === undefined || value.trim() === '') return defaultValue;
+  const normalized = value.trim().toLowerCase();
+  return normalized !== 'false' && normalized !== '0' && normalized !== 'off';
+}
+
 /** Normalize Unicode and strip Vietnamese diacritics for moderation matching (docs/40). */
 export function normalizeForModeration(input: string): string {
   return input

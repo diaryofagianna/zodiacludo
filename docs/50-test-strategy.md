@@ -14,10 +14,11 @@
 >   - `test-sim-002`: 1.000 ván (`1 smart + 3 casual`, luân phiên ghế) — tỷ lệ **thắng** của `smart` (kể cả thắng theo xếp hạng khi chạm trần, adr-0041): 1 xúc xắc `36.3%` (552/1000 ván tự kết thúc, 448 chạm `turn_cap = 2000`, 5 hoà, `avgCaptures = 292.04`); 2 xúc xắc `53.1%` (939/1000 tự kết thúc, 61 chạm trần, 1 hoà, `avgCaptures = 405.87`). cả hai nằm trong dải 35–55% của adr-0038. `test:sim` chạy khoảng 2 phút.
 > - **browser gates đã có trong CI:** `npm run test:browser` gồm E2E smoke (`test-e2e-001/004/006`), axe WCAG 2.1 AA (`test-a11y-001`: 0 serious/critical, 44 px, tương phản) và i18n 5 khung hình × 3 ngôn ngữ (`test-i18n-001/002`); `npm run check:trace` chặn CI nếu ma trận truy vết lỗi thời. Khi chạy local cần Chrome (`CHROME_PATH`) hoặc bản Chromium do playwright cài.
 > - **đã đo (`npm run measure:perf`, headless Chrome + 4G giả lập, 2026-12-21):** proxy TTI (nút vào chơi đầu tiên) **1250 ms (1,25 s)** ≤ 3 s; home sau **8061 ms (8,06 s)** do màn hình boot cố ý 5,6 s; 0 vi phạm `color-contrast`; fps headless software WebGL 60,2 — **không** thay thế phép đo fps trên thiết bị thật. Kết quả JSON tại `reports/perf-measurement.json`.
-> - **đã diễn tập local (2026-12-21):** `npm run rehearse:rollback` đổi artifact frontend đang phục vụ từ bản lỗi sang bản tốt, xác nhận state trong localStorage sống qua cả hai lần đổi; 7/7 kiểm đạt, rollback xác nhận trong 87 ms (`reports/rollback-rehearsal.json`). Worker rollback, migration d1 và cờ tính năng **chưa** diễn tập vì không có quyền truy cập prod; xem `41`.
+> - **đã diễn tập local (2026-12-21):** `npm run rehearse:rollback` đổi artifact frontend đang phục vụ từ bản lỗi sang bản tốt, xác nhận state trong localStorage sống qua cả hai lần đổi; 7/7 kiểm đạt, rollback xác nhận trong 87 ms (`reports/rollback-rehearsal.json`).
+> - **đã diễn tập prod (2026-12-21, lần đầu):** rollback worker 4,4 s, tắt/bật cờ `online` 24,4 s, khôi phục d1 từ time travel 3,1 s (canary bị đảo ngược) — cả ba đều dưới ngưỡng ở `41`; sau diễn tập `/health`, WS 101/403, 10 bảng d1 và migration đều nguyên vẹn. Evidence `reports/prod-rollback-drill.json`. Cờ `chat`/`leaderboard` vẫn chưa có trong mã.
 > - **đo trên prod v1.1 (2026-12-21):** Worker/D1 thật đã deploy (`zodiac-ludo-worker.diaryofagianna.workers.dev`), migration chạy 13 lệnh thành công. `k6` 100 phòng đồng thời: `zodiac_cmd_latency_ms` p95 **19 ms** (avg 13,08 ms, max 334 ms) ≤ 300 ms, 10.410/10.410 check `ws upgraded (101)` đạt; `exempt-001` đã đóng ở `61`. Origin sai bị từ chối 403, origin hợp lệ nâng cấp 101 — khớp `req-sec-002`. Evidence: `zodiacludo-v1.1-k6-prod.log`.
-> - **đã nối vào CI/`test:all` (2026-12-21):** `npm run test:proto` (7 test), `npm run test:sec` (8 test) và `npm run test:e2e:online` (3 test, chạy với Worker local sau khi apply migration D1 local). `test:browser` dùng `testIgnore` để tách riêng online E2E khỏi 22 gate v1.0. 15 test proto/sec đã gắn tag `req-*` trong ma trận truy vết.
-> - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn), đo FPS/draw call trên thiết bị thật (`risk-002`, `exempt-002`; bản release có công cụ `?perf=1`, hướng dẫn ở `41`), diễn tập rollback worker/d1/cờ trên prod, và coverage toàn repo UI. `k6` load test và p95 online (`exempt-001`) **không còn** nằm ở đây — đã đo xong trên prod.
+> - **đã nối vào CI/`test:all` (2026-12-21):** `npm run test:proto` (7 test), `npm run test:sec` (9 test, gồm `test-sec-012` cho kill switch `online`) và `npm run test:e2e:online` (3 test, chạy với Worker local sau khi apply migration D1 local). `test:browser` dùng `testIgnore` để tách riêng online E2E khỏi 22 gate v1.0. 16 test proto/sec đã gắn tag `req-*`; ma trận truy vết có 27 dòng.
+> - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn), đo FPS/draw call trên thiết bị thật (`risk-002`, `exempt-002`; bản release có công cụ `?perf=1`, hướng dẫn ở `41`), và coverage toàn repo UI. `k6` load test, p95 online (`exempt-001`) và diễn tập rollback worker/d1/cờ trên prod **không còn** nằm ở đây — đã đo/diễn tập xong trên prod.
 
 ## chiến lược theo tầng
 
@@ -310,7 +311,8 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 - [ ] i18n 5 khung hình nhân 3 ngôn ngữ.
 - [ ] bundle và draw call trong ngân sách.
 - [ ] hàng đợi báo cáo dưới 50 trước khi mở chat.
-- [x] rollback frontend đã diễn tập trong 30 ngày gần nhất (`rehearse:rollback`, 2026-12-21); worker/d1/cờ chờ prod.
+- [x] rollback frontend đã diễn tập trong 30 ngày gần nhất (`rehearse:rollback`, 2026-12-21).
+- [x] rollback worker / time travel d1 / cờ `online` đã diễn tập trên prod (`reports/prod-rollback-drill.json`, 2026-12-21).
 
 ## ma trận thiết bị
 
@@ -355,6 +357,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-sec-007, req-sec-009 | — | — | `workers/room/security.ts` | test-sec-009 | pass (CI) |
 | req-sec-010 | — | — | `workers/room/security.ts` | test-sec-010 | pass (CI) |
 | req-sec-012 | — | — | `workers/room/security.ts` | test-sec-011 | pass (CI) |
+| req-ops-005 | — | — | `workers/room/security.ts` | test-sec-012 | pass (CI) |
 <!-- TRACE:END -->
 
 script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. test không có tag `req`/`ac`/`r` không xuất hiện trong ma trận và được báo cáo là thiếu truy vết. `npm run check:trace` chặn CI nếu bảng lỗi thời; số test chưa gắn tag được cảnh báo và bổ sung dần.
@@ -379,3 +382,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-21 | triển khai các cổng cục bộ & CI (`ci.yml`, 12 fixture JSON, `test-prop-004` 10⁶ lần tung, `test-sim-001/002`, `test:standings` với `tsx` pin trong `devDependencies`, `check:bundles`); áp dụng adr-0041 (`TURN_CAP = 2000`, `turnCapWinner`) và enforce ngưỡng 35–55% của adr-0038 trong `test:sim` | diaryofagianna |
 | 2026-12-21 | thêm browser gates (22 test), `check:trace`, proxy TTI/tương phản, miễn trừ có ghi ở 61; ghi diễn tập rollback frontend local và công cụ đo `?perf=1` cho pc-002 | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-21 | gắn tag `req-ops-005` cho `test-sec-012` (kill switch `online`), cập nhật ma trận lên 27 dòng; ghi kết quả diễn tập rollback worker/d1/cờ trên prod | diaryofagianna |

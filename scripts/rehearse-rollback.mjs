@@ -5,8 +5,8 @@
  * directory served to a browser from a deliberately broken build back to the
  * known-good build, and checks that client-side state survives the swap.
  * It does NOT touch Cloudflare. Worker rollback (`wrangler rollback`), D1
- * migration rollback and feature-flag toggling still require production
- * access and are reported as not rehearsed.
+ * time-travel restore and feature-flag toggling are rehearsed directly on
+ * production and recorded separately in reports/prod-rollback-drill.json.
  */
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
@@ -180,28 +180,14 @@ try {
       underFiveMinutes: rollbackVerifiedMs < 5 * 60 * 1000,
     },
     seededStorageKeys: Object.keys(SEED),
-    notRehearsed: [
-      {
-        scenario: 'worker rollback',
-        command: 'wrangler rollback',
-        target: '< 2 phut',
-        reason: 'no Cloudflare production access in this environment',
-      },
-      {
-        scenario: 'd1 migration rollback',
-        command: 'rollback worker, forward-fix in d1',
-        target: '< 30 phut',
-        reason: 'no Cloudflare production access in this environment',
-      },
-      {
-        scenario: 'feature flag toggle',
-        command: 'redeploy worker with online/chat flag',
-        target: '< 5 phut',
-        reason: 'no Cloudflare production access in this environment',
-      },
+    notRehearsed: [],
+    separatelyRehearsed: [
+      { scenario: 'worker rollback', evidence: 'reports/prod-rollback-drill.json', result: 'pass (4.4s)' },
+      { scenario: 'd1 time travel restore', evidence: 'reports/prod-rollback-drill.json', result: 'pass (3.1s)' },
+      { scenario: 'feature flag toggle', evidence: 'reports/prod-rollback-drill.json', result: 'pass (24.4s)' },
     ],
     interpretation:
-      'A local rehearsal of the frontend mechanics. Passing this does not replace a quarterly production rehearsal in docs/41.',
+      'A local rehearsal of the frontend mechanics. The three production scenarios are rehearsed separately; see reports/prod-rollback-drill.json.',
   };
 
   mkdirSync(REPORT_DIR, { recursive: true });

@@ -13,6 +13,9 @@ account_id = "6e156d947f68ebbd8448703ac21d68dc"
 ALLOWED_ORIGINS = "https://diaryofagianna.github.io"
 # Public replay access toggle (false = match participants only, risk-012).
 PUBLIC_REPLAY_ENABLED = "false"
+# Kill switch for online rooms (docs/41). Set to "false" via `wrangler deploy --var ONLINE_ENABLED:false`
+# to disable room routes in an incident; redeploy with "true" to restore. /health stays available.
+ONLINE_ENABLED = "true"
 
 [[durable_objects.bindings]]
 name = "ROOM"

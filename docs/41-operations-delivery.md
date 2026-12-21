@@ -42,24 +42,26 @@ chỉ ba môi trường; không có staging riêng vì preview đã chạy đủ
 
 ## rollback
 
-| kịch bản | cách | mục tiêu |
-| --- | --- | --- |
-| frontend lỗi | revert deploy pages | < 5 phút |
-| worker lỗi | `wrangler rollback` | < 2 phút |
-| migration lỗi | rollback worker, sửa tiến về phía trước ở d1 | < 30 phút |
-| sự cố diện rộng | tắt cờ `online` hoặc `chat` | < 5 phút |
+| kịch bản | cách | mục tiêu | đo trên prod 2026-12-21 |
+| --- | --- | --- | --- |
+| frontend lỗi | revert deploy pages | < 5 phút | 87 ms (local, `rehearse:rollback`) |
+| worker lỗi | `wrangler rollback` | < 2 phút | 4,4 s ✅ |
+| migration lỗi | rollback worker, sửa tiến về phía trước ở d1 | < 30 phút | restore time travel 3,1 s ✅ |
+| sự cố diện rộng | tắt cờ `online` hoặc `chat` | < 5 phút | tắt + bật 24,4 s ✅ |
 
-ván đang chơi **must** tiếp tục sau rollback worker, vì state nằm trong durable object chứ không trong code.
+ván đang chơi **must** tiếp tục sau rollback worker, vì state nằm trong durable object chứ không trong code. wrangler cảnh báo trực tiếp khi rollback: lệnh **không** rollback các tài nguyên gắn kết (durable object, d1, r2, kv) — phải xử lý riêng.
 
 ## cờ tính năng
 
 cờ là biến môi trường của worker; đổi cờ là một lần deploy (khoảng 1 phút). **must not** dùng kv cho cờ, theo 32.
 
-| cờ | mặc định | tác dụng |
-| --- | --- | --- |
-| `online` | bật ở v1.1 | kill switch cho phòng online |
-| `chat` | bật | tắt chat khi hàng đợi báo cáo quá tải (40) |
-| `leaderboard` | tắt | bật bảng xếp hạng ở v1.2 |
+| cờ | mặc định | tác dụng | trạng thái |
+| --- | --- | --- | --- |
+| `online` | bật ở v1.1 (`ONLINE_ENABLED = "true"`) | kill switch cho phòng online: tắt route `/room` và `/api/rooms` bằng `503 online_disabled`, `/health` vẫn sống để giám sát | đã triển khai + diễn tập prod |
+| `chat` | bật | tắt chat khi hàng đợi báo cáo quá tải (40) | chưa triển khai (mới có tài liệu) |
+| `leaderboard` | tắt | bật bảng xếp hạng ở v1.2 | chưa triển khai (mới có tài liệu) |
+
+đổi cờ `online`: `wrangler deploy --var ONLINE_ENABLED:false` để tắt, `wrangler deploy` để bật lại theo `[vars]`; không cần sửa mã. `isWorkerFlagEnabled` mặc định bật khi biến vắng mặt để deploy thiếu biến không tự tắt game.
 
 ## giám sát
 
@@ -117,7 +119,8 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng.
 
 - nơi lưu bản sao ngoài của d1 chưa chốt; khi chốt phải ghi ở đây và ở 33. rpo và rto ở bảng trên là mục tiêu, chưa đo.
 - diễn tập mỗi quý: khôi phục d1 từ time travel, rollback worker, tắt và bật lại cờ `online`.
-- *đã diễn tập 2026-12-21 (local):* `npm run rehearse:rollback` đổi bản đang phục vụ từ bản lỗi sang bản tốt và kiểm state người chơi trong localStorage sống qua hai lần đổi; `reports/rollback-rehearsal.json` ghi 87 ms từ lúc quyết định rollback tới lúc xác nhận bản tốt, 7/7 kiểm đạt. Đây là diễn tập cơ chế frontend, **không** thay cho diễn tập worker/d1/cờ trên prod; ba kịch bản đó vẫn nằm trong danh sách `notRehearsed` của file kết quả.
+- *đã diễn tập 2026-12-21 (local):* `npm run rehearse:rollback` đổi bản đang phục vụ từ bản lỗi sang bản tốt và kiểm state người chơi trong localStorage sống qua hai lần đổi; `reports/rollback-rehearsal.json` ghi 87 ms từ lúc quyết định rollback tới lúc xác nhận bản tốt, 7/7 kiểm đạt. Đây là diễn tập cơ chế frontend.
+- *đã diễn tập 2026-12-21 (prod, lần đầu):* `reports/prod-rollback-drill.json` ghi ba kịch bản trên chính tài khoản Cloudflare prod. **rollback worker** 4,4 s (v2 → v1 rồi rollback ngược về v2 7,0 s), **tắt/bật cờ `online`** 24,4 s (12,5 s tắt + 11,9 s bật), **khôi phục d1 từ time travel** 3,1 s (chèn dòng canary rồi restore về bookmark trước đó, canary biến mất). Sau mỗi bước: `/health` = `zodiac-ludo.v2`, origin hợp lệ `101`, origin lạ `403`; 10 bảng d1 còn nguyên, `d1 migrations list` báo không còn migration, 4 bảng nghiệp vụ 0 dòng. Trước khi restore đã `wrangler d1 export DB --remote` ra bản backup. **must** lưu ý: rollback worker không đụng vào d1/durable object (cảnh báo của wrangler); diễn tập dùng hai version cùng mã nên chưa kiểm chứng ván đang chơi với mã khác nhau; cờ `chat`/`leaderboard` chưa có trong mã.
 - mất region: ván đang chơi mất kết nối, không migrate; rto 1 giờ (32).
 
 ## checklist trước phát hành
@@ -127,7 +130,8 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng.
 - [ ] migration đã chạy thử trên bản sao d1 đã ẩn danh.
 - [ ] cờ tính năng đúng trạng thái mong muốn cho release.
 - [ ] cảnh báo p1 có người nhận và runbook.
-- [x] diễn tập khôi phục frontend trong 30 ngày gần nhất (`npm run rehearse:rollback`, 2026-12-21; worker/d1/cờ vẫn chờ prod).
+- [x] diễn tập khôi phục frontend trong 30 ngày gần nhất (`npm run rehearse:rollback`, 2026-12-21).
+- [x] diễn tập rollback worker / time travel d1 / cờ `online` trên prod trong quý gần nhất (2026-12-21; `reports/prod-rollback-drill.json`).
 - [ ] trang chính sách dữ liệu cập nhật nếu release đụng dữ liệu cá nhân.
 
 ## kiểm sau phát hành
@@ -193,3 +197,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-20 | pc-002 chốt thiết bị đo: iphone 17 pro max, safari, sàn 60 fps | openhands |
 | 2026-12-21 | thêm hướng dẫn đo pc-002 bằng công cụ `?perf=1` và bản mẫu kết quả; ghi diễn tập rollback frontend local (`rehearse:rollback`), worker/d1/cờ vẫn chờ prod | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-21 | triển khai kill switch `online` trên worker; diễn tập trực tiếp rollback worker, time travel d1 và tắt/bật cờ trên prod, ghi số đo vào bảng rollback và `reports/prod-rollback-drill.json` | diaryofagianna |

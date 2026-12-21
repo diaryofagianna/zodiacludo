@@ -1,0 +1,83 @@
+{
+  "drilledAt": "2026-12-21T16:33:10Z",
+  "environment": "Cloudflare production (account 6e156d947f68ebbd8448703ac21d68dc)",
+  "worker": "https://zodiac-ludo-worker.diaryofagianna.workers.dev",
+  "d1": "c5da8cc0-3582-4ee8-8340-10664fa471fa",
+  "reference": "docs/41 quarterly drill + rollback table; docs/50 release gate checklist",
+  "preconditions": {
+    "d1BusinessTablesEmpty": true,
+    "rowCountsBefore": { "matches": 0, "match_events": 0, "reports": 0, "pair_history": 0 },
+    "backupExported": "/workspace/zodiacludo-v1.1-d1-backup.sql"
+  },
+  "scenarios": [
+    {
+      "scenario": "worker rollback",
+      "command": "wrangler rollback <version-id> -m <message> -y",
+      "target": "< 2 phut",
+      "fromVersion": "35f9e15c-d863-47e1-a980-6afb880a6550",
+      "toVersion": "1c2754a2-47e0-4d59-8ad6-2ddbd5bcbf97",
+      "durationMs": 4418,
+      "verification": {
+        "health": { "ok": true, "protocol": "zodiac-ludo.v2" },
+        "wsValidOrigin": 101,
+        "wsBadOrigin": 403
+      },
+      "restoredToVersion": "35f9e15c-d863-47e1-a980-6afb880a6550",
+      "restoreMs": 6963,
+      "result": "pass"
+    },
+    {
+      "scenario": "feature flag toggle",
+      "command": "wrangler deploy --var ONLINE_ENABLED:false ; wrangler deploy",
+      "target": "< 5 phut",
+      "flagOffVersion": "cafc4980-85f7-40aa-9f37-98e5dce3357b",
+      "flagOnVersion": "403f283c-3354-40f6-961f-17d436bfb346",
+      "flagOffMs": 12518,
+      "flagOnMs": 11904,
+      "totalMs": 24422,
+      "verification": {
+        "healthWhileDisabled": 200,
+        "roomRouteWhileDisabled": { "status": 503, "error": "online_disabled" },
+        "wsUpgradeWhileDisabled": 503,
+        "wsValidOriginAfterRestore": 101,
+        "wsBadOriginAfterRestore": 403
+      },
+      "result": "pass"
+    },
+    {
+      "scenario": "d1 time travel restore",
+      "command": "wrangler d1 time-travel restore DB --bookmark=<bookmark>",
+      "target": "restore worker, forward-fix in d1 (< 30 phut); D1 RTO 1 gio",
+      "bookmark": "00000001-00000006-00005148-7b61c0fd8fdcfbc982067d403ff69864",
+      "canary": "ROLLBACK-DRILL-CANARY inserted into reports, then reverted by restore",
+      "durationMs": 3084,
+      "verification": {
+        "canaryRowsAfterRestore": 0,
+        "tableCount": 10,
+        "migrations": "No migrations to apply!",
+        "rowCountsAfter": { "matches": 0, "match_events": 0, "reports": 0, "pair_history": 0 },
+        "health": { "ok": true, "protocol": "zodiac-ludo.v2" },
+        "wsValidOrigin": 101,
+        "wsBadOrigin": 403
+      },
+      "result": "pass"
+    }
+  ],
+  "finalState": {
+    "activeVersion": "403f283c-3354-40f6-961f-17d436bfb346",
+    "onlineEnabled": true,
+    "d1CanaryReverted": true,
+    "serviceHealthy": true
+  },
+  "implementationNotes": [
+    "The `online` kill switch did not exist in the Worker before this drill; it is now ONLINE_ENABLED in [vars], default-on, gating /room and /api/rooms with 503 online_disabled while /health stays available.",
+    "Wrangler rollback does not roll back bound resources (Durable Object, D1); that warning was observed live and is consistent with docs/41.",
+    "wrangler d1 time-travel restore has no -y flag in wrangler 4.176.1; in non-interactive mode it accepts the confirmation fallback."
+  ],
+  "remainingGaps": [
+    "Flags `chat` and `leaderboard` are documented in docs/41 but are not implemented as Worker variables; only `online` was rehearsed.",
+    "The rollback drill used Worker versions with identical game code, so durable-object state continuity was not exercised with a live in-progress match.",
+    "Off-site D1 backup location still undecided (docs/41); the export from this drill is a local artifact, not a scheduled backup."
+  ],
+  "interpretation": "First direct production rehearsal of the three quarterly rollback scenarios. All three met their timing targets and the service plus D1 schema/data were intact afterwards."
+}

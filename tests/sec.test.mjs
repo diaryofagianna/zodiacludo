@@ -11,6 +11,7 @@ import {
   hasClientSuppliedDice,
   hashResumeToken,
   isAllowedOrigin,
+  isWorkerFlagEnabled,
   normalizeRoomCode,
   redactForLog,
   sanitizeChatText,
@@ -181,6 +182,18 @@ check('test-sec-011 [req-sec-012]: client-supplied dice values and seeds are rej
   );
   assert.equal(res.mutated, false);
   assert.equal(res.direct[0].code, 'illegal_move');
+});
+
+check('test-sec-012 [req-ops-005]: online kill switch is a default-on Worker var, never KV', () => {
+  assert.equal(isWorkerFlagEnabled(undefined), true);
+  assert.equal(isWorkerFlagEnabled(''), true);
+  assert.equal(isWorkerFlagEnabled('true'), true);
+  assert.equal(isWorkerFlagEnabled('TRUE'), true);
+  assert.equal(isWorkerFlagEnabled('1'), true);
+  assert.equal(isWorkerFlagEnabled('false'), false);
+  assert.equal(isWorkerFlagEnabled('OFF'), false);
+  assert.equal(isWorkerFlagEnabled(' 0 '), false);
+  assert.equal(isWorkerFlagEnabled(undefined, false), false);
 });
 
 console.log(`\nsec.test.mjs: ${passed} passed`);
