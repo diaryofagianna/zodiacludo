@@ -56,6 +56,17 @@ export interface I18nStrings {
 
   modeTitle: string;
   modePickHint: string;
+  modeVsAiTitle: string;
+  modeVsAiDesc: string;
+  modeOnlineTitle: string;
+  modeOnlineDesc: string;
+  modeLocalTitle: string;
+  modeQuickTitle: string;
+  modeQuickDesc: string;
+  defaultDiceLabel: string;
+  twoDiceTrad: string;
+  oneDice: string;
+  botDifficultyLabel: string;
 
   rulesTitle: string;
   rulesClose: string;
@@ -297,6 +308,17 @@ const vn: I18nStrings = {
 
   modeTitle: 'Chọn cách chơi',
   modePickHint: 'Đấu với máy, hoặc chuyền tay 2–4 người trên cùng một thiết bị',
+  modeVsAiTitle: 'Đấu với AI',
+  modeVsAiDesc: 'Chọn số người, độ khó rồi vào trận',
+  modeOnlineTitle: 'Phòng online',
+  modeOnlineDesc: 'Chơi cùng bạn bè qua mã phòng (v1.1)',
+  modeLocalTitle: 'Chơi cùng máy',
+  modeQuickTitle: 'Chơi nhanh',
+  modeQuickDesc: 'Vào trận ngay: 1 người + 1 bot',
+  defaultDiceLabel: 'Luật xúc xắc mặc định',
+  twoDiceTrad: '2 viên (cổ điển)',
+  oneDice: '1 viên',
+  botDifficultyLabel: 'Độ khó của bot',
 
   rulesTitle: 'Luật chơi',
   rulesClose: 'Đóng luật chơi',
@@ -455,6 +477,17 @@ const en: I18nStrings = {
 
   modeTitle: 'Pick a way to play',
   modePickHint: 'Race the bot, or pass the device between 2–4 friends',
+  modeVsAiTitle: 'Play vs AI',
+  modeVsAiDesc: 'Pick seats and difficulty, then race',
+  modeOnlineTitle: 'Online room',
+  modeOnlineDesc: 'Race friends with a room code (v1.1)',
+  modeLocalTitle: 'Pass & play',
+  modeQuickTitle: 'Quick play',
+  modeQuickDesc: 'Jump straight into a 1v1 bot match',
+  defaultDiceLabel: 'Default dice rule',
+  twoDiceTrad: '2 dice (classic)',
+  oneDice: '1 die',
+  botDifficultyLabel: 'Bot difficulty',
 
   rulesTitle: 'How to play',
   rulesClose: 'Close rules',
@@ -613,6 +646,17 @@ const ru: I18nStrings = {
 
   modeTitle: 'Выберите режим',
   modePickHint: 'Скачки с ботом или 2–4 игрока по очереди на одном устройстве',
+  modeVsAiTitle: 'Игра с ИИ',
+  modeVsAiDesc: 'Выберите состав и сложность — и в бой',
+  modeOnlineTitle: 'Онлайн-комната',
+  modeOnlineDesc: 'Игра с друзьями по коду комнаты (v1.1)',
+  modeLocalTitle: 'На одном устройстве',
+  modeQuickTitle: 'Быстрая игра',
+  modeQuickDesc: 'Сразу матч 1 на 1 с ботом',
+  defaultDiceLabel: 'Правило костей по умолчанию',
+  twoDiceTrad: '2 кости (классика)',
+  oneDice: '1 кость',
+  botDifficultyLabel: 'Сложность бота',
 
   rulesTitle: 'Правила игры',
   rulesClose: 'Закрыть правила',

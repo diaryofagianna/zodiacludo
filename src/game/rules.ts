@@ -15,6 +15,8 @@ export type DiceMode = 'one' | 'two';
 export type GamePhase = 'ROLL' | 'MOVE' | 'ENDED';
 export type SeatControl = 'human' | 'bot' | 'off';
 export type BotLevel = 'casual' | 'smart';
+/** Bí danh của `BotLevel` cho các màn hình chọn chế độ (ModeScreen dùng tên này). */
+export type BotDifficulty = BotLevel;
 
 export const RULES_VERSION = '1.0.0';
 export const TRACK_LAST = 51;

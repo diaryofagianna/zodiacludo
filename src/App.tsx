@@ -6,6 +6,7 @@ import { RulesModal } from './components/RulesModal.tsx';
 import { HomeScreen } from './components/screens/HomeScreen.tsx';
 import { ModeScreen } from './components/screens/ModeScreen.tsx';
 import { OnlineEntryScreen } from './components/screens/OnlineEntryScreen.tsx';
+import { PreGameShell } from './components/screens/PreGameShell.tsx';
 import { ONLINE_ENABLED, type PreGameScreen } from './components/screens/roomCode.ts';
 import { SetupScreen, DEFAULT_SETUP, seatsForPlayers, type SetupConfig } from './components/SetupScreen.tsx';
 import { VictoryOverlay } from './components/VictoryOverlay.tsx';
@@ -143,40 +144,52 @@ export const App: React.FC = () => {
     currentPlayer !== null &&
     currentPlayer.control === 'human';
 
-  const startMatch = useCallback(() => {
-    matchKicksRef.current = 0;
-    recordedMatchRef.current = null;
-    const active = seatsForPlayers(setup.players);
-    const seats = ([0, 1, 2, 3] as SeatIndex[]).map((seat): SeatConfig => {
-      if (!active.includes(seat)) return { control: 'off' };
-      const isBot = setup.mode === 'bot' && seat !== 0;
-      return {
-        control: isBot ? 'bot' : 'human',
-        botLevel: setup.botLevel,
-        character: seatCharacters[seat] ?? DEFAULT_SEAT_CHARACTERS[seat],
-      };
-    }) as [SeatConfig, SeatConfig, SeatConfig, SeatConfig];
+  const beginMatch = useCallback(
+    (config: SetupConfig) => {
+      matchKicksRef.current = 0;
+      recordedMatchRef.current = null;
+      const active = seatsForPlayers(config.players);
+      const seats = ([0, 1, 2, 3] as SeatIndex[]).map((seat): SeatConfig => {
+        if (!active.includes(seat)) return { control: 'off' };
+        const isBot = config.mode === 'bot' && seat !== 0;
+        return {
+          control: isBot ? 'bot' : 'human',
+          botLevel: config.botLevel,
+          character: seatCharacters[seat] ?? DEFAULT_SEAT_CHARACTERS[seat],
+        };
+      }) as [SeatConfig, SeatConfig, SeatConfig, SeatConfig];
 
-    const firstSeat =
-      setup.firstSeat === 'random'
-        ? active[Math.floor(Math.random() * active.length)]
-        : setup.firstSeat;
+      const firstSeat =
+        config.firstSeat === 'random'
+          ? active[Math.floor(Math.random() * active.length)]
+          : config.firstSeat;
 
-    soundFx.unlock();
-    setGame(
-      createGame({
-        diceMode: setup.diceMode,
-        seats,
-        firstSeat,
-      })
-    );
-    setSelectedHorse(null);
-    setSelectedDieFilter(null);
-    setAmbiguousMoves(null);
-    setRollSignal(0);
-    setCameraLocked(false);
-    setScreen('playing');
-  }, [seatCharacters, setup]);
+      soundFx.unlock();
+      setGame(
+        createGame({
+          diceMode: config.diceMode,
+          seats,
+          firstSeat,
+        })
+      );
+      setSelectedHorse(null);
+      setSelectedDieFilter(null);
+      setAmbiguousMoves(null);
+      setRollSignal(0);
+      setCameraLocked(false);
+      setScreen('playing');
+    },
+    [seatCharacters]
+  );
+
+  // Bắt đầu theo cấu hình hiện tại trong SetupScreen
+  const startMatch = useCallback(() => beginMatch(setup), [beginMatch, setup]);
+
+  // Chơi nhanh từ ModeScreen: 1 người + 1 bot, dùng luật xúc xắc / độ khó đang chọn
+  const startQuickPlay = useCallback(
+    () => beginMatch({ ...setup, mode: 'bot', players: 2, firstSeat: 'random' }),
+    [beginMatch, setup]
+  );
 
   const goHome = useCallback(() => {
     setGame(null);
@@ -417,12 +430,25 @@ export const App: React.FC = () => {
     recordedMatchRef.current = game.matchId;
     const winnerSeat = game.winner;
     const winnerPlayer = winnerSeat !== null ? game.players[winnerSeat] : null;
+    // Suy ra chế độ / số người từ chính ván đấu để "Chơi nhanh" cũng ghi đúng.
+    const activeSeats = ([0, 1, 2, 3] as SeatIndex[]).filter(
+      (seat) => game.players[seat].control !== 'off'
+    );
+    const matchMode: 'bot' | 'local' = activeSeats.some(
+      (seat) => game.players[seat].control === 'bot'
+    )
+      ? 'bot'
+      : 'local';
+    const matchPlayers = (activeSeats.length === 3 ? 3 : activeSeats.length === 4 ? 4 : 2) as
+      | 2
+      | 3
+      | 4;
     setProfile((prev) =>
       recordMatch(prev, {
         id: game.matchId,
         finishedAt: Date.now(),
-        mode: setup.mode,
-        players: setup.players,
+        mode: matchMode,
+        players: matchPlayers,
         diceMode: game.diceMode,
         winnerSeat,
         winnerCharacter: winnerPlayer?.character ?? null,
@@ -432,7 +458,7 @@ export const App: React.FC = () => {
         reason: game.endReason,
       })
     );
-  }, [game, screen, setup.mode, setup.players]);
+  }, [game, screen]);
 
   // Kết thúc ván: chờ animation nước đi cuối rồi chuyển sang cảnh Victory
   useEffect(() => {
@@ -457,9 +483,20 @@ export const App: React.FC = () => {
     setSceneReady(true);
   }, []);
 
-  const chooseMode = useCallback((mode: 'bot' | 'local') => {
-    setSetup((prev) => ({ ...prev, mode }));
+  const handleStartVsAi = useCallback(() => {
+    setSetup((prev) => ({ ...prev, mode: 'bot' }));
     setScreen('setup');
+  }, []);
+
+  const handleModeNavigate = useCallback((target: PreGameScreen) => {
+    if (target === 'ONLINE_ENTRY') {
+      setScreen('online_entry');
+      return;
+    }
+    if (target === 'LOCAL_SETUP') {
+      setSetup((prev) => ({ ...prev, mode: 'local' }));
+      setScreen('setup');
+    }
   }, []);
 
   const handleHomeNavigate = useCallback((target: PreGameScreen) => {
@@ -527,7 +564,25 @@ export const App: React.FC = () => {
       )}
 
       {screen === 'mode' && (
-        <ModeScreen lang={lang} onChoose={chooseMode} onBack={() => setScreen('home')} />
+        <PreGameShell
+          lang={lang}
+          title={t.modeTitle}
+          hint={t.modePickHint}
+          onBack={() => setScreen('home')}
+        >
+          <ModeScreen
+            lang={lang}
+            onNavigate={handleModeNavigate}
+            localDiceMode={setup.diceMode}
+            onChangeLocalDiceMode={(mode) => setSetup((prev) => ({ ...prev, diceMode: mode }))}
+            botDifficulty={setup.botLevel}
+            onChangeBotDifficulty={(diff) => setSetup((prev) => ({ ...prev, botLevel: diff }))}
+            playerProfile={profile}
+            onStartQuickPlay={startQuickPlay}
+            onStartVsAi={handleStartVsAi}
+            onlineEnabled={ONLINE_ENABLED}
+          />
+        </PreGameShell>
       )}
 
       {screen === 'online_entry' && (
