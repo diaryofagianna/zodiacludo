@@ -134,7 +134,7 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng.
 - [x] diễn tập khôi phục frontend trong 30 ngày gần nhất (`npm run rehearse:rollback`, 2026-12-21).
 - [x] diễn tập rollback worker / time travel d1 / cờ `online` trên prod trong quý gần nhất (2026-12-21; `reports/prod-rollback-drill.json`).
 - [x] diễn tập cờ `chat`/`leaderboard` và ván đang chơi sống qua rollback sang mã khác (2026-12-21; `reports/prod-flags-continuity.json`).
-- [x] chốt nơi lưu bản sao ngoài d1 (`backups/d1`) và đã đẩy bản export đầu tiên; workflow có preflight bỏ qua có cảnh báo khi thiếu secret. Còn phải tạo Cloudflare API token (D1 Read) và thêm repo secret `CLOUDFLARE_API_TOKEN` để backup chạy tự động — việc này cần người có quyền dashboard Cloudflare, agent không self-provision được (OAuth device-code bị 403 khi tạo token).
+- [x] chốt nơi lưu bản sao ngoài d1 (`backups/d1`) và đã đẩy bản export đầu tiên; workflow có preflight bỏ qua có cảnh báo khi thiếu secret. Repo secret `CLOUDFLARE_API_TOKEN` (D1 Edit) đã được thêm 2026-12-22; chạy thử `workflow_dispatch` run `50891400165` success (check + export), file `2026-12-21.sql` (8 bảng, khớp dump seed) được đẩy lên `backups/d1` commit `4852e20`. Backup giờ chạy tự động 03:30 UTC hằng ngày. Lần đầu thử với token D1 Read fail `10000` — đã đổi sang D1 Edit.
 - [ ] trang chính sách dữ liệu cập nhật nếu release đụng dữ liệu cá nhân.
 
 ## kiểm sau phát hành
@@ -202,3 +202,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-21 | triển khai kill switch `online` trên worker; diễn tập trực tiếp rollback worker, time travel d1 và tắt/bật cờ trên prod, ghi số đo vào bảng rollback và `reports/prod-rollback-drill.json` | diaryofagianna |
 | 2026-12-21 | triển khai nốt cờ `chat`/`leaderboard`; diễn tập chat tắt/bật và leaderboard đóng/mở, kiểm ván đang chơi sống qua rollback sang mã khác; chốt bản sao ngoài d1 trên nhánh `backups/d1` | diaryofagianna |
+| 2026-12-22 | thêm repo secret `CLOUDFLARE_API_TOKEN` (D1 Edit — D1 Read bị 10000); chạy thử backup run `50891400165` success, SQL lên `backups/d1` `4852e20`; workflow giờ chạy tự động 03:30 UTC | diaryofagianna |
