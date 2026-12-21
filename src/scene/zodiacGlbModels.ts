@@ -97,7 +97,9 @@ function mergeByMaterial(source: THREE.Object3D): THREE.Group {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     const attributes = Object.keys(mesh.geometry.attributes).sort().join(',');
-    const key = `${mesh.material.name}|${mesh.geometry.index ? 'i' : 'n'}|${attributes}`;
+    // Gộp theo danh tính vật liệu (uuid), không theo tên: GLB có thể chứa nhiều
+    // vật liệu khác màu nhưng cùng tên (ví dụ `material` trong suu-trau.glb).
+    const key = `${mesh.material.uuid}|${mesh.geometry.index ? 'i' : 'n'}|${attributes}`;
     const bucket = buckets.get(key);
     const geometry = mesh.geometry.clone();
     geometry.applyMatrix4(mesh.matrixWorld);
@@ -142,7 +144,7 @@ export function normalizeZodiacTemplate(source: THREE.Object3D): THREE.Group {
 function seatTint(character: CharacterId, seat: SeatIndex, base: THREE.Material): THREE.Material {
   if (!base.name.startsWith(SEAT_MATERIAL_PREFIX)) return base;
 
-  const key = `${character}:${seat}:${base.name}`;
+  const key = `${character}:${seat}:${base.uuid}`;
   const cached = tinted.get(key);
   if (cached) return cached;
 
