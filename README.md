@@ -2,36 +2,36 @@
   <img src="./docs/assets/cover.jpg" alt="Zodiac Ludo — 3D Vietnamese Zodiac Horse Race cover" width="100%" />
 </p>
 
-<h1 align="center">Zodiac Ludo</h1>
+<h1 align="center">zodiac ludo</h1>
 
 <p align="center">
-  <em>A little horse race, a lot of fun.</em>
+  <em>a little horse race, a lot of fun.</em>
 </p>
 
 <p align="center">
   <a href="https://ais-pre-cr4iz5sku6vks73nj524p3-15940858087.asia-southeast1.run.app/"><strong>Play Live Demo</strong></a>
   ·
-  <a href="#quick-start">Quick Start</a>
+  <a href="#quick-start">quick start</a>
   ·
-  <a href="#what-works-now">Features</a>
+  <a href="#what-works-now">features</a>
   ·
-  <a href="./docs/50-test-strategy.md">Test Strategy</a>
+  <a href="./docs/50-test-strategy.md">test strategy</a>
 </p>
 
-3D ludo-style horse race themed on the 12 Vietnamese zodiac animals. Built with React + TypeScript + Vite + Three.js, with a pure, deterministic rules engine that runs in the browser (and is ready to be shared with a server later).
+3D ludo-style horse race themed on the 12 Vietnamese zodiac animals. built with react + typeScript + vite + three.js, with a pure, deterministic rules engine that runs in the browser (and is ready to be shared with a server later).
 
-This repository started as a documentation-first project (19 specs + 40 ADRs in `docs/`, written in Vietnamese) plus a partial dump of scene/UI files. This branch scaffolds the Vite project, restores the missing modules, and wires a playable local app shell.
+this repository started as a documentation-first project (19 specs + 40 ADRs in `docs/`, written in Vietnamese) plus a partial dump of scene/UI files. this branch scaffolds the vite project, restores the missing modules, and wires a playable local app shell.
 
-## Demo Preview
+## demo Preview
 
 <p align="center">
   <img src="./docs/assets/demo.gif" alt="Zodiac Ludo live gameplay walkthrough" width="800" />
 </p>
 
-- **Official Demo:** https://ais-pre-cr4iz5sku6vks73nj524p3-15940858087.asia-southeast1.run.app/
-- **Social Preview (1200×630):** [`docs/assets/social-preview.jpg`](./docs/assets/social-preview.jpg) — served at `/social-preview.jpg` for OpenGraph/Twitter link cards and ready to upload under GitHub *Settings → Social preview*.
+- **official demo:** https://ais-pre-cr4iz5sku6vks73nj524p3-15940858087.asia-southeast1.run.app/
+- **social preview (1200×630):** [`docs/assets/social-preview.jpg`](./docs/assets/social-preview.jpg) — served at `/social-preview.jpg` for OpenGraph/Twitter link cards and ready to upload under GitHub *Settings → Social preview*.
 
-## Quick start
+## quick start
 
 ```bash
 npm install
@@ -160,3 +160,9 @@ Implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 - GLB mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). See `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
 - The specs in `docs/` remain the source of truth; the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, SHA-256 commit–reveal), 12 canonical JSON fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 1,000-game simulations, bundle budget checks (`npm run check:bundles`), and `.github/workflows/ci.yml`.
 - Still pending external/v1.1 infra: online backend (Worker + Durable Object), accounts, server-side persistence, `vitest` coverage thresholds, `playwright` E2E/visual/i18n, `axe-core`, Lighthouse CI, `k6` 100-room load tests, and KTX2 conversion for embedded PNGs in `mui-de`/`tuat-cho`. Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `co_ca_ngua_muted`).
+
+---
+
+<p align="center">
+  <em>made with care by <strong>diaryofagianna</strong>.</em>
+</p>
