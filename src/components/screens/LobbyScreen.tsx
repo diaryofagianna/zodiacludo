@@ -120,11 +120,10 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
       .catch(() => {});
   };
 
-  // `classic` được miễn khoá (adr-0039) — nhiều ghế có thể cùng dùng ngựa mặc định.
   const takenCharacters = new Set<CharacterId>(
-    CLOCKWISE_SEATS.filter((s) => room.seats[s].control !== 'off')
-      .map((s) => room.seats[s].character ?? seatCharacters[s])
-      .filter((character) => character !== 'classic')
+    CLOCKWISE_SEATS.filter((s) => room.seats[s].control !== 'off').map(
+      (s) => room.seats[s].character ?? seatCharacters[s]
+    )
   );
 
   return (

@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 01, 03 | — | 2026-12-20 |
+| diaryofagianna | draft | v1.0 | 01, 03 | — | 2026-12-21 |
 
 > mục đích: mô tả người chơi đi qua sản phẩm thế nào, trên điện thoại trước tiên.
 > ngoài phạm vi: cấu trúc code (xem 21) và cảnh 3d (xem 22).
@@ -35,7 +35,7 @@ ba chế độ và phạm vi từng chế độ ở 01 §4. ván tại chỗ chu
 | 6 | chuyển lượt 250 ms | — |
 
 - không có nước hợp lệ: hud báo "không đi được", lượt tự kết thúc, không cần bấm gì.
-- chỉ nước hợp lệ được đánh dấu, nên nước sai không xảy ra trong luồng bình thường; nếu state lệch thì hiện lý do từ engine.
+- chỉ nước hợp lệ được đánh dấu trực tiếp trên bàn 3d (vòng sáng quanh quân và ô đích), không hiển thị hàng nút gợi ý/hướng dẫn nước đi phía trên thanh xúc xắc; người chơi chạm trực tiếp quân/ô đích trên bàn (hoặc dùng phím `1`–`4` / `enter`), và nếu state lệch thì hiện lý do từ engine.
 - một chạm là đủ khi chỉ có một cách đi; khi hai xúc xắc cho phép hai cách, hiện bảng chọn thay vì đoán hộ người chơi (21).
 - hết giờ (online): server tự tung và tự đi, hud hiện "tự động chơi" trên ghế đó.
 
@@ -112,3 +112,4 @@ mã lỗi và cách client phản ứng ở 30.
 | 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
 | 2026-12-20 | điền luồng màn hình, luồng một lượt, mobile-first, ba ngôn ngữ, accessibility, trạng thái lỗi và offline, năm yêu cầu | openhands |
 | 2026-12-20 | thêm bước chọn cách đi khi hai xúc xắc cho phép nhiều cách | openhands |
+| 2026-12-21 | bỏ hàng nút gợi ý nước đi (`Xuất quân` / `Đi N bước`) phía trên thanh xúc xắc; chỉ dẫn nước hợp lệ hiển thị trực tiếp trên bàn 3d | diaryofagianna |

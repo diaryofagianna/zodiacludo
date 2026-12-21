@@ -1,12 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
-  BookOpen,
   Loader2,
   Play,
-  Trophy,
   Users,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import type { SeatIndex } from '../../game/boardGeometry.ts';
 import type { CharacterId } from '../../game/characters.ts';
@@ -14,7 +10,7 @@ import type { PlayerProfile } from '../../game/playerProfile.ts';
 import { I18N, type Lang } from '../../i18n.ts';
 import { CharacterSelector } from '../CharacterSelector.tsx';
 import { GameIconPicture } from '../GameIconPicture.tsx';
-import { LanguageSwitcher } from '../LanguageSwitcher.tsx';
+import { SettingsMenu } from '../SettingsMenu.tsx';
 import type { RecordsTab } from '../RecordsModal.tsx';
 import type { PreGameScreen } from './roomCode.ts';
 
@@ -27,6 +23,7 @@ interface HomeScreenProps {
   playerProfile: PlayerProfile;
   onOpenRules: () => void;
   onOpenRecords: (tab?: RecordsTab) => void;
+  onOpenMascotExport?: () => void;
   muted: boolean;
   onToggleMute: () => void;
   onlineEnabled: boolean;
@@ -43,6 +40,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   playerProfile,
   onOpenRules,
   onOpenRecords,
+  onOpenMascotExport,
   muted,
   onToggleMute,
   onlineEnabled,
@@ -53,112 +51,77 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const t = I18N[lang];
 
   // Mỗi con giáp chỉ thuộc một ghế: tập linh vật đang được dùng sẽ bị khóa ở các ghế khác.
-  // `classic` được miễn (adr-0039) vì là ngựa mặc định, không phải một con giáp trong bộ sưu tập.
   const takenCharacters = useMemo(
-    () =>
-      new Set<CharacterId>(
-        Object.values(seatCharacters).filter((character) => character !== 'classic')
-      ),
+    () => new Set<CharacterId>(Object.values(seatCharacters)),
     [seatCharacters]
   );
 
   return (
     <div className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between safe-frame [@media(max-height:500px)]:gap-1">
-      {/* Top bar: zodiac ludo emblem + language switcher + rules/mute buttons */}
-      <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-3 lg:gap-4 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:items-start [@media(max-height:500px)]:justify-between">
-        <div className="pointer-events-auto flex items-center justify-between sm:justify-start gap-2 sm:gap-3 min-w-0">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            {!iconError ? (
-              <GameIconPicture
-                alt={t.brandTitle}
-                onAllFailed={() => setIconError(true)}
-                className="w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 sm:w-12 sm:h-12 rounded-2xl border-2 border-[#321E14] object-cover shadow-md shrink-0 bg-[#FAF0DC]"
+      {/* Top bar: zodiac ludo emblem + settings menu */}
+      <header className="flex items-start justify-between gap-2 sm:gap-3 lg:gap-4">
+        <div className="pointer-events-auto flex items-center gap-2 sm:gap-3 min-w-0">
+          {!iconError ? (
+            <GameIconPicture
+              alt={t.brandTitle}
+              onAllFailed={() => setIconError(true)}
+              className="w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 sm:w-12 sm:h-12 rounded-2xl border-2 border-[#321E14] object-cover shadow-md shrink-0 bg-[#FAF0DC]"
+            />
+          ) : (
+            <svg viewBox="0 0 56 56" className="w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 sm:w-12 sm:h-12 shrink-0" aria-hidden="true">
+              <rect
+                x="3"
+                y="3"
+                width="50"
+                height="50"
+                rx="14"
+                fill="#FAF0DC"
+                stroke="#321E14"
+                strokeWidth="2.5"
               />
-            ) : (
-              <svg viewBox="0 0 56 56" className="w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 sm:w-12 sm:h-12 shrink-0" aria-hidden="true">
-                <rect
-                  x="3"
-                  y="3"
-                  width="50"
-                  height="50"
-                  rx="14"
-                  fill="#FAF0DC"
+              {[0, 90, 180, 270].map((deg, idx) => (
+                <path
+                  key={deg}
+                  d="M28 28 C23 21, 23 13, 28 10 C33 13, 33 21, 28 28 Z"
+                  transform={`rotate(${deg} 28 28)`}
+                  fill={['#FAD282', '#F5CAD9', '#F15F57', '#C3DCCA'][idx]}
                   stroke="#321E14"
-                  strokeWidth="2.5"
+                  strokeWidth="1.2"
                 />
-                {[0, 90, 180, 270].map((deg, idx) => (
-                  <path
-                    key={deg}
-                    d="M28 28 C23 21, 23 13, 28 10 C33 13, 33 21, 28 28 Z"
-                    transform={`rotate(${deg} 28 28)`}
-                    fill={['#FAD282', '#F5CAD9', '#F15F57', '#C3DCCA'][idx]}
-                    stroke="#321E14"
-                    strokeWidth="1.2"
-                  />
-                ))}
-                <circle cx="28" cy="28" r="4.5" fill="#321E14" />
-              </svg>
-            )}
-            <div className="min-w-0">
-              <h1
-                className="font-display text-lg min-[380px]:text-xl md:text-2xl lg:text-4xl font-black tracking-tight leading-snug text-[#FAF0DC] truncate"
-                style={{ textShadow: '0 2px 4px rgba(50, 30, 20, 0.48)' }}
-              >
-                {t.brandTitle}
-              </h1>
-              <p className="text-[11px] sm:text-xs lg:text-sm font-semibold text-[#FAF0DC]/90 truncate">
-                {t.brandSubtitle}
-                {playerProfile.gamesPlayed > 0 && (
-                  <span className="hidden lg:inline font-mono tabular-nums text-[#FAD282]">
-                    {' '}
-                    · {t.careerStats(playerProfile.gamesPlayed, playerProfile.wins, playerProfile.kicks)}
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onToggleMute}
-            aria-label={muted ? t.muteOn : t.muteOff}
-            className="sm:hidden w-10 h-10 rounded-2xl bg-[#FAF0DC] border border-[#321E14]/45 text-[#321E14] flex items-center justify-center shadow-md hover:bg-[#FAD282] transition-colors cursor-pointer shrink-0"
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-        </div>
-
-        <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0 flex-wrap justify-between sm:justify-end">
-          <LanguageSwitcher lang={lang} onChange={onChangeLang} compact />
-          <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => onOpenRecords('PROFILE')}
-              aria-label={t.recordsButton}
-              title={t.recordsButton}
-              className="h-10 lg:h-11 px-2 min-[380px]:px-2.5 lg:px-3.5 rounded-2xl bg-[#FAD282] border border-[#321E14]/45 text-[#321E14] font-bold text-[11px] lg:text-sm flex items-center gap-1 lg:gap-1.5 shadow-md hover:bg-[#F5C569] transition-colors cursor-pointer min-w-0"
+              ))}
+              <circle cx="28" cy="28" r="4.5" fill="#321E14" />
+            </svg>
+          )}
+          <div className="min-w-0">
+            <h1
+              className="font-display text-lg min-[380px]:text-xl md:text-2xl lg:text-4xl font-black tracking-tight leading-snug text-[#FAF0DC] truncate"
+              style={{ textShadow: '0 2px 4px rgba(50, 30, 20, 0.48)' }}
             >
-              <Trophy className="w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0" />
-              <span className="truncate">{t.recordsButton}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenRules}
-              className="h-10 lg:h-11 px-2 min-[380px]:px-2.5 lg:px-4 rounded-2xl bg-[#FAF0DC] border border-[#321E14]/45 text-[#321E14] font-bold text-[11px] lg:text-sm flex items-center gap-1 lg:gap-2 shadow-md hover:bg-[#FAD282] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <BookOpen className="w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0" />
-              <span>{t.rulesButton}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onToggleMute}
-              aria-label={muted ? t.muteOn : t.muteOff}
-              className="hidden sm:flex w-10 h-10 lg:w-11 lg:h-11 rounded-2xl bg-[#FAF0DC] border border-[#321E14]/45 text-[#321E14] items-center justify-center shadow-md hover:bg-[#FAD282] transition-colors cursor-pointer shrink-0"
-            >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
+              {t.brandTitle}
+            </h1>
+            <p className="text-[11px] sm:text-xs lg:text-sm font-semibold text-[#FAF0DC]/90 truncate">
+              {t.brandSubtitle}
+              {playerProfile.gamesPlayed > 0 && (
+                <span className="hidden lg:inline font-mono tabular-nums text-[#FAD282]">
+                  {' '}
+                  · {t.careerStats(playerProfile.gamesPlayed, playerProfile.wins, playerProfile.kicks)}
+                </span>
+              )}
+            </p>
           </div>
         </div>
+
+        <SettingsMenu
+          lang={lang}
+          onChangeLang={onChangeLang}
+          muted={muted}
+          onToggleMute={onToggleMute}
+          onOpenRecords={onOpenRecords}
+          onOpenRules={onOpenRules}
+          onOpenMascotExport={onOpenMascotExport}
+          recordsTab="PROFILE"
+          buttonClassName="w-10 h-10 lg:w-11 lg:h-11 rounded-2xl border flex items-center justify-center shadow-md transition-colors cursor-pointer shrink-0"
+        />
       </header>
 
       {/* Bottom Dock: 4-team character selector + primary start playing + play with friends */}

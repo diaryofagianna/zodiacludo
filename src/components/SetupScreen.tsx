@@ -52,13 +52,10 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   const t = I18N[lang];
   const activeSeats = useMemo(() => seatsForPlayers(config.players), [config.players]);
   // Chỉ tính linh vật của các ghế đang chơi để không khóa oan lựa chọn của ghế trống.
-  // `classic` được miễn (adr-0039) nên nhiều ghế có thể cùng dùng ngựa mặc định.
   const takenCharacters = useMemo(
     () =>
       new Set<CharacterId>(
-        activeSeats
-          .map((seat) => seatCharacters[seat] ?? DEFAULT_SEAT_CHARACTERS[seat])
-          .filter((character) => character !== 'classic')
+        activeSeats.map((seat) => seatCharacters[seat] ?? DEFAULT_SEAT_CHARACTERS[seat])
       ),
     [activeSeats, seatCharacters]
   );
@@ -82,7 +79,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           <ChevronLeft className="h-4 w-4" />
           {t.back}
         </button>
-        <div className="pointer-events-auto rounded-2xl border-2 border-[#321E14] bg-[#FAF0DC]/95 px-3 py-2 text-xs font-black uppercase tracking-wide text-[#321E14] shadow-toy-sm">
+        <div className="pointer-events-auto rounded-2xl border-2 border-[#321E14] bg-[#FAF0DC]/95 px-3 py-2 text-xs font-black tracking-wide text-[#321E14] shadow-toy-sm">
           {config.mode === 'bot' ? t.setupBot : t.setupLocal}
         </div>
       </header>
@@ -93,7 +90,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
           {/* Số người chơi */}
           <section className="mt-3">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#5B4435]">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide text-[#5B4435]">
               {config.mode === 'bot' ? <Bot className="h-3.5 w-3.5" /> : <Users className="h-3.5 w-3.5" />}
               {t.playersLabel}
             </div>
@@ -117,7 +114,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
           {/* Xúc xắc */}
           <section className="mt-3">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#5B4435]">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide text-[#5B4435]">
               <Dices className="h-3.5 w-3.5" />
               {t.diceLabel}
             </div>
@@ -147,7 +144,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           {/* Độ khó bot */}
           {config.mode === 'bot' && (
             <section className="mt-3">
-              <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#5B4435]">
+              <div className="mb-1.5 text-[11px] font-extrabold tracking-wide text-[#5B4435]">
                 {t.botLevelLabel}
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -171,7 +168,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
           {/* Người đi trước */}
           <section className="mt-3">
-            <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#5B4435]">
+            <div className="mb-1.5 text-[11px] font-extrabold tracking-wide text-[#5B4435]">
               {t.firstSeatLabel}
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -210,7 +207,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
           {/* Bảng ghế + linh vật */}
           <section className="mt-3">
-            <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#5B4435]">
+            <div className="mb-1.5 text-[11px] font-extrabold tracking-wide text-[#5B4435]">
               {t.characterSelectorTitle}
             </div>
             <div className="mb-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -234,7 +231,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                       lang={lang}
                     />
                     <div className="min-w-0">
-                      <div className="truncate text-[10px] font-extrabold uppercase tracking-wide text-[#5B4435]">
+                      <div className="truncate text-[10px] font-extrabold tracking-wide text-[#5B4435]">
                         {t.seatShortNames[seat]}
                       </div>
                       <div className="truncate text-[11px] font-bold text-[#321E14]">

@@ -1,10 +1,22 @@
 import type { SeatIndex } from './boardGeometry.ts';
 
-/**
- * Thứ tự 12 con giáp; giá trị cũng là `mascot id` và `zodiacid` trong state (xem 03, 22).
- * `ty` là Tý (chuột), `ty_snake` là Tỵ (rắn) — xem 22.
- */
-export const ZODIAC_IDS = [
+export type ZodiacId =
+  | 'ty'
+  | 'suu'
+  | 'dan'
+  | 'mao'
+  | 'thin'
+  | 'ty_snake'
+  | 'ngo'
+  | 'mui'
+  | 'than'
+  | 'dau'
+  | 'tuat'
+  | 'hoi';
+
+export type CharacterId = ZodiacId;
+
+export const ZODIAC_IDS: readonly ZodiacId[] = [
   'ty',
   'suu',
   'dan',
@@ -19,37 +31,46 @@ export const ZODIAC_IDS = [
   'hoi',
 ] as const;
 
-export type ZodiacId = (typeof ZODIAC_IDS)[number];
-
-/** `classic` là ngựa đồ chơi thủ tục, dùng làm phương án dự phòng và lựa chọn thứ 13. */
-export type CharacterId = 'classic' | ZodiacId;
-
-export const CHARACTER_IDS: readonly CharacterId[] = ['classic', ...ZODIAC_IDS];
+export const CHARACTER_IDS: readonly CharacterId[] = [...ZODIAC_IDS] as const;
 
 export const DEFAULT_SEAT_CHARACTERS: Record<SeatIndex, CharacterId> = {
-  0: 'ty',
-  1: 'suu',
-  2: 'dan',
-  3: 'mao',
+  3: 'thin', // Mint -> Rồng (Thìn)
+  2: 'mao',  // Coral -> Mèo (Mão)
+  0: 'dan',  // Orange -> Hổ (Dần)
+  1: 'mui',  // Purple -> Dê (Mùi)
 };
 
-/** Biểu tượng 2D dùng cho HUD, nút chọn ghế và ảnh dự phòng khi chưa có ảnh 3D. */
-export const CHARACTER_EMOJI: Record<CharacterId, string> = {
-  classic: '🐴',
-  ty: '🐭',
-  suu: '🐮',
-  dan: '🐯',
-  mao: '🐱',
-  thin: '🐲',
-  ty_snake: '🐍',
-  ngo: '🐎',
-  mui: '🐐',
-  than: '🐵',
-  dau: '🐔',
-  tuat: '🐶',
-  hoi: '🐷',
-};
+const STORAGE_KEY = 'zodiacludo_characters';
 
-export function isZodiacId(value: string): value is ZodiacId {
-  return (ZODIAC_IDS as readonly string[]).includes(value);
+export function isCharacterId(val: unknown): val is CharacterId {
+  return typeof val === 'string' && (CHARACTER_IDS as readonly string[]).includes(val);
+}
+
+export function readStoredCharacters(): Record<SeatIndex, CharacterId> {
+  const result: Record<SeatIndex, CharacterId> = { ...DEFAULT_SEAT_CHARACTERS };
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return result;
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return result;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return result;
+    ([0, 1, 2, 3] as SeatIndex[]).forEach((seat) => {
+      const candidate = parsed[String(seat)];
+      if (isCharacterId(candidate)) {
+        result[seat] = candidate;
+      }
+    });
+    return result;
+  } catch {
+    return result;
+  }
+}
+
+export function writeStoredCharacters(chars: Record<SeatIndex, CharacterId>): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(chars));
+  } catch {
+    // Ignore storage errors
+  }
 }

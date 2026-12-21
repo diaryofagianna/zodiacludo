@@ -10,7 +10,7 @@ This repository started as a documentation-first project (19 specs + 40 ADRs in 
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:3000
 npm run build      # tsc --noEmit && vite build  → dist/
 npm run preview    # serve the production build
 npm test           # rules engine test suite (Node ≥ 22, built-in TS stripping)
@@ -22,7 +22,7 @@ Requirements: Node 22+ (the test script imports `.ts` files directly via Node's 
 
 | Mode | Status |
 | --- | --- |
-| Boot screen (interactive clay Earth 3D scene) | ✅ |
+| Boot screen (interactive clay Earth 3D scene + 4 orbiting zodiac mascots) | ✅ |
 | Home showcase (3D board + sleepy goat stage) | ✅ |
 | Play vs Bot — 2/3/4 seats, `casual` / `smart` bots | ✅ offline, local |
 | Pass & Play — 2–4 humans on one device | ✅ local |
@@ -64,14 +64,15 @@ zodiacludo/
 │   │   ├── goatMascotModel.ts    Sleepy / nervous goat mascot
 │   │   ├── cosmicVictory.ts      Boot + victory cosmic lotus diorama
 │   │   ├── tapGesture.ts         Tap vs orbit-drag / pinch detection
-│   │   └── horseAvatarSnapshots.ts   Off-screen 3D thumbnails for the picker
+│   │   └── characterAvatarSnapshots.ts Off-screen 3D thumbnails for the picker
 │   ├── mascots/            12 procedural zodiac sculpt modules (fallback path)
-│   ├── components/         BootScreen, SetupScreen, GameHud, VictoryOverlay, CharacterSelector,
-│   │                       DiceTray, HorsePiece, LanguageSwitcher, GameIconPicture, ModalShell,
-│   │                       RulesModal, RecordsModal
-│   │   └── screens/        HomeScreen, ModeScreen, OnlineEntryScreen, PreGameShell, roomCode.ts
-│   └── utils/sound.ts      WebAudio synth SFX (no audio assets)
-├── tests/engine.test.mjs   Engine rules + random/bot playout tests
+│   ├── components/         BootScreen, ScreenOverlays, PlayingHud, GameModals, SetupScreen,
+│   │                       CharacterSelector, DiceTray, HorsePiece, LanguageSwitcher,
+│   │                       GameIconPicture, SeatShapeBadge, RulesModal, RecordsModal,
+│   │                       ReplayModal, ErrorBoundary
+│   │   └── screens/        HomeScreen, ModeScreen, LocalSetupScreen, OnlineEntryScreen, LobbyScreen, roomCode.ts
+│   └── utils/sound.ts      WebAudio synth SFX (no audio assets, mobile default mute)
+├── tests/                  engine.test.mjs, assets.test.mjs, pregame.test.mjs (25 tests)
 └── docs/                   19 specs + 40 ADRs (source of truth for rules & architecture)
 ```
 
@@ -113,5 +114,5 @@ Implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 ## Assets & docs
 
 - GLB mascots: `public/assets/zodiac/` (12 files, ~1.9 MB total). See `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
-- The specs in `docs/` remain the source of truth; this code follows `10`, `11`, `12`, `21`, `22` and the ADRs. Open items still tracked in `docs/61-risks-open-questions.md` (e.g. GLB size budget, instancing, DEBT-005/006/007) are intentionally out of scope for this scaffold.
-- Not implemented: online rooms, accounts, server-side persistence, PWA service worker, i18n for dynamic document titles. Local career stats and match history live in `localStorage` (`zodiacludo.profile.v1`).
+- The specs in `docs/` remain the source of truth; this code follows `10`, `11`, `12`, `21`, `22` and the ADRs. `DEBT-005` is now closed; open items still tracked in `docs/61-risks-open-questions.md` (e.g. GLB size budget, instancing, DEBT-003/004/006/007) remain intentionally out of scope for this local build.
+- Not implemented: online rooms, accounts, server-side persistence, PWA service worker, i18n for dynamic document titles. Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `co_ca_ngua_muted`).

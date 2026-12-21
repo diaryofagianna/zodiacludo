@@ -164,6 +164,7 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState(false);
+  const [contextLostUi, setContextLostUi] = useState(false);
   const onSceneReadyRef = useRef(onSceneReady);
   onSceneReadyRef.current = onSceneReady;
 
@@ -309,11 +310,35 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     renderer.domElement.style.touchAction = 'none';
     container.appendChild(renderer.domElement);
 
+    let contextLost = false;
+    let frameId = 0;
+    let disposed = false;
+    let announcedReady = false;
+    let pageHidden = typeof document !== 'undefined' && document.hidden;
+
     const onContextLost = (e: Event) => {
       e.preventDefault();
+      contextLost = true;
+      cancelAnimationFrame(frameId);
+      clearTimeout(frameId);
+      setContextLostUi(true);
     };
     const onContextRestored = () => {
+      contextLost = false;
+      setContextLostUi(false);
       setWebglError(false);
+      const w = Math.max(1, Math.floor(container.clientWidth || initW));
+      const h = Math.max(1, Math.floor(container.clientHeight || initH));
+      camera.aspect = w / h;
+      camera.fov = w / h < 0.9 ? 50 : h < 500 ? 43 : 38;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      if (!disposed && !pageHidden) {
+        clock.getDelta();
+        cancelAnimationFrame(frameId);
+        clearTimeout(frameId);
+        tick();
+      }
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
@@ -413,10 +438,10 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     const resolveDesiredCharacters = (): Record<SeatIndex, CharacterId> => {
       const { gameState: gs, seatCharacters: propChars } = latestRef.current;
       return {
-        0: gs.players[0]?.character ?? propChars[0] ?? 'classic',
-        1: gs.players[1]?.character ?? propChars[1] ?? 'classic',
-        2: gs.players[2]?.character ?? propChars[2] ?? 'classic',
-        3: gs.players[3]?.character ?? propChars[3] ?? 'classic',
+        0: gs.players[0]?.character ?? propChars[0] ?? DEFAULT_SEAT_CHARACTERS[0],
+        1: gs.players[1]?.character ?? propChars[1] ?? DEFAULT_SEAT_CHARACTERS[1],
+        2: gs.players[2]?.character ?? propChars[2] ?? DEFAULT_SEAT_CHARACTERS[2],
+        3: gs.players[3]?.character ?? propChars[3] ?? DEFAULT_SEAT_CHARACTERS[3],
       };
     };
 
@@ -502,24 +527,19 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     cosmicHandle.setCharacters(initialChars);
     scene.add(cosmicHandle.group);
 
-    const syncCharacters = () => {
-      const desired = resolveDesiredCharacters();
-      const missingChars = CLOCKWISE_SEATS.map((s) => desired[s]).filter(
-        (ch) => !isCharacterModelReady(ch)
-      );
-      if (missingChars.length > 0) {
-        void ensureCharactersLoaded(missingChars).then(() => {
-          if (!disposed) {
-            syncCharacters();
-            
-          }
-        });
-      }
+    const RETRY_DELAYS_MS = [2000, 5000, 10000];
+    let charRetryTimer = 0;
+    let charLoadInFlight = false;
+    const charRetryCounts = new Map<CharacterId, number>();
 
+    const applyCharacterSwaps = (desired: Record<SeatIndex, CharacterId>) => {
       let swappedAny = false;
       CLOCKWISE_SEATS.forEach((seat) => {
         const targetChar = desired[seat];
         const targetReady = isCharacterModelReady(targetChar);
+        if (targetReady) {
+          charRetryCounts.delete(targetChar);
+        }
         if (activeSeatChars[seat] === targetChar && builtSeatReady[seat] === targetReady) {
           return;
         }
@@ -566,10 +586,60 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       }
     };
 
+    const scheduleMissingRetry = (missingChars: CharacterId[]) => {
+      if (disposed || charRetryTimer !== 0) return;
+      const retryable = missingChars.filter(
+        (ch) => (charRetryCounts.get(ch) ?? 0) < RETRY_DELAYS_MS.length
+      );
+      if (retryable.length === 0) return;
+      const maxAttempts = Math.max(...retryable.map((ch) => charRetryCounts.get(ch) ?? 0));
+      const delay = RETRY_DELAYS_MS[Math.min(maxAttempts, RETRY_DELAYS_MS.length - 1)];
+      charRetryTimer = window.setTimeout(() => {
+        charRetryTimer = 0;
+        if (!disposed) syncCharacters();
+      }, delay);
+    };
+
+    const requestMissingCharacters = (missingChars: CharacterId[]) => {
+      if (charLoadInFlight || missingChars.length === 0) return;
+      const unique = Array.from(new Set(missingChars));
+      charLoadInFlight = true;
+      void ensureCharactersLoaded(unique)
+        .catch((error: unknown) => {
+          console.warn('[zodiac] không nạp được linh vật cho bàn cờ', error);
+        })
+        .finally(() => {
+          charLoadInFlight = false;
+          if (disposed) return;
+          const desiredNow = resolveDesiredCharacters();
+          applyCharacterSwaps(desiredNow);
+          const stillMissing = CLOCKWISE_SEATS.map((s) => desiredNow[s]).filter(
+            (ch) => !isCharacterModelReady(ch)
+          );
+          for (const ch of stillMissing) {
+            if (unique.includes(ch)) {
+              charRetryCounts.set(ch, (charRetryCounts.get(ch) ?? 0) + 1);
+            }
+          }
+          if (stillMissing.length > 0) {
+            scheduleMissingRetry(stillMissing);
+          }
+        });
+    };
+
+    const syncCharacters = () => {
+      const desired = resolveDesiredCharacters();
+      applyCharacterSwaps(desired);
+      const missingChars = CLOCKWISE_SEATS.map((s) => desired[s]).filter(
+        (ch) => !isCharacterModelReady(ch)
+      );
+      if (missingChars.length > 0) {
+        requestMissingCharacters(missingChars);
+      }
+    };
+
     // Load only the character models used by the active four seats.
-    void ensureCharactersLoaded(Object.values(initialChars)).then(() => {
-      if (!disposed) syncCharacters();
-    });
+    syncCharacters();
 
     // Characters can change while the board stays mounted (home picker, SetupScreen, a new
     // match). The React effect only fires on prop changes, so the frame loop also re-checks
@@ -791,6 +861,7 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     };
 
     exportImageFnRef.current = () => {
+      if (contextLost || renderer.getContext().isContextLost()) return;
       try {
         controls.update();
         renderer.render(scene, camera);
@@ -1039,7 +1110,9 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       camera.aspect = aspect;
       camera.fov = isPortrait ? 50 : h < 500 ? 43 : 38;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      if (!contextLost) {
+        renderer.setSize(w, h);
+      }
       if (isPortrait !== lastIsPortrait || Math.abs(aspect - lastAspect) > 0.14) {
         lastIsPortrait = isPortrait;
         lastAspect = aspect;
@@ -1054,14 +1127,10 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
 
     // Animation Loop (with mandatory software-WebGL afterDraw pacing + hidden-tab pause)
     const clock = new THREE.Clock();
-    let frameId = 0;
-    let disposed = false;
-    let announcedReady = false;
-    let pageHidden = typeof document !== 'undefined' && document.hidden;
 
     const onVisibilityChange = () => {
       pageHidden = document.hidden;
-      if (!pageHidden && !disposed) {
+      if (!pageHidden && !disposed && !contextLost) {
         clock.getDelta();
         cancelAnimationFrame(frameId);
         clearTimeout(frameId);
@@ -1071,16 +1140,17 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     function afterDraw(cb: () => void) {
+      if (disposed || contextLost) return;
       const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (!gl || typeof gl.fenceSync !== 'function') {
+      if (!gl || gl.isContextLost() || typeof gl.fenceSync !== 'function') {
         frameId = window.setTimeout(cb, 80);
         return;
       }
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
+        if (disposed || contextLost || gl.isContextLost()) {
+          if (sync && !gl.isContextLost()) gl.deleteSync(sync);
           return;
         }
         const status = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
@@ -1174,7 +1244,7 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     }
 
     function tick() {
-      if (disposed || pageHidden) return;
+      if (disposed || pageHidden || contextLost) return;
       const rawDt = clock.getDelta();
       const dt = Math.min(rawDt, 0.05);
       const elapsed = clock.elapsedTime;
@@ -1453,6 +1523,11 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       }
 
       controls.update();
+      if (renderer.getContext().isContextLost()) {
+        contextLost = true;
+        setContextLostUi(true);
+        return;
+      }
       renderer.render(scene, camera);
       if (!announcedReady) {
         announcedReady = true;
@@ -1472,6 +1547,8 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      clearTimeout(charRetryTimer);
+      charRetryTimer = 0;
       document.removeEventListener('visibilitychange', onVisibilityChange);
       reducedMotionQuery?.removeEventListener?.('change', onReducedMotionChange);
       resizeObserver.disconnect();
@@ -1529,12 +1606,30 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     );
   }
 
+  const t = I18N[lang];
   return (
-    <div
-      ref={mountRef}
-      data-testid="three-board-canvas"
-      className="w-full h-full touch-none select-none"
-    />
+    <div className="relative w-full h-full">
+      <div
+        ref={mountRef}
+        data-testid="three-board-canvas"
+        className="w-full h-full touch-none select-none"
+      />
+      {contextLostUi && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-10 flex items-center justify-center bg-[#AA6048] text-[#FFF8EC] p-6 text-center"
+        >
+          <div className="max-w-sm rounded-3xl bg-[#7C3E2B] border border-[#F3C75F] p-6">
+            <h2 className="font-display text-xl font-bold">
+              {t.webglErrorTitle}
+            </h2>
+            <p className="mt-2 text-sm opacity-90">
+              {t.webglErrorDesc}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
 

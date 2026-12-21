@@ -10,6 +10,21 @@ export const LANGS: { id: Lang; label: string; short: string }[] = [
   { id: 'ru', label: 'Русский', short: 'RU' },
 ];
 
+export const LANG_OPTIONS: { code: Lang; label: string }[] = [
+  { code: 'vn', label: 'VI' },
+  { code: 'en', label: 'EN' },
+  { code: 'ru', label: 'RU' },
+];
+
+export interface GameLogEntry {
+  id: string;
+  seat: SeatIndex;
+  kind: 'roll' | 'deploy' | 'move' | 'kick' | 'finish' | 'skip' | 'win';
+  dice?: number[];
+  steps?: number;
+  kicks?: number;
+}
+
 export interface I18nStrings {
   brandTitle: string;
   brandSubtitle: string;
@@ -39,6 +54,15 @@ export interface I18nStrings {
   modeOnlineSoon: string;
   homeFootnote: string;
   languageLabel: string;
+  settingsButton: string;
+  mascotExportButton: string;
+  mascotExportTitle: string;
+  mascotExportHint: string;
+  mascotExportSheet: string;
+  mascotExportAll: string;
+  mascotExportOne: (name: string) => string;
+  mascotExportRendering: (done: number, total: number) => string;
+  mascotExportError: string;
 
   // Home kiểu mới: chọn linh vật + CTA + hồ sơ
   startPlaying: string;
@@ -226,11 +250,114 @@ export interface I18nStrings {
   leaveConfirmBody: string;
   cancel: string;
   confirm: string;
+
+  // Keys for upgraded UI components
+  backLabel: string;
+  pieceAria: (characterName: string, seatName: string, horseNum: number) => string;
+  rulesModalTitle: string;
+  rulesCloseAria: string;
+  rulesAcknowledge: string;
+
+  pauseTitle: string;
+  pauseModalTitle: string;
+  pauseOnlineNote: string;
+  pauseLocalNote: string;
+  resumeGame: string;
+  restartGame: string;
+  backToLobby: string;
+  backToHome: string;
+  exportBoardTitle: string;
+  exportBoardSaved: string;
+  quitOnlineConfirmTitle: string;
+  quitOnlineConfirmDesc: string;
+  quitOnlineConfirmBtn: string;
+
+  victoryKicker: string;
+  victoryTurnLimitKicker: string;
+  victoryForfeitKicker: string;
+  victoryDrawTitle: string;
+  victoryWinner: (name: string) => string;
+  victoryStatsTurns: (turns: number) => string;
+  victoryStatsKicks: (kicks: number) => string;
+  rankLabel: (rank: number) => string;
+  groupForfeitedTag: string;
+  shareResult: string;
+  copiedResult: string;
+  shareSummary: (winner: string, seatName: string, turns: number, kicks: number) => string;
+
+  replayButton: string;
+  replayModalTitle: string;
+  replayCloseAria: string;
+  replayEmpty: string;
+  replayStepLabel: (step: number, total: number) => string;
+  replayPrev: string;
+  replayNext: string;
+  replayPlay: string;
+  replayPause: string;
+  replayEventStart: string;
+  replayEventRoll: (diceText: string) => string;
+  replayEventMove: string;
+  replayEventKick: string;
+  replayEventFinish: string;
+  replayEventSkip: string;
+  replayEventWin: string;
+
+  recordsModalTitle: string;
+  recordsCloseAria: string;
+  recordsTabHistory: string;
+  recordsTabLeaderboard: string;
+  recordsStatGames: string;
+  recordsStatWins: string;
+  recordsStatWinRate: string;
+  recordsStatKicks: string;
+  recordsLocalStatsNote: string;
+  recordsSaveProfile: string;
+  recordsSavedNotice: string;
+  recordsHistoryGuestNote: string;
+  recordsHistoryEmpty: string;
+  recordsWonBadge: string;
+  recordsLostBadge: string;
+  recordsModeAi: string;
+  recordsModeLocal: string;
+  recordsModeOnline: string;
+  recordsLeaderboardLocalHint: string;
+  recordsLeaderboardEmpty: string;
+  recordsGuestHint: string;
+  recordsRefresh: string;
+
+  turnLabel: (turns: number) => string;
+  bonusRollBadge: string;
+  copiedShort: string;
+  inviteShort: string;
+  playingStatus: string;
+  matchLogButton: string;
+  matchLogTitle: string;
+  cameraLockTitle: string;
+  cameraUnlockTitle: string;
+  resetCameraTitle: string;
+  zoomInTitle: string;
+  zoomOutTitle: string;
+  closedSeat: string;
+  roomInviteMobile: (code: string) => string;
+  reconnectingBanner: string;
+  emojiReactionsLabel: string;
+  quickReactions: string[];
+  chatReportAria: string;
+  chatPlaceholder: string;
+  chatSendAria: string;
+  chatButton: string;
+  dieFilterTitle: (value: number) => string;
+  rollDiceBtn: string;
+  takeControlBtn: string;
+  promptChooseCell: string;
+  promptPickHorse: (diceText: string) => string;
+  promptNoMoves: string;
+  promptBotThinking: (name: string) => string;
+  promptWaitingPlayer: (name: string) => string;
 }
 
 const CHARACTER_NAMES: Record<Lang, Record<CharacterId, string>> = {
   vn: {
-    classic: 'Ngựa Gỗ',
     ty: 'Chuột Tý',
     suu: 'Trâu Sửu',
     dan: 'Hổ Dần',
@@ -245,7 +372,6 @@ const CHARACTER_NAMES: Record<Lang, Record<CharacterId, string>> = {
     hoi: 'Heo Hợi',
   },
   en: {
-    classic: 'Toy Horse',
     ty: 'Rat',
     suu: 'Ox',
     dan: 'Tiger',
@@ -260,7 +386,6 @@ const CHARACTER_NAMES: Record<Lang, Record<CharacterId, string>> = {
     hoi: 'Pig',
   },
   ru: {
-    classic: 'Деревянный конь',
     ty: 'Крыса',
     suu: 'Бык',
     dan: 'Тигр',
@@ -278,7 +403,6 @@ const CHARACTER_NAMES: Record<Lang, Record<CharacterId, string>> = {
 
 const CHARACTER_TAGLINES: Record<Lang, Record<CharacterId, string>> = {
   vn: {
-    classic: 'Mộc mạc, bền bỉ',
     ty: 'Nhanh nhảu, tinh nghịch',
     suu: 'Chậm mà chắc',
     dan: 'Dũng mãnh, bứt phá',
@@ -293,7 +417,6 @@ const CHARACTER_TAGLINES: Record<Lang, Record<CharacterId, string>> = {
     hoi: 'Vui vẻ, may mắn',
   },
   en: {
-    classic: 'Humble and steady',
     ty: 'Quick and cheeky',
     suu: 'Slow but sure',
     dan: 'Fierce and bold',
@@ -308,7 +431,6 @@ const CHARACTER_TAGLINES: Record<Lang, Record<CharacterId, string>> = {
     hoi: 'Jolly and lucky',
   },
   ru: {
-    classic: 'Скромный и надёжный',
     ty: 'Быстрая и дерзкая',
     suu: 'Медленно, но верно',
     dan: 'Смелый и яростный',
@@ -365,6 +487,15 @@ const vn: I18nStrings = {
   modeOnlineSoon: 'Sắp ra mắt',
   homeFootnote: 'Không cần tài khoản · Một chạm để đi quân',
   languageLabel: 'Ngôn ngữ',
+  settingsButton: 'cài đặt',
+  mascotExportButton: 'xuất ảnh linh vật 3d',
+  mascotExportTitle: 'xuất ảnh linh vật 3d',
+  mascotExportHint: 'png nền trong suốt cho cả 12 linh vật theo màu đội.',
+  mascotExportSheet: 'tải bảng tổng hợp',
+  mascotExportAll: 'tải tất cả (12)',
+  mascotExportOne: (name) => `tải ảnh ${name}`,
+  mascotExportRendering: (done, total) => `đang kết xuất ${done}/${total}...`,
+  mascotExportError: 'không thể kết xuất 3d trên thiết bị này.',
 
   startPlaying: 'Bắt đầu chơi',
   playWithFriends: 'Chơi với bạn bè',
@@ -573,6 +704,110 @@ const vn: I18nStrings = {
   leaveConfirmBody: 'Tiến độ ván hiện tại sẽ mất.',
   cancel: 'Ở lại',
   confirm: 'Rời ván',
+
+  backLabel: 'Quay lại',
+  pieceAria: (characterName, seatName, horseNum) => `${characterName} (${seatName}) #${horseNum}`,
+  rulesModalTitle: 'Luật chơi Zodiac Ludo',
+  rulesCloseAria: 'Đóng luật chơi',
+  rulesAcknowledge: 'Đã hiểu',
+
+  pauseTitle: 'Tạm dừng',
+  pauseModalTitle: 'Tạm dừng',
+  pauseOnlineNote: 'Phòng trực tuyến vẫn tiếp tục khi bạn mở menu.',
+  pauseLocalNote: 'Bạn có thể tiếp tục, chơi lại hoặc lưu ảnh bàn cờ.',
+  resumeGame: 'Tiếp tục',
+  restartGame: 'Chơi lại',
+  backToLobby: 'Về phòng chờ',
+  backToHome: 'Về trang chủ',
+  exportBoardTitle: 'Lưu ảnh bàn cờ',
+  exportBoardSaved: 'Đã lưu ảnh',
+  quitOnlineConfirmTitle: 'Rời phòng trực tuyến?',
+  quitOnlineConfirmDesc: 'Bot có thể tạm giữ ghế của bạn cho tới khi bạn quay lại.',
+  quitOnlineConfirmBtn: 'Rời phòng',
+
+  victoryKicker: 'Chiến thắng',
+  victoryTurnLimitKicker: 'Chạm giới hạn 400 lượt',
+  victoryForfeitKicker: 'Kết thúc do bỏ cuộc',
+  victoryDrawTitle: 'Hoà — hết giới hạn lượt',
+  victoryWinner: (name) => `${name} thắng!`,
+  victoryStatsTurns: (turns) => `${turns} lượt`,
+  victoryStatsKicks: (kicks) => `${kicks} lần đá`,
+  rankLabel: (rank) => `Hạng ${rank}`,
+  groupForfeitedTag: 'Bỏ cuộc',
+  shareResult: 'Chia sẻ',
+  copiedResult: 'Đã chép',
+  shareSummary: (winner, seatName, turns, kicks) =>
+    `Zodiac Ludo: ${winner} (${seatName}) thắng sau ${turns} lượt (${kicks} lần đá)!`,
+
+  replayButton: 'Xem lại',
+  replayModalTitle: 'Xem lại ván đấu',
+  replayCloseAria: 'Đóng xem lại',
+  replayEmpty: 'Chưa có dữ liệu xem lại cho ván này.',
+  replayStepLabel: (step, total) => `${step}/${total}`,
+  replayPrev: 'Trước',
+  replayNext: 'Sau',
+  replayPlay: 'Phát',
+  replayPause: 'Dừng',
+  replayEventStart: 'Bắt đầu ván',
+  replayEventRoll: (diceText) => `Tung được ${diceText}`,
+  replayEventMove: 'Di chuyển quân',
+  replayEventKick: 'Đá quân đối thủ!',
+  replayEventFinish: 'Về chuồng!',
+  replayEventSkip: 'Bỏ lượt',
+  replayEventWin: 'Chiến thắng!',
+
+  recordsModalTitle: 'Thành tích & lịch sử',
+  recordsCloseAria: 'Đóng thành tích',
+  recordsTabHistory: 'Lịch sử',
+  recordsTabLeaderboard: 'Xếp hạng',
+  recordsStatGames: 'Số ván',
+  recordsStatWins: 'Thắng',
+  recordsStatWinRate: 'Tỉ lệ',
+  recordsStatKicks: 'Lần đá',
+  recordsLocalStatsNote: 'Hồ sơ và lịch sử được lưu cục bộ trên thiết bị này.',
+  recordsSaveProfile: 'Lưu hồ sơ',
+  recordsSavedNotice: 'Đã lưu hồ sơ',
+  recordsHistoryGuestNote: 'Lưu tối đa 20 ván gần nhất trên thiết bị.',
+  recordsHistoryEmpty: 'Chưa có ván đấu nào được lưu.',
+  recordsWonBadge: 'Thắng',
+  recordsLostBadge: 'Thua',
+  recordsModeAi: 'Đấu Bot',
+  recordsModeLocal: 'Chuyền tay',
+  recordsModeOnline: 'Trực tuyến',
+  recordsLeaderboardLocalHint: 'Bảng xếp hạng trực tuyến chưa được kết nối. Dưới đây là thành tích cục bộ trên thiết bị này.',
+  recordsLeaderboardEmpty: 'Chơi một ván để ghi nhận thành tích đầu tiên.',
+  recordsGuestHint: 'Chế độ cục bộ · lưu trên trình duyệt',
+  recordsRefresh: 'Làm mới',
+
+  turnLabel: (turns) => `Lượt ${turns}`,
+  bonusRollBadge: 'Tung thêm',
+  copiedShort: 'Đã chép',
+  inviteShort: 'Mời',
+  playingStatus: 'Đang đi',
+  matchLogButton: 'Nhật ký ván',
+  matchLogTitle: 'Nhật ký ván đấu',
+  cameraLockTitle: 'Khoá góc nhìn',
+  cameraUnlockTitle: 'Mở khoá góc nhìn',
+  resetCameraTitle: 'Đặt lại góc nhìn',
+  zoomInTitle: 'Phóng to',
+  zoomOutTitle: 'Thu nhỏ',
+  closedSeat: 'Đóng',
+  roomInviteMobile: (code) => `Mời · ${code}`,
+  reconnectingBanner: 'Đang kết nối lại...',
+  emojiReactionsLabel: 'Biểu cảm nhanh',
+  quickReactions: ['Hay quá!', 'Đá đẹp!', 'Suýt nữa!', 'Chơi lại nhé!'],
+  chatReportAria: 'Báo cáo tin nhắn',
+  chatPlaceholder: 'Nhập tin nhắn...',
+  chatSendAria: 'Gửi tin nhắn',
+  chatButton: 'Trò chuyện',
+  dieFilterTitle: (value) => `Lọc nước đi bằng viên ${value}`,
+  rollDiceBtn: 'Tung xúc xắc',
+  takeControlBtn: 'Giành lại quyền',
+  promptChooseCell: 'Chạm ô đích để đi',
+  promptPickHorse: (diceText) => `Chọn ngựa (${diceText})`,
+  promptNoMoves: 'Không có nước đi',
+  promptBotThinking: (name) => `${name} đang nghĩ...`,
+  promptWaitingPlayer: (name) => `Đợi ${name}...`,
 };
 
 const en: I18nStrings = {
@@ -604,6 +839,15 @@ const en: I18nStrings = {
   modeOnlineSoon: 'Coming soon',
   homeFootnote: 'No account needed · One tap to move',
   languageLabel: 'Language',
+  settingsButton: 'settings',
+  mascotExportButton: 'export 3d mascots',
+  mascotExportTitle: 'export 3d mascots',
+  mascotExportHint: 'transparent pngs for all 12 mascots in the chosen team color.',
+  mascotExportSheet: 'download sheet',
+  mascotExportAll: 'download all (12)',
+  mascotExportOne: (name) => `download ${name}`,
+  mascotExportRendering: (done, total) => `rendering ${done}/${total}...`,
+  mascotExportError: 'could not render 3d snapshots on this device.',
 
   startPlaying: 'Start playing',
   playWithFriends: 'Play with friends',
@@ -812,6 +1056,110 @@ const en: I18nStrings = {
   leaveConfirmBody: 'Current match progress will be lost.',
   cancel: 'Stay',
   confirm: 'Leave',
+
+  backLabel: 'Back',
+  pieceAria: (characterName, seatName, horseNum) => `${characterName} (${seatName}) #${horseNum}`,
+  rulesModalTitle: 'Zodiac Ludo Rules',
+  rulesCloseAria: 'Close rules',
+  rulesAcknowledge: 'Got it',
+
+  pauseTitle: 'Pause',
+  pauseModalTitle: 'Paused',
+  pauseOnlineNote: 'The online match keeps running while this menu is open.',
+  pauseLocalNote: 'Resume, restart, or save a snapshot of the board.',
+  resumeGame: 'Resume',
+  restartGame: 'Restart',
+  backToLobby: 'Back to lobby',
+  backToHome: 'Back to home',
+  exportBoardTitle: 'Save board photo',
+  exportBoardSaved: 'Saved!',
+  quitOnlineConfirmTitle: 'Leave online room?',
+  quitOnlineConfirmDesc: 'A bot may hold your seat until you return.',
+  quitOnlineConfirmBtn: 'Leave room',
+
+  victoryKicker: 'Victory',
+  victoryTurnLimitKicker: '400-turn limit reached',
+  victoryForfeitKicker: 'Ended by forfeit',
+  victoryDrawTitle: 'Draw — turn limit reached',
+  victoryWinner: (name) => `${name} wins!`,
+  victoryStatsTurns: (turns) => `${turns} turns`,
+  victoryStatsKicks: (kicks) => `${kicks} kicks`,
+  rankLabel: (rank) => `Rank #${rank}`,
+  groupForfeitedTag: 'Forfeited',
+  shareResult: 'Share',
+  copiedResult: 'Copied',
+  shareSummary: (winner, seatName, turns, kicks) =>
+    `Zodiac Ludo: ${winner} (${seatName}) won in ${turns} turns (${kicks} kicks)!`,
+
+  replayButton: 'Replay',
+  replayModalTitle: 'Match Replay',
+  replayCloseAria: 'Close replay',
+  replayEmpty: 'No replay data saved for this match.',
+  replayStepLabel: (step, total) => `${step}/${total}`,
+  replayPrev: 'Prev',
+  replayNext: 'Next',
+  replayPlay: 'Play',
+  replayPause: 'Pause',
+  replayEventStart: 'Match started',
+  replayEventRoll: (diceText) => `Rolled ${diceText}`,
+  replayEventMove: 'Moved a piece',
+  replayEventKick: 'Captured an opponent!',
+  replayEventFinish: 'Reached home!',
+  replayEventSkip: 'Skipped turn',
+  replayEventWin: 'Victory!',
+
+  recordsModalTitle: 'Records & History',
+  recordsCloseAria: 'Close records',
+  recordsTabHistory: 'History',
+  recordsTabLeaderboard: 'Leaderboard',
+  recordsStatGames: 'Games',
+  recordsStatWins: 'Wins',
+  recordsStatWinRate: 'Win rate',
+  recordsStatKicks: 'Kicks',
+  recordsLocalStatsNote: 'Stats and history are stored locally on this device.',
+  recordsSaveProfile: 'Save profile',
+  recordsSavedNotice: 'Profile saved',
+  recordsHistoryGuestNote: 'Up to 20 recent matches stored on this device.',
+  recordsHistoryEmpty: 'No matches recorded yet.',
+  recordsWonBadge: 'Win',
+  recordsLostBadge: 'Loss',
+  recordsModeAi: 'vs Bot',
+  recordsModeLocal: 'Pass & Play',
+  recordsModeOnline: 'Online',
+  recordsLeaderboardLocalHint: 'Online leaderboard is not connected. Showing local stats on this device.',
+  recordsLeaderboardEmpty: 'Finish a match to record your first entry.',
+  recordsGuestHint: 'Local mode · saved in browser',
+  recordsRefresh: 'Refresh',
+
+  turnLabel: (turns) => `Turn ${turns}`,
+  bonusRollBadge: 'Bonus roll',
+  copiedShort: 'Copied',
+  inviteShort: 'Invite',
+  playingStatus: 'Active',
+  matchLogButton: 'Match log',
+  matchLogTitle: 'Match Log',
+  cameraLockTitle: 'Lock camera',
+  cameraUnlockTitle: 'Unlock camera',
+  resetCameraTitle: 'Reset camera',
+  zoomInTitle: 'Zoom in',
+  zoomOutTitle: 'Zoom out',
+  closedSeat: 'Closed',
+  roomInviteMobile: (code) => `Invite · ${code}`,
+  reconnectingBanner: 'Reconnecting...',
+  emojiReactionsLabel: 'Quick reactions',
+  quickReactions: ['Nice!', 'Ouch!', 'So close!', 'Rematch!'],
+  chatReportAria: 'Report message',
+  chatPlaceholder: 'Send a message...',
+  chatSendAria: 'Send message',
+  chatButton: 'Chat',
+  dieFilterTitle: (value) => `Filter moves by die ${value}`,
+  rollDiceBtn: 'Roll dice',
+  takeControlBtn: 'Take control',
+  promptChooseCell: 'Tap a target cell to move',
+  promptPickHorse: (diceText) => `Pick a piece (${diceText})`,
+  promptNoMoves: 'No legal moves',
+  promptBotThinking: (name) => `${name} thinking...`,
+  promptWaitingPlayer: (name) => `Waiting for ${name}...`,
 };
 
 const ru: I18nStrings = {
@@ -843,6 +1191,15 @@ const ru: I18nStrings = {
   modeOnlineSoon: 'Скоро',
   homeFootnote: 'Без аккаунта · Одно касание — ход',
   languageLabel: 'Язык',
+  settingsButton: 'настройки',
+  mascotExportButton: 'экспорт 3d фигурок',
+  mascotExportTitle: 'экспорт 3d фигурок',
+  mascotExportHint: 'прозрачные png для всех 12 фигурок выбранного цвета.',
+  mascotExportSheet: 'скачать коллаж',
+  mascotExportAll: 'скачать все (12)',
+  mascotExportOne: (name) => `скачать ${name}`,
+  mascotExportRendering: (done, total) => `рендер ${done}/${total}...`,
+  mascotExportError: 'не удалось отрендерить 3d на этом устройстве.',
 
   startPlaying: 'Начать игру',
   playWithFriends: 'Играть с друзьями',
@@ -1051,6 +1408,110 @@ const ru: I18nStrings = {
   leaveConfirmBody: 'Прогресс текущего матча будет потерян.',
   cancel: 'Остаться',
   confirm: 'Выйти',
+
+  backLabel: 'Назад',
+  pieceAria: (characterName, seatName, horseNum) => `${characterName} (${seatName}) #${horseNum}`,
+  rulesModalTitle: 'Правила Zodiac Ludo',
+  rulesCloseAria: 'Закрыть правила',
+  rulesAcknowledge: 'Понятно',
+
+  pauseTitle: 'Пауза',
+  pauseModalTitle: 'Пауза',
+  pauseOnlineNote: 'Онлайн-матч продолжается, пока открыто меню.',
+  pauseLocalNote: 'Можно продолжить, начать заново или сохранить снимок поля.',
+  resumeGame: 'Продолжить',
+  restartGame: 'Заново',
+  backToLobby: 'В лобби',
+  backToHome: 'На главную',
+  exportBoardTitle: 'Сохранить фото поля',
+  exportBoardSaved: 'Сохранено!',
+  quitOnlineConfirmTitle: 'Выйти из онлайн-комнаты?',
+  quitOnlineConfirmDesc: 'Бот может занять ваше место до возвращения.',
+  quitOnlineConfirmBtn: 'Покинуть',
+
+  victoryKicker: 'Победа',
+  victoryTurnLimitKicker: 'Лимит 400 ходов',
+  victoryForfeitKicker: 'Победа из-за выхода',
+  victoryDrawTitle: 'Ничья — лимит ходов',
+  victoryWinner: (name) => `${name} побеждает!`,
+  victoryStatsTurns: (turns) => `${turns} ход.`,
+  victoryStatsKicks: (kicks) => `${kicks} срубл.`,
+  rankLabel: (rank) => `Место ${rank}`,
+  groupForfeitedTag: 'Выбыл',
+  shareResult: 'Поделиться',
+  copiedResult: 'Скопировано',
+  shareSummary: (winner, seatName, turns, kicks) =>
+    `Zodiac Ludo: ${winner} (${seatName}) победил за ${turns} ход. (${kicks} срубл.)!`,
+
+  replayButton: 'Повтор',
+  replayModalTitle: 'Повтор матча',
+  replayCloseAria: 'Закрыть повтор',
+  replayEmpty: 'Нет данных повтора для этого матча.',
+  replayStepLabel: (step, total) => `${step}/${total}`,
+  replayPrev: 'Назад',
+  replayNext: 'Далее',
+  replayPlay: 'Старт',
+  replayPause: 'Пауза',
+  replayEventStart: 'Начало матча',
+  replayEventRoll: (diceText) => `Бросок: ${diceText}`,
+  replayEventMove: 'Ход фишкой',
+  replayEventKick: 'Срубил соперника!',
+  replayEventFinish: 'Фишка дома!',
+  replayEventSkip: 'Пропуск хода',
+  replayEventWin: 'Победа!',
+
+  recordsModalTitle: 'Рекорды и история',
+  recordsCloseAria: 'Закрыть рекорды',
+  recordsTabHistory: 'История',
+  recordsTabLeaderboard: 'Рейтинг',
+  recordsStatGames: 'Игр',
+  recordsStatWins: 'Побед',
+  recordsStatWinRate: 'Винрейт',
+  recordsStatKicks: 'Срубл.',
+  recordsLocalStatsNote: 'Статистика и история хранятся локально на этом устройстве.',
+  recordsSaveProfile: 'Сохранить',
+  recordsSavedNotice: 'Сохранено',
+  recordsHistoryGuestNote: 'До 20 последних матчей на устройстве.',
+  recordsHistoryEmpty: 'Матчей пока нет.',
+  recordsWonBadge: 'Победа',
+  recordsLostBadge: 'Поражение',
+  recordsModeAi: 'с ботом',
+  recordsModeLocal: 'На одном устр.',
+  recordsModeOnline: 'Онлайн',
+  recordsLeaderboardLocalHint: 'Онлайн-рейтинг не подключён. Показана локальная статистика.',
+  recordsLeaderboardEmpty: 'Сыграйте матч для первой записи.',
+  recordsGuestHint: 'Локальный режим · браузер',
+  recordsRefresh: 'Обновить',
+
+  turnLabel: (turns) => `Ход ${turns}`,
+  bonusRollBadge: 'Бонус',
+  copiedShort: 'Скоп.',
+  inviteShort: 'Звать',
+  playingStatus: 'Ходит',
+  matchLogButton: 'Журнал',
+  matchLogTitle: 'Журнал матча',
+  cameraLockTitle: 'Блок. камеру',
+  cameraUnlockTitle: 'Разблок. камеру',
+  resetCameraTitle: 'Сброс камеры',
+  zoomInTitle: 'Ближе',
+  zoomOutTitle: 'Дальше',
+  closedSeat: 'Закрыто',
+  roomInviteMobile: (code) => `Код · ${code}`,
+  reconnectingBanner: 'Переподключение...',
+  emojiReactionsLabel: 'Реакции',
+  quickReactions: ['Класс!', 'Красиво!', 'Почти!', 'Ещё раз!'],
+  chatReportAria: 'Пожаловаться',
+  chatPlaceholder: 'Сообщение...',
+  chatSendAria: 'Отправить',
+  chatButton: 'Чат',
+  dieFilterTitle: (value) => `Фильтр по кубику ${value}`,
+  rollDiceBtn: 'Бросить',
+  takeControlBtn: 'Взять управление',
+  promptChooseCell: 'Нажмите клетку назначения',
+  promptPickHorse: (diceText) => `Выберите фишку (${diceText})`,
+  promptNoMoves: 'Нет ходов',
+  promptBotThinking: (name) => `${name} думает...`,
+  promptWaitingPlayer: (name) => `Ждём ${name}...`,
 };
 
 export const I18N: Record<Lang, I18nStrings> = { vn, en, ru };
@@ -1123,4 +1584,25 @@ export function createLocalizedPlayers(
       botDifficulty,
     },
   };
+}
+
+export function formatGameLog(lang: Lang, entry: GameLogEntry): string {
+  const t = I18N[lang];
+  const seat = t.seatNames[entry.seat];
+  switch (entry.kind) {
+    case 'roll':
+      return `${seat}: ${t.replayEventRoll((entry.dice ?? []).join(' & '))}`;
+    case 'deploy':
+      return `${seat}: ${t.moveDeploy}`;
+    case 'kick':
+      return `${seat}: ${t.replayEventKick}`;
+    case 'finish':
+      return `${seat}: ${t.replayEventFinish}`;
+    case 'skip':
+      return `${seat}: ${t.replayEventSkip}`;
+    case 'win':
+      return `${seat}: ${t.replayEventWin}`;
+    default:
+      return `${seat}: ${t.moveTrack(entry.steps ?? 0)}`;
+  }
 }

@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 20, 21 | adr-0001 | 2026-12-20 |
+| diaryofagianna | draft | v1.0 | 20, 21 | adr-0001 | 2026-12-21 |
 
 > mục đích: định nghĩa cảnh 3d, camera, linh vật, asset và ngân sách hiệu năng.
 > ngoài phạm vi: luật (xem 10), logic giao diện (xem 21), kiểm thử hiệu năng (xem 50).
@@ -81,7 +81,7 @@ yêu cầu miền `req-cli-*` về camera và cảnh 3d phát biểu ở đây.
 | `tuat` | Tuất (chó) | `tuat-cho.glb` | `tuat.ts` | idle dùng chung |
 | `hoi` | Hợi (lợn) | `hoi-heo.glb` | `hoi.ts` | idle dùng chung |
 
-mọi linh vật dùng chung một hoạt ảnh idle (nhấp nhô nhẹ và tai đưa theo hướng nhìn) do `shared.ts` điều khiển; hoạt ảnh riêng cho từng con là việc của bản sau, không chặn v1.0.
+mọi linh vật thủ tục dùng chung nền đế tiện, vòng cổ vàng, bóng tiếp đất, mắt hoạt hình có đốm sáng và bộ hoạt ảnh biểu cảm (chớp mắt, liếc mắt, lắc tai, nghiêng thân theo từng ghế) do `src/scene/zodiac/shared.ts` điều khiển; hoạt ảnh xương riêng cho từng con là việc của bản sau, không chặn v1.0.
 
 tên và `mascot id` lấy từ 03, không đặt lại ở đây. tên file mô hình dùng tên việt không dấu; `mascot id` của Tỵ là `ty_snake` vì `ty` đã là Tý, còn file mô hình là `ty-ran.glb`.
 
@@ -128,8 +128,9 @@ các module cảnh 3d đã có, đọc ngày 2026-12-20. cột "đường dẫn"
 | `materials.ts` | `createSceneMaterials`, kiểu `SceneMaterialLibrary` | thư viện vật liệu dùng chung cho quân, bàn, xúc xắc; không tạo vật liệu mới mỗi khung hình |
 | `zodiacModels.ts` | chọn quân theo `CharacterId`: GLB trước, builder thủ tục sau, `classic` cuối | `ensureCharacterModelLoaded`, `ensureAllZodiacModelsLoaded`, `createCharacterPiece` |
 | `zodiacGlbModels.ts` | nạp, gộp, chuẩn hoá và nhuộm màu 12 mô hình GLB | `ensureZodiacGlbLoaded`, `isZodiacGlbReady`, `createZodiacGlbPiece`, `normalizeZodiacTemplate`, `setZodiacAssetBase`, `disposeZodiacGlbCache` |
-| `clayEarthBootScene.ts` | cảnh boot đất sét, `mountClayEarthBootScene` | trả `BootSceneHandle`; có mẫu khung hình `BootSceneFrameSample` |
-| `avatarSnapshotClient.ts` | ảnh chụp 3d của từng con giáp cho bộ chọn | tải `horseAvatarSnapshots.ts` theo nhu cầu, cache theo `seat:character` |
+| `zodiac/shared.ts` | `buildZodiacPiece` dựng đế tiện, vòng cổ vàng, bóng tiếp đất, mắt có đốm sáng và biểu cảm theo ghế cho đường dự phòng thủ tục | 12 wrapper tại `zodiac/builders/<id>.ts` re-export `src/mascots/<id>.ts` |
+| `clayEarthBootScene.ts` | cảnh boot đất sét, `mountClayEarthBootScene` | trả `BootSceneHandle`; 4 linh vật con giáp quay theo tiếp tuyến cục bộ quỹ đạo nghiêng (hiển thị ngay `classic`, nạp bất đồng bộ GLB/thủ tục kèm pop-in), đĩa sáng tiếp đất theo màu ghế, nghiêng vào cua, nhún phi và co giãn đất sét |
+| `avatarSnapshotClient.ts` | ảnh chụp 3d của từng con giáp cho bộ chọn | tải `characterAvatarSnapshots.ts` theo nhu cầu, lớp cache duy nhất theo `seat:character`, tự xoá cache khi mất WebGL context hoặc gọi `disposeCharacterAvatarRig` |
 | `ThreeBoardCanvas.tsx` | gốc của cảnh r3f | `SceneMode` gồm `BOOT`, `SHOWCASE`, `PLAYING`, `VICTORY`; nhận `legalMoves` và phát ý định lên trên, không tự quyết định luật |
 
 màu ghế trong mã: `Đỏ`, `Xanh Lá`, `Vàng`, `Xanh Dương`, khớp bảng màu ở 10. bảng `BOARD_PALETTE` dùng tông đất nung, kem, mực navy và vàng — đây là bảng màu của cảnh, không phải token giao diện.
@@ -146,7 +147,7 @@ màu ghế trong mã: `Đỏ`, `Xanh Lá`, `Vàng`, `Xanh Dương`, khớp bản
 | gộp | gộp primitive theo vật liệu và theo bộ thuộc tính, áp ma trận thế giới vào hình học |
 | chuẩn hoá | scale để cao đúng 1.0 (một ô), chân ở `y = 0`, tâm ở gốc |
 | nhuộm | mỗi file có đúng một vật liệu `plastic_seat_N` đã nhuộm màu ghế lúc xuất; khi dựng quân cho ghế khác thì nhân bản vật liệu đó và đổi sang `SEAT_THEMES[seat].primary`, cache theo cặp (con giáp, ghế) |
-| dự phòng | nạp lỗi thì `zodiacModels` rơi về builder thủ tục, rồi về ngựa đồ chơi `classic`; hiện bậc builder chưa gọi được vì thiếu `buildZodiacPiece` và sai đường dẫn import (DEBT-005), nên trên thực tế chỉ có GLB và `classic` |
+| dự phòng | nạp lỗi hoặc chưa tải xong thì `zodiacModels` rơi về builder thủ tục (`src/scene/zodiac/shared.ts` + `builders/<id>.ts` re-export `src/mascots/<id>.ts`), rồi về ngựa đồ chơi `classic` (DEBT-005 đã đóng) |
 
 hình học của template được chia sẻ giữa 16 quân, nên `dispose()` của một quân chỉ tháo khỏi cảnh, không giải phóng hình học; `disposeZodiacGlbCache()` mới giải phóng template và các vật liệu đã nhuộm.
 
@@ -214,9 +215,9 @@ hai điều cần biết từ bảng này:
 | chuyển lượt | 250 ms | không xoay nếu reduced motion |
 | tung xúc xắc | 700 ms | kết quả lấy từ event |
 
-- âm thanh: tối đa 6 file, tổng ≤ 300 kb, opus hoặc webm kèm fallback aac.
-- âm thanh **must** tắt mặc định trên mobile cho đến khi người dùng chạm lần đầu (autoplay policy).
-- `prefers-reduced-motion`: tắt particle, giảm 50% thời lượng, không zoom camera.
+- âm thanh: hiện dùng tổng hợp Web Audio trong `src/utils/sound.ts` (không cần tải file asset); có các hiệu ứng `diceRoll`, `diceLand`, `select`, `hop`, `deploy`, `kick`, `finishSlot`, `turnStart`, `noMoves`, `chatPing`, `victory`, `mascotChime`.
+- âm thanh **must** tắt mặc định trên mobile cho đến khi người dùng chạm lần đầu (autoplay policy); trạng thái tắt tiếng lưu tại `localStorage` khoá `co_ca_ngua_muted`.
+- `prefers-reduced-motion`: tắt particle, giảm 50% thời lượng, không zoom camera, dừng hiệu ứng nhún/co giãn linh vật ở màn boot.
 
 ## ngân sách hiệu năng
 
@@ -284,3 +285,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-20 | tích hợp 12 mô hình GLB: gộp theo vật liệu, chuẩn hoá về một ô, nhuộm theo ghế; bảng số đo thật; ghi risk-013 cho draw call | openhands |
 | 2026-12-20 | bảng ngân sách hiệu năng trỏ tới thiết bị đo cụ thể thay vì "thiết bị tầm trung tham chiếu" | openhands |
 | 2026-12-20 | ghi rõ bậc dự phòng builder chưa gọi được (DEBT-005); chỉ GLB và `classic` đang chạy | openhands |
+| 2026-12-21 | cập nhật sau review code: đóng DEBT-005 (`buildZodiacPiece` + `zodiac/shared.ts` + `zodiac/builders/*` đã hoạt động), ghi nhận đế tiện/mắt có đốm sáng/biểu cảm theo ghế, 4 linh vật quỹ đạo ở `clayEarthBootScene.ts` và hệ thống âm thanh Web Audio `src/utils/sound.ts` | diaryofagianna |

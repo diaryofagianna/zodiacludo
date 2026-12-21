@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 60 | — | 2026-12-20 |
+| diaryofagianna | draft | v1.0 | 60 | — | 2026-12-21 |
 
 > mục đích: gom rủi ro, nợ kỹ thuật, giả định và câu hỏi chưa chốt, mỗi mục có người chịu trách nhiệm.
 > ngoài phạm vi: quyết định đã chốt (xem 60).
@@ -33,9 +33,9 @@
 | DEBT-002 | 12 file linh vật ở gốc repo, import `'../shared.ts'` không giải được | chưa ảnh hưởng tài liệu | trước khi build client | closed: đã chuyển vào `zodiacludo/src/mascots/` |
 | DEBT-003 | kit vật liệu dùng tên cũ `mats.goat*` (`goatBeardCream` dùng cho 7 con) | đổi tên phải sửa cả 12 module | v1.0 | open |
 | DEBT-004 | linh vật và `shared.ts` đang ở `zodiacludo/src/`, nhưng 11 §2 đặt client ở `apps/web/` | monorepo chưa dựng | v1.0, khi tạo `packages/rules` và `apps/web` | open |
-| DEBT-005 | 12 file client mới ở gốc repo import những module chưa có: `../game/characters.ts`, `./horseModel.ts`, `./horseAvatarSnapshots.ts`, `./tapGesture.ts`, `./cosmicVictory.ts`. riêng chuỗi dự phòng linh vật còn hai lỗ: `zodiacModels.ts` import `./zodiac/shared.ts` và `./zodiac/builders/<id>.ts`, trong khi 12 builder thật nằm ở `zodiacludo/src/mascots/<id>.ts`; và hàm `buildZodiacPiece` mà `zodiacModels.ts` gọi thì không tồn tại ở đâu trong repo | đường GLB chạy được, nên thiếu builder chưa chặn v1.0 | trước khi cần chế độ offline không có GLB | open |
+| DEBT-005 | 12 file client mới ở gốc repo import những module chưa có (`characters.ts`, `horseModel.ts`, `characterAvatarSnapshots.ts`, `tapGesture.ts`, `cosmicVictory.ts`, `zodiac/shared.ts`, `zodiac/builders/<id>.ts`, `buildZodiacPiece`) | đã hoàn thiện toàn bộ module và đường dự phòng thủ tục | trước khi cần chế độ offline không có GLB | closed: `buildZodiacPiece` tại `src/scene/zodiac/shared.ts` (đế tiện, mắt đốm sáng, biểu cảm theo ghế), 12 wrapper tại `src/scene/zodiac/builders/`, các module cảnh đều có đủ và `tsc --noEmit` + `vite build` + 25 test đều đạt |
 | DEBT-006 | 5 file `.glb` vượt ngân sách 150 kb: `suu-trau` 243 kb, `than-khi` 228 kb, `mao-meo` 206 kb, `mui-de` 200 kb, `dan-ho` 151 kb; hai file `mui-de` và `tuat-cho` có texture PNG nhúng chưa chuyển ktx2 | GLB đã là nguồn chính (adr-0037) | trước v1.0 | open |
-| DEBT-007 | 22 mô tả builder ở `src/mascots/`, code mới import `./zodiac/builders/<id>.ts` | đường dẫn đổi khi gom vào `scene/` | khi dựng cây `src/` thật | open |
+| DEBT-007 | 22 mô tả builder ở `src/mascots/`, mã dựng cảnh import wrapper tại `./zodiac/builders/<id>.ts` (re-export từ `src/mascots/`) | đường dẫn đổi khi gom vào `scene/` | khi dựng cây `src/` thật | open |
 
 ## giả định
 
@@ -85,3 +85,4 @@
 | 2026-12-20 | đóng q-008 và q-011 theo adr-0038 và adr-0039 | openhands |
 | 2026-12-20 | chuyển việc kiểm độ khó cảm nhận sang 41 mục kiểm sau phát hành thành pc-001; không còn câu hỏi mở | openhands |
 | 2026-12-20 | DEBT-005 ghi rõ builder nằm ở `zodiacludo/src/mascots` và `buildZodiacPiece` chưa tồn tại, nên bậc dự phòng thủ tục chưa gọi được | openhands |
+| 2026-12-21 | đóng DEBT-005 sau review: `buildZodiacPiece`, `src/scene/zodiac/shared.ts`, 12 wrapper `builders/` và toàn bộ module cảnh đã tồn tại, build/lint/test đều xanh | diaryofagianna |

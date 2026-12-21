@@ -11,7 +11,8 @@ export default defineConfig({
     chunkSizeWarningLimit: 1400,
   },
   server: {
-    host: true,
-    port: 5173,
+    host: '0.0.0.0',
+    port: 3000,
+    allowedHosts: true,
   },
 });

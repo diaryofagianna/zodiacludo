@@ -74,7 +74,7 @@ export const VictoryOverlay: React.FC<VictoryOverlayProps> = ({ lang, game, onPl
               )}
             </span>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#5B4435]">
+              <div className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide text-[#5B4435]">
                 <Trophy className="h-3.5 w-3.5 text-[#E6A700]" />
                 {t.rankingTitle}
               </div>

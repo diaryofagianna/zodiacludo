@@ -1,149 +1,330 @@
-/**
- * Hiệu ứng âm thanh tổng hợp bằng WebAudio — không cần file asset, không gọi mạng.
- * Mọi lời gọi đều an toàn khi AudioContext không tồn tại (SSR, trình duyệt cũ, headless).
- */
+const MUTE_STORAGE_KEY = 'zodiacludo_muted';
 
-type AudioCtor = typeof AudioContext;
-
-class SoundFx {
-  private ctx: AudioContext | null = null;
-  private master: GainNode | null = null;
-  private muted = false;
-
-  get isMuted(): boolean {
-    return this.muted;
-  }
-
-  setMuted(muted: boolean): void {
-    this.muted = muted;
-    if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(muted ? 0 : 0.5, this.ctx.currentTime, 0.02);
+function isMobileDevice(): boolean {
+  try {
+    if (typeof navigator === 'undefined') return false;
+    const ua = navigator.userAgent ?? '';
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(pointer: coarse) and (max-width: 900px)').matches;
     }
-  }
-
-  unlock(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => undefined);
-    }
-  }
-
-  private ensureContext(): AudioContext | null {
-    if (this.ctx) return this.ctx;
-    if (typeof window === 'undefined') return null;
-    const Ctor: AudioCtor | undefined =
-      window.AudioContext ??
-      (window as unknown as { webkitAudioContext?: AudioCtor }).webkitAudioContext;
-    if (!Ctor) return null;
-    try {
-      this.ctx = new Ctor();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.5;
-      this.master.connect(this.ctx.destination);
-      return this.ctx;
-    } catch {
-      this.ctx = null;
-      return null;
-    }
-  }
-
-  private tone(
-    freq: number,
-    duration: number,
-    opts: { type?: OscillatorType; gain?: number; delay?: number; slideTo?: number } = {}
-  ): void {
-    const ctx = this.ensureContext();
-    const master = this.master;
-    if (!ctx || !master || this.muted) return;
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => undefined);
-    }
-    const start = ctx.currentTime + (opts.delay ?? 0);
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = opts.type ?? 'sine';
-    osc.frequency.setValueAtTime(freq, start);
-    if (opts.slideTo) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.slideTo), start + duration);
-    }
-    const peak = opts.gain ?? 0.22;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain);
-    gain.connect(master);
-    osc.start(start);
-    osc.stop(start + duration + 0.04);
-  }
-
-  private noise(duration: number, gainValue = 0.16, delay = 0): void {
-    const ctx = this.ensureContext();
-    const master = this.master;
-    if (!ctx || !master || this.muted) return;
-    const start = ctx.currentTime + delay;
-    const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
-    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < frames; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / frames) ** 2;
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 900;
-    filter.Q.value = 0.9;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(gainValue, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(master);
-    src.start(start);
-  }
-
-  playClick(): void {
-    this.tone(520, 0.06, { type: 'triangle', gain: 0.12 });
-  }
-
-  playDiceLand(): void {
-    this.noise(0.12, 0.18, 0);
-    this.noise(0.08, 0.1, 0.07);
-    this.tone(180, 0.1, { type: 'square', gain: 0.08, slideTo: 90 });
-  }
-
-  playMascotChime(): void {
-    this.tone(880, 0.16, { type: 'sine', gain: 0.16 });
-    this.tone(1320, 0.22, { type: 'sine', gain: 0.12, delay: 0.07 });
-  }
-
-  playMove(): void {
-    this.tone(440, 0.08, { type: 'triangle', gain: 0.1, slideTo: 620 });
-  }
-
-  playCapture(): void {
-    this.tone(320, 0.16, { type: 'sawtooth', gain: 0.12, slideTo: 110 });
-    this.noise(0.1, 0.12, 0.02);
-  }
-
-  playDeploy(): void {
-    this.tone(300, 0.1, { type: 'triangle', gain: 0.14, slideTo: 520 });
-  }
-
-  playFinish(): void {
-    this.tone(660, 0.14, { type: 'sine', gain: 0.16 });
-    this.tone(880, 0.16, { type: 'sine', gain: 0.14, delay: 0.09 });
-    this.tone(1180, 0.24, { type: 'sine', gain: 0.14, delay: 0.18 });
-  }
-
-  playVictory(): void {
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((freq, i) => {
-      this.tone(freq, 0.3, { type: 'triangle', gain: 0.16, delay: i * 0.12 });
-    });
-    this.tone(1318.5, 0.5, { type: 'sine', gain: 0.12, delay: 0.5 });
+    return false;
+  } catch {
+    return false;
   }
 }
 
-export const soundFx = new SoundFx();
+function readStoredMute(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const stored = window.localStorage.getItem(MUTE_STORAGE_KEY);
+    if (stored === '1') return true;
+    if (stored === '0') return false;
+    return isMobileDevice();
+  } catch {
+    return false;
+  }
+}
+
+function writeStoredMute(muted: boolean): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+export class SoundEffects {
+  private ctx: AudioContext | null = null;
+  private _muted: boolean;
+
+  constructor() {
+    this._muted = readStoredMute();
+  }
+
+  get muted(): boolean {
+    return this._muted;
+  }
+
+  set muted(val: boolean) {
+    this._muted = Boolean(val);
+    writeStoredMute(this._muted);
+  }
+
+  setMuted(val: boolean): boolean {
+    this.muted = val;
+    return this._muted;
+  }
+
+  toggleMuted(): boolean {
+    this.muted = !this._muted;
+    return this._muted;
+  }
+
+  /**
+   * Unlock Web Audio API on first user gesture so iOS/Android Safari
+   * play AI, WebSocket, and dice-landing sounds cleanly.
+   */
+  unlock(): void {
+    if (typeof window === 'undefined') return;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  private getContext(): AudioContext | null {
+    if (this._muted || typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  playDiceRoll(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Wooden bowl dice rattle: crisp colliding clicks
+    [0, 0.055, 0.12, 0.195].forEach((offset, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(270 + i * 55 + Math.random() * 40, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(115, now + offset + 0.045);
+      gain.gain.setValueAtTime(0.14, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.05);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.055);
+    });
+  }
+
+  playDiceLand(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Crisp wooden-ceramic settle click locking the dice result
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.06);
+    gain.gain.setValueAtTime(0.13, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  playSelect(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.065);
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+
+  playHop(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  playDeploy(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [392, 523.25].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+      gain.gain.setValueAtTime(0.15, now + idx * 0.07);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.07);
+      osc.stop(now + idx * 0.07 + 0.18);
+    });
+  }
+
+  playKick(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Impact punch + downward whoosh
+    const thump = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thump.type = 'sawtooth';
+    thump.frequency.setValueAtTime(480, now);
+    thump.frequency.exponentialRampToValueAtTime(110, now + 0.22);
+    thumpGain.gain.setValueAtTime(0.18, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    thump.connect(thumpGain);
+    thumpGain.connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.25);
+
+    // Sparkle shimmer burst
+    [880, 1174.66, 1567.98].forEach((freq, idx) => {
+      const spk = ctx.createOscillator();
+      const spkGain = ctx.createGain();
+      spk.type = 'sine';
+      spk.frequency.setValueAtTime(freq, now + 0.04 + idx * 0.04);
+      spkGain.gain.setValueAtTime(0.09, now + 0.04 + idx * 0.04);
+      spkGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18 + idx * 0.04);
+      spk.connect(spkGain);
+      spkGain.connect(ctx.destination);
+      spk.start(now + 0.04 + idx * 0.04);
+      spk.stop(now + 0.2 + idx * 0.04);
+    });
+  }
+
+  playFinishSlot(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Pentatonic chime: C5 - E5 - G5
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.065);
+      gain.gain.setValueAtTime(0.14, now + i * 0.065);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.065);
+      osc.stop(now + i * 0.065 + 0.3);
+    });
+  }
+
+  playTurnStart(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [587.33, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+      gain.gain.setValueAtTime(0.09, now + idx * 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.06);
+      osc.stop(now + idx * 0.06 + 0.2);
+    });
+  }
+
+  playNoMoves(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(210, now + 0.16);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  playChatPing(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(784, now);
+    osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.08);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  playVictory(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [523.25, 587.33, 783.99, 880, 1046.5, 1318.51];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i === notes.length - 1 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.09);
+      gain.gain.setValueAtTime(0.16, now + i * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.48);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.09);
+      osc.stop(now + i * 0.09 + 0.52);
+    });
+  }
+
+  playMascotChime(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Playful wooden bell / marimba double chime
+    [659.25, 987.77].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.075);
+      gain.gain.setValueAtTime(0.13, now + idx * 0.075);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.075 + 0.26);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.075);
+      osc.stop(now + idx * 0.075 + 0.28);
+    });
+  }
+}
+
+export const soundFx = new SoundEffects();

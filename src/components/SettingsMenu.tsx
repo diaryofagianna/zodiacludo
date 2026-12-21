@@ -1,0 +1,174 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { BookOpen, ImageDown, Settings, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { I18N, type Lang } from '../i18n.ts';
+import { LanguageSwitcher } from './LanguageSwitcher.tsx';
+import type { RecordsTab } from './RecordsModal.tsx';
+
+interface SettingsMenuProps {
+  lang: Lang;
+  onChangeLang: (lang: Lang) => void;
+  muted: boolean;
+  onToggleMute: () => void;
+  onOpenRules?: () => void;
+  onOpenRecords?: (tab?: RecordsTab) => void;
+  onOpenMascotExport?: () => void;
+  recordsTab?: RecordsTab;
+  buttonClassName?: string;
+}
+
+export const SettingsMenu: React.FC<SettingsMenuProps> = ({
+  lang,
+  onChangeLang,
+  muted,
+  onToggleMute,
+  onOpenRules,
+  onOpenRecords,
+  onOpenMascotExport,
+  recordsTab = 'PROFILE',
+  buttonClassName,
+}) => {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const t = I18N[lang];
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  const defaultButtonClass =
+    'w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border flex items-center justify-center shadow-md transition-colors cursor-pointer shrink-0';
+  const activeButtonClass = open
+    ? 'bg-[#321E14] border-[#321E14] text-[#FAF0DC]'
+    : 'bg-[#FAF0DC] border-[#321E14]/45 text-[#321E14] hover:bg-[#FAD282]';
+
+  return (
+    <div ref={rootRef} className="relative pointer-events-auto shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={t.settingsButton}
+        title={t.settingsButton}
+        className={`${buttonClassName ?? defaultButtonClass} ${activeButtonClass}`}
+      >
+        <Settings className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label={t.settingsButton}
+          className="absolute right-0 top-full mt-2 z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#FAF0DC] border-2 border-[#321E14] shadow-2xl p-2 flex flex-col gap-1.5 text-[#321E14]"
+        >
+          {/* Language */}
+          <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-[#FFF9ED] border border-[#321E14]/15">
+            <span className="text-xs font-bold text-[#5B4435] truncate">
+              {t.languageLabel}
+            </span>
+            <LanguageSwitcher lang={lang} onChange={onChangeLang} compact />
+          </div>
+
+          {/* Sound */}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={!muted}
+            onClick={onToggleMute}
+            className="w-full h-10 px-2.5 rounded-xl bg-[#FFF9ED] border border-[#321E14]/20 hover:bg-[#FAD282] transition-colors flex items-center justify-between gap-2 text-xs font-bold text-[#321E14] cursor-pointer"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              {muted ? (
+                <VolumeX className="w-4 h-4 shrink-0 text-[#5B4435]" />
+              ) : (
+                <Volume2 className="w-4 h-4 shrink-0 text-[#321E14]" />
+              )}
+              <span className="truncate">{muted ? t.soundOff : t.soundOn}</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={`w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center shrink-0 border border-[#321E14]/25 ${
+                muted ? 'bg-[#E8DDCB] justify-start' : 'bg-[#C3DCCA] justify-end'
+              }`}
+            >
+              <span className="w-3 h-3 rounded-full bg-[#321E14]" />
+            </span>
+          </button>
+
+          {(onOpenRecords || onOpenRules || onOpenMascotExport) && (
+            <div className="h-px bg-[#321E14]/15 my-0.5" />
+          )}
+
+          {/* Records / Achievements */}
+          {onOpenRecords && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onOpenRecords(recordsTab);
+              }}
+              className="w-full h-10 px-2.5 rounded-xl bg-[#FAD282]/75 border border-[#321E14]/25 hover:bg-[#FAD282] transition-colors flex items-center gap-2 text-xs font-bold text-[#321E14] cursor-pointer"
+            >
+              <Trophy className="w-4 h-4 shrink-0" />
+              <span className="truncate">{t.recordsButton}</span>
+            </button>
+          )}
+
+          {/* Rules */}
+          {onOpenRules && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onOpenRules();
+              }}
+              className="w-full h-10 px-2.5 rounded-xl bg-[#FFF9ED] border border-[#321E14]/20 hover:bg-[#FAD282] transition-colors flex items-center gap-2 text-xs font-bold text-[#321E14] cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4 shrink-0" />
+              <span className="truncate">{t.rulesButton}</span>
+            </button>
+          )}
+
+          {/* Export 3D mascots */}
+          {onOpenMascotExport && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onOpenMascotExport();
+              }}
+              className="w-full h-10 px-2.5 rounded-xl bg-[#FFF9ED] border border-[#321E14]/20 hover:bg-[#FAD282] transition-colors flex items-center gap-2 text-xs font-bold text-[#321E14] cursor-pointer"
+            >
+              <ImageDown className="w-4 h-4 shrink-0" />
+              <span className="truncate">{t.mascotExportButton}</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default SettingsMenu;

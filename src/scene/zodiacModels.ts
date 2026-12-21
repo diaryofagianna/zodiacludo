@@ -32,20 +32,25 @@ const ZODIAC_LOADERS: Record<ZodiacId, () => Promise<{ sculptZodiac: ZodiacSculp
 };
 
 export function isCharacterModelReady(character: CharacterId): boolean {
-  return character === 'classic' || isZodiacGlbReady(character) || builderCache.has(character);
+  return isZodiacGlbReady(character) || builderCache.has(character);
 }
 
 export async function ensureCharacterModelLoaded(character: CharacterId): Promise<void> {
-  if (character === 'classic' || builderCache.has(character)) return;
+  if (builderCache.has(character)) return;
   const existing = inflightLoads.get(character);
   if (existing) return existing;
 
   const promise = ensureZodiacGlbLoaded(character)
+    .catch(() => false)
     .then(async (loaded) => {
       if (loaded) return;
       // mô hình GLB hỏng hoặc thiếu: rơi về builder thủ tục đã có sẵn trong bundle
-      const mod = await ZODIAC_LOADERS[character]();
-      builderCache.set(character, mod.sculptZodiac);
+      try {
+        const mod = await ZODIAC_LOADERS[character]();
+        builderCache.set(character, mod.sculptZodiac);
+      } catch (error) {
+        console.warn(`[zodiac] không nạp được builder thủ tục cho ${character}`, error);
+      }
     })
     .finally(() => {
       inflightLoads.delete(character);
@@ -56,19 +61,19 @@ export async function ensureCharacterModelLoaded(character: CharacterId): Promis
 
 export async function ensureCharactersLoaded(characters: readonly CharacterId[]): Promise<void> {
   const unique = Array.from(new Set(characters));
-  await Promise.all(unique.map((ch) => ensureCharacterModelLoaded(ch)));
+  await Promise.allSettled(unique.map((ch) => ensureCharacterModelLoaded(ch)));
 }
 
 export async function ensureAllZodiacModelsLoaded(): Promise<void> {
-  await Promise.all(ZODIAC_IDS.map((id) => ensureCharacterModelLoaded(id)));
+  await Promise.allSettled(ZODIAC_IDS.map((id) => ensureCharacterModelLoaded(id)));
 }
 
 /**
- * Create any of the 12 Chinese/Vietnamese Zodiac toy figurines or the Classic Toy Horse.
+ * Create any of the 12 Chinese/Vietnamese Zodiac toy figurines.
  *
  * Thứ tự ưu tiên: mô hình GLB trong `assets/zodiac/`; nếu chưa nạp xong hoặc nạp lỗi
- * thì builder thủ tục (chunk riêng); nếu cả hai chưa sẵn sàng thì ngựa đồ chơi `classic`
- * để cảnh không bao giờ trống.
+ * thì builder thủ tục (chunk riêng); nếu cả hai chưa sẵn sàng thì dùng hình tạm nội bộ
+ * để cảnh không bao giờ trống trong lúc tải.
  */
 export function createCharacterPiece(
   character: CharacterId,
@@ -78,9 +83,6 @@ export function createCharacterPiece(
   geos: HorseSharedGeometries,
   castShadows: boolean
 ): HorseMeshHandle {
-  if (character === 'classic') {
-    return createToyHorse(seat, horseId, mats, geos, castShadows);
-  }
   const glbPiece = createZodiacGlbPiece(character, seat, horseId, mats, geos, castShadows);
   if (glbPiece) return glbPiece;
   const sculptFn = builderCache.get(character);

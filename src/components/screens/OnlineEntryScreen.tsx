@@ -283,7 +283,7 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
               }}
               placeholder={t.roomCodePlaceholder}
               aria-label={t.roomCodeAria}
-              className="w-full h-12 sm:h-14 pl-3.5 pr-12 rounded-2xl border border-[#321E14]/35 bg-[#FFF9ED] font-mono text-base sm:text-sm font-bold uppercase tracking-wider text-[#321E14] placeholder:font-sans placeholder:font-semibold placeholder:normal-case placeholder:tracking-normal placeholder:text-xs sm:placeholder:text-sm placeholder:text-[#5B4435]/75 focus:outline-none focus:border-[#321E14]"
+              className="w-full h-12 sm:h-14 pl-3.5 pr-12 rounded-2xl border border-[#321E14]/35 bg-[#FFF9ED] font-mono text-base sm:text-sm font-bold tracking-wider text-[#321E14] placeholder:font-sans placeholder:font-semibold placeholder:tracking-normal placeholder:text-xs sm:placeholder:text-sm placeholder:text-[#5B4435]/75 focus:outline-none focus:border-[#321E14]"
             />
             <button
               type="button"

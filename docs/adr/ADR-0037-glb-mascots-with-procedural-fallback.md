@@ -29,7 +29,7 @@ mô hình GLB đẹp và chi tiết hơn hẳn hình thủ tục, nhưng nặng 
 
 - tải thêm khoảng 1.9 mb mô hình, phải tải lười theo con giáp được chọn, không tải cả 12 lúc mở.
 - 5 file vượt ngân sách 150 kb và 16 quân có thể tới 160 draw call: xem DEBT-006 và risk-013.
-- bậc builder hiện chưa gọi được: 12 builder thật nằm ở `zodiacludo/src/mascots/`, `zodiacModels.ts` lại import `./zodiac/builders/`, và hàm nối `buildZodiacPiece` chưa tồn tại (DEBT-005). trước khi cần chế độ không có GLB thì phải viết hàm nối đó, và khi ấy builder mới phải giữ tsc sạch.
+- bậc builder dự phòng đã hoạt động: `buildZodiacPiece` nằm ở `src/scene/zodiac/shared.ts` (đế tiện, mắt đốm sáng, biểu cảm theo ghế), 12 wrapper tại `src/scene/zodiac/builders/` re-export `src/mascots/<id>.ts` (DEBT-005 đã đóng 2026-12-21).
 - đổi sang CDN hay đổi gốc asset thì dùng `setZodiacAssetBase`.
 
 liên kết: 22; q-010; req-cli-004; test-unit-057, test-unit-058, test-unit-060.

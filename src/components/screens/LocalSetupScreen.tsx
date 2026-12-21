@@ -42,13 +42,13 @@ export const LocalSetupScreen: React.FC<LocalSetupScreenProps> = ({
     (s) => localPlayers[s].control !== 'off'
   ).length;
 
-  // Chỉ khoá linh vật đang dùng ở các ghế bật; `classic` được miễn (adr-0039).
+  // Chỉ khoá linh vật đang dùng ở các ghế bật.
   const takenCharacters = useMemo(
     () =>
       new Set<CharacterId>(
-        CLOCKWISE_SEATS.filter((seat) => localPlayers[seat].control !== 'off')
-          .map((seat) => seatCharacters[seat])
-          .filter((character) => character !== 'classic')
+        CLOCKWISE_SEATS.filter((seat) => localPlayers[seat].control !== 'off').map(
+          (seat) => seatCharacters[seat]
+        )
       ),
     [localPlayers, seatCharacters]
   );

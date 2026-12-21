@@ -1,183 +1,367 @@
 import React, { useEffect, useState } from 'react';
-import { Gamepad2, Swords, Target, Trophy } from 'lucide-react';
-import { CHARACTER_EMOJI } from '../game/characters.ts';
-import { winRate, type MatchRecord, type PlayerProfile } from '../game/playerProfile.ts';
+import {
+  Check,
+  Film,
+  History,
+  Trophy,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
+import type { CharacterId } from '../game/characters.ts';
+import { winRate as calcWinRate, type MatchRecord, type PlayerProfile } from '../game/playerProfile.ts';
+import type { BotDifficulty } from '../game/rules.ts';
 import { I18N, type Lang } from '../i18n.ts';
-import { ModalShell } from './ModalShell.tsx';
+import { HorsePiece } from './HorsePiece.tsx';
 
-export type RecordsTab = 'PROFILE' | 'MATCHES';
+export type RecordsTab = 'PROFILE' | 'HISTORY' | 'LEADERBOARD';
 
 interface RecordsModalProps {
-  lang: Lang;
-  profile: PlayerProfile;
+  open: boolean;
   initialTab?: RecordsTab;
+  lang: Lang;
+  playerProfile: PlayerProfile;
+  favoriteCharacter: CharacterId;
   onClose: () => void;
-}
-
-const DATE_LOCALE: Record<Lang, string> = {
-  vn: 'vi-VN',
-  en: 'en-US',
-  ru: 'ru-RU',
-};
-
-function formatWhen(timestamp: number, lang: Lang): string {
-  try {
-    return new Date(timestamp).toLocaleString(DATE_LOCALE[lang], {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return new Date(timestamp).toLocaleDateString();
-  }
+  onSaveProfile: (name: string, botDifficulty: BotDifficulty) => void;
+  onOpenReplay?: (match: MatchRecord) => void;
 }
 
 export const RecordsModal: React.FC<RecordsModalProps> = ({
-  lang,
-  profile,
+  open,
   initialTab = 'PROFILE',
+  lang,
+  playerProfile,
+  favoriteCharacter,
   onClose,
+  onSaveProfile,
+  onOpenReplay,
 }) => {
-  const [tab, setTab] = useState<RecordsTab>(initialTab);
   const t = I18N[lang];
+  const [tab, setTab] = useState<RecordsTab>(initialTab);
+  const [draftName, setDraftName] = useState(playerProfile.displayName);
+  const [draftDiff, setDraftDiff] = useState<BotDifficulty>(playerProfile.botDifficulty);
+  const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
+    if (open) {
+      setTab(initialTab);
+      setDraftName(playerProfile.displayName);
+      setDraftDiff(playerProfile.botDifficulty);
+      setSavedNotice(false);
+    }
+  }, [open, initialTab, playerProfile.displayName, playerProfile.botDifficulty]);
 
-  const stats = [
-    { key: 'games', label: t.recordsGames, value: String(profile.gamesPlayed), Icon: Gamepad2 },
-    { key: 'wins', label: t.recordsWins, value: String(profile.wins), Icon: Trophy },
-    { key: 'rate', label: t.recordsWinRate, value: `${winRate(profile)}%`, Icon: Target },
-    { key: 'kicks', label: t.recordsKicks, value: String(profile.kicks), Icon: Swords },
-  ];
+  if (!open) return null;
 
-  const renderMatch = (record: MatchRecord) => {
-    const isDraw = record.winnerSeat === null;
-    const resultLabel = record.humanWon ? t.recordsWin : isDraw ? t.recordsDraw : t.recordsLoss;
-    const resultClass = record.humanWon
-      ? 'border-[#3AA791] bg-[#49BBA4] text-[#FAF0DC]'
-      : isDraw
-        ? 'border-[#321E14]/25 bg-[#FFF9ED] text-[#5B4435]'
-        : 'border-[#321E14]/25 bg-[#321E14]/10 text-[#5B4435]';
-    const winnerEmoji =
-      record.winnerCharacter !== null ? CHARACTER_EMOJI[record.winnerCharacter] : '🤝';
-    const winnerName =
-      record.winnerCharacter !== null ? t.characterNames[record.winnerCharacter] : '—';
+  const rate = calcWinRate(playerProfile);
+  const shownHistory = playerProfile.history;
 
-    return (
-      <li
-        key={record.id}
-        className="flex items-center gap-2.5 rounded-2xl border border-[#321E14]/15 bg-[#FFF9ED] px-3 py-2"
-      >
-        <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#321E14]/15 bg-[#FAF0DC] text-lg"
-          aria-hidden="true"
-        >
-          {winnerEmoji}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate text-xs font-extrabold text-[#321E14]">
-              {record.mode === 'bot' ? t.modeBot : t.modeLocal}
-            </span>
-            <span className="shrink-0 text-[10px] font-semibold text-[#5B4435]">
-              · {record.players}P · {record.diceMode === 'two' ? t.diceTwo : t.diceOne}
-            </span>
-          </div>
-          <div className="mt-0.5 truncate text-[10px] font-semibold text-[#5B4435]">
-            {formatWhen(record.finishedAt, lang)} · {t.recordsTurns(record.turns)}
-            {!isDraw && ` · ${winnerName}`}
-            {record.kicks > 0 && ` · ${t.recordsKicksInMatch(record.kicks)}`}
-          </div>
-        </div>
-        <span
-          className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-black uppercase tracking-wide ${resultClass}`}
-        >
-          {resultLabel}
-        </span>
-      </li>
-    );
+  const formatModeLabel = (mode: MatchRecord['mode']) =>
+    mode === 'local' ? t.recordsModeLocal : t.recordsModeAi;
+
+  const formatDate = (ms: number) => {
+    try {
+      return new Intl.DateTimeFormat(lang === 'vn' ? 'vi-VN' : lang === 'ru' ? 'ru-RU' : 'en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(ms));
+    } catch {
+      return '';
+    }
   };
 
   return (
-    <ModalShell
-      title={t.recordsTitle}
-      closeLabel={t.closeButton}
-      onClose={onClose}
-      icon={<Trophy className="h-4 w-4" />}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="records-modal-title"
+      className="absolute inset-0 z-50 flex items-center justify-center safe-frame bg-[#321E14]/55 pointer-events-auto"
+      onClick={onClose}
     >
       <div
-        role="tablist"
-        aria-label={t.recordsTitle}
-        className="flex gap-1.5 border-b-2 border-[#321E14]/12 px-4 py-2"
+        className="w-full max-w-2xl max-h-full flex flex-col bg-[#FAF0DC] border-2 border-[#321E14] rounded-3xl shadow-2xl text-[#321E14] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
       >
-        {(['PROFILE', 'MATCHES'] as const).map((item) => {
-          const active = tab === item;
-          return (
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-[#321E14]/20 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-[#FAD282] border border-[#321E14]/40 flex items-center justify-center shrink-0">
+              <Trophy className="w-4 h-4 text-[#321E14]" />
+            </span>
+            <h2 id="records-modal-title" className="font-display text-base sm:text-xl font-extrabold truncate">
+              {t.recordsModalTitle}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.recordsCloseAria}
+            className="w-10 h-10 rounded-xl bg-[#E8EFCF] border border-[#321E14]/30 flex items-center justify-center hover:bg-[#FAD282] cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="px-4 sm:px-6 pt-3 flex items-center gap-1.5 shrink-0">
+          {(
+            [
+              { id: 'PROFILE', label: t.recordsTabProfile, Icon: UserIcon },
+              { id: 'HISTORY', label: t.recordsTabHistory, Icon: History },
+              { id: 'LEADERBOARD', label: t.recordsTabLeaderboard, Icon: Trophy },
+            ] as const
+          ).map(({ id, label, Icon }) => (
             <button
-              key={item}
+              key={id}
               type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(item)}
-              className={`min-h-[38px] rounded-xl border-2 px-3 text-xs font-extrabold transition-colors cursor-pointer ${
-                active
-                  ? 'border-[#321E14] bg-[#321E14] text-[#FAF0DC]'
-                  : 'border-[#321E14]/20 bg-[#FFF9ED] text-[#5B4435] hover:border-[#321E14]/50'
+              onClick={() => setTab(id)}
+              className={`flex-1 min-w-0 h-10 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-1.5 border transition-colors cursor-pointer ${
+                tab === id
+                  ? 'bg-[#321E14] border-[#321E14] text-[#FAF0DC]'
+                  : 'bg-[#FFF9ED] border-[#321E14]/25 text-[#321E14] hover:bg-[#FAD282]/55'
               }`}
             >
-              {item === 'PROFILE' ? t.recordsTabProfile : t.recordsTabMatches}
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{label}</span>
             </button>
-          );
-        })}
-      </div>
+          ))}
+        </div>
 
-      {tab === 'PROFILE' ? (
-        <div className="custom-scrollbar flex-1 overflow-y-auto px-4 py-3">
-          <div className="grid grid-cols-2 gap-2">
-            {stats.map(({ key, label, value, Icon }) => (
-              <div
-                key={key}
-                className="rounded-2xl border-2 border-[#321E14]/15 bg-[#FFF9ED] px-3 py-2.5"
-              >
-                <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-[#5B4435]">
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                </div>
-                <div className="mt-1 font-display text-2xl font-black tabular-nums text-[#321E14]">
-                  {value}
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-4">
+          {tab === 'PROFILE' && (
+            <>
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/25 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-[#C3DCCA] border border-[#321E14]/30 flex items-center justify-center shrink-0 overflow-hidden">
+                    <HorsePiece
+                      seat={3}
+                      horseId={0}
+                      character={favoriteCharacter}
+                      size={36}
+                      lang={lang}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-display text-sm sm:text-base font-extrabold truncate">
+                      {playerProfile.displayName || t.defaultOnlinePlayer}
+                    </div>
+                    <div className="text-xs text-[#5B4435] truncate">
+                      {t.recordsGuestHint}
+                    </div>
+                  </div>
                 </div>
               </div>
-            ))}
-          </div>
-          <p className="mt-3 text-center text-[11px] font-semibold text-[#5B4435]">
-            {t.recordsProfileNote}
-          </p>
-        </div>
-      ) : (
-        <div className="custom-scrollbar flex-1 overflow-y-auto px-4 py-3">
-          {profile.history.length === 0 ? (
-            <div className="rounded-2xl border-2 border-dashed border-[#321E14]/20 bg-[#FFF9ED]/60 px-4 py-6 text-center">
-              <span
-                className="mx-auto flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-[#321E14]/15 bg-[#FAF0DC] text-[#321E14]/70"
-                aria-hidden="true"
-              >
-                <Trophy className="h-5 w-5" />
-              </span>
-              <p className="mt-1 text-sm font-extrabold text-[#321E14]">{t.recordsNoMatches}</p>
-              <p className="mt-1 text-[11px] font-semibold text-[#5B4435]">
-                {t.recordsNoMatchesHint}
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {[
+                  { label: t.recordsStatGames, value: playerProfile.gamesPlayed },
+                  { label: t.recordsStatWins, value: playerProfile.wins },
+                  { label: t.recordsStatWinRate, value: `${rate}%` },
+                  { label: t.recordsStatKicks, value: playerProfile.kicks },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="p-3 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/20 text-center"
+                  >
+                    <div className="font-mono text-xl font-extrabold tabular-nums text-[#321E14]">
+                      {stat.value}
+                    </div>
+                    <div className="mt-0.5 text-[11px] font-bold text-[#5B4435]">
+                      {stat.label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] leading-relaxed text-[#6B5547]">
+                {t.recordsLocalStatsNote}
               </p>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onSaveProfile(draftName.trim().slice(0, 24), draftDiff);
+                  setSavedNotice(true);
+                  window.setTimeout(() => setSavedNotice(false), 1800);
+                }}
+                className="p-4 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/25 space-y-3"
+              >
+                <div>
+                  <label htmlFor="profile-name-input" className="block text-xs font-bold text-[#321E14]">
+                    {t.displayNameLabel}
+                  </label>
+                  <input
+                    id="profile-name-input"
+                    type="text"
+                    maxLength={24}
+                    value={draftName}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    placeholder={t.displayNamePlaceholder}
+                    className="mt-1.5 w-full h-11 px-3.5 rounded-xl border border-[#321E14]/35 bg-[#FAF0DC] text-base sm:text-sm font-bold text-[#321E14] focus:outline-none focus:border-[#321E14]"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#321E14]">{t.botDifficultyLabel}</span>
+                  <div className="flex items-center gap-1 p-1 bg-[#E8EFCF] border border-[#321E14]/25 rounded-xl">
+                    {(['casual', 'smart'] as BotDifficulty[]).map((diff) => (
+                      <button
+                        key={diff}
+                        type="button"
+                        onClick={() => setDraftDiff(diff)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap ${
+                          draftDiff === diff ? 'bg-[#321E14] text-[#FAF0DC]' : 'text-[#321E14]'
+                        }`}
+                      >
+                        {diff === 'casual' ? t.botCasual : t.botSmart}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full h-11 px-4 rounded-xl bg-[#321E14] text-[#FAF0DC] text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-[#492C1E] cursor-pointer"
+                >
+                  {savedNotice ? (
+                    <>
+                      <Check className="w-4 h-4 text-[#C3DCCA]" />
+                      {t.recordsSavedNotice}
+                    </>
+                  ) : (
+                    t.recordsSaveProfile
+                  )}
+                </button>
+              </form>
+            </>
+          )}
+
+          {tab === 'HISTORY' && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#5B4435] min-w-0">
+                  {t.recordsHistoryGuestNote}
+                </span>
+              </div>
+
+              {shownHistory.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/20 text-center text-sm text-[#5B4435]">
+                  {t.recordsHistoryEmpty}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {shownHistory.map((m) => {
+                    const winnerLabel =
+                      m.winnerName ??
+                      (m.winnerSeat !== null ? t.seatNames[m.winnerSeat] : t.victoryDrawTitle);
+                    return (
+                      <div
+                        key={m.id}
+                        className="p-3 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/25 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${
+                                m.humanWon
+                                  ? 'bg-[#C3DCCA] text-[#321E14]'
+                                  : 'bg-[#FAB4B4]/55 text-[#321E14]'
+                              }`}
+                            >
+                              {m.humanWon ? t.recordsWonBadge : t.recordsLostBadge}
+                            </span>
+                            <span className="text-xs font-extrabold text-[#321E14]">
+                              {t.victoryWinner(winnerLabel)}
+                            </span>
+                            <span className="text-[11px] font-semibold text-[#5B4435]">
+                              · {formatModeLabel(m.mode)}
+                            </span>
+                          </div>
+                          {m.participantNames && m.participantNames.length > 0 && (
+                            <div className="text-[11px] text-[#5B4435] truncate">
+                              {m.participantNames.join(' · ')}
+                            </div>
+                          )}
+                          <div className="text-[11px] font-mono tabular-nums text-[#5B4435] flex flex-wrap items-center gap-2">
+                            <span>{t.victoryStatsTurns(m.turns)}</span>
+                            <span>·</span>
+                            <span>{t.victoryStatsKicks(m.kicks)}</span>
+                            <span>·</span>
+                            <span>{m.diceMode === 'two' ? t.twoDiceShort : t.oneDice}</span>
+                            {m.finishedAt > 0 && (
+                              <>
+                                <span>·</span>
+                                <span>{formatDate(m.finishedAt)}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        {onOpenReplay && m.replay && m.replay.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenReplay(m)}
+                            className="h-9 px-3 rounded-xl bg-[#E8EFCF] border border-[#321E14]/35 text-xs font-bold text-[#321E14] inline-flex items-center gap-1.5 hover:bg-[#FAD282] cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <Film className="w-3.5 h-3.5" />
+                            {t.replayButton}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          ) : (
-            <ul className="space-y-2">{profile.history.map(renderMatch)}</ul>
+          )}
+
+          {tab === 'LEADERBOARD' && (
+            <div className="space-y-3">
+              <p className="text-[11px] leading-relaxed text-[#6B5547]">
+                {t.recordsLeaderboardLocalHint}
+              </p>
+
+              {playerProfile.gamesPlayed === 0 ? (
+                <div className="p-6 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/20 text-center text-sm text-[#5B4435]">
+                  {t.recordsLeaderboardEmpty}
+                </div>
+              ) : (
+                <div className="p-3 rounded-2xl border bg-[#C3DCCA]/75 border-[#321E14] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-xl font-mono text-xs font-extrabold flex items-center justify-center shrink-0 bg-[#FAD282] border border-[#321E14] text-[#321E14]">
+                      #1
+                    </span>
+                    <HorsePiece
+                      seat={3}
+                      horseId={0}
+                      character={favoriteCharacter}
+                      size={28}
+                      lang={lang}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-extrabold text-[#321E14] truncate">
+                        {playerProfile.displayName || t.defaultOnlinePlayer} {t.youTag}
+                      </div>
+                      <div className="text-[11px] text-[#5B4435] font-mono tabular-nums">
+                        {t.careerStats(playerProfile.gamesPlayed, playerProfile.wins, playerProfile.kicks)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="font-mono text-sm font-extrabold tabular-nums text-[#321E14]">
+                      {playerProfile.wins} {t.recordsStatWins}
+                    </div>
+                    <div className="text-[11px] font-mono tabular-nums text-[#5B4435]">
+                      {rate}%
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
-      )}
-    </ModalShell>
+      </div>
+    </div>
   );
 };
-
-export default RecordsModal;

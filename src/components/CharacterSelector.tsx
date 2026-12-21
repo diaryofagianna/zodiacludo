@@ -36,11 +36,15 @@ export const CharacterSelector: React.FC<CharacterSelectorProps> = ({
     if (activeTab === null || galleries[activeTab]) return;
     let cancelled = false;
     const targetSeat = activeTab;
-    void loadSeatCharacterGallery3D(targetSeat).then((loaded) => {
-      if (!cancelled && loaded) {
-        setGalleries((prev) => ({ ...prev, [targetSeat]: loaded }));
-      }
-    });
+    void loadSeatCharacterGallery3D(targetSeat)
+      .then((loaded) => {
+        if (!cancelled && loaded) {
+          setGalleries((prev) => ({ ...prev, [targetSeat]: loaded }));
+        }
+      })
+      .catch(() => {
+        // Fallback 2D HorsePiece remains rendered when gallery snapshots fail
+      });
     return () => {
       cancelled = true;
     };
@@ -199,7 +203,7 @@ export const CharacterSelector: React.FC<CharacterSelectorProps> = ({
                     style={{ backgroundColor: theme.primary }}
                     aria-hidden="true"
                   />
-                  <span className="text-[10px] font-extrabold uppercase tracking-wide text-[#5B4435] truncate">
+                  <span className="text-[10px] font-extrabold tracking-wide text-[#5B4435] truncate">
                     {t.seatShortNames[seat]}
                   </span>
                 </div>

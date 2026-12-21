@@ -2,13 +2,19 @@
 // Uses bundled Three.js and shared toy horse models so strict CSP stays intact.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { SeatIndex } from '../game/boardGeometry.ts';
+import { SEAT_THEMES, type SeatIndex } from '../game/boardGeometry.ts';
+import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from '../game/characters.ts';
 import {
   createHorseSharedGeometries,
   createToyHorse,
   type HorseMeshHandle,
   type HorseSharedGeometries,
 } from './horseModel.ts';
+import {
+  createCharacterPiece,
+  ensureCharacterModelLoaded,
+  isCharacterModelReady,
+} from './zodiacModels.ts';
 import { createSceneMaterials, type SceneMaterialLibrary } from './materials.ts';
 
 export interface BootSceneFrameSample {
@@ -70,12 +76,17 @@ interface ClayStarMotion {
 
 interface OrbitHorseSpec {
   seat: SeatIndex;
+  character: CharacterId;
   offset: number;
   speed: number;
   scale: number;
   bank: number;
   bobPhase: number;
+  popProgress: number;
   handle: HorseMeshHandle;
+  shadowMesh: THREE.Mesh;
+  shadowMat: THREE.MeshBasicMaterial;
+  baseShadowOpacity: number;
 }
 
 interface MoonCrater {
@@ -178,7 +189,6 @@ const PLATEAUS: Plateau[] = [
 ];
 
 const _tmpVec = new THREE.Vector3();
-const _tmpNext = new THREE.Vector3();
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -563,7 +573,7 @@ export function mountClayEarthBootScene(
   const disposables: Array<{ dispose: () => void }> = [];
   let bootMaterials: SceneMaterialLibrary | null = null;
   let bootHorseGeometries: HorseSharedGeometries | null = null;
-  let horseHandles: HorseMeshHandle[] = [];
+  let orbitHorses: OrbitHorseSpec[] = [];
   let renderer: THREE.WebGLRenderer | null = null;
   let pmremTarget: THREE.WebGLRenderTarget | null = null;
   let resizeObserver: ResizeObserver | null = null;
@@ -918,31 +928,93 @@ export function mountClayEarthBootScene(
   dashInstanced.computeBoundingSphere();
   orbitGroup.add(dashInstanced);
 
-  // Orbiting Coral (seat 2) and Mint (seat 3) toy horses using real game figurines
-  const orbitHorses: OrbitHorseSpec[] = [
-    {
-      seat: 2,
-      offset: 0.35,
-      speed: 0.42,
-      scale: 0.72,
-      bank: 0.14,
-      bobPhase: 0,
-      handle: createToyHorse(2, 0, bootMaterials, bootHorseGeometries, false),
-    },
-    {
-      seat: 3,
-      offset: 0.35 + Math.PI,
-      speed: 0.42,
-      scale: 0.72,
-      bank: 0.14,
-      bobPhase: Math.PI * 0.6,
-      handle: createToyHorse(3, 0, bootMaterials, bootHorseGeometries, false),
-    },
-  ];
-  horseHandles = orbitHorses.map((h) => h.handle);
+  // Soft radial contact disc texture shared under every orbiting mascot
+  const contactDiscCanvas = document.createElement('canvas');
+  contactDiscCanvas.width = 128;
+  contactDiscCanvas.height = 128;
+  const cdCtx = contactDiscCanvas.getContext('2d')!;
+  const cdGrad = cdCtx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  cdGrad.addColorStop(0, 'rgba(255, 250, 232, 0.92)');
+  cdGrad.addColorStop(0.45, 'rgba(255, 232, 184, 0.45)');
+  cdGrad.addColorStop(1, 'rgba(255, 210, 130, 0)');
+  cdCtx.fillStyle = cdGrad;
+  cdCtx.fillRect(0, 0, 128, 128);
+  const contactDiscTex = new THREE.CanvasTexture(contactDiscCanvas);
+  contactDiscTex.colorSpace = THREE.SRGBColorSpace;
+  const contactDiscGeo = new THREE.PlaneGeometry(0.95, 0.95);
+  disposables.push(contactDiscTex, contactDiscGeo);
+
+  // Orbiting all 4 seat mascots evenly along the golden dashed ellipse.
+  // Renders instant procedural toy horses on frame 0, then swaps in the real
+  // zodiac GLB/procedural mascots seamlessly once loaded (also warming the cache for gameplay).
+  const orbitSeats: SeatIndex[] = [0, 1, 2, 3];
+  orbitHorses = orbitSeats.map((seat, idx) => {
+    const baseShadowOpacity = 0.52;
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: contactDiscTex,
+      color: SEAT_THEMES[seat].border,
+      transparent: true,
+      opacity: baseShadowOpacity,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const shadowMesh = new THREE.Mesh(contactDiscGeo, shadowMat);
+    shadowMesh.rotation.x = -Math.PI / 2;
+    shadowMesh.position.y = 0.025;
+    orbitGroup.add(shadowMesh);
+    disposables.push(shadowMat);
+
+    const handle = createToyHorse(seat, 0, bootMaterials!, bootHorseGeometries!, false);
+    handle.group.rotation.order = 'YXZ';
+    handle.group.scale.setScalar(0.78);
+    orbitGroup.add(handle.group);
+
+    return {
+      seat,
+      character: DEFAULT_SEAT_CHARACTERS[seat],
+      offset: 0.42 + idx * (Math.PI / 2),
+      speed: 0.36,
+      scale: 0.78,
+      bank: 0.16,
+      bobPhase: idx * (Math.PI * 0.55),
+      popProgress: 1,
+      handle,
+      shadowMesh,
+      shadowMat,
+      baseShadowOpacity,
+    };
+  });
+
   for (const spec of orbitHorses) {
-    spec.handle.group.scale.setScalar(spec.scale);
-    orbitGroup.add(spec.handle.group);
+    void ensureCharacterModelLoaded(spec.character)
+      .then(() => {
+        if (disposed || !bootMaterials || !bootHorseGeometries) return;
+        if (!isCharacterModelReady(spec.character)) return;
+        const upgraded = createCharacterPiece(
+          spec.character,
+          spec.seat,
+          0,
+          bootMaterials,
+          bootHorseGeometries,
+          false
+        );
+        upgraded.group.rotation.order = 'YXZ';
+        upgraded.group.position.copy(spec.handle.group.position);
+        upgraded.group.rotation.copy(spec.handle.group.rotation);
+        const startPop = reducedMotion ? 1 : 0.25;
+        upgraded.group.scale.setScalar(spec.scale * startPop);
+
+        const previous = spec.handle;
+        orbitGroup.remove(previous.group);
+        previous.dispose();
+
+        spec.handle = upgraded;
+        spec.popProgress = startPop;
+        orbitGroup.add(upgraded.group);
+      })
+      .catch(() => {
+        // Keep the classic fallback horse on boot scene if mascot load fails
+      });
   }
 
   // Cratered Clay Moon orbiting gracefully on the upper-right flank
@@ -1192,20 +1264,48 @@ export function mountClayEarthBootScene(
       updateCloudMatrices(elapsed);
     }
 
-    // Orbiting Coral & Mint toy horses along the golden dashed ellipse
+    // Orbiting zodiac mascots along the golden dashed ellipse (local tangent space)
     for (const h of orbitHorses) {
       const a = h.offset + elapsed * h.speed;
-      const nx = Math.cos(a) * orbitRx;
-      const nz = Math.sin(a) * orbitRz;
-      const gallop = reducedMotion ? 0 : Math.abs(Math.sin(elapsed * 4.4 + h.bobPhase)) * 0.18;
-      _tmpVec.set(nx, 0.08 + gallop, nz);
-      h.handle.group.position.copy(_tmpVec);
+      const cosA = Math.cos(a);
+      const sinA = Math.sin(a);
+      const nx = cosA * orbitRx;
+      const nz = sinA * orbitRz;
 
-      const ahead = a + 0.08;
-      _tmpNext.set(Math.cos(ahead) * orbitRx, _tmpVec.y, Math.sin(ahead) * orbitRz);
-      h.handle.group.lookAt(_tmpNext);
-      h.handle.group.rotation.z += h.bank;
+      const phase = elapsed * 4.2 + h.bobPhase;
+      const hopWave = reducedMotion ? 0 : Math.abs(Math.sin(phase));
+      const gallop = hopWave * 0.2;
+      const gallopVel = reducedMotion ? 0 : Math.cos(phase) * (Math.sin(phase) >= 0 ? 1 : -1);
+
+      // Exact ellipse tangent in orbitGroup local space so tilted parent never twists heading
+      const tx = -sinA * orbitRx;
+      const tz = cosA * orbitRz;
+      const yaw = Math.atan2(tx, tz);
+
+      // Stronger inward bank where ellipse curvature is tighter (near ±orbitRx ends)
+      const curvatureBoost = 0.78 + 0.48 * cosA * cosA;
+      const inwardBank = h.bank * curvatureBoost;
+      const gallopPitch = reducedMotion ? 0 : -gallopVel * 0.11;
+
+      if (h.popProgress < 1) {
+        h.popProgress = reducedMotion ? 1 : Math.min(1, h.popProgress + dt * 3.8);
+      }
+      const easeOut = 1 - Math.pow(1 - h.popProgress, 3);
+      const popScale = easeOut + (reducedMotion ? 0 : Math.sin(easeOut * Math.PI) * 0.12);
+      const stretch = reducedMotion ? 1 : 0.94 + hopWave * 0.1;
+      const squashXZ = reducedMotion ? 1 : 1 / Math.sqrt(stretch);
+      const s = h.scale * popScale;
+
+      h.handle.group.position.set(nx, 0.06 + gallop, nz);
+      h.handle.group.rotation.set(gallopPitch, yaw, inwardBank);
+      h.handle.group.scale.set(s * squashXZ, s * stretch, s * squashXZ);
       h.handle.updateExpression(elapsed + h.bobPhase, false, false, false);
+
+      // Tracked seat-tinted glow disc grounded on the orbit ring under each mascot
+      h.shadowMesh.position.set(nx, 0.025, nz);
+      const discScale = Math.max(0.66, 1 - gallop * 1.15) * popScale;
+      h.shadowMesh.scale.set(discScale, discScale, 1);
+      h.shadowMat.opacity = h.baseShadowOpacity * Math.max(0.45, 1 - gallop * 1.7) * easeOut;
     }
 
     // Cratered clay moon slow harmonic orbit
@@ -1307,10 +1407,10 @@ export function mountClayEarthBootScene(
       canvas.removeEventListener('webglcontextlost', onContextLost, false);
       canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
 
-      for (const h of horseHandles) {
-        h.dispose();
+      for (const h of orbitHorses) {
+        h.handle.dispose();
       }
-      horseHandles = [];
+      orbitHorses = [];
       bootHorseGeometries?.dispose();
       bootHorseGeometries = null;
       bootMaterials?.dispose();

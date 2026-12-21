@@ -37,9 +37,11 @@ const HIT_RADIUS = 0.34;
 const HIT_HEIGHT = 1.2;
 const SEAT_MATERIAL_PREFIX = 'plastic_seat';
 
+const GLB_RETRY_COOLDOWN_MS = 15_000;
+
 const templates = new Map<ZodiacId, THREE.Group>();
 const inflight = new Map<ZodiacId, Promise<boolean>>();
-const failed = new Set<ZodiacId>();
+const retryAfter = new Map<ZodiacId, number>();
 const tinted = new Map<string, THREE.MeshStandardMaterial>();
 
 let loader: GLTFLoader | null = null;
@@ -157,17 +159,22 @@ function seatTint(character: CharacterId, seat: SeatIndex, base: THREE.Material)
 }
 
 export function isZodiacGlbReady(character: CharacterId): boolean {
-  return character !== 'classic' && templates.has(character);
+  return templates.has(character);
 }
 
 export function hasZodiacGlbFailed(character: CharacterId): boolean {
-  return character !== 'classic' && failed.has(character);
+  const until = retryAfter.get(character);
+  if (until === undefined) return false;
+  if (Date.now() >= until) {
+    retryAfter.delete(character);
+    return false;
+  }
+  return true;
 }
 
 export async function ensureZodiacGlbLoaded(character: CharacterId): Promise<boolean> {
-  if (character === 'classic') return false;
   if (templates.has(character)) return true;
-  if (failed.has(character)) return false;
+  if (hasZodiacGlbFailed(character)) return false;
 
   const running = inflight.get(character);
   if (running) return running;
@@ -176,11 +183,12 @@ export async function ensureZodiacGlbLoaded(character: CharacterId): Promise<boo
   const promise = getLoader()
     .loadAsync(url)
     .then((gltf) => {
+      retryAfter.delete(character);
       templates.set(character, normalizeZodiacTemplate(gltf.scene));
       return true;
     })
     .catch((error: unknown) => {
-      failed.add(character);
+      retryAfter.set(character, Date.now() + GLB_RETRY_COOLDOWN_MS);
       console.warn(`[zodiac] không nạp được ${url}`, error);
       return false;
     })
@@ -208,7 +216,6 @@ export function createZodiacGlbPiece(
   _geos: HorseSharedGeometries,
   castShadows: boolean
 ): HorseMeshHandle | null {
-  if (character === 'classic') return null;
   const template = templates.get(character);
   if (!template) return null;
 
@@ -289,7 +296,7 @@ export function disposeZodiacGlbCache(): void {
     });
   });
   templates.clear();
-  failed.clear();
+  retryAfter.clear();
   tinted.forEach((material) => material.dispose());
   tinted.clear();
   hitGeometry?.dispose();

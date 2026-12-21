@@ -21,7 +21,7 @@ export const OnlineEntryScaffold: React.FC<OnlineEntryScaffoldProps> = ({ lang, 
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#321E14]/20 bg-[#FFF9ED] text-[#321E14]">
           <Users className="h-5 w-5" />
         </span>
-        <span className="mt-2 inline-block rounded-lg border border-[#321E14]/25 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[#5B4435]">
+        <span className="mt-2 inline-block rounded-lg border border-[#321E14]/25 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-[#5B4435]">
           v1.1
         </span>
         <p className="mt-3 text-xs font-semibold leading-relaxed text-[#5B4435]">

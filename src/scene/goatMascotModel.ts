@@ -2,237 +2,492 @@ import * as THREE from 'three';
 import type { SceneMaterialLibrary } from './materials.ts';
 import type { HorseSharedGeometries } from './horseModel.ts';
 
-/**
- * Linh vật dê (Mùi) cho sân khấu Home (ngái ngủ) và Victory (hồi hộp) — docs/20, 22.
- * Một mô hình thủ tục duy nhất, khác biểu cảm qua `kind`.
- */
-
-export type GoatKind = 'sleepy' | 'nervous';
+export type GoatMood = 'sleepy' | 'nervous';
 
 export interface GoatMascotHandle {
   group: THREE.Group;
   bodyGroup: THREE.Group;
   hitMesh: THREE.Mesh;
-  update(elapsed: number, dt: number): void;
-  setHovered(hovered: boolean): void;
-  triggerInteraction(): void;
-  dispose(): void;
+  setHovered: (hovered: boolean) => void;
+  triggerInteraction: () => void;
+  update: (elapsed: number, dt: number) => void;
+  dispose: () => void;
 }
 
+const MODEL_SCALE = 0.58;
+const OPEN_LID_ANGLE = -Math.PI * 0.58;
+const SLEEPY_LID_ANGLE = -0.06;
+const CLOSED_LID_ANGLE = Math.PI * 0.42;
+
+/**
+ * Glossy Mint Goat Mascot ("Mùi Đá Ngọ" character).
+ * Built with turned pawn pedestal, dark red felt pad, red ribbon cape knot,
+ * sculpted cheeks & hair tuft, tapered wood-grain striped horns, two-tone floppy ears,
+ * sweeping mint eyelids for crisp blinking, split coral muzzle, and squash-and-stretch hop physics.
+ */
 export function createGoatMascot(
-  kind: GoatKind,
+  mood: GoatMood,
   mats: SceneMaterialLibrary,
-  _geos: HorseSharedGeometries,
+  _horseGeos: HorseSharedGeometries,
   castShadows: boolean
 ): GoatMascotHandle {
   const group = new THREE.Group();
-  group.name = `goat-mascot-${kind}`;
-
+  group.name = `goat-mascot-${mood}`;
   const bodyGroup = new THREE.Group();
+  const modelPivot = new THREE.Group();
+  modelPivot.scale.setScalar(MODEL_SCALE);
+  bodyGroup.add(modelPivot);
   group.add(bodyGroup);
 
-  const geos: THREE.BufferGeometry[] = [];
-  const geo = <T extends THREE.BufferGeometry>(g: T): T => {
-    geos.push(g);
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    geometries.push(g);
     return g;
   };
 
-  const sphere = geo(new THREE.SphereGeometry(1, 22, 16));
-  const capsule = geo(new THREE.CapsuleGeometry(0.085, 0.2, 4, 10));
-  const cylinder = geo(new THREE.CylinderGeometry(0.095, 0.105, 0.09, 12));
-  const cone = geo(new THREE.ConeGeometry(0.075, 0.24, 10));
-  const torus = geo(new THREE.TorusGeometry(0.3, 0.045, 10, 24));
-  const horn = geo(new THREE.TorusGeometry(0.14, 0.04, 8, 16, Math.PI * 1.15));
+  // Contact shadow disc
+  const shadowGeo = trackGeo(new THREE.PlaneGeometry(1.15, 1.15));
+  const shadowMesh = new THREE.Mesh(shadowGeo, mats.contactShadow);
+  shadowMesh.rotation.x = -Math.PI / 2;
+  shadowMesh.position.y = 0.012;
+  group.add(shadowMesh);
 
-  const add = (
-    geometry: THREE.BufferGeometry,
-    material: THREE.Material,
-    pos: [number, number, number],
-    scale: [number, number, number] = [1, 1, 1],
-    rot: [number, number, number] = [0, 0, 0]
-  ): THREE.Mesh => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(...pos);
-    mesh.scale.set(...scale);
-    mesh.rotation.set(...rot);
-    mesh.castShadow = castShadows;
-    bodyGroup.add(mesh);
-    return mesh;
+  // Subtle hover/tap ring beneath mascot
+  const ringGeo = trackGeo(new THREE.RingGeometry(0.42, 0.52, 32));
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: '#FAD282',
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.0,
+  });
+  materials.push(ringMat);
+  const interactionRing = new THREE.Mesh(ringGeo, ringMat);
+  interactionRing.rotation.x = -Math.PI / 2;
+  interactionRing.position.y = 0.018;
+  group.add(interactionRing);
+
+  const mintPlastic = mats.seatPlastic[3];
+
+  // 1. Dark Red Felt Base Disc
+  const feltDisc = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.56, 0.56, 0.04, 32)),
+    mats.goatFeltRed
+  );
+  feltDisc.position.y = 0.02;
+  modelPivot.add(feltDisc);
+
+  // 2. Turned Pawn Pedestal & Smooth Tapered Torso
+  const lathePoints = [
+    new THREE.Vector2(0.0, 0.04),
+    new THREE.Vector2(0.58, 0.04),
+    new THREE.Vector2(0.61, 0.1),
+    new THREE.Vector2(0.61, 0.19),
+    new THREE.Vector2(0.53, 0.25),
+    new THREE.Vector2(0.57, 0.3),
+    new THREE.Vector2(0.57, 0.36),
+    new THREE.Vector2(0.49, 0.42),
+    new THREE.Vector2(0.54, 0.62),
+    new THREE.Vector2(0.52, 0.88),
+    new THREE.Vector2(0.43, 1.22),
+    new THREE.Vector2(0.32, 1.52),
+    new THREE.Vector2(0.0, 1.54),
+  ];
+  const bodyGeo = trackGeo(new THREE.LatheGeometry(lathePoints, 40));
+  const bodyMesh = new THREE.Mesh(bodyGeo, mintPlastic);
+  bodyMesh.castShadow = castShadows;
+  bodyMesh.receiveShadow = true;
+  modelPivot.add(bodyMesh);
+
+  // 3. Red Ribbon / Cape Knot on Back
+  const redRibbon = new THREE.Group();
+  redRibbon.position.set(0.34, 1.04, -0.25);
+  redRibbon.rotation.set(0.15, -0.4, -0.2);
+
+  const ribbonLobe1 = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.16, 18, 16)),
+    mats.goatRibbonRed
+  );
+  ribbonLobe1.scale.set(1.2, 0.9, 0.8);
+  ribbonLobe1.position.set(0.08, 0.04, 0);
+
+  const ribbonLobe2 = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.14, 18, 16)),
+    mats.goatRibbonRed
+  );
+  ribbonLobe2.scale.set(1.1, 0.85, 0.8);
+  ribbonLobe2.position.set(-0.04, -0.07, -0.05);
+
+  redRibbon.add(ribbonLobe1, ribbonLobe2);
+  modelPivot.add(redRibbon);
+
+  // 4. Sculpted Goat Head Group
+  const goatHead = new THREE.Group();
+  goatHead.position.set(0, 1.84, 0.02);
+  modelPivot.add(goatHead);
+
+  const cranium = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.44, 30, 26)),
+    mintPlastic
+  );
+  cranium.scale.set(1.06, 0.95, 0.95);
+  cranium.castShadow = castShadows;
+  goatHead.add(cranium);
+
+  const cheekGeo = trackGeo(new THREE.SphereGeometry(0.26, 20, 18));
+  const leftCheek = new THREE.Mesh(cheekGeo, mintPlastic);
+  leftCheek.position.set(-0.26, -0.1, 0.16);
+  leftCheek.scale.set(1.1, 0.9, 0.95);
+
+  const rightCheek = new THREE.Mesh(cheekGeo, mintPlastic);
+  rightCheek.position.set(0.26, -0.1, 0.16);
+  rightCheek.scale.set(1.1, 0.9, 0.95);
+  goatHead.add(leftCheek, rightCheek);
+
+  // Fluffy Hair Tuft on Top of Head
+  const tuft1 = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.11, 16, 14)), mintPlastic);
+  tuft1.position.set(-0.07, 0.41, 0.14);
+  const tuft2 = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.13, 16, 14)), mintPlastic);
+  tuft2.position.set(0.07, 0.44, 0.1);
+  const tuft3 = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.09, 14, 12)), mintPlastic);
+  tuft3.position.set(0.01, 0.37, 0.22);
+  goatHead.add(tuft1, tuft2, tuft3);
+
+  // Twin Chin Beard Lobes
+  const beardGeo = trackGeo(new THREE.SphereGeometry(0.085, 14, 12));
+  const beardLeft = new THREE.Mesh(beardGeo, mintPlastic);
+  beardLeft.scale.set(0.85, 1.45, 0.9);
+  beardLeft.position.set(-0.055, -0.38, 0.3);
+  beardLeft.rotation.z = 0.18;
+
+  const beardRight = new THREE.Mesh(beardGeo, mintPlastic);
+  beardRight.scale.set(0.85, 1.45, 0.9);
+  beardRight.position.set(0.055, -0.38, 0.3);
+  beardRight.rotation.z = -0.18;
+  goatHead.add(beardLeft, beardRight);
+
+  // 5. Curved Tapered Wood-Grain Horns
+  const buildCurvedHorn = (mirrorX: number): THREE.Mesh => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(mirrorX * 0.12, 0.18, -0.02),
+      new THREE.Vector3(mirrorX * 0.28, 0.31, -0.08),
+      new THREE.Vector3(mirrorX * 0.42, 0.36, -0.14),
+    ]);
+    const tubularSegments = 20;
+    const radialSegments = 16;
+    const tubeGeo = trackGeo(new THREE.TubeGeometry(curve, tubularSegments, 0.11, radialSegments, false));
+    const pos = tubeGeo.attributes.position;
+    const v = new THREE.Vector3();
+    const ringStride = radialSegments + 1;
+    for (let i = 0; i < pos.count; i++) {
+      const ringIndex = Math.floor(i / ringStride);
+      const t = Math.min(1, ringIndex / tubularSegments);
+      const center = curve.getPointAt(t);
+      v.fromBufferAttribute(pos, i).sub(center);
+      const taper = Math.max(0.06, 1 - Math.pow(t, 1.15) * 0.94);
+      v.multiplyScalar(taper).add(center);
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    tubeGeo.computeVertexNormals();
+    const hornMesh = new THREE.Mesh(tubeGeo, mats.goatHornBrown);
+    hornMesh.castShadow = castShadows;
+    return hornMesh;
   };
 
-  const cream = mats.goatBeardCream;
-  const peach = mats.goatMuzzlePeach;
-  const dark = mats.goatNoseDark;
-  const hornMat = mats.goatHornBrown;
-  const innerEar = mats.goatInnerEarTeal;
-  const lid = mats.goatEyelidMint;
-  const ribbon = mats.goatRibbonRed;
-  const gold = mats.bridleGold;
+  const leftHorn = buildCurvedHorn(-1);
+  leftHorn.position.set(-0.18, 0.31, 0.02);
+  const rightHorn = buildCurvedHorn(1);
+  rightHorn.position.set(0.18, 0.31, 0.02);
+  goatHead.add(leftHorn, rightHorn);
 
-  // Thân
-  const body = add(sphere, cream, [0, 0.66, -0.02], [0.52, 0.58, 0.6]);
-  add(sphere, cream, [0, 0.78, 0.24], [0.4, 0.42, 0.38]); // ức
+  // 6. Floppy Sculpted Two-Tone Goat Ears
+  const outerEarGeo = trackGeo(new THREE.SphereGeometry(0.24, 20, 16));
+  const innerEarGeo = trackGeo(new THREE.SphereGeometry(0.17, 16, 14));
+  const buildEar = (side: number): THREE.Group => {
+    const earGroup = new THREE.Group();
+    const outerEar = new THREE.Mesh(outerEarGeo, mintPlastic);
+    outerEar.scale.set(1.65, 0.62, 0.45);
+    outerEar.position.set(side * 0.28, -0.06, 0);
+    outerEar.rotation.z = side * -0.32;
+    outerEar.castShadow = castShadows;
 
-  // Chân
-  const legPositions: [number, number][] = [
-    [-0.24, 0.2],
-    [0.24, 0.2],
-    [-0.26, -0.22],
-    [0.26, -0.22],
-  ];
-  for (const [x, z] of legPositions) {
-    add(capsule, cream, [x, 0.22, z]);
-    add(cylinder, mats.seatMatte[2], [x, 0.045, z]);
-  }
+    const innerEar = new THREE.Mesh(innerEarGeo, mats.goatInnerEarTeal);
+    innerEar.scale.set(1.5, 0.42, 0.25);
+    innerEar.position.set(side * 0.29, -0.08, 0.06);
+    innerEar.rotation.z = side * -0.32;
 
-  // Đầu
-  const headGroup = new THREE.Group();
-  headGroup.position.set(0, 1.2, 0.14);
-  bodyGroup.add(headGroup);
+    earGroup.add(outerEar, innerEar);
+    return earGroup;
+  };
 
-  const head = new THREE.Mesh(sphere, cream);
-  head.scale.set(0.37, 0.35, 0.35);
-  head.castShadow = castShadows;
-  headGroup.add(head);
+  const leftEar = buildEar(-1);
+  leftEar.position.set(-0.34, 0.14, -0.02);
+  const rightEar = buildEar(1);
+  rightEar.position.set(0.34, 0.14, -0.02);
+  goatHead.add(leftEar, rightEar);
 
-  const snout = new THREE.Mesh(sphere, peach);
-  snout.position.set(0, -0.1, 0.3);
-  snout.scale.set(0.24, 0.18, 0.2);
-  snout.castShadow = castShadows;
-  headGroup.add(snout);
+  // 7. Expressive Cartoon Eyes + Sweeping Mint Eyelids
+  const eyeWhiteGeo = trackGeo(new THREE.SphereGeometry(0.145, 22, 18));
+  const pupilGeo = trackGeo(new THREE.SphereGeometry(0.045, 14, 12));
+  const eyelidGeo = trackGeo(
+    new THREE.SphereGeometry(0.148, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52)
+  );
+  eyelidGeo.scale(1.01, 1.15, 0.66);
 
-  for (const side of [-1, 1]) {
-    const nostril = new THREE.Mesh(sphere, dark);
-    nostril.position.set(side * 0.075, -0.06, 0.47);
-    nostril.scale.setScalar(0.035);
-    headGroup.add(nostril);
+  const leftEyeGroup = new THREE.Group();
+  leftEyeGroup.position.set(-0.11, 0.11, 0.42);
+  leftEyeGroup.rotation.y = -0.15;
 
-    // Tai
-    const ear = new THREE.Mesh(sphere, cream);
-    ear.position.set(side * 0.36, 0.06, -0.02);
-    ear.scale.set(0.17, 0.075, 0.11);
-    ear.rotation.z = side * 0.45;
-    ear.castShadow = castShadows;
-    headGroup.add(ear);
+  const leftEye = new THREE.Mesh(eyeWhiteGeo, mats.eyeWhite);
+  leftEye.scale.set(1, 1.15, 0.65);
+  const leftPupil = new THREE.Mesh(pupilGeo, mats.eyePupil);
+  leftPupil.position.set(0.03, mood === 'sleepy' ? 0.005 : 0.02, 0.085);
+  const leftEyelid = new THREE.Mesh(eyelidGeo, mintPlastic);
+  leftEyelid.rotation.x = mood === 'sleepy' ? SLEEPY_LID_ANGLE : OPEN_LID_ANGLE;
+  leftEyelid.visible = mood === 'sleepy';
+  leftEyeGroup.add(leftEye, leftPupil, leftEyelid);
 
-    const earInner = new THREE.Mesh(sphere, innerEar);
-    earInner.position.set(side * 0.37, 0.055, 0.015);
-    earInner.scale.set(0.11, 0.045, 0.07);
-    earInner.rotation.z = side * 0.45;
-    headGroup.add(earInner);
+  const rightEyeGroup = new THREE.Group();
+  rightEyeGroup.position.set(0.11, 0.11, 0.42);
+  rightEyeGroup.rotation.y = 0.15;
 
-    // Sừng cong
-    const hornMesh = new THREE.Mesh(horn, hornMat);
-    hornMesh.position.set(side * 0.17, 0.3, -0.06);
-    hornMesh.rotation.set(0.2, side * 0.5, side * -0.9);
-    hornMesh.castShadow = castShadows;
-    headGroup.add(hornMesh);
+  const rightEye = new THREE.Mesh(eyeWhiteGeo, mats.eyeWhite);
+  rightEye.scale.set(1, 1.15, 0.65);
+  const rightPupil = new THREE.Mesh(pupilGeo, mats.eyePupil);
+  rightPupil.position.set(-0.03, mood === 'sleepy' ? 0.005 : 0.02, 0.085);
+  const rightEyelid = new THREE.Mesh(eyelidGeo, mintPlastic);
+  rightEyelid.rotation.x = mood === 'sleepy' ? SLEEPY_LID_ANGLE : OPEN_LID_ANGLE;
+  rightEyelid.visible = mood === 'sleepy';
+  rightEyeGroup.add(rightEye, rightPupil, rightEyelid);
 
-    // Mắt
-    const eye = new THREE.Mesh(sphere, mats.eyeWhite);
-    eye.position.set(side * 0.17, 0.03, 0.3);
-    eye.scale.setScalar(0.075);
-    headGroup.add(eye);
+  goatHead.add(leftEyeGroup, rightEyeGroup);
 
-    const pupil = new THREE.Mesh(sphere, mats.eyePupil);
-    pupil.position.set(side * 0.17, 0.02, 0.355);
-    pupil.scale.setScalar(0.042);
-    headGroup.add(pupil);
+  // 8. Split Coral-Pink Muzzle & Dark Nose Tip
+  const muzzleGeo = trackGeo(new THREE.SphereGeometry(0.115, 18, 16));
+  const muzzleLeft = new THREE.Mesh(muzzleGeo, mats.goatMuzzlePeach);
+  muzzleLeft.scale.set(1.2, 0.9, 0.85);
+  muzzleLeft.position.set(-0.085, -0.1, 0.41);
+  muzzleLeft.rotation.z = 0.25;
 
-    if (kind === 'sleepy') {
-      // Mí mắt khép hờ
-      const eyelid = new THREE.Mesh(sphere, lid);
-      eyelid.position.set(side * 0.17, 0.055, 0.335);
-      eyelid.scale.set(0.082, 0.045, 0.05);
-      headGroup.add(eyelid);
-    } else {
-      // Mắt mở to hồi hộp
-      const eyelid = new THREE.Mesh(sphere, lid);
-      eyelid.position.set(side * 0.17, 0.085, 0.33);
-      eyelid.scale.set(0.06, 0.022, 0.03);
-      headGroup.add(eyelid);
-    }
-  }
+  const muzzleRight = new THREE.Mesh(muzzleGeo, mats.goatMuzzlePeach);
+  muzzleRight.scale.set(1.2, 0.9, 0.85);
+  muzzleRight.position.set(0.085, -0.1, 0.41);
+  muzzleRight.rotation.z = -0.25;
 
-  // Râu dê
-  const beard = new THREE.Mesh(cone, cream);
-  beard.position.set(0, -0.3, 0.34);
-  beard.rotation.x = Math.PI - 0.25;
-  beard.scale.set(1.1, 1.05, 0.8);
-  beard.castShadow = castShadows;
-  headGroup.add(beard);
+  const noseTip = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.045, 14, 12)),
+    mats.goatNoseDark
+  );
+  noseTip.scale.set(1.2, 0.85, 0.9);
+  noseTip.position.set(0, -0.04, 0.47);
+  goatHead.add(muzzleLeft, muzzleRight, noseTip);
 
-  // Vòng cổ + chuông
-  const collar = new THREE.Mesh(torus, ribbon);
-  collar.position.set(0, 0.92, 0.06);
-  collar.rotation.x = Math.PI / 2 - 0.18;
-  collar.scale.set(0.95, 0.95, 1.2);
-  collar.castShadow = castShadows;
-  bodyGroup.add(collar);
-
-  const bell = new THREE.Mesh(sphere, gold);
-  bell.position.set(0, 0.84, 0.38);
-  bell.scale.setScalar(0.085);
-  bodyGroup.add(bell);
-
-  // Đuôi
-  const tail = new THREE.Mesh(cone, cream);
-  tail.position.set(0, 0.85, -0.58);
-  tail.rotation.x = -0.9;
-  tail.scale.set(0.9, 0.9, 0.9);
-  bodyGroup.add(tail);
-
-  // Hitbox
-  const hitGeo = geo(new THREE.SphereGeometry(0.85, 12, 10));
+  // Generous invisible hit cylinder for hover & tap/click interaction
+  const hitGeo = trackGeo(new THREE.CylinderGeometry(0.76, 0.76, 1.5, 14));
   const hitMesh = new THREE.Mesh(hitGeo, mats.hitInvisible);
-  hitMesh.position.set(0, 0.95, 0);
-  hitMesh.userData = { kind: 'goat', goat: kind };
+  hitMesh.position.y = 0.68;
+  hitMesh.userData = { kind: 'mascot', mood };
   group.add(hitMesh);
 
   let hovered = false;
-  let hoverAmount = 0;
-  let interactionTime = -1;
+  let isHopping = false;
+  let hopProgress = 0;
+  let hopTimer = mood === 'nervous' ? 0.65 : 0;
+  let queuedHops = 0;
 
-  const handle: GoatMascotHandle = {
+  let blinkTimer = 0;
+  let nextBlinkDelay = mood === 'sleepy' ? 2.8 : 2.1;
+  let isBlinking = false;
+  let blinkProgress = 0;
+
+  let reactionTimer = 0;
+  const reactionDuration = mood === 'sleepy' ? 2.4 : 1.4;
+
+  const startHop = () => {
+    isHopping = true;
+    hopProgress = 0;
+  };
+
+  const setHovered = (val: boolean) => {
+    hovered = val;
+  };
+
+  const triggerInteraction = () => {
+    reactionTimer = reactionDuration;
+    queuedHops = mood === 'sleepy' ? 1 : 0;
+    startHop();
+  };
+
+  const update = (elapsed: number, dt: number) => {
+    const safeDt = Math.min(dt, 0.05);
+
+    if (reactionTimer > 0) {
+      reactionTimer = Math.max(0, reactionTimer - safeDt);
+    }
+    const isReacting = reactionTimer > 0;
+    const reactT = reactionTimer / reactionDuration;
+
+    // Hover / active ring glow
+    const targetRingOpacity = isReacting ? 0.78 : hovered ? 0.48 : 0;
+    ringMat.opacity = THREE.MathUtils.damp(ringMat.opacity, targetRingOpacity, 12, safeDt);
+    const ringScale = 1 + (hovered ? 0.08 : 0) + (isReacting ? Math.sin(elapsed * 14) * 0.08 : 0);
+    interactionRing.scale.setScalar(ringScale);
+
+    // Auto-hop scheduler (continuous cheerful auto-hops for Victory 'nervous' mascot, queued follow-up hop for woken 'sleepy')
+    if (mood === 'nervous' && !isHopping) {
+      hopTimer += safeDt;
+      if (hopTimer >= 1.65) {
+        hopTimer = 0;
+        startHop();
+      }
+    }
+
+    // Natural single & occasional double-blink animation using sweeping mint eyelids
+    if (!isBlinking) {
+      blinkTimer += safeDt;
+      if (blinkTimer >= nextBlinkDelay) {
+        blinkTimer = 0;
+        isBlinking = true;
+        blinkProgress = 0;
+        nextBlinkDelay = Math.random() < 0.25 ? 0.22 : 2.0 + Math.random() * 2.5;
+      }
+    }
+
+    const baseOpenAngle =
+      mood === 'sleepy' && !isReacting
+        ? hovered
+          ? -0.28
+          : SLEEPY_LID_ANGLE
+        : OPEN_LID_ANGLE;
+
+    if (isBlinking) {
+      blinkProgress += safeDt * (mood === 'sleepy' && !isReacting ? 5.2 : 7.5);
+      if (blinkProgress >= 1) {
+        isBlinking = false;
+        blinkProgress = 0;
+        leftEyelid.rotation.x = baseOpenAngle;
+        rightEyelid.rotation.x = baseOpenAngle;
+        const showIdleLid = mood === 'sleepy' && !isReacting;
+        leftEyelid.visible = showIdleLid;
+        rightEyelid.visible = showIdleLid;
+      } else {
+        const blinkFactor = Math.sin(blinkProgress * Math.PI);
+        const showLid = (mood === 'sleepy' && !isReacting) || blinkFactor > 0.08;
+        leftEyelid.visible = showLid;
+        rightEyelid.visible = showLid;
+        const currentLidAngle = THREE.MathUtils.lerp(
+          baseOpenAngle,
+          CLOSED_LID_ANGLE,
+          blinkFactor
+        );
+        leftEyelid.rotation.x = currentLidAngle;
+        rightEyelid.rotation.x = currentLidAngle;
+      }
+    } else {
+      const showIdleLid = mood === 'sleepy' && !isReacting;
+      leftEyelid.visible = showIdleLid;
+      rightEyelid.visible = showIdleLid;
+      leftEyelid.rotation.x = THREE.MathUtils.damp(leftEyelid.rotation.x, baseOpenAngle, 10, safeDt);
+      rightEyelid.rotation.x = THREE.MathUtils.damp(rightEyelid.rotation.x, baseOpenAngle, 10, safeDt);
+    }
+
+    // Lively pupil glances when awake / nervous
+    const dartX =
+      mood === 'nervous'
+        ? Math.sin(elapsed * (isReacting ? 9.0 : 3.6)) * 0.015
+        : isReacting
+          ? Math.sin(elapsed * 6.0) * 0.012
+          : 0;
+    leftPupil.position.x = 0.03 + dartX;
+    rightPupil.position.x = -0.03 + dartX;
+
+    // Parabolic Hop Physics + Squash & Stretch + Secondary Ear / Head / Ribbon Motion
+    const baseHeight = 0.0;
+    if (isHopping) {
+      hopProgress += safeDt * 1.45;
+      if (hopProgress >= 1) {
+        hopProgress = 0;
+        isHopping = false;
+        bodyGroup.position.y = baseHeight;
+        bodyGroup.scale.set(1, 1, 1);
+        bodyGroup.rotation.set(0, 0, 0);
+        if (queuedHops > 0) {
+          queuedHops -= 1;
+          startHop();
+        }
+      } else {
+        const arc = Math.sin(hopProgress * Math.PI);
+        bodyGroup.position.y = baseHeight + arc * 0.52;
+
+        // Anticipation squash -> airborne stretch -> landing squash
+        let squashY = 1;
+        let squashXZ = 1;
+        if (hopProgress < 0.15) {
+          const t = hopProgress / 0.15;
+          squashY = 1 - Math.sin(t * Math.PI) * 0.14;
+          squashXZ = 1 + Math.sin(t * Math.PI) * 0.08;
+        } else if (hopProgress > 0.85) {
+          const t = (hopProgress - 0.85) / 0.15;
+          squashY = 1 - Math.sin(t * Math.PI) * 0.16;
+          squashXZ = 1 + Math.sin(t * Math.PI) * 0.09;
+        } else {
+          const airT = (hopProgress - 0.15) / 0.7;
+          const stretch = Math.sin(airT * Math.PI);
+          squashY = 1 + stretch * 0.09;
+          squashXZ = 1 - stretch * 0.045;
+        }
+        bodyGroup.scale.set(squashXZ, squashY, squashXZ);
+
+        // Playful forward pitch & spin burst on reaction
+        bodyGroup.rotation.x = Math.sin(hopProgress * Math.PI * 2) * 0.12;
+        bodyGroup.rotation.z = Math.sin(hopProgress * Math.PI) * 0.06;
+        bodyGroup.rotation.y =
+          mood === 'nervous' && isReacting ? (1 - reactT) * Math.PI * 2 : 0;
+
+        // Floppy ears react to vertical velocity
+        const earFlap = Math.sin(hopProgress * Math.PI * 2 - 0.5) * 0.28;
+        leftEar.rotation.z = -earFlap;
+        rightEar.rotation.z = earFlap;
+
+        // Head & red ribbon secondary motion
+        goatHead.rotation.x = -Math.sin(hopProgress * Math.PI) * 0.1;
+        goatHead.rotation.y = Math.sin(elapsed * 2.2) * 0.06;
+        redRibbon.rotation.z = -0.2 + Math.sin(hopProgress * Math.PI * 2) * 0.25;
+      }
+    } else {
+      // Gentle floating idle breathing when grounded (non-negative so base never clips pedestal)
+      const hoverWave = Math.sin(elapsed * 2.4) * 0.5 + 0.5;
+      const hoverLift = hovered ? 0.035 : 0;
+      bodyGroup.position.y = baseHeight + hoverWave * 0.04 + hoverLift;
+      bodyGroup.scale.set(1, 1, 1);
+      bodyGroup.rotation.z = Math.sin(elapsed * 1.4) * (hovered ? 0.045 : 0.025);
+      bodyGroup.rotation.x = Math.cos(elapsed * 1.6) * 0.02;
+      bodyGroup.rotation.y = THREE.MathUtils.damp(bodyGroup.rotation.y, hovered ? 0.1 : 0, 8, safeDt);
+
+      // Subtle ear & head curiosity tilt
+      const earAmp = hovered ? 0.11 : 0.05;
+      const earFreq = hovered ? 4.2 : 2.1;
+      leftEar.rotation.z = Math.sin(elapsed * earFreq) * earAmp;
+      rightEar.rotation.z = -Math.sin(elapsed * earFreq + 0.4) * earAmp;
+      goatHead.rotation.y = Math.sin(elapsed * 1.1) * 0.08;
+      goatHead.rotation.z = Math.cos(elapsed * 1.3) * 0.04;
+      goatHead.rotation.x = THREE.MathUtils.damp(goatHead.rotation.x, 0, 8, safeDt);
+      redRibbon.rotation.z = -0.2 + Math.sin(elapsed * 2.0) * 0.05;
+    }
+  };
+
+  return {
     group,
     bodyGroup,
     hitMesh,
-    update(elapsed, dt) {
-      const targetHover = hovered ? 1 : 0;
-      hoverAmount += (targetHover - hoverAmount) * Math.min(1, dt * 8);
-
-      const breathe = 1 + Math.sin(elapsed * 1.6) * 0.018;
-      bodyGroup.scale.set(breathe + hoverAmount * 0.05, 2 - breathe + hoverAmount * 0.05, breathe + hoverAmount * 0.05);
-      bodyGroup.rotation.z = Math.sin(elapsed * 1.1) * 0.025;
-      headGroup.rotation.x = Math.sin(elapsed * 1.4 + 0.5) * 0.05;
-      headGroup.rotation.z = Math.sin(elapsed * 0.9) * 0.06 + (kind === 'nervous' ? Math.sin(elapsed * 5.2) * 0.02 : 0);
-      tail.rotation.z = Math.sin(elapsed * 3.1) * 0.25;
-
-      if (interactionTime >= 0) {
-        interactionTime += dt;
-        const t = interactionTime / 0.75;
-        if (t >= 1) {
-          interactionTime = -1;
-          bodyGroup.position.y = 0;
-          bodyGroup.rotation.y = 0;
-        } else {
-          bodyGroup.position.y = Math.sin(t * Math.PI) * 0.42;
-          bodyGroup.rotation.y = t * Math.PI * 2;
-        }
-      }
-    },
-    setHovered(value) {
-      hovered = value;
-    },
-    triggerInteraction() {
-      interactionTime = 0;
-    },
-    dispose() {
+    setHovered,
+    triggerInteraction,
+    update,
+    dispose: () => {
       group.removeFromParent();
-      geos.forEach((g) => g.dispose());
-      geos.length = 0;
+      geometries.forEach((g) => g.dispose());
+      materials.forEach((m) => m.dispose());
     },
   };
-
-  return handle;
 }

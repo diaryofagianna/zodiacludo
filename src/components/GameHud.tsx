@@ -235,7 +235,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   · {progressPoints(game, seat)}
                 </span>
                 {player.control === 'bot' && (
-                  <span className="rounded bg-[#321E14]/80 px-1 text-[8px] font-black uppercase text-[#FAF0DC]">
+                  <span className="rounded bg-[#321E14]/80 px-1 text-[8px] font-black text-[#FAF0DC]">
                     {t.botSeatTag}
                   </span>
                 )}
@@ -294,7 +294,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         {isHumanTurn && isMovePhase && visibleMoves.length > 0 && (
           <div className="pointer-events-auto max-h-[26dvh] overflow-y-auto custom-scrollbar rounded-2xl border-2 border-[#321E14]/25 bg-[#FAF0DC]/92 p-2 shadow-toy-sm">
             <div className="mb-1.5 flex items-center justify-between px-1">
-              <span className="text-[10px] font-extrabold uppercase tracking-wide text-[#5B4435]">
+              <span className="text-[10px] font-extrabold tracking-wide text-[#5B4435]">
                 {t.movesTitle}
               </span>
               {selectedHorse && (

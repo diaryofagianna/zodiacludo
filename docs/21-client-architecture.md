@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 02, 11 | adr-0001 | 2026-12-20 |
+| diaryofagianna | draft | v1.0 | 02, 11 | adr-0001 | 2026-12-21 |
 
 > mục đích: định nghĩa cấu trúc code client, ranh giới giữa ui, engine và 3d.
 > ngoài phạm vi: giao diện người dùng (xem 20), asset 3d (xem 22), message mạng (xem 30).
@@ -89,7 +89,7 @@ nguyên tắc:
 | net | kết nối online (v1.1, 30) | engine | react, three.js |
 | game | hình học bàn, danh mục 12 con giáp (`boardGeometry`, `characters`) | — | react, three.js |
 | scene | cảnh 3d: bàn, xúc xắc, vật liệu, linh vật GLB và builder, boot, ảnh chụp (22) | engine, mascots, game | net |
-| components | màn hình và widget: boot, chọn con giáp, khay xúc xắc, icon | ui, scene | engine |
+| components | màn hình và widget: `ScreenOverlays`, `PlayingHud`, `GameModals`, `BootScreen`, `CharacterSelector`, `DiceTray`, `RulesModal`, `RecordsModal`, `ReplayModal`, `ErrorBoundary`, `HorsePiece`, `LanguageSwitcher`, `SeatShapeBadge`, `GameIconPicture` | ui, scene | engine |
 
 chiều phụ thuộc một hướng: ui và scene gọi engine, engine không gọi lại. net chỉ chuyển message thành command và event, không chứa luật. mascots là lá: không module nào bị nó gọi ngược, và nó không biết luật.
 
@@ -106,7 +106,7 @@ chiều phụ thuộc một hướng: ui và scene gọi engine, engine không g
 | ý định | `onRollDice`, `onSelectHorse`, `onExecuteMove`, `onAmbiguousMove` | cảnh → ui |
 | vòng đời | `onSceneReady` | cảnh → ui |
 
-- `legalMoves` do engine tính, cảnh chỉ hiển thị; cảnh không kiểm luật (nguyên tắc 3).
+- `legalMoves` do engine tính, cảnh 3d đánh dấu trực tiếp quân và ô đích hợp lệ; `PlayingHud` không hiển thị hàng nút gợi ý nước đi phía trên thanh xúc xắc và cảnh không kiểm luật (nguyên tắc 3).
 - `onAmbiguousMove` xảy ra khi một cú chạm ứng với nhiều nước (chế độ hai xúc xắc); ui hiện bảng chọn thay vì đoán.
 - `exportImageSignal` dùng cho ảnh chia sẻ; không ảnh hưởng state ván.
 - linh vật nạp từ GLB qua `zodiacGlbModels`; cảnh chỉ gọi `createCharacterPiece` và không biết quân đến từ GLB hay builder thủ tục.
@@ -185,6 +185,8 @@ function onEvent(e: ServerEvent) {
 
 mọi khóa có `version`; gặp version lạ thì bỏ dữ liệu và ghi lại từ đầu thay vì đoán. không lưu resume token trong `localStorage` nếu trình duyệt hỗ trợ nơi lưu an toàn hơn; nếu buộc phải lưu, ghi rõ trong 40.
 
+trong bản local hiện tại của repo, các khóa thực tế đang dùng gồm: `zodiacludo.profile.v1` (hồ sơ, thống kê, lịch sử 20 ván và replay), `zodiacludo.lang` (ngôn ngữ), `zodiacludo.turnHandoff` (bật/tắt màn chuyển lượt pass-and-play) và `co_ca_ngua_muted` (trạng thái tắt tiếng trong `src/utils/sound.ts`, mặc định tắt trên mobile).
+
 ## pwa và offline
 
 | tài nguyên | chiến lược cache | cách cập nhật phiên bản |
@@ -236,3 +238,5 @@ ngân sách bundle (shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình
 | 2026-12-20 | thêm module `mascots` vào cấu trúc module | openhands |
 | 2026-12-20 | điền mục tiêu, stack, kiến trúc, state, đồng bộ trạng thái, bot và local, lưu cục bộ, pwa, build và hosting, bảy yêu cầu | openhands |
 | 2026-12-20 | thêm module `game`, `scene`, `components` và hợp đồng `ThreeBoardCanvas` giữa ui và cảnh 3d | openhands |
+| 2026-12-21 | cập nhật danh sách component (`PlayingHud`, `ScreenOverlays`, `GameModals`, `ReplayModal`, `ErrorBoundary`) và ghi rõ chọn nước trực tiếp trên bàn 3d (bỏ hàng chip gợi ý nước đi) | diaryofagianna |
+| 2026-12-21 | bổ sung các khóa `localStorage` thực tế của bản local hiện tại, bao gồm `co_ca_ngua_muted` từ `src/utils/sound.ts` | diaryofagianna |

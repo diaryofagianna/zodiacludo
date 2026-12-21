@@ -1,5 +1,5 @@
 import React from 'react';
-import { LANGS, type Lang } from '../i18n.ts';
+import { LANG_OPTIONS, type Lang } from '../i18n.ts';
 
 interface LanguageSwitcherProps {
   lang: Lang;
@@ -7,38 +7,41 @@ interface LanguageSwitcherProps {
   compact?: boolean;
 }
 
-export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ lang, onChange, compact = false }) => {
+export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
+  lang,
+  onChange,
+  compact = false,
+}) => {
   return (
     <div
       role="group"
-      aria-label="Language"
-      className={`inline-flex items-center gap-1 rounded-2xl border-2 border-[#321E14] bg-[#FAF0DC]/95 p-1 shadow-toy-sm ${
-        compact ? '' : 'px-1.5'
+      aria-label="language"
+      className={`inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-[#FAF0DC]/95 border border-[#321E14]/35 shadow-sm shrink-0 ${
+        compact ? 'h-8' : 'h-9'
       }`}
     >
-      {LANGS.map((item) => {
-        const active = item.id === lang;
+      {LANG_OPTIONS.map((opt) => {
+        const active = lang === opt.code;
         return (
           <button
-            key={item.id}
+            key={opt.code}
             type="button"
+            onClick={() => onChange(opt.code)}
             aria-pressed={active}
-            title={item.label}
-            onClick={() => onChange(item.id)}
-            className={`min-h-[36px] rounded-xl font-extrabold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#321E14] ${
-              compact ? 'px-2.5 text-[11px]' : 'px-3 text-xs'
-            } ${
+            className={`${
+              compact
+                ? 'h-[26px] px-2 text-[11px] rounded-[9px]'
+                : 'h-7 px-2.5 text-xs rounded-[10px]'
+            } leading-none font-extrabold tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               active
                 ? 'bg-[#321E14] text-[#FAF0DC]'
-                : 'text-[#5B4435] hover:bg-[#FAD282] hover:text-[#321E14]'
+                : 'text-[#321E14]/85 hover:bg-[#FAD282]'
             }`}
           >
-            {compact ? item.short : item.label}
+            {opt.label}
           </button>
         );
       })}
     </div>
   );
 };
-
-export default LanguageSwitcher;
