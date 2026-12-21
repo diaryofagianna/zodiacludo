@@ -83,7 +83,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0023](adr/ADR-0023-resume-token.md) | resume token 128-bit, một kết nối mỗi ghế | approved | 2026-12-20 | — |
 | [adr-0024](adr/ADR-0024-room-code-six-chars.md) | mã phòng 6 ký tự, `idFromName`, không dùng kv | approved | 2026-12-20 | — |
 | [adr-0025](adr/ADR-0025-snapshot-every-move.md) | snapshot sau mỗi nước đi cộng event log đầy đủ | approved | 2026-12-20 | — |
-| [adr-0026](adr/ADR-0026-replay-30-days-d1.md) | replay chép sang d1, giữ 30 ngày | approved | 2026-12-20 | — |
+| [adr-0026](adr/ADR-0026-replay-30-days-d1.md) | replay chép sang d1, giữ 30 ngày | superseded | 2026-12-20 | adr-0042 (phần truy xuất v1.1) |
 | [adr-0027](adr/ADR-0027-pwa-offline-bot-local.md) | pwa precache; offline chỉ cho bot và tại chỗ | approved | 2026-12-20 | — |
 | [adr-0037](adr/ADR-0037-glb-mascots-with-procedural-fallback.md) | linh vật lấy từ GLB, builder thủ tục là dự phòng | approved | 2026-12-20 | — |
 | [adr-0038](adr/ADR-0038-bot-smart-win-rate-band.md) | bot `smart` phải thắng 35-55% trên 1000 ván 4 người | approved | 2026-12-20 | — |
@@ -99,6 +99,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0036](adr/ADR-0036-block-by-seat.md) | chặn người chơi theo ghế | proposed | 2026-12-20 | — |
 | [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md) | một xúc xắc thưởng lần tung khi ra 6 | approved | 2026-12-21 | — |
 | [adr-0041](adr/ADR-0041-turn-cap-2000-winner-by-standings.md) | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu xếp hạng thắng | approved | 2026-12-21 | adr-0019 (thay) |
+| [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md) | dời replay online sang v1.2; v1.1 chỉ giữ lưu event ở d1 | approved | 2026-12-22 | adr-0026 (phần truy xuất v1.1) |
 
 ## đối chiếu với sổ quyết định nguồn
 
@@ -150,3 +151,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-20 | thêm vòng đời quyết định, mẫu adr, 28 adr từ sổ quyết định nguồn, bảng đối chiếu số hiệu, chuyển tám adr đầu sang approved | openhands |
 | 2026-12-21 | thêm adr-0040 (một xúc xắc thưởng lần tung khi ra 6), chuyển adr-0013 sang superseded | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | thêm adr-0042 (dời replay online sang v1.2); đánh dấu adr-0026 bị thay thế ở phần tiếp cận, giữ nguyên phần archive/retention | diaryofagianna |

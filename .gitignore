@@ -11,6 +11,7 @@ reports/*
 # Production rollback / flag drill evidence is durable release evidence, not a generated artifact.
 !reports/prod-rollback-drill.json
 !reports/prod-flags-continuity.json
+!reports/anonymized-migration-rehearsal.json
 test-results/
 playwright-report/
 .wrangler/

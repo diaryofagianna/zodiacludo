@@ -200,8 +200,8 @@ các mục sau **must not** được thiết kế, dựng hay đưa vào lịch 
 | release | nội dung | điều kiện hoàn thành |
 | --- | --- | --- |
 | v1.0 | đấu với bot, chơi tại chỗ, ba ngôn ngữ, pwa offline, cảnh 3d và khoá camera | ac-01, ac-02, ac-05, ac-06, ac-07, ac-08 đến ac-18, ac-29, ac-30 |
-| v1.1 | phòng online riêng 2–4 người, mã/liên kết, bot lấp ghế, resume token, reconnect, chat và báo cáo, replay online | ac-03, ac-19 đến ac-27 |
-| v1.2 | tài khoản liên kết, đồng bộ thiết bị, bảng xếp hạng, lịch sử và thành tích dài hạn | ac-04 |
+| v1.1 | phòng online riêng 2–4 người, mã/liên kết, bot lấp ghế, resume token, reconnect, chat và báo cáo; event log ván online được lưu ở D1 30 ngày | ac-03, ac-19 đến ac-26 |
+| v1.2 | tài khoản liên kết, đồng bộ thiết bị, bảng xếp hạng, lịch sử và thành tích dài hạn, replay online | ac-04, ac-27 (adr-0042) |
 
 phân bổ release ở bảng trên đã chốt theo `q-006` (answered) ở `61` và cả 19 tài liệu đã `approved`.
 
@@ -253,7 +253,7 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | ac-24 | `take_control` trả quyền từ lần tung kế tiếp, sau khi bot hoàn tất lượt | req-seat-007 | test-e2e-009 |
 | ac-25 | reconnect bằng resume token nhận snapshot khớp trạng thái server | req-proto-007 | test-proto-006 |
 | ac-26 | thiếu `seq` thì client yêu cầu snapshot, không bỏ qua | req-proto-005 | test-proto-007 |
-| ac-27 | replay online dựng lại đúng `matchended` (reason, `humanwinnerseat`, `leaderboardeligible`, `placement`, `progresspoints`) | req-eng-006, req-be-004 | test-e2e-013 |
+| ac-27 | replay online dựng lại đúng `matchended` (reason, `humanwinnerseat`, `leaderboardeligible`, `placement`, `progresspoints`) — **v1.2 theo adr-0042** | req-eng-006, req-be-004 | test-e2e-013 (v1.2) |
 | ac-28 | shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình ≤ 150 kb | req-ops-008 | test-perf-002 |
 | ac-29 | mọi ô vòng ngoài, kể cả ô xuất phát và ô cửa của mọi ghế, đều có thể bị bắt; không có ô an toàn | req-rule-019 | test-unit-022 |
 | ac-30 | kết quả dùng để xuất quân không di chuyển quân vừa ra bàn trong cùng lần tung | req-rule-020 | test-unit-019 |
@@ -268,3 +268,4 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | 2026-12-20 | ac-27 trích thêm `req-be-004` cho việc chép replay sang d1 | openhands |
 | 2026-12-20 | đánh số mục để các tham chiếu `01 §N` trong bộ tài liệu phân giải được | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | dời `ac-27` / replay online sang v1.2 theo adr-0042; v1.1 chỉ giữ archive event log 30 ngày ở D1 | diaryofagianna |

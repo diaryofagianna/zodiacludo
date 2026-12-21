@@ -16,6 +16,8 @@
   <a href="#what-works-now">features</a>
   ·
   <a href="./docs/50-test-strategy.md">test strategy</a>
+  ·
+  <a href="./docs/privacy-policy.md">privacy policy</a>
 </p>
 
 3d ludo-style horse race themed on the 12 vietnamese zodiac animals. built with react + typescript + vite + three.js, with a pure, deterministic rules engine that runs in the browser (and is ready to be shared with a server later).

@@ -272,6 +272,7 @@ remaining = deadlineAt - (clientNow + offset)
 - endpoint: `GET /api/matches/{matchId}/replay` trả danh sách event đã xác thực, không có resume token.
 - client dựng lại bằng cùng `@zodiac/rules`, không dùng video.
 - replay **must** cho cùng `reason`, `humanwinnerseat`, `rank`, `tiedrank`, `progressPoints` với kết quả trực tiếp.
+- *phân bổ release (2026-12-22, [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md)):* v1.1 chỉ chép event sang D1; endpoint vẫn trả `403 replay_forbidden` vì chưa có xác thực "người trong ván". Quyền truy xuất, client fetch và `test-e2e-013` là việc của v1.2. Không bật cờ công khai khi chưa có kiểm quyền (`risk-012`).
 
 ## phiên bản và tương thích
 

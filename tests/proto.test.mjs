@@ -481,4 +481,90 @@ check('test-proto-012 [req-proto-013]: mutating commands require cmdId and enfor
   );
 });
 
+check('test-proto-006 [ac-25][req-proto-007] reconnect bằng resume token nhận snapshot khớp trạng thái server', () => {
+  const room = new RoomCore('RS6QX2');
+  const t0 = 1_700_000_000_000;
+
+  const created = room.handleRawMessage(
+    'c1',
+    JSON.stringify({
+      v: 2,
+      type: 'hello',
+      roomCode: 'RS6QX2',
+      intent: 'create',
+      guestId: 'g-host',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    }),
+    'ip1',
+    t0,
+  );
+  const token = created.direct[0].resumeToken;
+  assert.ok(token);
+
+  const joined = room.handleRawMessage(
+    'c2',
+    JSON.stringify({
+      v: 2,
+      type: 'hello',
+      roomCode: 'RS6QX2',
+      intent: 'join',
+      guestId: 'g-guest',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    }),
+    'ip2',
+    t0 + 10,
+  );
+  assert.equal(joined.direct[0].seat, 1);
+  room.handleRawMessage('c1', JSON.stringify({ v: 2, type: 'ready', cmdId: 'rd-1', characterId: 'ty' }), 'ip1', t0 + 20);
+  room.handleRawMessage('c2', JSON.stringify({ v: 2, type: 'ready', cmdId: 'rd-2', characterId: 'dan' }), 'ip2', t0 + 30);
+  room.handleRawMessage(
+    'c1',
+    JSON.stringify({ v: 2, type: 'updatesettings', cmdId: 'set-1', settings: { startingSeatMode: 0 } }),
+    'ip1',
+    t0 + 40,
+  );
+  room.handleRawMessage('c1', JSON.stringify({ v: 2, type: 'startmatch', cmdId: 'st-1' }), 'ip1', t0 + 50);
+
+  // Snapshot of the live server state immediately before reconnecting.
+  const serverSnapshot = room.buildSnapshotPayload();
+  const resumed = room.handleRawMessage(
+    'c3',
+    JSON.stringify({
+      v: 2,
+      type: 'hello',
+      roomCode: 'RS6QX2',
+      intent: 'join',
+      resumeToken: token,
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    }),
+    'ip1',
+    t0 + 60,
+  );
+  assert.equal(resumed.direct[0].type, 'welcome');
+  assert.equal(resumed.direct[0].seat, 0);
+  assert.equal(resumed.replaceConnectionId, 'c1');
+  assert.deepEqual(resumed.direct[0].snapshot, serverSnapshot);
+
+  // A forged token must not disclose any snapshot (req-proto-007 / risk-012).
+  const forged = room.handleRawMessage(
+    'c4',
+    JSON.stringify({
+      v: 2,
+      type: 'hello',
+      roomCode: 'RS6QX2',
+      intent: 'join',
+      resumeToken: 'f4k3-t0k3n',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    }),
+    'ip9',
+    t0 + 70,
+  );
+  assert.equal(forged.direct[0].code, 'invalid_token');
+  assert.equal(forged.direct[0].snapshot, undefined);
+});
+
 console.log(`\nproto.test.mjs: ${passed} passed`);

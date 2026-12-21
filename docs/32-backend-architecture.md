@@ -242,6 +242,7 @@ function isRankedEligible(m: Match): boolean {
 - worker `GET /api/matches/{id}/replay` kiểm tra quyền (người trong ván, hoặc public nếu được bật) và trả json hoặc jsonl.
 - cron xoá `match_events` hết hạn và `reports` quá 90 ngày.
 - replay **must** dựng lại bằng cùng `rulesVersion`; nếu thiếu version, trả `replay_unavailable`.
+- *v1.2 theo [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md):* v1.1 đã chép event vào `match_events` nhưng endpoint giữ `PUBLIC_REPLAY_ENABLED = false` và trả `403 replay_forbidden` cho mọi caller. Việc kiểm quyền "người trong ván" (không đưa token vào URL), nối client và test-e2e-013 chỉ làm khi mở replay ở v1.2.
 
 định dạng và endpoint ở 30; bảng và retention ở 33.
 

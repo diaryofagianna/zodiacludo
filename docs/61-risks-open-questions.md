@@ -22,7 +22,7 @@
 | risk-009 | chat và tên hiển thị độc hại, đặc biệt khi chỉ một người kiểm duyệt | cao | cao | lọc ba ngôn ngữ, báo cáo có hạn 7 ngày, tắt chat khi hàng đợi quá tải (40) | diaryofagianna | open |
 | risk-010 | secret lọt vào bundle frontend qua biến build | cao | cao | không secret ở pages, ci quét `dist/` bằng gitleaks (40) | diaryofagianna | open |
 | risk-011 | cày điểm bằng phòng riêng giữa các tài khoản của cùng một người | trung bình | trung bình | 3 ván mỗi cặp mỗi tuần, tối thiểu 3 đối thủ, `pair_history` (33) | diaryofagianna | open |
-| risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được, endpoint kiểm quyền (30) | diaryofagianna | open |
+| risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được, endpoint kiểm quyền (30); v1.1 trả `403 replay_forbidden`, phần truy xuất dời v1.2 theo adr-0042 | diaryofagianna | open (dời v1.2) |
 | risk-013 | 16 quân GLB cho 80-160 draw call, vượt ngân sách 80 của 22; 5 file vượt 150 kb | cao | trung bình | đã tối ưu 5 GLB bằng `scripts/optimize-glbs.mjs` (`KHR_mesh_quantization` + bỏ UV thừa, tất cả ≤141.6 kB, tổng 1.5 MB) và thêm instancing theo ghế (`createSeatInstancer`) giảm draw call quân cờ xuống ~28–33 | diaryofagianna | closed |
 
 ## quyết định miễn trừ gate
@@ -30,7 +30,9 @@
 | id | gate | phạm vi | lý do | biện pháp bù đắp | xem lại | trạng thái |
 | --- | --- | --- | --- | --- | --- | --- |
 | exempt-001 | mục tiêu 3 / `test-perf-001` (độ trễ event online p95 ≤ 300 ms) | chỉ v1.0 (local/bot) | backend online thuộc v1.1; `ONLINE_ENABLED = false`, không có endpoint để đo | đã deploy Worker/D1 thật và đo bằng `k6`: 100 phòng đồng thời, `p(95) = 19 ms` (avg 13,08 ms, max 334 ms), 10.410/10.410 check `ws upgraded (101)` đạt — xem `41` và evidence `zodiacludo-v1.1-k6-prod.log` | v1.1 | closed |
-| exempt-002 | mục tiêu 2 (fps ≥ 30/60 trên thiết bị tham chiếu) | chỉ pipeline CI của v1.0 | CI không có iphone 17 pro max / android tầm trung; headless software WebGL không đại diện được thiết bị thật | `npm run measure:perf` đo proxy TTI/contrast trong CI; bản release có sẵn công cụ đo bật bằng `?perf=1` (`window.__zodiacPerf.snapshot()`, hướng dẫn ở `41`), bắt buộc chạy tay theo ma trận thiết bị ở `50` trước khi tag release; `risk-002` giữ `open` | trước tag v1.0 | accepted-with-manual-check |
+| exempt-002 | mục tiêu 2 (fps ≥ 30/60 trên thiết bị tham chiếu) | chỉ pipeline CI của v1.0 | CI không có iphone 17 pro max / android tầm trung; headless software WebGL không đại diện được thiết bị thật | `npm run measure:perf` đo proxy TTI/contrast trong CI; bản release có sẵn công cụ đo bật bằng `?perf=1` (`window.__zodiacPerf.snapshot()`, hướng dẫn ở `41`), bắt buộc chạy tay theo ma trận thiết bị ở `50` trước khi tag release; `risk-002` giữ `open` | tag `v1.1.0` tạo 2026-12-22; đo trước 2027-01-05 | accepted-with-owner-and-deadline (diaryofagianna) |
+
+> `exempt-002` được chấp nhận khi tag `v1.1.0` (2026-12-22) với người nhận `diaryofagianna` và hạn 2027-01-05; ngưỡng fps trong `41` giữ nguyên, `risk-002` vẫn `open` cho tới khi có số đo thiết bị thật. Không được chép số `measure:perf` của CI vào kết quả `pc-002`.
 
 > Cả hai là miễn trừ phạm vi, không phải miễn trừ chất lượng: `exempt-001` đã dời gate sang release có backend và **đã đóng 2026-12-21** sau khi đo p95 trên Worker/D1 thật (19 ms ≤ 300 ms); `exempt-002` vẫn dời phép đo fps sang thiết bị thật theo đúng ma trận `50`. Các gate E2E smoke, axe AA và i18n 5×3 **không** được miễn trừ — đã triển khai và chạy trong CI (xem `50`).
 
@@ -98,3 +100,4 @@
 | 2026-12-21 | đóng và xóa DEBT-006: 12 GLB ≤141.6 kb/file, tổng 1,48 mib, có test chặn trong `assets.test.mjs`; hai PNG nhúng 2 296 byte/con được chấp nhận vì đã đạt ngân sách bằng nén geometry, không cần ktx2 | diaryofagianna |
 | 2026-12-21 | đóng và xóa DEBT-007: 22 nêu đúng đường dẫn builder `src/scene/zodiac/builders/<id>.ts` re-export `src/mascots/<id>.ts` và tiện ích ở `src/scene/zodiac/shared.ts` | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | risk-012 dời sang v1.2 theo adr-0042: v1.1 chỉ lưu event log 30 ngày, endpoint replay trả 403 và không có UI | diaryofagianna |

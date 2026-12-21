@@ -18,7 +18,7 @@
 > - **đã diễn tập prod (2026-12-21, lần đầu):** rollback worker 4,4 s, tắt/bật cờ `online` 24,4 s, khôi phục d1 từ time travel 3,1 s (canary bị đảo ngược) — cả ba đều dưới ngưỡng ở `41`; sau diễn tập `/health`, WS 101/403, 10 bảng d1 và migration đều nguyên vẹn. Evidence `reports/prod-rollback-drill.json`.
 > - **diễn tập bổ sung 2026-12-21:** cờ `chat` tắt/bật trên prod (chat bị từ chối `unsupported_type` rồi chấp nhận lại), leaderboard đóng/mở (`403 leaderboard_disabled` → `200 {"entries":[]}` → đóng lại). Rollback sang **mã khác** (build `continuity-canary` → bản không có build tag) khi một ván đang ở pha `MOVE` với roll hoạt động: `matchId`, `seq`, `activeRollId`, `controllerEpoch`, `gamePhase` đều giữ nguyên và lệnh `ping`/`requestsnapshot` vẫn chạy. Evidence `reports/prod-flags-continuity.json`.
 > - **đo trên prod v1.1 (2026-12-21):** Worker/D1 thật đã deploy (`zodiac-ludo-worker.diaryofagianna.workers.dev`), migration chạy 13 lệnh thành công. `k6` 100 phòng đồng thời: `zodiac_cmd_latency_ms` p95 **19 ms** (avg 13,08 ms, max 334 ms) ≤ 300 ms, 10.410/10.410 check `ws upgraded (101)` đạt; `exempt-001` đã đóng ở `61`. Origin sai bị từ chối 403, origin hợp lệ nâng cấp 101 — khớp `req-sec-002`. Evidence: `zodiacludo-v1.1-k6-prod.log`.
-> - **đã nối vào CI/`test:all` (2026-12-21):** `npm run test:proto` (7 test), `npm run test:sec` (11 test, gồm `test-sec-012` kill switch `online`, `test-sec-013` kill switch `chat`, `test-sec-014` cờ leaderboard mặc định tắt) và `npm run test:e2e:online` (3 test, chạy với Worker local sau khi apply migration D1 local). `test:browser` dùng `testIgnore` để tách riêng online E2E khỏi 22 gate v1.0. 18 test proto/sec đã gắn tag `req-*`/`r-*`; ma trận truy vết có 29 dòng.
+> - **đã nối vào CI/`test:all` (2026-12-22):** `npm run test:proto` (8 check protocol + 2 check vòng đời ghế trong `tests/roomTimers.test.mjs` = 10), `npm run test:sec` (11 test, gồm `test-sec-012` kill switch `online`, `test-sec-013` kill switch `chat`, `test-sec-014` cờ leaderboard mặc định tắt) và `npm run test:e2e:online` (3 test: `test-e2e-007/016/017`, chạy với Worker local sau khi apply migration D1 local). `test:browser` dùng `testIgnore` để tách riêng online E2E khỏi 22 gate v1.0. Ma trận truy vết có 34 dòng; các id `test-unit-020/021`, `test-proto-006`, `test-e2e-008/009` đã trỏ tới test có thật và đúng hành vi (xem lịch sử thay đổi).
 > - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn), đo FPS/draw call trên thiết bị thật (`risk-002`, `exempt-002`; bản release có công cụ `?perf=1`, hướng dẫn ở `41`), và coverage toàn repo UI. `k6` load test, p95 online (`exempt-001`) và diễn tập rollback worker/d1/cờ trên prod **không còn** nằm ở đây — đã đo/diễn tập xong trên prod.
 
 ## chiến lược theo tầng
@@ -249,14 +249,16 @@ pnpm --filter @zodiac/sim run -- \
 | test-e2e-005 | bot và tại chỗ chạy offline sau lần tải đầu | req-cli-017 |
 | test-e2e-006 | khoá camera về mặc định, chặn xoay và zoom | req-cli-003 |
 | test-e2e-007 | hiển thị bốn trạng thái kết nối; deadline lượt do server đặt | req-be-006, req-cli-015 |
-| test-e2e-008 | 45 giây disconnected, 60 giây bot tiếp quản | req-seat-004, req-be-007 |
-| test-e2e-009 | `take_control` trả quyền từ lần tung kế tiếp | req-seat-007, req-cli-016 |
+| test-e2e-008 | 45 giây disconnected, 60 giây bot tiếp quản (`tests/roomTimers.test.mjs`, đồng hồ giả) | req-seat-004, req-be-007 |
+| test-e2e-009 | `take_control` trả quyền từ lần tung kế tiếp (`tests/roomTimers.test.mjs`) | req-seat-007, req-cli-016 |
 | test-e2e-010 | rời trận, xếp cuối | req-seat-006 |
 | test-e2e-011 | chuyển host khi host rời | req-seat-009 |
 | test-e2e-012 | đi quân một chạm, không hỏi xác nhận | req-cli-014 |
-| test-e2e-013 | replay dựng lại đúng `matchended` | req-eng-006, req-be-004 |
+| test-e2e-013 | replay dựng lại đúng `matchended` — **v1.2 theo adr-0042** (v1.1 chỉ kiểm replay ở tầng engine) | req-eng-006, req-be-004 |
 | test-e2e-014 | deploy pages và worker | req-ops-002, req-ops-003 |
 | test-e2e-015 | rollback không mất ván đang chơi | req-ops-005 |
+| test-e2e-016 | tạo phòng online, WebSocket mở và vào lobby | req-be-001, req-proto-002 |
+| test-e2e-017 | tham gia phòng bằng mã từ client thứ hai | req-be-002, req-proto-004 |
 
 ### security
 
@@ -308,7 +310,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 - [ ] ma trận truy vết đã cập nhật cho mọi `req` mới.
 - [ ] simulation 200 ván và 1000 ván `smart`/`casual` đã chạy trên commit sẽ phát hành.
 - [ ] load 100 phòng với p95 ≤ 300 ms.
-- [ ] replay dựng lại khớp `matchended`.
+- [x] replay dựng lại khớp `matchended` ở tầng engine (kiểm `command-log replay` trong `tests/engine.test.mjs`); endpoint/UI và `test-e2e-013` dời v1.2 theo adr-0042.
 - [ ] i18n 5 khung hình nhân 3 ngôn ngữ.
 - [ ] bundle và draw call trong ngân sách.
 - [ ] hàng đợi báo cáo dưới 50 trước khi mở chat.
@@ -340,14 +342,17 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-cli-013 | — | — | `src/App.tsx` | test-e2e-004 | pass (CI) |
 | req-cli-003 | ac-07 | — | `src/App.tsx` | test-e2e-006 | pass (CI) |
 | req-be-006 | — | — | `src/hooks/useOnlineRoom.ts` | test-e2e-007 | pass (CI) |
-| req-be-001, req-proto-002 | — | — | `src/hooks/useOnlineRoom.ts` | test-e2e-008 | pass (CI) |
-| req-be-002, req-proto-004 | — | — | `src/hooks/useOnlineRoom.ts` | test-e2e-009 | pass (CI) |
+| req-seat-004, req-be-007 | ac-23 | — | `workers/room/core.ts` | test-e2e-008 | pass (CI) |
+| req-seat-007, req-cli-016 | ac-24 | — | `workers/room/core.ts` | test-e2e-009 | pass (CI) |
+| req-be-001, req-proto-002 | — | — | `src/hooks/useOnlineRoom.ts` | test-e2e-016 | pass (CI) |
+| req-be-002, req-proto-004 | — | — | `src/hooks/useOnlineRoom.ts` | test-e2e-017 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-000 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-001 | pass (CI) |
 | req-proto-002, req-proto-003, req-proto-004, req-sec-010 | — | — | `src/game/protocol.ts` | test-proto-002 | pass (CI) |
 | req-proto-005, req-proto-006, req-proto-008, req-proto-009, req-proto-012, req-proto-013, req-seat-002, req-seat-004 | — | — | `src/game/protocol.ts` | test-proto-005 | pass (CI) |
+| req-proto-007 | ac-25 | — | `src/game/protocol.ts` | test-proto-006 | pass (CI) |
 | req-proto-007, req-proto-011 | — | — | `src/game/protocol.ts` | test-proto-007 | pass (CI) |
 | req-proto-010 | — | — | `src/game/protocol.ts` | test-proto-010 | pass (CI) |
 | req-proto-013 | — | — | `src/game/protocol.ts` | test-proto-012 | pass (CI) |
@@ -362,6 +367,8 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-ops-005 | — | — | `workers/room/security.ts` | test-sec-012 | pass (CI) |
 | req-sec-005 | — | — | `workers/room/security.ts` | test-sec-013 | pass (CI) |
 | — | — | r-adr-0008 | `workers/room/security.ts` | test-sec-014 | pass (CI) |
+| req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | test-unit-020 | pass (CI) |
+| req-dice-010 | ac-21 | — | `src/game/rules.ts` | test-unit-021 | pass (CI) |
 <!-- TRACE:END -->
 
 script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. test không có tag `req`/`ac`/`r` không xuất hiện trong ma trận và được báo cáo là thiếu truy vết. `npm run check:trace` chặn CI nếu bảng lỗi thời; số test chưa gắn tag được cảnh báo và bổ sung dần.
@@ -387,3 +394,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-21 | thêm browser gates (22 test), `check:trace`, proxy TTI/tương phản, miễn trừ có ghi ở 61; ghi diễn tập rollback frontend local và công cụ đo `?perf=1` cho pc-002 | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-21 | gắn tag `req-ops-005` cho `test-sec-012` (kill switch `online`), cập nhật ma trận lên 27 dòng; ghi kết quả diễn tập rollback worker/d1/cờ trên prod | diaryofagianna |
+| 2026-12-22 | sửa ánh xạ AC→test: gắn `test-unit-020/021` vào hai test luật xúc xắc có thật, tách `test-proto-006` (reconnect snapshot) thành check riêng, chuyển create/join E2E sang `test-e2e-016/017` và thêm `test-e2e-008/009` trong `tests/roomTimers.test.mjs` với đồng hồ giả; ma trận 34 dòng. `test-e2e-013` dời v1.2 theo adr-0042 | diaryofagianna |

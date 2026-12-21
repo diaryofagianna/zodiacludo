@@ -2,7 +2,7 @@
 
 | trạng thái | ngày | người quyết định | thay thế |
 | --- | --- | --- | --- |
-| approved | 2026-12-20 | diaryofagianna | — |
+| superseded | 2026-12-20 | diaryofagianna | adr-0042 (phần tiếp cận replay trong v1.1; archive/retention vẫn có hiệu lực) |
 
 ## bối cảnh
 
@@ -24,4 +24,6 @@ khi ván kết thúc, chép event sang `match_events` trong d1 với `replayExpi
 - 30 ngày là giới hạn cứng, cron phải chạy đúng (33).
 - replay phải dựng lại bằng cùng `rulesVersion`.
 
-liên kết: 30, 33; req-be-004; test-e2e-013.
+> cập nhật 2026-12-22: quyết định chép event sang D1 và giữ 30 ngày vẫn có hiệu lực và đã chạy trên production. Phần người chơi truy xuất replay trong v1.1 bị thay thế bởi [adr-0042](ADR-0042-replay-online-deferred-to-v1.2.md); `ac-27` / `test-e2e-013` chuyển sang v1.2.
+
+liên kết: 30, 33; req-be-004; adr-0042; test-e2e-013 (v1.2).

@@ -1,0 +1,51 @@
+{
+  "id": "anon-migration-0001",
+  "at_utc": "2026-12-21T20:45:31.624932+00:00",
+  "source_dump": "/workspace/zodiacludo-v1.1-d1-backup.sql (wrangler d1 export --remote, 2026-12-21)",
+  "migration": "workers/migrations/0001-12-21-initial.sql",
+  "note": "Production business tables had 0 rows at export; representative synthetic rows inserted with anonymized ids/names before applying migration.",
+  "anonymized_copy": {
+    "file": "ephemeral local SQLite copy seeded from the anonymized production-shaped dump (not committed)",
+    "row_counts_before": {
+      "matches": 2,
+      "match_players": 3,
+      "accounts": 1,
+      "reports": 1,
+      "match_events": 0
+    },
+    "row_counts_after": {
+      "matches": 2,
+      "match_players": 3,
+      "accounts": 1,
+      "reports": 1,
+      "match_events": 0
+    },
+    "data_preserved": true,
+    "tables_after": [
+      "accounts",
+      "d1_migrations",
+      "leaderboard",
+      "match_events",
+      "match_players",
+      "matches",
+      "pair_history",
+      "reports",
+      "sqlite_sequence"
+    ]
+  },
+  "fresh_local_d1": {
+    "file": "ephemeral local SQLite file, migration applied from scratch (not committed)",
+    "tables_after": [
+      "accounts",
+      "leaderboard",
+      "match_events",
+      "match_players",
+      "matches",
+      "pair_history",
+      "reports"
+    ]
+  },
+  "pii_pattern_hits": [],
+  "result": "pass",
+  "environment": "Python sqlite3 on the release workspace; no production data written"
+}

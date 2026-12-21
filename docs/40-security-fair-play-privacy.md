@@ -52,7 +52,7 @@ yêu cầu miền `req-sec-*` phát biểu ở cuối tài liệu này. rủi ro
 | risk-009 | chat độc hại | cao | lọc ba ngôn ngữ, báo cáo, tắt chat khi quá tải |
 | risk-010 | lộ secret trong frontend | cao | không có secret ở pages, ci quét `dist/` |
 | risk-011 | cày điểm bằng phòng riêng | trung bình | 3 ván mỗi cặp mỗi tuần, 3 đối thủ, 5 ván |
-| risk-012 | replay làm lộ tên người chơi | thấp | chỉ người trong ván, giữ 30 ngày |
+| risk-012 | replay làm lộ tên người chơi | thấp | chỉ người trong ván, giữ 30 ngày; v1.1 endpoint trả `403 replay_forbidden` (adr-0042), kiểm quyền là gate v1.2 |
 
 các rủi ro về state hỏng, chi phí, hiệu năng và dữ liệu guest ở 61 (`risk-001`, `risk-006`, `risk-007`).
 
@@ -245,7 +245,7 @@ người chơi bấm báo cáo
 - [ ] cookie `httpOnly`, `secure`, `sameSite`.
 - [ ] rate limit hoạt động ở biên.
 - [ ] log không chứa dữ liệu cá nhân, có test.
-- [ ] trang chính sách dữ liệu và cơ chế xoá tài khoản tồn tại.
+- [x] trang chính sách dữ liệu tồn tại ([privacy-policy.md](privacy-policy.md), 2026-12-22); cơ chế xoá dữ liệu cục bộ và yêu cầu xoá máy chủ trong 30 ngày được ghi rõ. Xoá tài khoản tự phục vụ là v1.2 (không có tài khoản ở v1.1).
 - [ ] kiểm tra quyền ở worker hoặc do cho mọi command.
 - [ ] diễn tập khôi phục trong 90 ngày gần nhất (41).
 

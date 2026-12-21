@@ -290,7 +290,7 @@ test('two dice: sum move consumes both dice', () => {
   assert.equal(after.currentSeat, 2);
 });
 
-test('two dice: maximal split chain filter rejects non-maximal first move', () => {
+test('test-unit-020 [ac-20][req-dice-006][req-dice-008] two dice: maximal split chain filter rejects non-maximal first move', () => {
   // Example 4 from docs/10: dice 1 and 6; piece a at 40, piece b at 45, cells 46..51 empty
   let s = createGame({
     diceMode: 'two',
@@ -323,7 +323,7 @@ test('two dice: maximal split chain filter rejects non-maximal first move', () =
   assert.ok(remaining.every((m) => m.diceValues[0] === 6));
 });
 
-test('two dice: cannot enter home with second die after reaching gate in same roll', () => {
+test('test-unit-021 [ac-21][req-dice-010] two dice: cannot enter home with second die after reaching gate in same roll', () => {
   let s = createGame({
     diceMode: 'two',
     seats: [

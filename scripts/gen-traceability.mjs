@@ -26,6 +26,7 @@ const modulesForFile = {
   'assets.test.mjs': 'public/assets/zodiac',
   'sim.test.mjs': 'src/game/bot.ts',
   'proto.test.mjs': 'src/game/protocol.ts',
+  'roomTimers.test.mjs': 'workers/room/core.ts',
   'sec.test.mjs': 'workers/room/security.ts',
   'online.spec.ts': 'src/hooks/useOnlineRoom.ts',
 };

@@ -94,7 +94,7 @@ nguyên tắc xuyên suốt:
 | 4 | ván online chịu được rớt mạng ngắn | tỷ lệ reconnect thành công | ≥ 99% | test-e2e-007 |
 | 5 | dịch vụ ổn định | command thành công | ≥ 99.5% | 41 |
 | 6 | không mất event | `seq` liên tục, không lỗ hổng | 0 lỗ hổng | test-prop-006 |
-| 7 | công bằng kiểm chứng được | replay khớp `matchended` | 100% | test-prop-008, test-e2e-013 |
+| 7 | công bằng kiểm chứng được | event log dựng lại khớp `matchended` | 100% | test-prop-008 (v1.1); test-e2e-013 (v1.2, adr-0042) |
 | 8 | chi phí trong gói miễn phí | số phòng đồng thời | 100 phòng | test-perf-003 |
 | 9 | tiếp cận được | wcag 2.1 aa | 0 vi phạm serious hoặc critical | test-a11y-001 |
 | 10 | hiểu được với người mới ở ba ngôn ngữ | khung hình và ngôn ngữ | 5 khung hình × 3 ngôn ngữ, không tràn | test-i18n-002 |

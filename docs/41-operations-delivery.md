@@ -60,6 +60,7 @@ cờ là biến môi trường của worker; đổi cờ là một lần deploy 
 | `online` | bật ở v1.1 (`ONLINE_ENABLED = "true"`) | kill switch cho phòng online: tắt route `/room` và `/api/rooms` bằng `503 online_disabled`, `/health` vẫn sống để giám sát | đã triển khai + diễn tập prod |
 | `chat` | bật (`CHAT_ENABLED = "true"`) | tắt chat khi hàng đợi báo cáo quá tải (40); lệnh chat bị từ chối bằng `unsupported_type` (không đổi hợp đồng v2) | đã triển khai + diễn tập prod |
 | `leaderboard` | tắt (`LEADERBOARD_ENABLED = "false"`) | bật endpoint đọc `GET /api/leaderboard` từ bảng d1 đã có sẵn | đã triển khai + diễn tập prod; pipeline tính điểm v1.2 chưa có nên bảng vẫn rỗng |
+| `replay` | tắt (`PUBLIC_REPLAY_ENABLED = "false"`) | trả `403 replay_forbidden` cho mọi caller; archive `match_events` vẫn chạy | off theo adr-0042 (v1.2); không bật khi chưa có xác thực người trong ván (`risk-012`) |
 
 đổi cờ: `wrangler deploy --var ONLINE_ENABLED:false`, `--var CHAT_ENABLED:false`, `--var LEADERBOARD_ENABLED:true` (có thể gộp nhiều `--var` trong một lần deploy); `wrangler deploy` không kèm `--var` sẽ khôi phục toàn bộ giá trị trong `[vars]`, không cần sửa mã. `isWorkerFlagEnabled` mặc định bật khi biến vắng mặt để deploy thiếu biến không tự tắt game; riêng `leaderboard` gọi hàm với `defaultValue = false` vì là tính năng v1.2. Sau đổi cờ cần đợi ~10 giây để lan tới edge trước khi khẳng định kết quả.
 
@@ -78,19 +79,44 @@ cờ là biến môi trường của worker; đổi cờ là một lần deploy 
 | availability (command thành công) | 99.5% |
 | độ trễ event p95 | ≤ 300 ms |
 | reconnect thành công | ≥ 99% |
-| replay có sẵn trong 24 giờ | ≥ 99% |
+| replay có sẵn trong 24 giờ (v1.2, adr-0042) | ≥ 99% |
 
 ### cảnh báo
 
-| mức | điều kiện | phản hồi |
-| --- | --- | --- |
-| p1 | availability dưới 99% trong 5 phút | ≤ 15 phút |
-| p1 | mất dữ liệu trận hoặc replay trên 1% | ≤ 15 phút |
-| p2 | p95 trên 800 ms trong 10 phút | ≤ 1 giờ |
-| p2 | hàng đợi báo cáo trên 50 | ≤ 1 ngày |
-| p3 | tỷ lệ reconnect trên 10% | ≤ 1 tuần |
+| mức | điều kiện | phản hồi | người nhận | runbook |
+| --- | --- | --- | --- | --- |
+| p1 | availability dưới 99% trong 5 phút | ≤ 15 phút | diaryofagianna | [p1 availability](#runbook-p1-availability) |
+| p1 | mất dữ liệu trận/archive trên 1% (replay truy xuất là v1.2, adr-0042) | ≤ 15 phút | diaryofagianna | [p1 mất dữ liệu](#runbook-p1-mat-du-lieu) |
+| p2 | p95 trên 800 ms trong 10 phút | ≤ 1 giờ | diaryofagianna | [p2 độ trễ](#runbook-p2-do-tre) |
+| p2 | hàng đợi báo cáo trên 50 | ≤ 1 ngày | diaryofagianna | [p2 báo cáo](#runbook-p2-bao-cao) |
+| p3 | tỷ lệ reconnect trên 10% | ≤ 1 tuần | diaryofagianna | [p3 reconnect](#runbook-p3-reconnect) |
 
-mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng.
+mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng. người nhận là một người vận hành duy nhất (`diaryofagianna`); nếu không phản hồi trong 15 phút thì leo thang qua liên lạc ngoài giờ. p1 mở incident sev-1 và cập nhật trạng thái mỗi 30 phút.
+
+### runbook p1 availability <a id="runbook-p1-availability"></a>
+
+1. **xác nhận (≤ 2 phút):** `curl -s https://zodiac-ludo-worker.diaryofagianna.workers.dev/health` phải trả `{"ok":true,"protocol":"zodiac-ludo.v2"}`. Thử một WS `/room/<mã>` với `Origin: https://diaryofagianna.github.io` (chờ `101`) và với origin lạ (chờ `403 {"error":"origin_not_allowed"}`). Nếu health tốt mà chỉ một region lỗi, chuyển sang [p3 reconnect](#runbook-p3-reconnect).
+2. **giảm thiểu (< 5 phút):** nếu lỗi diện rộng, tắt phòng online trước: `wrangler deploy --var ONLINE_ENABLED:false` (đo 12,5 s). `/health` vẫn sống để giám sát. **đợi ~10 giây** để cờ lan tới edge; probe ngay sau deploy có thể thấy cờ cũ.
+3. **rollback worker (< 2 phút):** liệt kê `wrangler deployments list --name zodiac-ludo-worker`, lấy version cuối tốt rồi `wrangler rollback <version-id>` (đo 4,4 s). Khôi phục cờ: `wrangler deploy --var ONLINE_ENABLED:true` rồi đợi 10 giây.
+4. **xác nhận xong:** `/health` đúng, origin hợp lệ `101`, origin lạ `403`, `npm run test:e2e:online` 3/3 với Worker local cùng mã. Ván đang chơi không mất vì state nằm trong durable object — rollback **không** đụng DO/D1.
+5. **sau incident:** ghi thời điểm phát hiện/quyết định/khôi phục vào incident, postmortem không đổ lỗi trong 5 ngày, mỗi hành động có người và hạn.
+
+### runbook p1 mất dữ liệu <a id="runbook-p1-mat-du-lieu"></a>
+
+1. **dừng ghi tiếp:** rollback worker về version tốt; nếu nghi lỗi do migration thì tạm tắt `ONLINE_ENABLED` rồi điều tra. Không sửa file migration đã chạy — sửa tiến về phía trước bằng migration mới.
+2. **đo phạm vi (< 5 phút):** `wrangler d1 execute DB --remote --command "SELECT count(*) FROM matches WHERE ended_at > <t0>"`, tương tự cho `match_events`; `wrangler d1 migrations list DB --remote` phải báo không còn migration chờ.
+3. **export hiện trạng trước khi restore:** `wrangler d1 export DB --remote --output=/tmp/pre-restore-$(date +%F).sql` để có đường lui.
+4. **khôi phục ưu tiên:** `wrangler d1 time-travel restore DB --bookmark=<bookmark-trước-sự-cố>` (đo 3,1 s). Lệnh ghi đè dữ liệu sau bookmark. Nếu time travel không đủ, lấy dump ngoài `git show origin/backups/d1:<YYYY-MM-DD>.sql | wrangler d1 execute DB --remote --file=-` (RPO 24 h, RTO mục tiêu 4 h — chưa đo đầu-cuối).
+5. **xác nhận:** 10 bảng D1 nguyên vẹn, `matches`/`match_players`/`match_events` có số dòng kỳ vọng, resume một ván mẫu bằng `resumeToken` vẫn trả đúng `matchId`/`seq`. Nếu có ca mismatch, mở risk mới ở 61.
+6. p1 replay (SLO "có sẵn trong 24 giờ") chỉ áp dụng từ v1.2 theo [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md); v1.1 chỉ theo dõi mất `matches`/`match_events`.
+
+### runbook p2/p3 <a id="runbook-p2-do-tre"></a><a id="runbook-p2-bao-cao"></a><a id="runbook-p3-reconnect"></a>
+
+| mức | điều kiện | thao tác đầu tiên | ngưỡng leo thang |
+| --- | --- | --- | --- |
+| p2 độ trễ | p95 > 800 ms trong 10 phút | so sánh `k6` p95 prod (baseline 19 ms); kiểm load REGION và `do_errors`; nếu > 1 giây hoặc reconnect > 20% thì mở sev-2 | > 1 giây trong 5 phút → áp [p1 availability](#runbook-p1-availability) |
+| p2 báo cáo | hàng đợi `reports_open` > 50 | tắt chat `wrangler deploy --var CHAT_ENABLED:false` (đã diễn tập), dọn hàng đợi, bật lại khi dưới 50 | quá 1 ngày chưa xử lý → sev-2 |
+| p3 reconnect | tỷ lệ reconnect > 10% trong 1 tuần | kiểm `ws_errors`, clock offset EWMA và `session_replaced`; nếu availability < 99% trong 5 phút → [p1 availability](#runbook-p1-availability) | > 20% → sev-2 |
 
 ## ứng phó sự cố
 
@@ -126,16 +152,17 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng.
 
 ## checklist trước phát hành
 
-- [ ] cổng ci xanh trên đúng commit sẽ deploy.
-- [ ] ngân sách bundle và draw call trong giới hạn (21, 22).
-- [ ] migration đã chạy thử trên bản sao d1 đã ẩn danh.
-- [ ] cờ tính năng đúng trạng thái mong muốn cho release.
-- [ ] cảnh báo p1 có người nhận và runbook.
+- [x] cổng ci xanh trên đúng commit sẽ deploy (`v1.1.0`; ID lần chạy và kết quả ghi trong release note GitHub). `test:proto` giờ gồm cả `tests/roomTimers.test.mjs`.
+- [x] ngân sách bundle và draw call trong giới hạn (21, 22): `npm run check:bundles` shell 127,62/300 kB, 3D 201,17/400 kB; 12 GLB ≤141,6 kB/file; instancing cho ~28–33 draw call (risk-013 đóng). FPS thiết bị thật vẫn là `exempt-002`, có chủ sở hữu và hạn ở dưới.
+- [x] migration đã chạy thử trên bản sao d1 đã ẩn danh (2026-12-22): `reports/anonymized-migration-rehearsal.json` — dump D1 production được nạp vào bản sao local, chèn dòng giả định đã ẩn danh, apply `0001` không đổi số dòng, không có mẫu PII; migration cũng apply sạch vào D1 local trống. Prod business tables vốn 0 dòng tại thời điểm export.
+- [x] cờ tính năng đúng trạng thái mong muốn cho release: `ONLINE_ENABLED=true`, `CHAT_ENABLED=true`, `LEADERBOARD_ENABLED=false`, `PUBLIC_REPLAY_ENABLED=false` (off theo adr-0042; archive `match_events` vẫn chạy).
+- [x] cảnh báo p1 có người nhận và runbook: `diaryofagianna` nhận cả hai p1; runbook cụ thể nằm ngay dưới bảng cảnh báo (availability, mất dữ liệu), kèm lệnh, thời gian đo được và bước xác nhận.
 - [x] diễn tập khôi phục frontend trong 30 ngày gần nhất (`npm run rehearse:rollback`, 2026-12-21).
 - [x] diễn tập rollback worker / time travel d1 / cờ `online` trên prod trong quý gần nhất (2026-12-21; `reports/prod-rollback-drill.json`).
 - [x] diễn tập cờ `chat`/`leaderboard` và ván đang chơi sống qua rollback sang mã khác (2026-12-21; `reports/prod-flags-continuity.json`).
 - [x] chốt nơi lưu bản sao ngoài d1 (`backups/d1`) và đã đẩy bản export đầu tiên; workflow có preflight bỏ qua có cảnh báo khi thiếu secret. Repo secret `CLOUDFLARE_API_TOKEN` (D1 Edit) đã được thêm 2026-12-22; chạy thử `workflow_dispatch` run `50891400165` success (check + export), file `2026-12-21.sql` (8 bảng, khớp dump seed) được đẩy lên `backups/d1` commit `4852e20`. Backup giờ chạy tự động 03:30 UTC hằng ngày. Lần đầu thử với token D1 Read fail `10000` — đã đổi sang D1 Edit.
-- [ ] trang chính sách dữ liệu cập nhật nếu release đụng dữ liệu cá nhân.
+- [x] trang chính sách dữ liệu cập nhật: [docs/privacy-policy.md](privacy-policy.md) (2026-12-22) mô tả guest id cục bộ, resume token, event log 30 ngày, báo cáo 90 ngày, cách xoá và việc replay dời v1.2 theo adr-0042.
+- [x] tag release `v1.1.0` được tạo sau khi các gate trên xanh; `exempt-002` được ghi rõ trong release note là nghĩa vụ đo tay còn mở, có người nhận và hạn.
 
 ## kiểm sau phát hành
 
@@ -162,6 +189,8 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 6. ngưỡng: iphone 17 pro max `fpsAvg60s ≥ 60` và `drawCallsMax ≤ 160`; android tầm trung `fpsAvg60s ≥ 30` với đầy đủ hiệu ứng, hoặc `≥ 60` khi khoá camera và tắt bóng đổ. trượt ngưỡng thì mở risk mới ở `61`, không sửa ngưỡng tại chỗ (xem risk-013 để biết hướng xử lý draw call).
 
 `npm run measure:perf` trong ci chỉ cho proxy tti/tương phản và fps software-webgl; **không** được chép số đó vào kết quả pc-002.
+
+> quyết định khi tag `v1.1.0` (2026-12-22): `diaryofagianna` chấp nhận phát hành với `pc-002` chưa có số đo thiết bị thật. Đây là chấp nhận rủi ro có người và có hạn, **không** phải đổi ngưỡng: phải chạy đúng 5 bước ở trên trên iPhone 17 Pro Max và Android tầm trung **trước 2027-01-05**, đính kết quả vào tag release. Trượt ngưỡng thì mở risk mới ở 61 theo đúng quy định; `risk-002` vẫn giữ `open` cho đến khi có số đo.
 
 ## yêu cầu
 
@@ -203,3 +232,5 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-21 | triển khai kill switch `online` trên worker; diễn tập trực tiếp rollback worker, time travel d1 và tắt/bật cờ trên prod, ghi số đo vào bảng rollback và `reports/prod-rollback-drill.json` | diaryofagianna |
 | 2026-12-21 | triển khai nốt cờ `chat`/`leaderboard`; diễn tập chat tắt/bật và leaderboard đóng/mở, kiểm ván đang chơi sống qua rollback sang mã khác; chốt bản sao ngoài d1 trên nhánh `backups/d1` | diaryofagianna |
 | 2026-12-22 | thêm repo secret `CLOUDFLARE_API_TOKEN` (D1 Edit — D1 Read bị 10000); chạy thử backup run `50891400165` success, SQL lên `backups/d1` `4852e20`; workflow giờ chạy tự động 03:30 UTC | diaryofagianna |
+| 2026-12-22 | ghi cờ `replay` = off theo adr-0042; SLO replay truy xuất dời v1.2 | diaryofagianna |
+| 2026-12-22 | tick checklist trước phát hành: migration thử trên bản sao ẩn danh, bundle/draw call, cờ, runbook p1 có người nhận, chính sách dữ liệu; tag v1.1.0 với pc-002 có chủ sở hữu và hạn 2027-01-05 | diaryofagianna |

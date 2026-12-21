@@ -128,6 +128,10 @@ mục chưa cần cho gate hiện tại: giữ tiêu đề và ghi “chưa cầ
 - mọi quyết định phát sinh trong lúc viết phải thành adr trong `adr/` và thêm một dòng vào bảng danh mục ở 60.
 - mọi rủi ro và câu hỏi chưa chốt phải vào 61, không nằm rải trong tài liệu khác.
 
+## tài liệu dành cho người chơi
+
+không nằm trong 19 tài liệu gate ở trên: [chính sách dữ liệu](privacy-policy.md) — giải thích dữ liệu trên thiết bị, dữ liệu máy chủ, thời gian giữ và cách yêu cầu xoá. Cập nhật cùng commit khi release đụng dữ liệu cá nhân (checklist ở 41).
+
 ## definition of done
 
 - [ ] header đầy đủ, trạng thái đúng
@@ -150,3 +154,4 @@ mục chưa cần cho gate hiện tại: giữ tiêu đề và ghi “chưa cầ
 | 2026-12-20 | ghi trạng thái bộ tài liệu: 19 tài liệu có nội dung, 36 adr, 4 câu hỏi mở | openhands |
 | 2026-12-21 | cập nhật số adr trong sổ quyết định từ 39 lên 40 sau adr-0040 | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | thêm liên kết tới chính sách dữ liệu dành cho người chơi (ngoài 19 tài liệu gate) | diaryofagianna |

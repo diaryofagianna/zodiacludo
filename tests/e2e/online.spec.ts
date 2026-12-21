@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Online E2E against a locally running Worker (docs/50 test-e2e-007..010).
+ * Online E2E against a locally running Worker (docs/50: test-e2e-007, 016, 017).
+ * Seat-hold/take_control coverage lives in tests/roomTimers.test.mjs (008/009).
  * Requires `npx wrangler dev --local --port 8787` and `npm run test:e2e:online`.
  */
 const WORKER = 'http://127.0.0.1:8787';
@@ -23,7 +24,7 @@ test.describe('online room (v1.1)', () => {
     expect(await res.json()).toMatchObject({ ok: true, protocol: 'zodiac-ludo.v2' });
   });
 
-  test('test-e2e-008 [req-be-001][req-proto-002] create room opens WebSocket and reaches lobby', async ({ page }) => {
+  test('test-e2e-016 [req-be-001][req-proto-002] create room opens WebSocket and reaches lobby', async ({ page }) => {
     await enterOnline(page);
     await page.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ }).click();
 
@@ -35,7 +36,7 @@ test.describe('online room (v1.1)', () => {
     if (await status.count()) await expect(status).not.toContainText(/error|lỗi/i);
   });
 
-  test('test-e2e-009 [req-be-002][req-proto-004] join by room code from a second client', async ({ browser }) => {
+  test('test-e2e-017 [req-be-002][req-proto-004] join by room code from a second client', async ({ browser }) => {
     const first = await browser.newPage();
     await enterOnline(first);
     await first.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ }).click();
