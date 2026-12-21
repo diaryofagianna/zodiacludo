@@ -101,6 +101,8 @@ nguyên tắc xuyên suốt:
 
 mục tiêu 1, 2, 3, 9 và 10 chặn merge; 4, 5, 7 và 8 chặn release (50).
 
+> *trạng thái thực thi v1.0 (chưa miễn trừ):* mục tiêu 3 (bundle) đã kiểm tự động trong CI; mục tiêu 1 (TTI 4G), 2 (FPS thiết bị thật), 9 (WCAG/axe) và 10 (5 khung hình × 3 ngôn ngữ) chưa đo được trong CI hiện tại — cần chạy kiểm chứng ngoài hoặc ghi quyết định miễn trừ chính thức ở 61 trước khi gắn nhãn v1.0 (xem 50).
+
 ## runtime view
 
 ### chơi với bot (không cần mạng)

@@ -20,7 +20,7 @@
     "test:sim": "node tests/sim.test.mjs",
     "test:standings": "tsx --test tests/standings.test.tsx",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=src/game/rules.ts --test-coverage-lines=95 --test-coverage-branches=90 tests/engine.test.mjs tests/v11.test.mjs tests/fixtures.test.mjs && node --test --experimental-test-coverage --test-coverage-include=src/game/guestId.ts --test-coverage-lines=80 --test-coverage-branches=80 tests/pregame.test.mjs && node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=80 tests/engine.test.mjs tests/v11.test.mjs tests/fixtures.test.mjs tests/pregame.test.mjs tests/roomEntryRetry.test.mjs",
-    "test:all": "npm test && npm run test:v11 && npm run test:fixtures && npm run test:standings && npm run test:sim",
+    "test:all": "npm test && npm run test:v11 && npm run test:fixtures && npm run test:standings && npm run test:coverage && npm run test:sim",
     "check:bundles": "node scripts/check-bundles.mjs"
   },
   "dependencies": {

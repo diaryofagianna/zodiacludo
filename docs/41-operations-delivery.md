@@ -25,6 +25,7 @@ flowchart LR
 
 - github actions dùng oidc, không lưu token cloudflare dài hạn.
 - gate bắt buộc: 0 lỗi typecheck, 100% fixture xanh, bundle trong ngân sách, e2e xanh, 0 vi phạm tiếp cận mức serious.
+  - *trạng thái thực thi v1.0 (chưa miễn trừ):* typecheck, fixture, bundle, coverage và sim đã chạy trong CI; `e2e`, `axe` và `i18n 5×3` chưa có trong repo/CI nên vẫn chặn đóng v1.0 cho tới khi triển khai hoặc có quyết định miễn trừ chính thức ghi ở 61 (xem 50).
 - d1 migration: chỉ thêm cột hoặc bảng trong một release; xoá ở release sau (33).
 - mọi bước chạy trên pr trước khi merge; không có bước nào chỉ chạy trên main.
 
