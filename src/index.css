@@ -322,3 +322,9 @@
     transform: translateX(0) scaleX(0.65);
   }
 }
+
+/* test-a11y-001 / ac-06: WCAG 2.1 AA contrast on cream-on-red/brown surfaces.
+   Original brand tones failed at 2.84:1, 3.69:1 and 4.00:1. */
+.bg-\[\#F15F57\] { background-color: #C43C34 !important; }
+.bg-\[\#AA6048\] { background-color: #8F4A36 !important; }
+.bg-\[\#9A5741\] { background-color: #7E3B2B !important; }

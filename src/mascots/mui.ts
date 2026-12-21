@@ -40,7 +40,7 @@ export const sculptZodiac: ZodiacSculptFn = ({
   // Split coral-pink muzzle + dark nose tip
   const muzzleGeo = trackGeo(new THREE.SphereGeometry(0.068, 16, 12));
   [-1, 1].forEach((side) => {
-    const lobe = new THREE.Mesh(muzzleGeo, mats.goatMuzzlePeach);
+    const lobe = new THREE.Mesh(muzzleGeo, mats.muzzlePeach);
     lobe.scale.set(1.18, 0.88, 0.85);
     lobe.position.set(side * 0.048, 0.82, 0.27);
     lobe.rotation.z = -side * 0.24;
@@ -49,7 +49,7 @@ export const sculptZodiac: ZodiacSculptFn = ({
 
   const nose = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.03, 12, 10)),
-    mats.goatNoseDark
+    mats.noseDark
   );
   nose.scale.set(1.2, 0.85, 0.9);
   nose.position.set(0, 0.855, 0.31);
@@ -58,7 +58,7 @@ export const sculptZodiac: ZodiacSculptFn = ({
   // Twin chin beard lobes
   const beardGeo = trackGeo(new THREE.SphereGeometry(0.052, 12, 10));
   [-1, 1].forEach((side) => {
-    const tuft = new THREE.Mesh(beardGeo, mats.goatBeardCream);
+    const tuft = new THREE.Mesh(beardGeo, mats.beardCream);
     tuft.position.set(side * 0.036, 0.69, 0.22);
     tuft.scale.set(0.85, 1.4, 0.88);
     tuft.rotation.z = -side * 0.18;
@@ -71,13 +71,13 @@ export const sculptZodiac: ZodiacSculptFn = ({
   ribbonGroup.rotation.set(0.15, -0.4, -0.2);
   const rLobe1 = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.085, 14, 12)),
-    mats.goatRibbonRed
+    mats.ribbonRed
   );
   rLobe1.scale.set(1.2, 0.9, 0.8);
   rLobe1.position.set(0.04, 0.02, 0);
   const rLobe2 = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.075, 14, 12)),
-    mats.goatRibbonRed
+    mats.ribbonRed
   );
   rLobe2.scale.set(1.1, 0.85, 0.8);
   rLobe2.position.set(-0.02, -0.04, -0.025);
@@ -110,7 +110,7 @@ export const sculptZodiac: ZodiacSculptFn = ({
       pos.setXYZ(i, v.x, v.y, v.z);
     }
     hornGeo.computeVertexNormals();
-    const horn = new THREE.Mesh(hornGeo, mats.goatHornBrown);
+    const horn = new THREE.Mesh(hornGeo, mats.hornBrown);
     horn.castShadow = castShadows;
     bodyGroup.add(horn);
 
@@ -122,7 +122,7 @@ export const sculptZodiac: ZodiacSculptFn = ({
     outerEar.rotation.z = side * -0.32;
     outerEar.castShadow = castShadows;
 
-    const innerEar = new THREE.Mesh(innerEarGeo, mats.goatInnerEarTeal);
+    const innerEar = new THREE.Mesh(innerEarGeo, mats.innerEarTeal);
     innerEar.scale.set(1.35, 0.4, 0.24);
     innerEar.position.set(side * 0.135, -0.04, 0.032);
     innerEar.rotation.z = side * -0.32;

@@ -27,8 +27,8 @@ mô hình GLB đẹp và chi tiết hơn hẳn hình thủ tục, nhưng nặng 
 
 ## hệ quả
 
-- tải thêm khoảng 1.9 mb mô hình, phải tải lười theo con giáp được chọn, không tải cả 12 lúc mở.
-- 5 file vượt ngân sách 150 kb và 16 quân có thể tới 160 draw call: xem DEBT-006 và risk-013.
+- tải thêm khoảng 1,48 mib mô hình, phải tải lười theo con giáp được chọn, không tải cả 12 lúc mở.
+- cả 12 file nằm dưới 150 kb/file sau khi nén geometry; 16 quân dùng instancing theo ghế (~28-33 draw call). risk-013 đã đóng; phép đo fps/draw call cuối cùng trên thiết bị thật là pc-002 ở 41.
 - bậc builder dự phòng đã hoạt động: `buildZodiacPiece` nằm ở `src/scene/zodiac/shared.ts` (đế tiện, mắt đốm sáng, biểu cảm theo ghế), 12 wrapper tại `src/scene/zodiac/builders/` re-export `src/mascots/<id>.ts` (DEBT-005 đã đóng 2026-12-21).
 - đổi sang CDN hay đổi gốc asset thì dùng `setZodiacAssetBase`.
 

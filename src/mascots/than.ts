@@ -35,9 +35,9 @@ export const sculptZodiac: ZodiacSculptFn = ({
   earGroups,
   setEyeLayout,
 }) => {
-  const faceMat = mats.goatBeardCream;
-  const blushMat = mats.goatMuzzlePeach;
-  const noseMat = mats.goatNoseDark;
+  const faceMat = mats.beardCream;
+  const blushMat = mats.muzzlePeach;
+  const noseMat = mats.noseDark;
   const mouthMat = mats.eyePupil;
 
   head.scale.set(1.08, 0.98, 1.05);

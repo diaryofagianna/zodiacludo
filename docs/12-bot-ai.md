@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 10, 11 | adr-0002 | 2026-12-20 |
+| diaryofagianna | approved | v1.0 | 10, 11 | adr-0002 | 2026-12-21 |
 
 > mục đích: định nghĩa cách bot chọn nước đi, ở các mức khó khác nhau.
 > ngoài phạm vi: luật (xem 10) và engine (xem 11).
@@ -108,3 +108,4 @@ cùng seed và mức khó phải cho cùng ván; xem 50 cho simulation hàng lo�
 | 2026-12-20 | điền hai mức `casual`/`smart`, bảng điểm, ràng buộc một hàm luật, auto-move dùng `casual`, bỏ comparator riêng của bản cũ | openhands |
 | 2026-12-20 | thêm cách xếp hạng chuỗi cho `casual` và công thức xấp xỉ `p(cell)` cho `smart` | openhands |
 | 2026-12-20 | chốt ngưỡng đo độ khó theo adr-0038: 35-55%, mục tiêu 40% | openhands |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

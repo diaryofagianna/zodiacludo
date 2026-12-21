@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 01, 03, 11, 30, 32 | adr-0001, adr-0004, adr-0009 | 2026-12-20 |
+| diaryofagianna | approved | v1.0 | 01, 03, 11, 30, 32 | adr-0001, adr-0004, adr-0009 | 2026-12-21 |
 
 > mục đích: cho cái nhìn tổng về các phần của hệ thống và cách chúng nối với nhau.
 > ngoài phạm vi: chi tiết từng phần (xem 11, 21, 30, 32), luật chơi (xem 10).
@@ -101,7 +101,7 @@ nguyên tắc xuyên suốt:
 
 mục tiêu 1, 2, 3, 9 và 10 chặn merge; 4, 5, 7 và 8 chặn release (50).
 
-> *trạng thái thực thi v1.0 (chưa miễn trừ):* ngân sách bundle (`ac-28` / `check:bundles`) đã kiểm tự động trong CI, nhưng không thuộc mục tiêu #3. mục tiêu 1 (TTI 4G), 2 (FPS thiết bị thật), 9 (WCAG/axe) và 10 (5 khung hình × 3 ngôn ngữ) chưa đo được trong CI hiện tại — cần chạy kiểm chứng ngoài hoặc ghi quyết định miễn trừ chính thức ở 61 trước khi gắn nhãn v1.0 (xem 50). mục tiêu 3 (độ trễ event online p95 ≤ 300 ms, `test-perf-001`) cũng chưa đo được vì thuộc phạm vi backend v1.1 (`ONLINE_ENABLED = false`), dù dòng trên vẫn xếp 3 vào nhóm chặn merge.
+> *trạng thái thực thi v1.0 (đã quyết):* ngân sách bundle (`ac-28` / `check:bundles`) và ma trận truy vết (`check:trace`) chạy trong CI. mục tiêu 9 (axe AA: 0 serious/critical, 44 px, tương phản) và 10 (5 khung hình × 3 ngôn ngữ) đã xanh trong CI qua playwright. mục tiêu 1 có proxy TTI 1250 ms (1,25 s) trên mạng 4G giả lập (`measure:perf`, dưới 3 s); home hiển thị sau 8061 ms (8,06 s) vì cố ý giữ màn hình boot 5,6 s. mục tiêu 2 (fps thiết bị thật) được miễn trừ CI theo `exempt-002` ở `61` và vẫn bắt buộc đo tay trước khi tag release. mục tiêu 3 (p95 online) được miễn trừ cho v1.0 theo `exempt-001` vì thuộc backend v1.1 (`ONLINE_ENABLED = false`). Bundle là `ac-28`, không phải mục tiêu #3.
 
 ## runtime view
 
@@ -213,3 +213,4 @@ flowchart LR
 | --- | --- | --- |
 | 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
 | 2026-12-20 | viết C4 mức 1 và 2, ràng buộc, mười mục tiêu chất lượng có thang đo, bốn kịch bản runtime, deployment view, danh sách phần không có trong kiến trúc | openhands |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

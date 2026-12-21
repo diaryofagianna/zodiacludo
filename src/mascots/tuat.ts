@@ -11,8 +11,8 @@ export const sculptZodiac: ZodiacSculptFn = ({
   earGroups,
   setEyeLayout,
 }) => {
-  const creamMat = mats.goatBeardCream;
-  const hornMat = mats.goatHornBrown;
+  const creamMat = mats.beardCream;
+  const hornMat = mats.hornBrown;
   const goldMat = mats.bridleGold;
   const inkMat = mats.eyePupil;
 

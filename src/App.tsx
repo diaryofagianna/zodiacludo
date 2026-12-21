@@ -36,6 +36,7 @@ import {
 } from './game/rules.ts';
 import { useGameSession } from './hooks/useGameSession.ts';
 import {
+  HTML_LANG,
   I18N,
   createLocalizedPlayers,
   isDefaultPlayerName,
@@ -157,7 +158,7 @@ export const App: React.FC = () => {
 
   // Sync language & profile persistence
   useEffect(() => {
-    document.documentElement.lang = lang;
+    document.documentElement.lang = HTML_LANG[lang];
     try {
       window.localStorage.setItem(LANG_STORAGE_KEY, lang);
     } catch {

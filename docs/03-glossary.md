@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | — | — | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | — | — | 2026-12-21 |
 
 > mục đích: một nghĩa duy nhất cho mỗi thuật ngữ, bằng ba ngôn ngữ.
 > ngoài phạm vi: luật chơi đầy đủ (xem 10).
@@ -101,3 +101,4 @@ tên chốt ở đây và dùng lại ở 22. `mascot id` là tên file module �
 | 2026-12-20 | chốt tên 12 con giáp và `mascot id` theo 12 module linh vật, đóng q-002 | openhands |
 | 2026-12-20 | điền tiếng nga cho 12 thuật ngữ và thêm 20 thuật ngữ từ đặc tả client (board, stable, gate, step, capture, blocking, double, roll session, host, lobby, lock camera…) | openhands |
 | 2026-12-21 | sửa định nghĩa `surge` và `bonus roll` theo adr-0040: bỏ thưởng do bắt quân và về đích, thêm ra 6 ở một xúc xắc | diaryofagianna |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

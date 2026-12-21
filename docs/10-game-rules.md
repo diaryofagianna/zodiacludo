@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 03 | adr-0002, adr-0040 | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 03 | adr-0002, adr-0040 | 2026-12-21 |
 
 > mục đích: định nghĩa chính xác luật chơi để engine và bot cài đặt không cần đoán.
 > ngoài phạm vi: cách cài đặt (xem 11) và giao diện (xem 20).
@@ -481,3 +481,4 @@ bản luật gốc có sáu dòng chưa cấp id. kết luận:
 | 2026-12-21 | trần 400 → 2000 lượt gốc; chạm trần thì ghế dẫn đầu xếp hạng thắng thay vì hoà (adr-0041) | claude |
 | 2026-12-20 | ghi bản hiện thực hình học `boardGeometry.ts` và cách đọc `CLOCKWISE_SEATS` | openhands |
 | 2026-12-21 | một xúc xắc thưởng lần tung khi ra 6 theo [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md): sửa mục bonus, quy tắc 6, biến thể luật và `req-dice-011` | diaryofagianna |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

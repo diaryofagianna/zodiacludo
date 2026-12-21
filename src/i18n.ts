@@ -4,6 +4,9 @@ import { TURN_CAP, type BotDifficulty, type PlayerConfig, type SeatControl } fro
 
 export type Lang = 'vn' | 'en' | 'ru';
 
+/** BCP-47 tags for <html lang>; the internal Lang code 'vn' is not a valid language tag. */
+export const HTML_LANG: Record<Lang, string> = { vn: 'vi', en: 'en', ru: 'ru' };
+
 export const LANGS: { id: Lang; label: string; short: string }[] = [
   { id: 'vn', label: 'Tiếng Việt', short: 'VI' },
   { id: 'en', label: 'English', short: 'EN' },

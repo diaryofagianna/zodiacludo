@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 01, 03 | — | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 01, 03 | — | 2026-12-21 |
 
 > mục đích: mô tả người chơi đi qua sản phẩm thế nào, trên điện thoại trước tiên.
 > ngoài phạm vi: cấu trúc code (xem 21) và cảnh 3d (xem 22).
@@ -113,3 +113,4 @@ mã lỗi và cách client phản ứng ở 30.
 | 2026-12-20 | điền luồng màn hình, luồng một lượt, mobile-first, ba ngôn ngữ, accessibility, trạng thái lỗi và offline, năm yêu cầu | openhands |
 | 2026-12-20 | thêm bước chọn cách đi khi hai xúc xắc cho phép nhiều cách | openhands |
 | 2026-12-21 | bỏ hàng nút gợi ý nước đi (`Xuất quân` / `Đi N bước`) phía trên thanh xúc xắc; chỉ dẫn nước hợp lệ hiển thị trực tiếp trên bàn 3d | diaryofagianna |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

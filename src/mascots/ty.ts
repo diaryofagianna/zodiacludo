@@ -12,7 +12,7 @@ export const sculptZodiac: ZodiacSculptFn = ({
   earGroups,
   setEyeLayout,
 }) => {
-  const blushMat = mats.goatMuzzlePeach;
+  const blushMat = mats.muzzlePeach;
 
   head.scale.set(0.98, 0.94, 1.08);
   const snout = new THREE.Mesh(geos.snoutGeo, plasticMat);

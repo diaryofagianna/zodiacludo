@@ -10,9 +10,9 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -38,15 +38,28 @@ jobs:
       - name: Coverage gate (rules 95/90, guestId 80/80, suite 80/80)
         run: npm run test:coverage
 
+      - name: Traceability matrix is current
+        run: npm run check:trace
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser gates (E2E smoke, axe AA, i18n 5x3)
+        run: npm run test:browser
+
       - name: Build production bundle
         run: npm run build
 
       - name: Verify bundle budgets (docs/22)
         run: npm run check:bundles
 
+      - name: Measure TTI / contrast proxy (informational)
+        run: npm run measure:perf
+        continue-on-error: true
+
       - name: Upload GitHub Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -64,15 +77,15 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   simulation:
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm

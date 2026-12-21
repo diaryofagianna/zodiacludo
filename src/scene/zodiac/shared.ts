@@ -112,16 +112,16 @@ export function buildZodiacPiece(
   const plasticMat = mats.seatPlastic[seat];
   const goldMat = mats.bridleGold;
 
-  // Kit vật liệu theo tên cũ `goat*` (DEBT-003) để 12 module mascot không phải sửa.
+  // Kit vật liệu dùng chung, đã đổi từ tên `goat*` sang tên trung tính ở cả 12 module.
   const zodiacMats: ZodiacMaterials = {
     eyePupil: mats.eyePupil,
     bridleGold: mats.bridleGold,
-    goatBeardCream: mats.goatBeardCream,
-    goatHornBrown: mats.goatHornBrown,
-    goatInnerEarTeal: mats.goatInnerEarTeal,
-    goatMuzzlePeach: mats.goatMuzzlePeach,
-    goatNoseDark: mats.goatNoseDark,
-    goatRibbonRed: mats.goatRibbonRed,
+    beardCream: mats.beardCream,
+    hornBrown: mats.hornBrown,
+    innerEarTeal: mats.innerEarTeal,
+    muzzlePeach: mats.muzzlePeach,
+    noseDark: mats.noseDark,
+    ribbonRed: mats.ribbonRed,
     seatMatte: [mats.seatMatte[0], mats.seatMatte[1], mats.seatMatte[2], mats.seatMatte[3]],
   };
 

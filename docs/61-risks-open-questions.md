@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 60 | — | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 60 | — | 2026-12-21 |
 
 > mục đích: gom rủi ro, nợ kỹ thuật, giả định và câu hỏi chưa chốt, mỗi mục có người chịu trách nhiệm.
 > ngoài phạm vi: quyết định đã chốt (xem 60).
@@ -25,17 +25,22 @@
 | risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được, endpoint kiểm quyền (30) | diaryofagianna | open |
 | risk-013 | 16 quân GLB cho 80-160 draw call, vượt ngân sách 80 của 22; 5 file vượt 150 kb | cao | trung bình | đã tối ưu 5 GLB bằng `scripts/optimize-glbs.mjs` (`KHR_mesh_quantization` + bỏ UV thừa, tất cả ≤141.6 kB, tổng 1.5 MB) và thêm instancing theo ghế (`createSeatInstancer`) giảm draw call quân cờ xuống ~28–33 | diaryofagianna | closed |
 
+## quyết định miễn trừ gate
+
+| id | gate | phạm vi | lý do | biện pháp bù đắp | xem lại | trạng thái |
+| --- | --- | --- | --- | --- | --- | --- |
+| exempt-001 | mục tiêu 3 / `test-perf-001` (độ trễ event online p95 ≤ 300 ms) | chỉ v1.0 (local/bot) | backend online thuộc v1.1; `ONLINE_ENABLED = false`, không có endpoint để đo | giữ nguyên gate cho v1.1, đo bằng `k6` khi bật Worker/Durable Object | v1.1 | accepted |
+| exempt-002 | mục tiêu 2 (fps ≥ 30/60 trên thiết bị tham chiếu) | chỉ pipeline CI của v1.0 | CI không có iphone 17 pro max / android tầm trung; headless software WebGL không đại diện được thiết bị thật | `npm run measure:perf` đo proxy TTI/contrast trong CI; bản release có sẵn công cụ đo bật bằng `?perf=1` (`window.__zodiacPerf.snapshot()`, hướng dẫn ở `41`), bắt buộc chạy tay theo ma trận thiết bị ở `50` trước khi tag release; `risk-002` giữ `open` | trước tag v1.0 | accepted-with-manual-check |
+
+> Cả hai là miễn trừ phạm vi, không phải miễn trừ chất lượng: `exempt-001` dời gate sang release có backend, `exempt-002` dời phép đo fps sang thiết bị thật theo đúng ma trận `50`. Các gate E2E smoke, axe AA và i18n 5×3 **không** được miễn trừ — đã triển khai và chạy trong CI (xem `50`).
+
 ## nợ kỹ thuật
 
 | id | mô tả | lý do chấp nhận | hạn xử lý | trạng thái |
 | --- | --- | --- | --- | --- |
 | DEBT-001 | `shared.ts` mà 12 module linh vật import chưa có trong repo | chưa cần để viết tài liệu | trước khi build client | closed: `zodiacludo/src/shared.ts` có `ZodiacSculptFn` và các kiểu kit, `tsc --strict` chạy sạch trên 12 module |
 | DEBT-002 | 12 file linh vật ở gốc repo, import `'../shared.ts'` không giải được | chưa ảnh hưởng tài liệu | trước khi build client | closed: đã chuyển vào `zodiacludo/src/mascots/` |
-| DEBT-003 | kit vật liệu dùng tên cũ `mats.goat*` (`goatBeardCream` dùng cho 7 con) | đổi tên phải sửa cả 12 module | v1.0 | open |
-| DEBT-004 | linh vật và `shared.ts` đang ở `zodiacludo/src/`, nhưng 11 §2 đặt client ở `apps/web/` | monorepo chưa dựng | v1.0, khi tạo `packages/rules` và `apps/web` | open |
 | DEBT-005 | 12 file client mới ở gốc repo import những module chưa có (`characters.ts`, `horseModel.ts`, `characterAvatarSnapshots.ts`, `tapGesture.ts`, `cosmicVictory.ts`, `zodiac/shared.ts`, `zodiac/builders/<id>.ts`, `buildZodiacPiece`) | đã hoàn thiện toàn bộ module và đường dự phòng thủ tục | trước khi cần chế độ offline không có GLB | closed: `buildZodiacPiece` tại `src/scene/zodiac/shared.ts`, 12 wrapper tại `src/scene/zodiac/builders/`, các module cảnh đều có đủ và `tsc --noEmit` + `vite build` + 73 kiểm thử/check (45 `npm test` + 3 SSR + 9 v1.1 + 12 fixtures + 4 fairness/sim) đều đạt |
-| DEBT-006 | 5 file `.glb` vượt ngân sách 150 kb: `suu-trau` 243 kb, `than-khi` 228 kb, `mao-meo` 206 kb, `mui-de` 200 kb, `dan-ho` 151 kb; hai file `mui-de` và `tuat-cho` có texture PNG nhúng chưa chuyển ktx2 | GLB đã là nguồn chính (adr-0037) | trước v1.0 | mitigated: 5 GLB đã nén về ≤141.6 kB (`dan-ho` 97.4, `mao-meo` 128.0, `mui-de` 133.1, `suu-trau` 134.6, `than-khi` 141.6 kB; tổng 1.5 MB), kiểm tự động trong `tests/assets.test.mjs`; còn lại PNG nhúng của `mui-de`/`tuat-cho` chưa chuyển KTX2 |
-| DEBT-007 | 22 mô tả builder ở `src/mascots/`, mã dựng cảnh import wrapper tại `./zodiac/builders/<id>.ts` (re-export từ `src/mascots/`) | đường dẫn đổi khi gom vào `scene/` | khi dựng cây `src/` thật | open |
 
 ## giả định
 
@@ -88,3 +93,8 @@
 | 2026-12-21 | đóng DEBT-005 sau review: `buildZodiacPiece`, `src/scene/zodiac/shared.ts`, 12 wrapper `builders/` và toàn bộ module cảnh đã tồn tại, build/lint/test đều xanh | diaryofagianna |
 | 2026-12-21 | cập nhật DEBT-005 theo số test thực tế (43 test `npm test` + 3 test SSR = 46); `ThreeBoardCanvas` đã tách chunk lazy-load (shell ~190 kB gzip, 3D ~206 kB gzip); 5 GLB >150 kB và draw call vẫn open ở risk-013/DEBT-006 | diaryofagianna |
 | 2026-12-21 | đóng risk-013 và giảm nhẹ DEBT-006 (12 GLB ≤141.6 kB, tổng 1.5 MB, instancing theo ghế trong `ThreeBoardCanvas`); bổ sung lệnh v1.1 + SHA-256 commit-reveal, 12 JSON fixtures, test công bằng xúc xắc (`χ²=5.450`), simulation 1000 ván, `check:bundles` và CI workflow (73 check tổng) | diaryofagianna |
+| 2026-12-21 | đóng và xóa DEBT-003: đổi 8 khoá vật liệu `mats.goat*` sang tên trung tính (`beardCream`, `hornBrown`, `muzzlePeach`, …) ở `materials.ts` và cả 12 module mascots; `tsc --noEmit` sạch | diaryofagianna |
+| 2026-12-21 | đóng và xóa DEBT-004: 11 §2 ghi rõ cây repo đơn đang chạy (`src/game`, `src/scene`, `src/mascots`), sơ đồ `apps/web/` chỉ là mục tiêu v1.1 | diaryofagianna |
+| 2026-12-21 | đóng và xóa DEBT-006: 12 GLB ≤141.6 kb/file, tổng 1,48 mib, có test chặn trong `assets.test.mjs`; hai PNG nhúng 2 296 byte/con được chấp nhận vì đã đạt ngân sách bằng nén geometry, không cần ktx2 | diaryofagianna |
+| 2026-12-21 | đóng và xóa DEBT-007: 22 nêu đúng đường dẫn builder `src/scene/zodiac/builders/<id>.ts` re-export `src/mascots/<id>.ts` và tiện ích ở `src/scene/zodiac/shared.ts` | diaryofagianna |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

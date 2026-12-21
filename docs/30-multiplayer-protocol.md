@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.1 | 11, 31 | adr-0003 | 2026-12-20 |
+| diaryofagianna | approved | v1.1 | 11, 31 | adr-0003 | 2026-12-21 |
 
 > mục đích: định nghĩa cách client và server trao đổi message qua websocket.
 > ngoài phạm vi: command và event của miền game (xem 11), vòng đời phòng (xem 31), hạ tầng (xem 32).
@@ -355,3 +355,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-20 | thêm `cmdId` (lấy từ bản v1) để đáp ứng yêu cầu khóa idempotency; ghi bảng phần bản cũ bị thay thế | openhands |
 | 2026-12-20 | bỏ fallback query cho resume token; token chỉ đi trong `hello`, đóng q-009 | openhands |
 | 2026-12-20 | `ready` mang `characterId`; thêm mã lỗi `character_taken` theo adr-0039 | openhands |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

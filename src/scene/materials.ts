@@ -15,14 +15,14 @@ export interface SceneMaterialLibrary {
   eyeWhite: THREE.MeshStandardMaterial;
   eyePupil: THREE.MeshStandardMaterial;
   bridleGold: THREE.MeshStandardMaterial;
-  goatHornBrown: THREE.MeshPhysicalMaterial;
-  goatMuzzlePeach: THREE.MeshPhysicalMaterial;
-  goatNoseDark: THREE.MeshPhysicalMaterial;
-  goatBeardCream: THREE.MeshStandardMaterial;
-  goatEyelidMint: THREE.MeshStandardMaterial;
-  goatFeltRed: THREE.MeshStandardMaterial;
-  goatRibbonRed: THREE.MeshPhysicalMaterial;
-  goatInnerEarTeal: THREE.MeshStandardMaterial;
+  hornBrown: THREE.MeshPhysicalMaterial;
+  muzzlePeach: THREE.MeshPhysicalMaterial;
+  noseDark: THREE.MeshPhysicalMaterial;
+  beardCream: THREE.MeshStandardMaterial;
+  eyelidMint: THREE.MeshStandardMaterial;
+  feltRed: THREE.MeshStandardMaterial;
+  ribbonRed: THREE.MeshPhysicalMaterial;
+  innerEarTeal: THREE.MeshStandardMaterial;
   contactShadow: THREE.MeshBasicMaterial;
   hitInvisible: THREE.MeshBasicMaterial;
   haloSelectable: THREE.MeshBasicMaterial;
@@ -355,7 +355,7 @@ export function createSceneMaterials(
     })
   );
 
-  const goatHornBrown = trackMat(
+  const hornBrown = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: '#FFFFFF',
       map: trackTex(createGoatHornTexture(maxAniso)),
@@ -366,7 +366,7 @@ export function createSceneMaterials(
     })
   );
 
-  const goatMuzzlePeach = trackMat(
+  const muzzlePeach = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: '#E6735C',
       roughness: 0.25,
@@ -375,7 +375,7 @@ export function createSceneMaterials(
     })
   );
 
-  const goatNoseDark = trackMat(
+  const noseDark = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: '#993524',
       roughness: 0.2,
@@ -384,7 +384,7 @@ export function createSceneMaterials(
     })
   );
 
-  const goatBeardCream = trackMat(
+  const beardCream = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#FFF5E4',
       roughness: 0.45,
@@ -392,7 +392,7 @@ export function createSceneMaterials(
     })
   );
 
-  const goatEyelidMint = trackMat(
+  const eyelidMint = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#399D88',
       roughness: 0.3,
@@ -400,7 +400,7 @@ export function createSceneMaterials(
     })
   );
 
-  const goatFeltRed = trackMat(
+  const feltRed = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#8F221D',
       roughness: 0.85,
@@ -408,7 +408,7 @@ export function createSceneMaterials(
     })
   );
 
-  const goatRibbonRed = trackMat(
+  const ribbonRed = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: '#D93832',
       roughness: 0.22,
@@ -417,7 +417,7 @@ export function createSceneMaterials(
     })
   );
 
-  const goatInnerEarTeal = trackMat(
+  const innerEarTeal = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#2BA884',
       roughness: 0.35,
@@ -476,14 +476,14 @@ export function createSceneMaterials(
     eyeWhite,
     eyePupil,
     bridleGold,
-    goatHornBrown,
-    goatMuzzlePeach,
-    goatNoseDark,
-    goatBeardCream,
-    goatEyelidMint,
-    goatFeltRed,
-    goatRibbonRed,
-    goatInnerEarTeal,
+    hornBrown,
+    muzzlePeach,
+    noseDark,
+    beardCream,
+    eyelidMint,
+    feltRed,
+    ribbonRed,
+    innerEarTeal,
     contactShadow,
     hitInvisible,
     haloSelectable,

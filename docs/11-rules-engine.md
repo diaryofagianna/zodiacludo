@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 03, 10 | adr-0002 | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 03, 10 | adr-0002 | 2026-12-21 |
 
 > mục đích: mô tả engine thuần, xác định, dùng chung cho client, bot và server.
 > ngoài phạm vi: luật chơi (xem 10), message mạng (xem 30), fixtures và simulation (xem 50).
@@ -27,6 +27,20 @@ không nằm trong engine: mạng, thời gian thực, lưu trữ, xác thực, 
 
 ## cấu trúc repo
 
+trạng thái v1.0 (đang chạy): repo đơn, chưa có `apps/web/` hay `packages/rules/`. engine thuần nằm ở `src/game/rules.ts`, bot ở `src/game/bot.ts`, hình học bàn ở `src/game/boardGeometry.ts`, fixtures ở `tests/fixtures/`, client react/vite ở `src/`. `npm run build` và `npm test` chạy trực tiếp trên cây này; không có bước chuyển sang monorepo trước khi phát hành v1.0.
+
+```
+src/
+├── game/          # rules.ts, bot.ts, boardGeometry.ts, characters.ts, ...
+├── scene/         # three.js, zodiac/builders, zodiac/shared.ts
+├── mascots/       # 12 module dựng hình thủ tục
+├── components/    # react
+└── shared.ts      # hợp đồng ZodiacSculptFn
+tests/             # engine, fixtures, browser, sim, sim.test.mjs
+```
+
+cấu trúc monorepo dưới đây là mục tiêu v1.1, khi tách gói engine dùng chung và dựng worker; **không** phải cây đang chạy ở v1.0:
+
 ```
 packages/
 ├── rules/                  # engine thuần (package @zodiac/rules)
@@ -50,8 +64,7 @@ workers/
 └── room/                   # cloudflare worker + durable object
 ```
 
-- `rules` **must not** import từ `protocol`, `web`, `workers`.
-- `web` và `workers` **must** dùng cùng version `rules`, kiểm tra qua `rulesVersion` trong state và trong `matchstarted`.
+khi dựng monorepo v1.1: `rules` **must not** import từ `protocol`, `web`, `workers`; `web` và `workers` **must** dùng cùng version `rules`, kiểm tra qua `rulesVersion` trong state và trong `matchstarted`.
 
 ## domain model
 
@@ -405,3 +418,4 @@ bản cũ của tài liệu này mô tả một engine khác. những điểm đ
 | 2026-12-20 | viết lại theo bản engine mới: bảy thuộc tính, cấu trúc `packages/rules`, 6 command, 8 event, `enumerateSplit`, 14 bất biến, pcg32 + commit–reveal, ngân sách hiệu năng, 10 yêu cầu | openhands |
 | 2026-12-20 | ghi bảng các điểm của bản cũ bị thay thế; bỏ event `captured` (gộp vào `moved`) | openhands |
 | 2026-12-21 | bảng bản cũ ghi lại điều kiện lượt thưởng theo adr-0040: ra 6 ở một xúc xắc, bộ đôi hoặc cặp 1–6 ở hai xúc xắc | diaryofagianna |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

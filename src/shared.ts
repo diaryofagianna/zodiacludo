@@ -3,16 +3,16 @@ import * as THREE from 'three';
 // Nguồn duy nhất của danh mục 12 con giáp nằm ở `game/characters.ts` (thuần, không import three).
 export { ZODIAC_IDS, type ZodiacId } from './game/characters.ts';
 
-/** Kit vật liệu dùng chung. Tên `goat*` là tên cũ, giữ nguyên để không phải sửa cả 12 module (DEBT-003). */
+/** Kit vật liệu dùng chung; tên đã đổi từ `goat*` sang tên trung tính ở cả 12 module. */
 export interface ZodiacMaterials {
   eyePupil: THREE.Material;
   bridleGold: THREE.Material;
-  goatBeardCream: THREE.Material;
-  goatHornBrown: THREE.Material;
-  goatInnerEarTeal: THREE.Material;
-  goatMuzzlePeach: THREE.Material;
-  goatNoseDark: THREE.Material;
-  goatRibbonRed: THREE.Material;
+  beardCream: THREE.Material;
+  hornBrown: THREE.Material;
+  innerEarTeal: THREE.Material;
+  muzzlePeach: THREE.Material;
+  noseDark: THREE.Material;
+  ribbonRed: THREE.Material;
   seatMatte: THREE.Material[];
 }
 

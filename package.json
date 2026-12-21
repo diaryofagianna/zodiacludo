@@ -20,8 +20,16 @@
     "test:sim": "node tests/sim.test.mjs",
     "test:standings": "tsx --test tests/standings.test.tsx",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=src/game/rules.ts --test-coverage-lines=95 --test-coverage-branches=90 tests/engine.test.mjs tests/v11.test.mjs tests/fixtures.test.mjs && node --test --experimental-test-coverage --test-coverage-include=src/game/guestId.ts --test-coverage-lines=80 --test-coverage-branches=80 tests/pregame.test.mjs && node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=80 tests/engine.test.mjs tests/v11.test.mjs tests/fixtures.test.mjs tests/pregame.test.mjs tests/roomEntryRetry.test.mjs",
-    "test:all": "npm test && npm run test:v11 && npm run test:fixtures && npm run test:standings && npm run test:coverage && npm run test:sim",
-    "check:bundles": "node scripts/check-bundles.mjs"
+    "test:e2e": "playwright test tests/e2e/smoke.spec.ts",
+    "test:a11y": "playwright test tests/e2e/a11y.spec.ts",
+    "test:i18n": "playwright test tests/e2e/i18n.spec.ts",
+    "test:browser": "playwright test",
+    "gen:trace": "node scripts/gen-traceability.mjs",
+    "check:trace": "node scripts/gen-traceability.mjs --check",
+    "test:all": "npm test && npm run test:v11 && npm run test:fixtures && npm run test:standings && npm run test:coverage && npm run check:trace && npm run test:browser && npm run test:sim",
+    "check:bundles": "node scripts/check-bundles.mjs",
+    "measure:perf": "node scripts/measure-perf.mjs",
+    "rehearse:rollback": "node scripts/rehearse-rollback.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.3.1",
@@ -32,6 +40,8 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

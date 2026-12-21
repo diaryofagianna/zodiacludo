@@ -31,8 +31,10 @@ import {
 import {
   createSeatInstancer,
   disposeZodiacGlbCache,
+  isZodiacGlbReady,
   type SeatInstancer,
 } from './zodiacGlbModels.ts';
+import { recordPerfFrame } from '../perf/devicePerf.ts';
 import { createToyBoard } from './boardModel.ts';
 import { create3DDice } from './diceModel.ts';
 import { createTapGestureTracker } from './tapGesture.ts';
@@ -1537,6 +1539,16 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
         return;
       }
       renderer.render(scene, camera);
+      // On-device perf harness (exempt-002): inert unless `?perf=1` is present.
+      let glbReadyPieces = 0;
+      for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
+        if (isZodiacGlbReady(activeSeatChars[seat])) glbReadyPieces += 1;
+      }
+      recordPerfFrame(renderer, {
+        playing: mode === 'PLAYING',
+        seats: 4,
+        glbReadyPieces,
+      });
       if (!announcedReady) {
         announcedReady = true;
         onSceneReadyRef.current?.();

@@ -1,0 +1,43 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * v1.0 browser gates: E2E smoke, axe (WCAG 2.1 AA) and i18n 5 viewports x 3 languages.
+ * CI installs the bundled Chromium; locally set CHROME_PATH to reuse a system Chrome.
+ */
+const chromePath = process.env.CHROME_PATH;
+
+export default defineConfig({
+  testDir: './tests/e2e',
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  reporter: [
+    ['list'],
+    ['json', { outputFile: 'reports/e2e-results.json' }],
+  ],
+  use: {
+    baseURL: 'http://127.0.0.1:3000',
+    ...devices['Desktop Chrome'],
+    launchOptions: {
+      executablePath: chromePath || undefined,
+      channel: chromePath ? undefined : process.env.CI ? undefined : 'chrome',
+      args: [
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--use-gl=angle',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+      ],
+    },
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://127.0.0.1:3000',
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+});

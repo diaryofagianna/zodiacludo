@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.1 | 01, 30, 32, 33 | adr-0006 | 2026-12-20 |
+| diaryofagianna | approved | v1.1 | 01, 30, 32, 33 | adr-0006 | 2026-12-21 |
 
 > mục đích: định nghĩa mối đe doạ, biên giới tin cậy, chống gian lận và dữ liệu cá nhân.
 > ngoài phạm vi: pipeline và giám sát (xem 41), cấu trúc backend (xem 32).
@@ -287,3 +287,4 @@ người chơi bấm báo cáo
 | 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
 | 2026-12-20 | viết theo bản bảo mật mới: mối đe doạ, stride, biên giới tin cậy, csp, rate limit, xác thực v1.2, fair play, kiểm duyệt, dữ liệu cá nhân, bí mật, log, checklist, 12 yêu cầu | openhands |
 | 2026-12-20 | ghi bảng phần bản cũ bị thay thế; nêu `frame-ancestors` không có tác dụng trong thẻ meta | openhands |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

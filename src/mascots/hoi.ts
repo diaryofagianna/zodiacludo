@@ -53,7 +53,7 @@ export const sculptZodiac: ZodiacSculptFn = ({
   earGroups,
   setEyeLayout,
 }) => {
-  const blushMat = mats.goatMuzzlePeach;
+  const blushMat = mats.muzzlePeach;
   const inkMat = mats.eyePupil;
 
   head.scale.set(1.15, 1.0, 1.06);

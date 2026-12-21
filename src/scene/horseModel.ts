@@ -126,9 +126,9 @@ export function createToyHorse(
   const theme = SEAT_THEMES[seat];
   const plastic = mats.seatPlastic[seat];
   const pad = mats.seatMatte[seat];
-  const cream = mats.goatBeardCream;
-  const muzzle = mats.goatMuzzlePeach;
-  const dark = mats.goatNoseDark;
+  const cream = mats.beardCream;
+  const muzzle = mats.muzzlePeach;
+  const dark = mats.noseDark;
   const gold = mats.bridleGold;
 
   const addMesh = (
@@ -248,7 +248,7 @@ export function createToyHorse(
   for (const [x, z] of legOffsets) {
     const leg = addMesh(geos.leg, plastic, bodyGroup);
     leg.position.set(x, 0.22, z);
-    const hoof = addMesh(geos.hoof, mats.goatNoseDark, bodyGroup);
+    const hoof = addMesh(geos.hoof, mats.noseDark, bodyGroup);
     hoof.position.set(x, 0.035, z);
   }
 

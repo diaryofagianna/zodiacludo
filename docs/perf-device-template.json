@@ -1,0 +1,41 @@
+{
+  "_instruction": "Copy this file, fill every null, and attach it to the v1.0 tag record. One file per reference device. Do not copy numbers from the headless proxy in reports/perf-measurement.json.",
+  "deviceId": null,
+  "deviceModel": "iphone-17-pro-max | mid-range-android",
+  "osVersion": null,
+  "browser": "safari | chrome",
+  "deployedUrl": null,
+  "deployCommit": null,
+  "quality": "cao",
+  "scene": "4 seats / 16 GLB pieces, PLAYING",
+  "harness": "?perf=1 on the deployed URL, window.__zodiacPerf.snapshot() after 60 s",
+  "measurement": {
+    "measuredAt": null,
+    "status": "ready",
+    "elapsedMs": 60000,
+    "samples": null,
+    "fpsAvg60s": null,
+    "frameP95Ms": null,
+    "drawCallsAvg": null,
+    "drawCallsMax": null,
+    "trianglesAvg": null,
+    "pixelRatio": null,
+    "renderer": null,
+    "softwareWebGL": false,
+    "playing": true,
+    "seats": 4,
+    "glbReadyPieces": 16
+  },
+  "thresholds": {
+    "drawCallsMax": 160,
+    "fpsAvgMinIPhone17ProMaxSafari": 60,
+    "fpsAvgMinMidRangeAndroidChrome": 30
+  },
+  "result": {
+    "drawCallsWithin160": null,
+    "fpsPass": null,
+    "passed": null
+  },
+  "measuredBy": "diaryofagianna",
+  "notes": null
+}

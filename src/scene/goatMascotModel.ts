@@ -72,7 +72,7 @@ export function createGoatMascot(
   // 1. Dark Red Felt Base Disc
   const feltDisc = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.56, 0.56, 0.04, 32)),
-    mats.goatFeltRed
+    mats.feltRed
   );
   feltDisc.position.y = 0.02;
   modelPivot.add(feltDisc);
@@ -106,14 +106,14 @@ export function createGoatMascot(
 
   const ribbonLobe1 = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.16, 18, 16)),
-    mats.goatRibbonRed
+    mats.ribbonRed
   );
   ribbonLobe1.scale.set(1.2, 0.9, 0.8);
   ribbonLobe1.position.set(0.08, 0.04, 0);
 
   const ribbonLobe2 = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.14, 18, 16)),
-    mats.goatRibbonRed
+    mats.ribbonRed
   );
   ribbonLobe2.scale.set(1.1, 0.85, 0.8);
   ribbonLobe2.position.set(-0.04, -0.07, -0.05);
@@ -190,7 +190,7 @@ export function createGoatMascot(
       pos.setXYZ(i, v.x, v.y, v.z);
     }
     tubeGeo.computeVertexNormals();
-    const hornMesh = new THREE.Mesh(tubeGeo, mats.goatHornBrown);
+    const hornMesh = new THREE.Mesh(tubeGeo, mats.hornBrown);
     hornMesh.castShadow = castShadows;
     return hornMesh;
   };
@@ -212,7 +212,7 @@ export function createGoatMascot(
     outerEar.rotation.z = side * -0.32;
     outerEar.castShadow = castShadows;
 
-    const innerEar = new THREE.Mesh(innerEarGeo, mats.goatInnerEarTeal);
+    const innerEar = new THREE.Mesh(innerEarGeo, mats.innerEarTeal);
     innerEar.scale.set(1.5, 0.42, 0.25);
     innerEar.position.set(side * 0.29, -0.08, 0.06);
     innerEar.rotation.z = side * -0.32;
@@ -265,19 +265,19 @@ export function createGoatMascot(
 
   // 8. Split Coral-Pink Muzzle & Dark Nose Tip
   const muzzleGeo = trackGeo(new THREE.SphereGeometry(0.115, 18, 16));
-  const muzzleLeft = new THREE.Mesh(muzzleGeo, mats.goatMuzzlePeach);
+  const muzzleLeft = new THREE.Mesh(muzzleGeo, mats.muzzlePeach);
   muzzleLeft.scale.set(1.2, 0.9, 0.85);
   muzzleLeft.position.set(-0.085, -0.1, 0.41);
   muzzleLeft.rotation.z = 0.25;
 
-  const muzzleRight = new THREE.Mesh(muzzleGeo, mats.goatMuzzlePeach);
+  const muzzleRight = new THREE.Mesh(muzzleGeo, mats.muzzlePeach);
   muzzleRight.scale.set(1.2, 0.9, 0.85);
   muzzleRight.position.set(0.085, -0.1, 0.41);
   muzzleRight.rotation.z = -0.25;
 
   const noseTip = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.045, 14, 12)),
-    mats.goatNoseDark
+    mats.noseDark
   );
   noseTip.scale.set(1.2, 0.85, 0.9);
   noseTip.position.set(0, -0.04, 0.47);

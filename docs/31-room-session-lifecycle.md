@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.1 | 10, 11 | — | 2026-12-20 |
+| diaryofagianna | approved | v1.1 | 10, 11 | — | 2026-12-21 |
 
 > mục đích: mô tả phòng từ lúc tạo đến lúc hết hạn, và cách xử lý người chơi rớt mạng.
 > ngoài phạm vi: định dạng message (xem 30), hạ tầng lưu trữ (xem 32).
@@ -148,3 +148,4 @@ hành vi bot theo 12; phần chọn mức khó và trả quyền thuộc tài li
 | 2026-12-20 | điền vòng đời phòng, mã phòng, join/ready/start, đồng hồ lượt, giữ chỗ 45+60 giây, `take_control`, chín yêu cầu `req-seat-*` | openhands |
 | 2026-12-20 | `ready` kèm `characterId`; ghế giữ con giáp duy nhất trong ván | openhands |
 | 2026-12-20 | trỏ phần định tuyến mã phòng về 30; tách `test-proto-014` cho `req-seat-005` | openhands |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

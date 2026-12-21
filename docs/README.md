@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | — | — | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | — | — | 2026-12-21 |
 
 > mục đích: chỉ cho người đọc mới biết bộ tài liệu gồm gì, đọc theo thứ tự nào, và viết thế nào.
 > ngoài phạm vi: nội dung kỹ thuật của từng mảng (xem 01 đến 61).
@@ -40,29 +40,29 @@ thứ tự viết theo phụ thuộc, không theo số: 00 → 01 → 03 → 02 
 
 | id | tài liệu | chủ sở hữu | trạng thái | gate |
 | --- | --- | --- | --- | --- |
-| 00 | [readme & governance](README.md) | (tên) | draft | v1.0 |
-| 01 | [product spec](01-product-spec.md) | (tên) | draft | v1.0 |
-| 02 | [architecture overview](02-architecture-overview.md) | (tên) | draft | v1.0 |
-| 03 | [glossary](03-glossary.md) | (tên) | draft | v1.0 |
-| 10 | [game rules](10-game-rules.md) | (tên) | draft | v1.0 |
-| 11 | [rules engine](11-rules-engine.md) | (tên) | draft | v1.0 |
-| 12 | [bot ai](12-bot-ai.md) | (tên) | draft | v1.0 |
-| 20 | [ux & game flow](20-ux-game-flow.md) | (tên) | draft | v1.0 |
-| 21 | [client architecture](21-client-architecture.md) | (tên) | draft | v1.0 |
-| 22 | [3d & assets](22-3d-assets.md) | (tên) | draft | v1.0 |
-| 30 | [multiplayer protocol](30-multiplayer-protocol.md) | (tên) | draft | v1.1 |
-| 31 | [room & session lifecycle](31-room-session-lifecycle.md) | (tên) | draft | v1.1 |
-| 32 | [backend architecture](32-backend-architecture.md) | (tên) | draft | v1.1 |
-| 33 | [data & persistence](33-data-persistence.md) | (tên) | draft | v1.2 |
-| 40 | [security, fair play & privacy](40-security-fair-play-privacy.md) | (tên) | draft | v1.1 |
-| 41 | [operations & delivery](41-operations-delivery.md) | (tên) | draft | v1.0 |
-| 50 | [test strategy](50-test-strategy.md) | (tên) | draft | v1.0 |
-| 60 | [decision log](60-decision-log.md) | (tên) | draft | v1.0 |
-| 61 | [risks & open questions](61-risks-open-questions.md) | (tên) | draft | v1.0 |
+| 00 | [readme & governance](README.md) | diaryofagianna | approved | v1.0 |
+| 01 | [product spec](01-product-spec.md) | diaryofagianna | approved | v1.0 |
+| 02 | [architecture overview](02-architecture-overview.md) | diaryofagianna | approved | v1.0 |
+| 03 | [glossary](03-glossary.md) | diaryofagianna | approved | v1.0 |
+| 10 | [game rules](10-game-rules.md) | diaryofagianna | approved | v1.0 |
+| 11 | [rules engine](11-rules-engine.md) | diaryofagianna | approved | v1.0 |
+| 12 | [bot ai](12-bot-ai.md) | diaryofagianna | approved | v1.0 |
+| 20 | [ux & game flow](20-ux-game-flow.md) | diaryofagianna | approved | v1.0 |
+| 21 | [client architecture](21-client-architecture.md) | diaryofagianna | approved | v1.0 |
+| 22 | [3d & assets](22-3d-assets.md) | diaryofagianna | approved | v1.0 |
+| 30 | [multiplayer protocol](30-multiplayer-protocol.md) | diaryofagianna | approved | v1.1 |
+| 31 | [room & session lifecycle](31-room-session-lifecycle.md) | diaryofagianna | approved | v1.1 |
+| 32 | [backend architecture](32-backend-architecture.md) | diaryofagianna | approved | v1.1 |
+| 33 | [data & persistence](33-data-persistence.md) | diaryofagianna | approved | v1.2 |
+| 40 | [security, fair play & privacy](40-security-fair-play-privacy.md) | diaryofagianna | approved | v1.1 |
+| 41 | [operations & delivery](41-operations-delivery.md) | diaryofagianna | approved | v1.0 |
+| 50 | [test strategy](50-test-strategy.md) | diaryofagianna | approved | v1.0 |
+| 60 | [decision log](60-decision-log.md) | diaryofagianna | approved | v1.0 |
+| 61 | [risks & open questions](61-risks-open-questions.md) | diaryofagianna | approved | v1.0 |
 
 14 tài liệu gate v1.0, 4 gate v1.1, 1 gate v1.2. phần online chỉ cần từ v1.1.
 
-trạng thái hiện tại: cả 19 tài liệu đã có nội dung và đã gán chủ sở hữu (`diaryofagianna`, q-003 đã đóng), không còn mục `(điền)`. sổ quyết định có 40 adr. không còn câu hỏi mở trong 61; việc kiểm bằng người thật và thiết bị thật nằm ở 41, mục kiểm sau phát hành (pc-001, pc-002). tài liệu vẫn ở `draft` cho tới khi chủ sở hữu chuyển từng tài liệu sang `approved` theo thứ tự phụ thuộc ở trên.
+trạng thái hiện tại: cả 19 tài liệu đã có nội dung và đã gán chủ sở hữu (`diaryofagianna`, q-003 đã đóng), không còn mục `(điền)`. sổ quyết định có 40 adr. không còn câu hỏi mở trong 61; việc kiểm bằng người thật và thiết bị thật nằm ở 41, mục kiểm sau phát hành (pc-001, pc-002). cả 19 tài liệu đã được chủ sở hữu chuyển sang `approved` theo thứ tự phụ thuộc ở trên ngày 2026-12-21; pc-001 và pc-002 vẫn là kiểm sau phát hành, không chặn việc chốt tài liệu.
 
 ## quy ước
 
@@ -149,3 +149,4 @@ mục chưa cần cho gate hiện tại: giữ tiêu đề và ghi “chưa cầ
 | 2026-12-20 | thêm khóa idempotency (`cmdId`) vào bảng mẫu id | openhands |
 | 2026-12-20 | ghi trạng thái bộ tài liệu: 19 tài liệu có nội dung, 36 adr, 4 câu hỏi mở | openhands |
 | 2026-12-21 | cập nhật số adr trong sổ quyết định từ 39 lên 40 sau adr-0040 | openhands |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

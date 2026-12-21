@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 00 | — | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 00 | — | 2026-12-21 |
 
 > mục đích: ghi mọi quyết định kèm lý do, để tra lại sau này và để biết quyết định nào đã có hiệu lực.
 > ngoài phạm vi: rủi ro và câu hỏi chưa chốt (xem 61).
@@ -149,3 +149,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-20 | thêm adr-0008 (điểm bảng xếp hạng) để đóng q-007 | openhands |
 | 2026-12-20 | thêm vòng đời quyết định, mẫu adr, 28 adr từ sổ quyết định nguồn, bảng đối chiếu số hiệu, chuyển tám adr đầu sang approved | openhands |
 | 2026-12-21 | thêm adr-0040 (một xúc xắc thưởng lần tung khi ra 6), chuyển adr-0013 sang superseded | diaryofagianna |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

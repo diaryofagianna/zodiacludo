@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 20, 21 | adr-0001 | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 20, 21 | adr-0001 | 2026-12-21 |
 
 > mục đích: định nghĩa cảnh 3d, camera, linh vật, asset và ngân sách hiệu năng.
 > ngoài phạm vi: luật (xem 10), logic giao diện (xem 21), kiểm thử hiệu năng (xem 50).
@@ -118,7 +118,7 @@ vị trí file: 12 module nằm trong `src/mascots/<mascotid>.ts`, kiểu dùng 
 
 ## hiện thực trong repo
 
-các module cảnh 3d đã có, đọc ngày 2026-12-20. cột "đường dẫn" là đường dẫn mà mã import, chưa phải cây `src/` cuối cùng (DEBT-007).
+các module cảnh 3d đã có, đọc ngày 2026-12-21. đường dẫn trong bảng là đường dẫn thật trong cây `src/` đang chạy: 12 module dựng hình ở `src/mascots/<id>.ts`, hợp đồng kiểu ở `src/shared.ts`, điểm vào builder cho mã dựng cảnh ở `src/scene/zodiac/builders/<id>.ts` (re-export từ `src/mascots/<id>.ts`) và tiện ích chung ở `src/scene/zodiac/shared.ts`.
 
 | module | vai trò | điểm cần biết |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ các module cảnh 3d đã có, đọc ngày 2026-12-20. cột "đường dẫn"
 | `materials.ts` | `createSceneMaterials`, kiểu `SceneMaterialLibrary` | thư viện vật liệu dùng chung cho quân, bàn, xúc xắc; không tạo vật liệu mới mỗi khung hình |
 | `zodiacModels.ts` | chọn quân theo `CharacterId`: GLB trước, builder thủ tục sau, `classic` cuối | `ensureCharacterModelLoaded`, `ensureAllZodiacModelsLoaded`, `createCharacterPiece` |
 | `zodiacGlbModels.ts` | nạp, gộp, chuẩn hoá và nhuộm màu 12 mô hình GLB | `ensureZodiacGlbLoaded`, `isZodiacGlbReady`, `createZodiacGlbPiece`, `normalizeZodiacTemplate`, `setZodiacAssetBase`, `disposeZodiacGlbCache` |
-| `zodiac/shared.ts` | `buildZodiacPiece` dựng đế tiện, vòng cổ vàng, bóng tiếp đất, mắt có đốm sáng và biểu cảm theo ghế cho đường dự phòng thủ tục | 12 wrapper tại `zodiac/builders/<id>.ts` re-export `src/mascots/<id>.ts` |
+| `zodiac/shared.ts` | `buildZodiacPiece` dựng đế tiện, vòng cổ vàng, bóng tiếp đất, mắt có đốm sáng và biểu cảm theo ghế cho đường dự phòng thủ tục | 12 wrapper tại `src/scene/zodiac/builders/<id>.ts` re-export `src/mascots/<id>.ts` |
 | `clayEarthBootScene.ts` | cảnh boot đất sét, `mountClayEarthBootScene` | trả `BootSceneHandle`; 4 linh vật con giáp quay theo tiếp tuyến cục bộ quỹ đạo nghiêng (hiển thị ngay `classic`, nạp bất đồng bộ GLB/thủ tục kèm pop-in), đĩa sáng tiếp đất theo màu ghế, nghiêng vào cua, nhún phi và co giãn đất sét |
 | `avatarSnapshotClient.ts` | ảnh chụp 3d của từng con giáp cho bộ chọn | tải `characterAvatarSnapshots.ts` theo nhu cầu, lớp cache duy nhất theo `seat:character`, tự xoá cache khi mất WebGL context hoặc gọi `disposeCharacterAvatarRig` |
 | `ThreeBoardCanvas.tsx` | gốc của cảnh r3f | `SceneMode` gồm `BOOT`, `SHOWCASE`, `PLAYING`, `VICTORY`; nhận `legalMoves` và phát ý định lên trên, không tự quyết định luật |
@@ -155,23 +155,25 @@ số đo trên 12 file thật, sau khi gộp:
 
 | con giáp | primitive gốc | mesh sau gộp | tam giác | dung lượng |
 | --- | --- | --- | --- | --- |
-| `ty` chuột | 12 | 5 | 5 328 | 125 kb |
-| `suu` trâu | 18 | 5 | 10 900 | 243 kb |
-| `dan` hổ | 21 | 8 | 6 548 | 151 kb |
-| `mao` mèo | 23 | 8 | 7 792 | 206 kb |
-| `thin` rồng | 14 | 5 | 6 036 | 134 kb |
-| `ty_snake` rắn | 11 | 6 | 5 548 | 109 kb |
-| `ngo` ngựa | 11 | 5 | 7 112 | 123 kb |
-| `mui` dê | 20 | 10 | 9 372 | 200 kb |
-| `than` khỉ | 19 | 7 | 10 544 | 228 kb |
-| `dau` gà | 14 | 5 | 7 848 | 130 kb |
-| `tuat` chó | 12 | 6 | 5 716 | 130 kb |
-| `hoi` heo | 12 | 5 | 5 824 | 129 kb |
+| `ty` chuột | 12 | 5 | 5 328 | 125.6 kb |
+| `suu` trâu | 18 | 5 | 10 900 | 134.6 kb |
+| `dan` hổ | 21 | 8 | 6 548 | 97.4 kb |
+| `mao` mèo | 23 | 8 | 7 792 | 128.0 kb |
+| `thin` rồng | 14 | 5 | 6 036 | 134.3 kb |
+| `ty_snake` rắn | 11 | 6 | 5 548 | 109.6 kb |
+| `ngo` ngựa | 11 | 5 | 7 112 | 123.9 kb |
+| `mui` dê | 20 | 10 | 9 372 | 133.1 kb |
+| `than` khỉ | 19 | 7 | 10 544 | 141.6 kb |
+| `dau` gà | 14 | 5 | 7 848 | 130.4 kb |
+| `tuat` chó | 12 | 6 | 5 716 | 130.6 kb |
+| `hoi` heo | 12 | 5 | 5 824 | 129.2 kb |
+
+số đo dung lượng là kích thước file trên đĩa sau khi chạy `scripts/optimize-glbs.mjs` (`KHR_mesh_quantization` + bỏ uv thừa), đọc lại 2026-12-21.
 
 hai điều cần biết từ bảng này:
 
-1. **dung lượng**: 5 file vượt ngân sách 150 kb (`suu` 243, `than` 228, `mao` 206, `mui` 200, `dan` 151). tổng 12 file là 1.9 mb, vẫn dưới trần 2 mb. muốn đạt ngân sách từng file thì phải qua gltf-transform, draco hoặc meshopt, và ktx2 cho hai texture nhúng trong `mui` và `tuat`.
-2. **draw call**: sau khi gộp còn 5-10 mesh mỗi quân, tức 80-160 draw call cho 16 quân, cộng bàn và xúc xắc thì vượt ngân sách 80 ở 22. ghi thành risk-013; hướng xử lý là instancing theo ghế hoặc gộp tất cả về một vật liệu bằng vertex color cho 10 mô hình không có texture.
+1. **dung lượng**: cả 12 file nằm dưới ngân sách 150 kb/file (lớn nhất `than` 141.6 kb), tổng 1,48 mib, dưới trần 2 mb; `tests/assets.test.mjs` kiểm tự động cả hai trần này trên mọi lần chạy `npm test`. Hai file `mui` và `tuat` vẫn giữ texture png nhúng, mỗi ảnh 2 296 byte. Chuyển ktx2 không còn mang lại lợi ích đo được sau khi đã nén geometry và tổng dung lượng đã đạt ngưỡng, nên nợ ktx2 được coi là đóng: điều kiện ngân sách của adr-0037 đã thỏa mãn bằng biện pháp khác.
+2. **draw call**: instancing theo ghế trong `ThreeBoardCanvas` (`createSeatInstancer`) đưa 16 quân xuống khoảng 28-33 draw call thay vì 80-160; risk-013 đã đóng. Số đo fps/draw call cuối cùng trên thiết bị thật vẫn là pc-002 ở 41.
 
 ### ảnh boot
 
@@ -286,3 +288,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-20 | bảng ngân sách hiệu năng trỏ tới thiết bị đo cụ thể thay vì "thiết bị tầm trung tham chiếu" | openhands |
 | 2026-12-20 | ghi rõ bậc dự phòng builder chưa gọi được (DEBT-005); chỉ GLB và `classic` đang chạy | openhands |
 | 2026-12-21 | cập nhật sau review code: đóng DEBT-005 (`buildZodiacPiece` + `zodiac/shared.ts` + `zodiac/builders/*` đã hoạt động), ghi nhận đế tiện/mắt có đốm sáng/biểu cảm theo ghế, 4 linh vật quỹ đạo ở `clayEarthBootScene.ts` và hệ thống âm thanh Web Audio `src/utils/sound.ts` | diaryofagianna |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

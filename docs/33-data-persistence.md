@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.2 | 11, 30, 32 | adr-0005 | 2026-12-20 |
+| diaryofagianna | approved | v1.2 | 11, 30, 32 | adr-0005 | 2026-12-21 |
 
 > mục đích: định nghĩa dữ liệu được lưu lâu dài, lưu ở đâu và giữ bao lâu.
 > ngoài phạm vi: state tạm của phòng đang chơi (xem 32), bảo mật dữ liệu (xem 40).
@@ -186,3 +186,4 @@ ván vượt ngưỡng vẫn được ghi vào `matches` và `match_players` nh�
 | 2026-12-20 | trỏ cách tính điểm bảng xếp hạng về adr-0008 | openhands |
 | 2026-12-20 | thêm mốc retention 30 ngày cho replay theo 30 | openhands |
 | 2026-12-20 | điền bảy bảng d1, quy tắc migration, retention, archive và replay, tài khoản, cập nhật và chống cày điểm bảng xếp hạng | openhands |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

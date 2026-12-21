@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 01, 10, 11 | — | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 01, 10, 11 | — | 2026-12-21 |
 
 > mục đích: định nghĩa cách kiểm chứng sản phẩm và truy vết yêu cầu tới test.
 > ngoài phạm vi: nội dung luật (xem 10) và thiết kế engine (xem 11).
@@ -12,7 +12,10 @@
 >   - `test-prop-004`: 10⁶ lần rút PCG32, `χ² = 5.450` (< `15.086`, `α = 0.01`, `df = 5`).
 >   - `test-sim-001`: 200 ván 4 `casual` kết thúc 100% (99/200 chạm `turn_cap = 2000`), 0 vi phạm bất biến.
 >   - `test-sim-002`: 1.000 ván (`1 smart + 3 casual`, luân phiên ghế) — tỷ lệ **thắng** của `smart` (kể cả thắng theo xếp hạng khi chạm trần, adr-0041): 1 xúc xắc `36.3%` (552/1000 ván tự kết thúc, 448 chạm `turn_cap = 2000`, 5 hoà, `avgCaptures = 292.04`); 2 xúc xắc `53.1%` (939/1000 tự kết thúc, 61 chạm trần, 1 hoà, `avgCaptures = 405.87`). cả hai nằm trong dải 35–55% của adr-0038. `test:sim` chạy khoảng 2 phút.
-> - **còn chờ hạ tầng ngoài / v1.1 (hoặc quyết định miễn trừ gate v1.0):** `playwright` E2E/visual/i18n 5×3, `axe-core`, Lighthouse CI (TTI 4G ≤3s), đo FPS/draw call trên thiết bị thật (`risk-002`, `risk-003`), diễn tập rollback, coverage toàn repo UI, và `k6` load test (100 phòng online, cần backend Worker/Durable Object v1.1 chưa có trong repo).
+> - **browser gates đã có trong CI:** `npm run test:browser` gồm E2E smoke (`test-e2e-001/004/006`), axe WCAG 2.1 AA (`test-a11y-001`: 0 serious/critical, 44 px, tương phản) và i18n 5 khung hình × 3 ngôn ngữ (`test-i18n-001/002`); `npm run check:trace` chặn CI nếu ma trận truy vết lỗi thời. Khi chạy local cần Chrome (`CHROME_PATH`) hoặc bản Chromium do playwright cài.
+> - **đã đo (`npm run measure:perf`, headless Chrome + 4G giả lập, 2026-12-21):** proxy TTI (nút vào chơi đầu tiên) **1250 ms (1,25 s)** ≤ 3 s; home sau **8061 ms (8,06 s)** do màn hình boot cố ý 5,6 s; 0 vi phạm `color-contrast`; fps headless software WebGL 60,2 — **không** thay thế phép đo fps trên thiết bị thật. Kết quả JSON tại `reports/perf-measurement.json`.
+> - **đã diễn tập local (2026-12-21):** `npm run rehearse:rollback` đổi artifact frontend đang phục vụ từ bản lỗi sang bản tốt, xác nhận state trong localStorage sống qua cả hai lần đổi; 7/7 kiểm đạt, rollback xác nhận trong 87 ms (`reports/rollback-rehearsal.json`). Worker rollback, migration d1 và cờ tính năng **chưa** diễn tập vì không có quyền truy cập prod; xem `41`.
+> - **còn chờ hạ tầng ngoài / v1.1 (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn), đo FPS/draw call trên thiết bị thật (`risk-002`, `exempt-002`; bản release có công cụ `?perf=1`, hướng dẫn ở `41`), diễn tập rollback worker/d1/cờ trên prod, coverage toàn repo UI, và `k6` load test (100 phòng online, cần backend Worker/Durable Object v1.1; p95 online `exempt-001`).
 
 ## chiến lược theo tầng
 
@@ -305,7 +308,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 - [ ] i18n 5 khung hình nhân 3 ngôn ngữ.
 - [ ] bundle và draw call trong ngân sách.
 - [ ] hàng đợi báo cáo dưới 50 trước khi mở chat.
-- [ ] rollback đã diễn tập trong 30 ngày gần nhất.
+- [x] rollback frontend đã diễn tập trong 30 ngày gần nhất (`rehearse:rollback`, 2026-12-21); worker/d1/cờ chờ prod.
 
 ## ma trận thiết bị
 
@@ -321,11 +324,20 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 
 *sinh từ tag trong test (rule id trong tên test), không điền tay.*
 
+<!-- TRACE:START -->
 | req | ac | luật | module | test | kết quả |
 | --- | --- | --- | --- | --- | --- |
-| req-prod-001 | ac-01 | — | `apps/web/src/modes/bot` | test-e2e-001 | pass |
+| req-cli-008, req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
+| req-cli-008, req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
+| req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
+| req-prod-001 | ac-01 | — | `src/App.tsx` | test-e2e-001 | pass (CI) |
+| req-cli-013 | — | — | `src/App.tsx` | test-e2e-004 | pass (CI) |
+| req-cli-003 | ac-07 | — | `src/App.tsx` | test-e2e-006 | pass (CI) |
+| req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
+| req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
+<!-- TRACE:END -->
 
-script đọc tag trong test để sinh bảng này; không sửa tay. một test không có tag `req`/`ac`/`r` thì không xuất hiện trong ma trận và bị coi là thiếu truy vết.
+script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. test không có tag `req`/`ac`/`r` không xuất hiện trong ma trận và được báo cáo là thiếu truy vết. `npm run check:trace` chặn CI nếu bảng lỗi thời; số test chưa gắn tag được cảnh báo và bổ sung dần.
 
 ## lịch sử thay đổi
 
@@ -345,3 +357,5 @@ script đọc tag trong test để sinh bảng này; không sửa tay. một tes
 | 2026-12-21 | test-unit-024 theo adr-0040: một xúc xắc ra 6 được thêm một lần tung | diaryofagianna |
 | 2026-12-21 | hạ trạng thái tài liệu xuống "target state" và ghi rõ phạm vi repo hiện tại là local-only (43 test Node + 3 test SSR; chưa có công cụ CI/fixture/sim 1000 ván/chi-square 10⁶) | diaryofagianna |
 | 2026-12-21 | triển khai các cổng cục bộ & CI (`ci.yml`, 12 fixture JSON, `test-prop-004` 10⁶ lần tung, `test-sim-001/002`, `test:standings` với `tsx` pin trong `devDependencies`, `check:bundles`); áp dụng adr-0041 (`TURN_CAP = 2000`, `turnCapWinner`) và enforce ngưỡng 35–55% của adr-0038 trong `test:sim` | diaryofagianna |
+| 2026-12-21 | thêm browser gates (22 test), `check:trace`, proxy TTI/tương phản, miễn trừ có ghi ở 61; ghi diễn tập rollback frontend local và công cụ đo `?perf=1` cho pc-002 | diaryofagianna |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

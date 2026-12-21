@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.1 | 11, 30, 31 | adr-0004 | 2026-12-20 |
+| diaryofagianna | approved | v1.1 | 11, 30, 31 | adr-0004 | 2026-12-21 |
 
 > mục đích: mô tả worker, durable object, alarm, hibernation, giới hạn và chi phí của backend.
 > ngoài phạm vi: schema D1 và retention (xem 33), message (xem 30), vòng đời phòng (xem 31).
@@ -333,3 +333,4 @@ bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. nh�
 | 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
 | 2026-12-20 | viết theo bản backend mới: ràng buộc gói miễn phí, topology, room do, sqlite, khôi phục, ghi bền, bốn alarm, hibernation, bot, d1 là read model, replay, chế độ lỗi, chi phí, ngân sách 300 ms, 12 yêu cầu | openhands |
 | 2026-12-20 | tách schema d1 sang 33; thêm cột `actor`, `reason`, `last_contact_at` và bảng `dedupe`; ghi bảng phần bản cũ bị thay thế | openhands |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

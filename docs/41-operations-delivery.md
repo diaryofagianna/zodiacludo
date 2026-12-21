@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 21, 22, 32, 40 | adr-0007 | 2026-12-20 |
+| diaryofagianna | approved | v1.0 | 21, 22, 32, 40 | adr-0007 | 2026-12-21 |
 
 > mục đích: định nghĩa cách build, deploy, giám sát, cảnh báo và khôi phục.
 > ngoài phạm vi: mối đe doạ và dữ liệu cá nhân (xem 40), hạ tầng runtime (xem 32).
@@ -25,7 +25,7 @@ flowchart LR
 
 - github actions dùng oidc, không lưu token cloudflare dài hạn.
 - gate bắt buộc: 0 lỗi typecheck, 100% fixture xanh, bundle trong ngân sách, e2e xanh, 0 vi phạm tiếp cận mức serious.
-  - *trạng thái thực thi v1.0 (chưa miễn trừ):* typecheck, fixture, bundle, coverage và sim đã chạy trong CI; `e2e`, `axe` và `i18n 5×3` chưa có trong repo/CI nên vẫn chặn đóng v1.0 cho tới khi triển khai hoặc có quyết định miễn trừ chính thức ghi ở 61 (xem 50).
+  - *trạng thái thực thi v1.0 (đã quyết):* typecheck, fixture, bundle, coverage, sim, `e2e` smoke, `axe` AA và `i18n 5×3` đã chạy trong CI (xem `50`). Mục tiêu 3 (p95 event online) được miễn trừ cho v1.0 theo `exempt-001` ở `61` vì thuộc backend v1.1; fps trên thiết bị thật theo `exempt-002` vẫn phải đo tay trước khi tag release.
 - d1 migration: chỉ thêm cột hoặc bảng trong một release; xoá ở release sau (33).
 - mọi bước chạy trên pr trước khi merge; không có bước nào chỉ chạy trên main.
 
@@ -116,6 +116,7 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng.
 
 - nơi lưu bản sao ngoài của d1 chưa chốt; khi chốt phải ghi ở đây và ở 33. rpo và rto ở bảng trên là mục tiêu, chưa đo.
 - diễn tập mỗi quý: khôi phục d1 từ time travel, rollback worker, tắt và bật lại cờ `online`.
+- *đã diễn tập 2026-12-21 (local):* `npm run rehearse:rollback` đổi bản đang phục vụ từ bản lỗi sang bản tốt và kiểm state người chơi trong localStorage sống qua hai lần đổi; `reports/rollback-rehearsal.json` ghi 87 ms từ lúc quyết định rollback tới lúc xác nhận bản tốt, 7/7 kiểm đạt. Đây là diễn tập cơ chế frontend, **không** thay cho diễn tập worker/d1/cờ trên prod; ba kịch bản đó vẫn nằm trong danh sách `notRehearsed` của file kết quả.
 - mất region: ván đang chơi mất kết nối, không migrate; rto 1 giờ (32).
 
 ## checklist trước phát hành
@@ -125,7 +126,7 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng.
 - [ ] migration đã chạy thử trên bản sao d1 đã ẩn danh.
 - [ ] cờ tính năng đúng trạng thái mong muốn cho release.
 - [ ] cảnh báo p1 có người nhận và runbook.
-- [ ] diễn tập khôi phục trong 90 ngày gần nhất.
+- [x] diễn tập khôi phục frontend trong 30 ngày gần nhất (`npm run rehearse:rollback`, 2026-12-21; worker/d1/cờ vẫn chờ prod).
 - [ ] trang chính sách dữ liệu cập nhật nếu release đụng dữ liệu cá nhân.
 
 ## kiểm sau phát hành
@@ -140,6 +141,19 @@ những điều không kiểm được trong ci vì cần người thật hoặc
 pc-001 xuất phát từ chỗ dải 35-55% ở adr-0038 đo bằng bot đấu bot, nên nó không chứng minh được cảm nhận của người chơi; việc kiểm ấy thuộc về sau phát hành chứ không phải một câu hỏi mở trong 61.
 
 pc-002 đo trên máy cao cấp, nên sàn là 60 fps chứ không phải 30: trên iphone 17 pro max, 30 fps nghĩa là đã có hồi quy, không phải "máy yếu". đo bằng safari là đủ cho mọi trình duyệt trên ios vì tất cả đều chạy webkit. việc kiểm này **không** thay cho sàn 30 fps trên android tầm trung ở ma trận thiết bị của 50, và không đóng risk-002.
+
+### cách đo pc-002 trên thiết bị thật
+
+bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=1` vào url; không có tham số này thì mã đo không chạy và game giữ nguyên.
+
+1. mở url đã deploy kèm `?perf=1` trên đúng thiết bị tham chiếu (safari ios 26 cho iphone 17 pro max; chrome android 13 cho máy tầm trung). không dùng trình giả lập, máy chủ hay headless browser.
+2. tắt chế độ tiết kiệm pin, cắm sạc, đóng tab khác; xác nhận góc trên bên trái hiện `renderer` là tên gpu thật, **không** có chữ `SOFTWARE`.
+3. vào ván 4 ghế với 16 quân dùng mô hình glb; chờ HUD báo `glb ready 16/16` và `PLAYING`. nếu thiếu quân, đợi nạp xong trước khi bắt đầu đếm.
+4. để ván chạy 60 giây, không thao tác; sau đó trong console gọi `window.__zodiacPerf.snapshot()` và sao chép json.
+5. điền json vào bản mẫu `docs/perf-device-template.json`, ghi commit deploy và lần đo vào `docs/41`; đính kèm file kết quả vào tag release.
+6. ngưỡng: iphone 17 pro max `fpsAvg60s ≥ 60` và `drawCallsMax ≤ 160`; android tầm trung `fpsAvg60s ≥ 30` với đầy đủ hiệu ứng, hoặc `≥ 60` khi khoá camera và tắt bóng đổ. trượt ngưỡng thì mở risk mới ở `61`, không sửa ngưỡng tại chỗ (xem risk-013 để biết hướng xử lý draw call).
+
+`npm run measure:perf` trong ci chỉ cho proxy tti/tương phản và fps software-webgl; **không** được chép số đó vào kết quả pc-002.
 
 ## yêu cầu
 
@@ -176,3 +190,5 @@ pc-002 đo trên máy cao cấp, nên sàn là 60 fps chứ không phải 30: tr
 | 2026-12-20 | ghi bảng phần bản cũ bị thay thế | openhands |
 | 2026-12-20 | thêm mục kiểm sau phát hành với pc-001 (độ khó cảm nhận) và pc-002 (draw call trên thiết bị thật) | openhands |
 | 2026-12-20 | pc-002 chốt thiết bị đo: iphone 17 pro max, safari, sàn 60 fps | openhands |
+| 2026-12-21 | thêm hướng dẫn đo pc-002 bằng công cụ `?perf=1` và bản mẫu kết quả; ghi diễn tập rollback frontend local (`rehearse:rollback`), worker/d1/cờ vẫn chờ prod | diaryofagianna |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |

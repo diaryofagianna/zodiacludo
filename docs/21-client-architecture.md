@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 02, 11 | adr-0001 | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 02, 11 | adr-0001 | 2026-12-21 |
 
 > mục đích: định nghĩa cấu trúc code client, ranh giới giữa ui, engine và 3d.
 > ngoài phạm vi: giao diện người dùng (xem 20), asset 3d (xem 22), message mạng (xem 30).
@@ -240,3 +240,4 @@ ngân sách bundle (shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình
 | 2026-12-20 | thêm module `game`, `scene`, `components` và hợp đồng `ThreeBoardCanvas` giữa ui và cảnh 3d | openhands |
 | 2026-12-21 | cập nhật danh sách component (`PlayingHud`, `ScreenOverlays`, `GameModals`, `ReplayModal`, `ErrorBoundary`) và ghi rõ chọn nước trực tiếp trên bàn 3d (bỏ hàng chip gợi ý nước đi) | diaryofagianna |
 | 2026-12-21 | bổ sung các khóa `localStorage` thực tế của bản local hiện tại, bao gồm `co_ca_ngua_muted` từ `src/utils/sound.ts` | diaryofagianna |
+| 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
