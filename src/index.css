@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Baloo 2", "Fredoka", "Trebuchet MS", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --animate-dice-tumble: dice-tumble 0.36s ease-in-out infinite;
+  --animate-boot-drift: boot-drift 24s ease-in-out infinite alternate;
+  --animate-boot-indeterminate: boot-indeterminate 1.5s ease-in-out infinite;
+  --animate-pop-in: pop-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.35) both;
+  --animate-rise-in: rise-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-float-slow: float-slow 4.5s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
+  --animate-shimmer: shimmer 2.4s linear infinite;
+}
+
+@keyframes dice-tumble {
+  0% {
+    transform: translateY(0) rotate(-7deg) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) rotate(8deg) scale(1.04);
+  }
+  100% {
+    transform: translateY(0) rotate(-7deg) scale(1);
+  }
+}
+
+@keyframes boot-drift {
+  0% {
+    transform: scale(1.04) translate3d(-1.2%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1.1) translate3d(1.2%, 0.8%, 0);
+  }
+}
+
+@keyframes boot-indeterminate {
+  0% {
+    transform: translateX(-105%);
+  }
+  50% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(105%);
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes rise-in {
+  0% {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -160% 0;
+  }
+  100% {
+    background-position: 260% 0;
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #321e14;
+    color: #321e14;
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button {
+    font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #root {
+    position: relative;
+    overflow: hidden;
+  }
+}
+
+@layer utilities {
+  .safe-frame {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+  }
+
+  .safe-top {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+  }
+
+  .safe-bottom {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(50, 30, 20, 0.35) transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(50, 30, 20, 0.35);
+    border-radius: 9999px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .text-outline-ink {
+    -webkit-text-stroke: 1px #321e14;
+    paint-order: stroke fill;
+  }
+
+  .shadow-toy {
+    box-shadow: 0 6px 0 rgba(50, 30, 20, 0.35), 0 14px 30px rgba(8, 6, 20, 0.35);
+  }
+
+  .shadow-toy-sm {
+    box-shadow: 0 3px 0 rgba(50, 30, 20, 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

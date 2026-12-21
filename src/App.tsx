@@ -1,0 +1,571 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BootScreen } from './components/BootScreen.tsx';
+import { GameHud } from './components/GameHud.tsx';
+import { HomeScreen } from './components/HomeScreen.tsx';
+import { SetupScreen, DEFAULT_SETUP, seatsForPlayers, type SetupConfig } from './components/SetupScreen.tsx';
+import { VictoryOverlay } from './components/VictoryOverlay.tsx';
+import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from './game/characters.ts';
+import type { SeatIndex } from './game/boardGeometry.ts';
+import { chooseBotMove } from './game/bot.ts';
+import {
+  applyMove,
+  createGame,
+  legalMoves,
+  rollDice,
+  type GameState,
+  type MoveOption,
+  type SeatConfig,
+} from './game/rules.ts';
+import { I18N, normalizeLang, type Lang } from './i18n.ts';
+import { ThreeBoardCanvas, type SceneMode } from './scene/ThreeBoardCanvas.tsx';
+import { soundFx } from './utils/sound.ts';
+
+type Screen = 'boot' | 'home' | 'setup' | 'playing' | 'victory';
+
+const LANG_STORAGE_KEY = 'zodiacludo.lang';
+const SOUND_STORAGE_KEY = 'zodiacludo.sound';
+
+function readInitialLang(): Lang {
+  try {
+    return normalizeLang(window.localStorage.getItem(LANG_STORAGE_KEY));
+  } catch {
+    return 'vn';
+  }
+}
+
+function readInitialSound(): boolean {
+  try {
+    return window.localStorage.getItem(SOUND_STORAGE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function playMoveFeedback(move: MoveOption): void {
+  if (move.kicks.length > 0) {
+    soundFx.playCapture();
+  } else if (move.finishes) {
+    soundFx.playFinish();
+  } else if (move.kind === 'deploy') {
+    soundFx.playDeploy();
+  } else {
+    soundFx.playMove();
+  }
+}
+
+export const App: React.FC = () => {
+  const [screen, setScreen] = useState<Screen>('boot');
+  const [lang, setLang] = useState<Lang>(readInitialLang);
+  const [soundOn, setSoundOn] = useState<boolean>(readInitialSound);
+  const [setup, setSetup] = useState<SetupConfig>(DEFAULT_SETUP);
+  const [seatCharacters, setSeatCharacters] = useState<Record<SeatIndex, CharacterId>>({
+    ...DEFAULT_SEAT_CHARACTERS,
+  });
+
+  const [game, setGame] = useState<GameState | null>(null);
+  const [selectedHorse, setSelectedHorse] = useState<{ seat: SeatIndex; horseId: number } | null>(null);
+  const [selectedDieFilter, setSelectedDieFilter] = useState<number | null>(null);
+  const [keyboardMoveIndex, setKeyboardMoveIndex] = useState<number | null>(null);
+  const [ambiguousMoves, setAmbiguousMoves] = useState<MoveOption[] | null>(null);
+  const [rollSignal, setRollSignal] = useState(0);
+  const [cameraResetSignal, setCameraResetSignal] = useState(0);
+  const [zoomSignal, setZoomSignal] = useState<{ dir: 'in' | 'out'; seq: number } | null>(null);
+  const [cameraLocked, setCameraLocked] = useState(false);
+  const [leaveConfirm, setLeaveConfirm] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
+  const t = I18N[lang];
+
+  // Đồng bộ ngôn ngữ / âm thanh ra ngoài
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      /* ignore */
+    }
+  }, [lang]);
+
+  useEffect(() => {
+    soundFx.setMuted(!soundOn);
+    try {
+      window.localStorage.setItem(SOUND_STORAGE_KEY, soundOn ? 'on' : 'off');
+    } catch {
+      /* ignore */
+    }
+  }, [soundOn]);
+
+  // State tĩnh cho cảnh SHOWCASE (màn hình chính / thiết lập): cả 4 ghế hiện quân
+  const showcaseGame = useMemo(
+    () =>
+      createGame({
+        diceMode: setup.diceMode,
+        seats: ([0, 1, 2, 3] as SeatIndex[]).map((seat) => ({
+          control: 'human' as const,
+          character: seatCharacters[seat],
+        })) as [SeatConfig, SeatConfig, SeatConfig, SeatConfig],
+        matchId: 'showcase',
+      }),
+    [seatCharacters, setup.diceMode]
+  );
+
+  const activeGame = game ?? showcaseGame;
+  const sceneMode: SceneMode =
+    screen === 'playing' ? 'PLAYING' : screen === 'victory' ? 'VICTORY' : 'SHOWCASE';
+
+  const moves = useMemo(() => (game ? legalMoves(game) : []), [game]);
+
+  const currentPlayer = game ? game.players[game.currentSeat] : null;
+  const canHumanAct =
+    game !== null &&
+    screen === 'playing' &&
+    game.phase !== 'ENDED' &&
+    currentPlayer !== null &&
+    currentPlayer.control === 'human';
+
+  const startMatch = useCallback(() => {
+    const active = seatsForPlayers(setup.players);
+    const seats = ([0, 1, 2, 3] as SeatIndex[]).map((seat): SeatConfig => {
+      if (!active.includes(seat)) return { control: 'off' };
+      const isBot = setup.mode === 'bot' && seat !== 0;
+      return {
+        control: isBot ? 'bot' : 'human',
+        botLevel: setup.botLevel,
+        character: seatCharacters[seat] ?? DEFAULT_SEAT_CHARACTERS[seat],
+      };
+    }) as [SeatConfig, SeatConfig, SeatConfig, SeatConfig];
+
+    const firstSeat =
+      setup.firstSeat === 'random'
+        ? active[Math.floor(Math.random() * active.length)]
+        : setup.firstSeat;
+
+    soundFx.unlock();
+    setGame(
+      createGame({
+        diceMode: setup.diceMode,
+        seats,
+        firstSeat,
+      })
+    );
+    setSelectedHorse(null);
+    setSelectedDieFilter(null);
+    setAmbiguousMoves(null);
+    setRollSignal(0);
+    setCameraLocked(false);
+    setScreen('playing');
+  }, [seatCharacters, setup]);
+
+  const goHome = useCallback(() => {
+    setGame(null);
+    setSelectedHorse(null);
+    setSelectedDieFilter(null);
+    setAmbiguousMoves(null);
+    setLeaveConfirm(false);
+    setScreen('home');
+  }, []);
+
+  const handleRoll = useCallback(() => {
+    if (!game || game.phase !== 'ROLL') return;
+    if (game.players[game.currentSeat].control !== 'human') return;
+    soundFx.unlock();
+    soundFx.playClick();
+    setGame(rollDice(game));
+    setRollSignal((value) => value + 1);
+    setSelectedHorse(null);
+    setSelectedDieFilter(null);
+  }, [game]);
+
+  const handleSelectHorse = useCallback(
+    (seat: SeatIndex, horseId: number) => {
+      if (!game || game.phase !== 'MOVE') return;
+      if (game.players[game.currentSeat].control !== 'human') return;
+      if (seat !== game.currentSeat) return;
+      setSelectedDieFilter(null);
+      setSelectedHorse((prev) =>
+        prev && prev.seat === seat && prev.horseId === horseId ? null : { seat, horseId }
+      );
+    },
+    [game]
+  );
+
+  const handleExecuteMove = useCallback(
+    (move: MoveOption) => {
+      if (!game || game.phase !== 'MOVE') return;
+      if (game.players[game.currentSeat].control !== 'human') return;
+      let next: GameState;
+      try {
+        next = applyMove(game, move);
+      } catch (error) {
+        console.warn('[engine] nước đi bị từ chối', error);
+        return;
+      }
+      playMoveFeedback(move);
+      setGame(next);
+      setSelectedHorse(null);
+      setSelectedDieFilter(null);
+      setAmbiguousMoves(null);
+    },
+    [game]
+  );
+
+  const handleAmbiguousMove = useCallback(
+    (options: MoveOption[]) => {
+      if (options.length === 0) return;
+      // Bộ đôi cùng giá trị: mọi phương án tương đương nhau, chọn phương án đầu.
+      const allSameDieValue = options.every(
+        (move) => move.diceValues.join(',') === options[0].diceValues.join(',')
+      );
+      if (allSameDieValue) {
+        handleExecuteMove(options[0]);
+        return;
+      }
+      setAmbiguousMoves(options);
+    },
+    [handleExecuteMove]
+  );
+
+  // Đổi lựa chọn quân thì đưa con trỏ bàn phím về chip đầu tiên
+  useEffect(() => {
+    setKeyboardMoveIndex(null);
+  }, [selectedHorse]);
+
+  // Phím tắt (docs/20 · a11y): R tung, 1–4 chọn quân, Enter xác nhận, Esc đóng hộp thoại
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) {
+          return;
+        }
+      }
+      const key = event.key.toLowerCase();
+
+      // Esc: đóng lớp phủ trên cùng, rồi bỏ chọn
+      if (key === 'escape') {
+        if (ambiguousMoves) {
+          event.preventDefault();
+          setAmbiguousMoves(null);
+          return;
+        }
+        if (leaveConfirm) {
+          event.preventDefault();
+          setLeaveConfirm(false);
+          return;
+        }
+        if (selectedHorse || selectedDieFilter !== null) {
+          event.preventDefault();
+          setSelectedHorse(null);
+          setSelectedDieFilter(null);
+        }
+        return;
+      }
+
+      if (screen !== 'playing' || !game) return;
+      if (leaveConfirm) return;
+
+      // Hộp chọn viên xúc xắc: số thứ tự chọn thẳng phương án
+      if (ambiguousMoves) {
+        const pick = Number(key);
+        if (Number.isInteger(pick) && pick >= 1 && pick <= ambiguousMoves.length) {
+          event.preventDefault();
+          handleExecuteMove(ambiguousMoves[pick - 1]);
+        }
+        return;
+      }
+
+      if (game.players[game.currentSeat].control !== 'human') return;
+
+      if (key === 'r') {
+        if (game.phase === 'ROLL') {
+          event.preventDefault();
+          handleRoll();
+        }
+        return;
+      }
+
+      const digit = Number(key);
+      const isDigit = Number.isInteger(digit) && digit >= 1 && digit <= 4;
+
+      if (key === 'enter') {
+        // Nút đang focus tự xử lý Enter, tránh kích hoạt hai lần
+        const active = document.activeElement as HTMLElement | null;
+        if (active && active.tagName === 'BUTTON') return;
+        if (game.phase !== 'MOVE' || !selectedHorse) return;
+        const options = moves.filter((move) => {
+          if (move.seat !== selectedHorse.seat || move.horseId !== selectedHorse.horseId) return false;
+          if (selectedDieFilter !== null) {
+            if (move.dieIndices.length !== 1 || move.dieIndices[0] !== selectedDieFilter) return false;
+          }
+          return true;
+        });
+        if (options.length === 0) return;
+        event.preventDefault();
+        handleExecuteMove(options[(keyboardMoveIndex ?? 0) % options.length]);
+        return;
+      }
+
+      if (!isDigit || game.phase !== 'MOVE') return;
+
+      const seat = game.currentSeat;
+      const horseId = digit - 1;
+      const horseMoves = moves.filter((move) => move.seat === seat && move.horseId === horseId);
+      if (horseMoves.length === 0) return;
+      event.preventDefault();
+
+      // Một nước duy nhất: đi luôn. Nhiều nước: chọn quân rồi lặp phím để chọn phương án.
+      if (horseMoves.length === 1) {
+        handleExecuteMove(horseMoves[0]);
+        return;
+      }
+      if (selectedHorse && selectedHorse.seat === seat && selectedHorse.horseId === horseId) {
+        setKeyboardMoveIndex((prev) => ((prev ?? 0) + 1) % horseMoves.length);
+        return;
+      }
+      setSelectedDieFilter(null);
+      setSelectedHorse({ seat, horseId });
+      setKeyboardMoveIndex(0);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    ambiguousMoves,
+    game,
+    handleExecuteMove,
+    handleRoll,
+    keyboardMoveIndex,
+    leaveConfirm,
+    moves,
+    screen,
+    selectedDieFilter,
+    selectedHorse,
+  ]);
+
+  // Lượt bot: tự tung rồi tự đi theo mức đã chọn, trễ 600–900 ms (docs/12)
+  useEffect(() => {
+    if (screen !== 'playing' || !game || game.phase === 'ENDED') return;
+    const player = game.players[game.currentSeat];
+    if (player.control !== 'bot') return;
+
+    const delay = 620 + Math.random() * 260;
+    const timer = window.setTimeout(() => {
+      if (game.phase === 'ROLL') {
+        const next = rollDice(game);
+        setGame(next);
+        setRollSignal((value) => value + 1);
+        return;
+      }
+      if (game.phase === 'MOVE') {
+        const move = chooseBotMove(game, player.botLevel);
+        if (!move) return;
+        try {
+          const next = applyMove(game, move);
+          playMoveFeedback(move);
+          setGame(next);
+        } catch (error) {
+          console.warn('[bot] nước đi không hợp lệ', error);
+        }
+      }
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [screen, game]);
+
+  // Kết thúc ván: chờ animation nước đi cuối rồi chuyển sang cảnh Victory
+  useEffect(() => {
+    if (screen !== 'playing' || !game || game.phase !== 'ENDED') return;
+    const timer = window.setTimeout(() => {
+      setScreen('victory');
+      soundFx.playVictory();
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [screen, game]);
+
+  const toggleSound = useCallback(() => {
+    setSoundOn((prev) => {
+      const next = !prev;
+      soundFx.setMuted(!next);
+      if (next) soundFx.unlock();
+      return next;
+    });
+  }, []);
+
+  const handleSceneReady = useCallback(() => {
+    setSceneReady(true);
+  }, []);
+
+  const openSetup = useCallback((mode: 'bot' | 'local') => {
+    setSetup((prev) => ({ ...prev, mode }));
+    setScreen('setup');
+  }, []);
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#321E14]">
+      {screen !== 'boot' && (
+        <div className="absolute inset-0 z-0">
+          <ThreeBoardCanvas
+            lang={lang}
+            sceneMode={sceneMode}
+            gameState={activeGame}
+            seatCharacters={seatCharacters}
+            legalMoves={moves}
+            canHumanAct={canHumanAct}
+            selectedHorse={selectedHorse}
+            selectedDieFilter={selectedDieFilter}
+            rollSignal={rollSignal}
+            cameraResetSignal={cameraResetSignal}
+            cameraLocked={cameraLocked}
+            zoomSignal={zoomSignal}
+            onRollDice={handleRoll}
+            onSelectHorse={handleSelectHorse}
+            onExecuteMove={handleExecuteMove}
+            onAmbiguousMove={handleAmbiguousMove}
+            onSceneReady={handleSceneReady}
+          />
+        </div>
+      )}
+
+      {screen === 'boot' && (
+        <BootScreen
+          lang={lang}
+          onChangeLang={setLang}
+          sceneReady={sceneReady}
+          onComplete={() => setScreen('home')}
+        />
+      )}
+
+      {screen === 'home' && (
+        <HomeScreen
+          lang={lang}
+          onChangeLang={setLang}
+          soundOn={soundOn}
+          onToggleSound={toggleSound}
+          onChooseMode={openSetup}
+        />
+      )}
+
+      {screen === 'setup' && (
+        <SetupScreen
+          lang={lang}
+          config={setup}
+          onChangeConfig={setSetup}
+          seatCharacters={seatCharacters}
+          onSelectCharacter={(seat, character) =>
+            setSeatCharacters((prev) => ({ ...prev, [seat]: character }))
+          }
+          onStart={startMatch}
+          onBack={() => setScreen('home')}
+        />
+      )}
+
+      {screen === 'playing' && game && (
+        <GameHud
+          lang={lang}
+          game={game}
+          moves={moves}
+          selectedHorse={selectedHorse}
+          selectedDieFilter={selectedDieFilter}
+          soundOn={soundOn}
+          cameraLocked={cameraLocked}
+          onToggleSound={toggleSound}
+          onRoll={handleRoll}
+          onSelectHorse={handleSelectHorse}
+          keyboardMoveIndex={keyboardMoveIndex}
+          onSelectDieFilter={(index) => {
+            setKeyboardMoveIndex(null);
+            setSelectedDieFilter(index);
+          }}
+          onExecuteMove={handleExecuteMove}
+          onResetCamera={() => setCameraResetSignal((value) => value + 1)}
+          onZoom={(dir) =>
+            setZoomSignal((prev) => ({ dir, seq: (prev?.seq ?? 0) + 1 }))
+          }
+          onToggleLock={() => setCameraLocked((value) => !value)}
+          onRestart={startMatch}
+          onHome={() => setLeaveConfirm(true)}
+        />
+      )}
+
+      {screen === 'victory' && game && (
+        <VictoryOverlay
+          lang={lang}
+          game={game}
+          onPlayAgain={startMatch}
+          onHome={goHome}
+        />
+      )}
+
+      {/* Hộp chọn viên xúc xắc khi một cú chạm ứng với nhiều nước khác nhau */}
+      {ambiguousMoves && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#080E24]/55 p-4">
+          <div className="w-full max-w-xs animate-pop-in rounded-3xl border-2 border-[#321E14] bg-[#FAF0DC] p-4 shadow-toy">
+            <h3 className="font-display text-base font-black text-[#321E14]">
+              {t.pickDieTitle}
+            </h3>
+            <div className="mt-3 flex flex-col gap-2">
+              {ambiguousMoves.map((move, index) => (
+                <button
+                  key={`${move.horseId}-${move.dieIndices.join(',')}-${index}`}
+                  type="button"
+                  onClick={() => handleExecuteMove(move)}
+                  className="min-h-[44px] rounded-xl border-2 border-[#321E14]/25 bg-[#FFF9ED] px-3 text-left text-xs font-extrabold text-[#321E14] transition-colors hover:border-[#321E14] hover:bg-[#FAD282] cursor-pointer"
+                >
+                  {t.dieAria(move.diceValues[0])} ·{' '}
+                  {move.kind === 'deploy'
+                    ? t.moveDeploy
+                    : move.kind === 'home-enter'
+                      ? t.moveHomeEnter
+                      : move.kind === 'home-move'
+                        ? t.moveHomeMove
+                        : t.moveTrack(move.diceValues[0])}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setAmbiguousMoves(null)}
+              className="mt-3 min-h-[44px] w-full rounded-xl border-2 border-[#321E14]/20 px-3 text-xs font-extrabold text-[#5B4435] cursor-pointer"
+            >
+              {t.cancel}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Xác nhận rời ván */}
+      {leaveConfirm && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#080E24]/55 p-4">
+          <div className="w-full max-w-xs animate-pop-in rounded-3xl border-2 border-[#321E14] bg-[#FAF0DC] p-4 shadow-toy">
+            <h3 className="font-display text-base font-black text-[#321E14]">
+              {t.leaveConfirmTitle}
+            </h3>
+            <p className="mt-1 text-xs font-semibold text-[#5B4435]">
+              {t.leaveConfirmBody}
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setLeaveConfirm(false)}
+                className="min-h-[44px] flex-1 rounded-xl border-2 border-[#321E14]/25 bg-[#FFF9ED] px-3 text-xs font-extrabold text-[#321E14] cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={goHome}
+                className="min-h-[44px] flex-1 rounded-xl border-2 border-[#321E14] bg-[#F15F57] px-3 text-xs font-extrabold text-[#FAF0DC] cursor-pointer"
+              >
+                {t.confirm}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default App;

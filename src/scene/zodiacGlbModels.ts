@@ -45,6 +45,7 @@ const tinted = new Map<string, THREE.MeshStandardMaterial>();
 let loader: GLTFLoader | null = null;
 let hitGeometry: THREE.CylinderGeometry | null = null;
 let hitMaterial: THREE.MeshBasicMaterial | null = null;
+let haloGeometry: THREE.RingGeometry | null = null;
 
 let assetBaseOverride: string | null = null;
 
@@ -74,6 +75,13 @@ function getHitResources(): { geometry: THREE.CylinderGeometry; material: THREE.
     hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
   }
   return { geometry: hitGeometry, material: hitMaterial };
+}
+
+function getHaloGeometry(): THREE.RingGeometry {
+  if (!haloGeometry) {
+    haloGeometry = new THREE.RingGeometry(0.3, 0.44, 36);
+  }
+  return haloGeometry;
 }
 
 /**
@@ -194,7 +202,7 @@ export function createZodiacGlbPiece(
   character: CharacterId,
   seat: SeatIndex,
   horseId: number,
-  _mats: SceneMaterialLibrary,
+  mats: SceneMaterialLibrary,
   _geos: HorseSharedGeometries,
   castShadows: boolean
 ): HorseMeshHandle | null {
@@ -220,7 +228,15 @@ export function createZodiacGlbPiece(
   const { geometry, material } = getHitResources();
   const hitMesh = new THREE.Mesh(geometry, material);
   hitMesh.name = 'piece-hit';
+  hitMesh.userData = { seat, horseId, kind: 'horse' };
   group.add(hitMesh);
+
+  const halo = new THREE.Mesh(getHaloGeometry(), mats.haloSelectable);
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.y = 0.025;
+  halo.visible = false;
+  halo.renderOrder = 2;
+  group.add(halo);
 
   const phase = (seat * 4 + horseId) * 0.7;
 
@@ -228,6 +244,20 @@ export function createZodiacGlbPiece(
     group,
     bodyGroup,
     hitMesh,
+    setHighlighted(isSelectable, isSelected, isHovered) {
+      if (isSelected) {
+        halo.material = mats.haloSelected;
+        halo.visible = true;
+      } else if (isHovered) {
+        halo.material = mats.haloHovered;
+        halo.visible = true;
+      } else if (isSelectable) {
+        halo.material = mats.haloSelectable;
+        halo.visible = true;
+      } else {
+        halo.visible = false;
+      }
+    },
     updateExpression(elapsed, isSelectable, isSelected, isHovered) {
       const amplitude = isSelected ? 0.035 : isHovered ? 0.025 : 0.015;
       bodyGroup.position.y = Math.sin(elapsed * 2 + phase) * amplitude;
@@ -239,6 +269,7 @@ export function createZodiacGlbPiece(
     dispose() {
       group.removeFromParent();
       group.remove(hitMesh);
+      group.remove(halo);
       group.remove(bodyGroup);
       // hình học và vật liệu gốc là tài nguyên chia sẻ, không giải phóng ở đây
     },
@@ -263,4 +294,6 @@ export function disposeZodiacGlbCache(): void {
   hitGeometry = null;
   hitMaterial?.dispose();
   hitMaterial = null;
+  haloGeometry?.dispose();
+  haloGeometry = null;
 }

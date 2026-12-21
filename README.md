@@ -1,1 +1,114 @@
+# Zodiac Ludo
 
+> A little horse race, a lot of fun.
+
+3D ludo-style horse race themed on the 12 Vietnamese zodiac animals. Built with React + TypeScript + Vite + Three.js, with a pure, deterministic rules engine that runs in the browser (and is ready to be shared with a server later).
+
+This repository started as a documentation-first project (19 specs + 39 ADRs in `docs/`, written in Vietnamese) plus a partial dump of scene/UI files. This branch scaffolds the Vite project, restores the missing modules, and wires a playable local app shell.
+
+## Quick start
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # tsc --noEmit && vite build  → dist/
+npm run preview    # serve the production build
+npm test           # rules engine test suite (Node ≥ 22, built-in TS stripping)
+```
+
+Requirements: Node 22+ (the test script imports `.ts` files directly via Node's type stripping).
+
+## What works now
+
+| Mode | Status |
+| --- | --- |
+| Boot screen (interactive clay Earth 3D scene) | ✅ |
+| Home showcase (3D board + sleepy goat stage) | ✅ |
+| Play vs Bot — 2/3/4 seats, `casual` / `smart` bots | ✅ offline, local |
+| Pass & Play — 2–4 humans on one device | ✅ local |
+| 1-die / 2-dice variants (sum, split, maximal chains, bonus rolls) | ✅ |
+| 12 zodiac mascots: GLB models with procedural fallback | ✅ |
+| Character picker per seat (3D snapshot thumbnails, emoji fallback) | ✅ |
+| Victory cosmic diorama + standings | ✅ |
+| Vietnamese / English / Russian UI | ✅ |
+| Online rooms (Cloudflare Worker + Durable Object) | ⏳ v1.1, not in this repo |
+
+## Project structure
+
+```
+zodiacludo/
+├── index.html
+├── vite.config.ts          Vite + React + Tailwind v4, relative base for static hosting
+├── tsconfig.json           strict TS, bundler resolution, .ts/.tsx import extensions
+├── public/
+│   ├── assets/zodiac/      12 GLB mascot models (ty-chuot.glb … hoi-heo.glb)
+│   └── …                   favicons, PWA icons, manifest.webmanifest
+├── src/
+│   ├── main.tsx            React entry
+│   ├── App.tsx             Screen flow: boot → home → setup → playing → victory
+│   ├── i18n.ts             vi / en / ru strings (typed)
+│   ├── shared.ts           Zodiac sculpt kit types shared by the 12 mascot modules
+│   ├── index.css           Tailwind v4 theme, toy animations, safe-area helpers
+│   ├── game/               Pure engine (no React / Three.js imports)
+│   │   ├── boardGeometry.ts  15×15 grid, 52-cell ring, seat themes, start/gate/finish coords
+│   │   ├── characters.ts     CharacterId, ZODIAC_IDS, defaults, emoji map
+│   │   ├── rules.ts          GameState, legalMoves, legalChains, rollDice, applyMove, ranking, invariants
+│   │   └── bot.ts            casual / smart heuristics on top of the same move generator
+│   ├── scene/               Three.js scene layer
+│   │   ├── ThreeBoardCanvas.tsx  React ↔ 3D boundary (board, pieces, dice, camera, raycasting)
+│   │   ├── clayEarthBootScene.ts Interactive boot globe
+│   │   ├── boardModel.ts / materials.ts / diceModel.ts
+│   │   ├── horseModel.ts         Shared toy-horse geometries + HorseMeshHandle
+│   │   ├── zodiacModels.ts / zodiacGlbModels.ts / zodiac/shared.ts + builders/
+│   │   ├── goatMascotModel.ts    Sleepy / nervous goat mascot
+│   │   ├── cosmicVictory.ts      Boot + victory cosmic lotus diorama
+│   │   ├── tapGesture.ts         Tap vs orbit-drag / pinch detection
+│   │   └── horseAvatarSnapshots.ts   Off-screen 3D thumbnails for the picker
+│   ├── mascots/            12 procedural zodiac sculpt modules (fallback path)
+│   ├── components/         BootScreen, HomeScreen, SetupScreen, GameHud, VictoryOverlay,
+│   │                       CharacterSelector, DiceTray, HorsePiece, LanguageSwitcher, GameIconPicture
+│   └── utils/sound.ts      WebAudio synth SFX (no audio assets)
+├── tests/engine.test.mjs   Engine rules + random/bot playout tests
+└── docs/                   19 specs + 39 ADRs (source of truth for rules & architecture)
+```
+
+## Rules engine (`src/game/rules.ts`)
+
+Pure functions over a JSON-serialisable `GameState` — no I/O, no `Date.now()`, no `Math.random()` inside reducers (dice values are injected):
+
+```ts
+import { createGame, rollDice, legalMoves, legalChains, applyMove, assertInvariants } from './game/rules.ts';
+import { chooseBotMove } from './game/bot.ts';
+
+let state = createGame({ diceMode: 'one', seats: [...], firstSeat: 0 });
+state = rollDice(state, rng);                 // ROLL → MOVE (or next seat / bonus roll)
+const moves = legalMoves(state);              // first moves of maximal chains
+state = applyMove(state, moves[0]);           // validates, captures, assigns home targets…
+assertInvariants(state);                      // inv-01..inv-14 (dev/test)
+```
+
+Implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
+
+- 52-cell single ring, one piece per cell, **no safe cells**, start `0/13/26/39`, gate `51/12/25/38`.
+- Deploy on 1 or 6 (1 die) / on 1, 6 or doubles (2 dice); deploy consumes the whole roll.
+- Track movement blocked by any piece; capture sends opponents back to stable.
+- Must stop exactly on the gate; home lane is entered on a **later roll** only, with targets assigned `6, 5, 4, 3`; no overtaking inside home.
+- 1-die: rolling 6 grants an extra roll, three consecutive 6s end the turn without a move.
+- 2-dice: `sum` or `split`, global maximality filter (`enumerateSplit`), bonus roll on doubles or a 1–6 pair, max 3 rolls per turn.
+- Turn cap 400, ranking groups (humans / bots excluded), progress points, `assertInvariants`.
+
+`MoveOption` carries `seat`, `horseId`, `pieceId`, `kind`, `dieIndices`, `diceValues`, `toZone`, `toProgress`, `kicks`, `finishes` — the shape consumed by the 3D canvas for target discs and highlights.
+
+## 3D layer notes
+
+- Pieces are created through `createCharacterPiece(character, seat, horseId, …)`: GLB template when loaded → procedural builder from `src/mascots/*` → toy horse fallback. The procedural path previously crashed because `buildZodiacPiece` and `zodiac/shared.ts` were missing; both are now implemented and the 12 builder wrappers live in `src/scene/zodiac/builders/`.
+- `horseModel.ts` exposes `HorseSharedGeometries` (one geometry set shared by all 16 pieces) and `HorseMeshHandle` (`setHighlighted`, `updateExpression`, `dispose`), matching the contract `ThreeBoardCanvas` and `clayEarthBootScene` expect.
+- `cosmicVictory.ts` powers both the boot backdrop and the victory screen; orbiting mascots reuse the same piece factory.
+- Avatar thumbnails render off-screen into a 128 px canvas; if WebGL is unavailable the picker falls back to emoji badges and the board canvas shows a friendly WebGL notice instead of crashing.
+- `detectSoftwareWebGL()` in the canvas keeps a low-quality path (no shadows, paced draw) for software renderers.
+
+## Assets & docs
+
+- GLB mascots: `public/assets/zodiac/` (12 files, ~1.9 MB total). See `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
+- The specs in `docs/` remain the source of truth; this code follows `10`, `11`, `12`, `21`, `22` and the ADRs. Open items still tracked in `docs/61-risks-open-questions.md` (e.g. GLB size budget, instancing, DEBT-005/006/007) are intentionally out of scope for this scaffold.
+- Not implemented: online rooms, accounts, persistence, PWA service worker, i18n for dynamic document titles.

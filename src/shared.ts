@@ -1,22 +1,7 @@
 import * as THREE from 'three';
 
-/** Thứ tự 12 con giáp; giá trị cũng là `mascot id` và `zodiacid` trong state (xem 03). */
-export const ZODIAC_IDS = [
-  'ty',
-  'suu',
-  'dan',
-  'mao',
-  'thin',
-  'ty_snake',
-  'ngo',
-  'mui',
-  'than',
-  'dau',
-  'tuat',
-  'hoi',
-] as const;
-
-export type ZodiacId = (typeof ZODIAC_IDS)[number];
+// Nguồn duy nhất của danh mục 12 con giáp nằm ở `game/characters.ts` (thuần, không import three).
+export { ZODIAC_IDS, type ZodiacId } from './game/characters.ts';
 
 /** Kit vật liệu dùng chung. Tên `goat*` là tên cũ, giữ nguyên để không phải sửa cả 12 module (DEBT-003). */
 export interface ZodiacMaterials {
