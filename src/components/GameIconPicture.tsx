@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import gameIconAvif from '../assets/images/game_icon_192.avif';
 import gameIconWebp from '../assets/images/game_icon_192.webp';
-import gameIconJpg from '../assets/images/game_icon_cocangua_1796980152671.jpg';
+import gameIconJpg from '../assets/images/game_icon.jpg';
 
 interface GameIconPictureProps {
   alt: string;
