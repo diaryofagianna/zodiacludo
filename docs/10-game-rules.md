@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 03 | adr-0002 | 2026-12-20 |
+| diaryofagianna | draft | v1.0 | 03 | adr-0002, adr-0040 | 2026-12-21 |
 
 > mục đích: định nghĩa chính xác luật chơi để engine và bot cài đặt không cần đoán.
 > ngoài phạm vi: cách cài đặt (xem 11) và giao diện (xem 20).
@@ -181,7 +181,7 @@ firstmoves hợp lệ = { chuỗi[0] : len(chuỗi) == maxlen }
 
 ### quy tắc 6
 
-- đổ 6 → được đổ tiếp (extra roll) và được phép deploy.
+- đổ 6 → được đổ tiếp (extra roll) và được phép deploy; ở chế độ một xúc xắc đây chính là lượt thưởng (xem mục bonus).
 - ba lần 6 liên tiếp trong **cùng một lượt** → lượt kết thúc ngay, lần 6 thứ ba **must not** tạo ra nước đi.
 - bộ đếm "6 liên tiếp" reset khi: lượt kết thúc, hoặc đổ ra giá trị khác 6.
 
@@ -212,12 +212,13 @@ mỗi lần bắt quân **must** được ghi trong event `moved` với `capture
 
 ## bonus
 
-- **một xúc xắc:** không có lượt thưởng.
+- **một xúc xắc:** lần tung ra **6** thì được thêm một lần tung.
 - **hai xúc xắc:** lần tung là **bộ đôi** (`d1 = d2`) hoặc **cặp 1 và 6** thì được thêm một lần tung.
 - một lượt gốc có tối đa **ba** lần tung: lần ban đầu và tối đa hai lần thưởng.
 - lần thưởng chỉ diễn ra sau khi toàn bộ hành động của lần tung hiện tại hoàn tất.
 - điều kiện thưởng ở lần tung thứ ba **must not** tạo thêm lượt.
-- nếu người chơi không có nước đi hợp lệ nhưng kết quả vẫn đủ điều kiện thưởng, lần thưởng **must** vẫn được thực hiện.
+- ở chế độ một xúc xắc, ba lần 6 liên tiếp trong cùng một lượt kết thúc lượt ngay và lần 6 thứ ba **must not** tạo ra nước đi (quy tắc 6).
+- với **hai xúc xắc**, nếu người chơi không có nước đi hợp lệ nhưng kết quả vẫn đủ điều kiện thưởng, lần thưởng **must** vẫn được thực hiện; với **một xúc xắc**, lần tung ra 6 mà không có nước hợp lệ thì mất lượt, không nhận thưởng (e1).
 - bộ đếm lượt thưởng reset khi quyền đi chuyển sang người kế tiếp.
 
 ## thắng và xếp hạng trong ván
@@ -372,7 +373,7 @@ type matchended = {
 
 | tùy chọn | mặc định | ảnh hưởng | release |
 | --- | --- | --- | --- |
-| số xúc xắc | 1 | 1: xuất quân bằng 1 hoặc 6, không có lượt thưởng; 2: xuất quân khi có 1, 6 hoặc bộ đôi, có tổng/tách, có lượt thưởng | v1.0 |
+| số xúc xắc | 1 | 1: xuất quân bằng 1 hoặc 6, thưởng lần tung khi ra 6; 2: xuất quân khi có 1, 6 hoặc bộ đôi, có tổng/tách, thưởng lần tung khi bộ đôi hoặc cặp 1–6 | v1.0 |
 | số người chơi | 4 | 2 người dùng ghế 0 và 2; 3 người dùng ghế 0, 1, 2 | v1.0 |
 | người đi trước | ngẫu nhiên | ngẫu nhiên hoặc chỉ định | v1.0 |
 | đồng hồ lượt | 30 giây | chỉ chế độ online; 20/30/60 | v1.1 |
@@ -451,7 +452,7 @@ hết hành động -> được tung thưởng. tổng cộng tối đa 3 lần 
 | req-dice-008 | chỉ chấp nhận chuỗi dùng số viên cực đại; nhiều chuỗi bằng nhau thì người chơi chọn | test-unit-020 |
 | req-dice-009 | không có lệnh bỏ viên còn dùng được; server quyết định phiên tung kết thúc | test-unit-028 |
 | req-dice-010 | không vào đường đích trong cùng phiên tung sau khi viên trước đưa quân tới cửa | test-unit-021 |
-| req-dice-011 | lượt thưởng ở chế độ hai xúc xắc: bộ đôi hoặc cặp 1–6; tối đa ba lần tung; điều kiện ở lần thứ ba không tạo thêm | test-unit-029 |
+| req-dice-011 | lượt thưởng: một xúc xắc khi ra 6, hai xúc xắc khi bộ đôi hoặc cặp 1–6; tối đa ba lần tung mỗi lượt gốc; điều kiện ở lần thứ ba không tạo thêm | test-unit-024, test-unit-029 |
 | req-rule-021 | không có nước hợp lệ thì lượt kết thúc ngay, không chờ người chơi | test-unit-053 |
 | req-rule-022 | không tồn tại trạng thái treo lượt: mọi lượt đều kết thúc bằng nước đi hoặc hết lượt | test-prop-005 |
 
@@ -478,3 +479,4 @@ bản luật gốc có sáu dòng chưa cấp id. kết luận:
 | 2026-12-20 | cấp `req-rule-021`, `req-rule-022` và đóng bốn dòng cũ còn lại kèm lý do | openhands |
 | 2026-12-20 | bắt quân ghi trong `moved`, bỏ event `captured` riêng theo 11 | openhands |
 | 2026-12-20 | ghi bản hiện thực hình học `boardGeometry.ts` và cách đọc `CLOCKWISE_SEATS` | openhands |
+| 2026-12-21 | một xúc xắc thưởng lần tung khi ra 6 theo [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md): sửa mục bonus, quy tắc 6, biến thể luật và `req-dice-011` | diaryofagianna |

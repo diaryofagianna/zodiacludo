@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | — | — | 2026-12-20 |
+| diaryofagianna | draft | v1.0 | — | — | 2026-12-21 |
 
 > mục đích: một nghĩa duy nhất cho mỗi thuật ngữ, bằng ba ngôn ngữ.
 > ngoài phạm vi: luật chơi đầy đủ (xem 10).
@@ -16,7 +16,7 @@
 | progress | tiến độ | прогресс | chỉ số tiến của quân: 0 = chuồng, 58 = về đích | track |
 | track | vòng chính | круг | vòng chính 52 ô | home column |
 | home column | đường đích | домашняя дорожка | 6 ô màu dẫn vào đích | track |
-| surge | lượt thưởng | дополнительный бросок | lượt phụ do bonus (6, bắt quân, về đích) | turn (base) |
+| surge | lượt thưởng | дополнительный бросок | lượt phụ do bonus: ra 6 ở một xúc xắc, bộ đôi hoặc cặp 1 và 6 ở hai xúc xắc | turn (base) |
 | turn (base) | lượt gốc | ход | một lượt của một người chơi, tính từ lúc bắt đầu đến khi kết thúc, gồm mọi lần tung và lượt thưởng bên trong; engine đếm bằng `turncount` | roll |
 | roll | lần tung | бросок | một lần gieo xúc xắc; số lần tung tối đa trong một lượt gốc do 10 quy định | turn (base) |
 | rollid | mã phiên tung | идентификатор броска | định danh một phiên tung gồm `d1`, `d2`, viên đã dùng và chế độ sum/split; lệnh `move` phải kèm `rollid` hiện hành | roll |
@@ -57,7 +57,7 @@ quy tắc: mỗi thuật ngữ có đúng một dòng; định nghĩa ở đây 
 | gate square | ô cửa | клетка входа | ô cuối cùng của ghế trên vòng chính, `13k + 51`, nơi rẽ vào đường đích | start square |
 | step | nấc | ступень | một ô trong đường đích, đánh số 1 đến 6 | track |
 | bring out | xuất quân | вывести фишку | đưa một quân từ chuồng ra ô xuất phát | deploy |
-| bonus roll | lượt thưởng | дополнительный бросок | lần tung thêm sau bộ đôi, cặp 1 và 6, hoặc ăn quân | surge |
+| bonus roll | lượt thưởng | дополнительный бросок | lần tung thêm sau khi ra 6 (một xúc xắc) hoặc bộ đôi, cặp 1 và 6 (hai xúc xắc) | surge |
 | capture | ăn quân | съесть фишку | đưa quân đối thủ về chuồng khi đáp đúng ô của nó | blocking |
 | blocking | chặn đường | блокировка | quân đứng trên đường đi khiến nước đi không hợp lệ | capture |
 | double | bộ đôi | дубль | hai xúc xắc ra cùng số; điều kiện của lượt thưởng ở chế độ hai xúc xắc | one-six pair |
@@ -100,3 +100,4 @@ tên chốt ở đây và dùng lại ở 22. `mascot id` là tên file module �
 | 2026-12-20 | thêm thuật ngữ từ 10: `rollid`, nấc đích, trần lượt, `matchseed`, `progresspoints`, `rank`/`tiedrank` | openhands |
 | 2026-12-20 | chốt tên 12 con giáp và `mascot id` theo 12 module linh vật, đóng q-002 | openhands |
 | 2026-12-20 | điền tiếng nga cho 12 thuật ngữ và thêm 20 thuật ngữ từ đặc tả client (board, stable, gate, step, capture, blocking, double, roll session, host, lobby, lock camera…) | openhands |
+| 2026-12-21 | sửa định nghĩa `surge` và `bonus roll` theo adr-0040: bỏ thưởng do bắt quân và về đích, thêm ra 6 ở một xúc xắc | diaryofagianna |

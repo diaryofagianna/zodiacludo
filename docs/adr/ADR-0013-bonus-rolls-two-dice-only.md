@@ -2,7 +2,9 @@
 
 | trạng thái | ngày | người quyết định | thay thế |
 | --- | --- | --- | --- |
-| approved | 2026-12-20 | diaryofagianna | — |
+| superseded | 2026-12-21 | diaryofagianna | bị thay thế bởi [adr-0040](ADR-0040-bonus-roll-on-six-one-die.md) |
+
+> 2026-12-21: quyết định này bị thay thế bởi adr-0040; nội dung bên dưới giữ nguyên để tra lại.
 
 ## bối cảnh
 

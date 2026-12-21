@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 03, 10 | adr-0002 | 2026-12-20 |
+| diaryofagianna | draft | v1.0 | 03, 10 | adr-0002 | 2026-12-21 |
 
 > mục đích: mô tả engine thuần, xác định, dùng chung cho client, bot và server.
 > ngoài phạm vi: luật chơi (xem 10), message mạng (xem 30), fixtures và simulation (xem 50).
@@ -389,7 +389,7 @@ bản cũ của tài liệu này mô tả một engine khác. những điểm đ
 | `zodiac` gán theo seed | người chơi tự chọn, chỉ hiển thị | 01 §5.2 |
 | `lobby`/`countdown` trong engine | vòng đời phòng ở 31 | 11 không giữ trạng thái phòng |
 | event `match_started`, `dice_rolled` | `matchstarted`, `rolled` | quy ước chữ thường ở 00 |
-| `rollsThisTurn ≤ 5`, bonus từ capture/finish | tối đa 3 lần tung, bonus khi bộ đôi hoặc cặp 1–6 | 10 mục bonus |
+| `rollsThisTurn ≤ 5`, bonus từ capture/finish | tối đa 3 lần tung, bonus khi ra 6 (một xúc xắc) hoặc bộ đôi, cặp 1–6 (hai xúc xắc) | 10 mục bonus |
 | `req-eng-002..012` (bản cũ) | `req-eng-001..010` | đánh số lại; các ý còn giá trị đã nằm trong `req-rule-*` và `inv-*` |
 
 ## lịch sử thay đổi
@@ -400,3 +400,4 @@ bản cũ của tài liệu này mô tả một engine khác. những điểm đ
 | 2026-12-20 | điền domain model, máy trạng thái lượt, ba command, sáu event, nguồn xúc xắc từ `matchseed`, định dạng event log | openhands |
 | 2026-12-20 | viết lại theo bản engine mới: bảy thuộc tính, cấu trúc `packages/rules`, 6 command, 8 event, `enumerateSplit`, 14 bất biến, pcg32 + commit–reveal, ngân sách hiệu năng, 10 yêu cầu | openhands |
 | 2026-12-20 | ghi bảng các điểm của bản cũ bị thay thế; bỏ event `captured` (gộp vào `moved`) | openhands |
+| 2026-12-21 | bảng bản cũ ghi lại điều kiện lượt thưởng theo adr-0040: ra 6 ở một xúc xắc, bộ đôi hoặc cặp 1–6 ở hai xúc xắc | diaryofagianna |

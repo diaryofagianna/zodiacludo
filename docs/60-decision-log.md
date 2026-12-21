@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 00 | — | 2026-12-20 |
+| diaryofagianna | draft | v1.0 | 00 | — | 2026-12-21 |
 
 > mục đích: ghi mọi quyết định kèm lý do, để tra lại sau này và để biết quyết định nào đã có hiệu lực.
 > ngoài phạm vi: rủi ro và câu hỏi chưa chốt (xem 61).
@@ -70,7 +70,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0010](adr/ADR-0010-board-52-cells-no-safe.md) | bàn cờ: 52 ô, một quân mỗi ô, không ô an toàn | approved | 2026-12-20 | — |
 | [adr-0011](adr/ADR-0011-coordinate-o-and-gate.md) | toạ độ `o` 0..51 và ô cửa `o = 51` | approved | 2026-12-20 | — |
 | [adr-0012](adr/ADR-0012-deploy-on-one-or-six.md) | xuất quân bằng 1 hoặc 6 | approved | 2026-12-20 | — |
-| [adr-0013](adr/ADR-0013-bonus-rolls-two-dice-only.md) | lượt thưởng chỉ có ở chế độ hai xúc xắc | approved | 2026-12-20 | — |
+| [adr-0013](adr/ADR-0013-bonus-rolls-two-dice-only.md) | lượt thưởng chỉ có ở chế độ hai xúc xắc | superseded | 2026-12-21 | [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md) |
 | [adr-0014](adr/ADR-0014-max-three-rolls.md) | tối đa 3 lần tung mỗi lượt gốc | approved | 2026-12-20 | — |
 | [adr-0015](adr/ADR-0015-sum-or-split-maximal.md) | hai xúc xắc: chọn tổng hoặc tách, tách theo ràng buộc cực đại | approved | 2026-12-20 | — |
 | [adr-0016](adr/ADR-0016-no-home-entry-same-session.md) | không vào đường đích trong cùng phiên tung sau khi tới cửa | approved | 2026-12-20 | — |
@@ -97,6 +97,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0034](adr/ADR-0034-mascots-are-cosmetic.md) | 12 linh vật chỉ là ngoại hình | approved | 2026-12-20 | — |
 | [adr-0035](adr/ADR-0035-no-matchmaking-friends-tournaments.md) | không matchmaking công khai, không bạn bè, không giải đấu | rejected | 2026-12-20 | — |
 | [adr-0036](adr/ADR-0036-block-by-seat.md) | chặn người chơi theo ghế | proposed | 2026-12-20 | — |
+| [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md) | một xúc xắc thưởng lần tung khi ra 6 | approved | 2026-12-21 | — |
 
 ## đối chiếu với sổ quyết định nguồn
 
@@ -110,7 +111,7 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | adr-004 bàn 52 ô, một quân mỗi ô | adr-0010 | bản nguồn còn nói "không ô an toàn" ở adr-008, đã gộp |
 | adr-005 toạ độ `o` và ô cửa | adr-0011 | |
 | adr-006 xuất quân 1 hoặc 6 | adr-0012 | |
-| adr-007 không thưởng khi ra 6 | adr-0013 | |
+| adr-007 không thưởng khi ra 6 | adr-0013 | adr-0013 đã superseded; adr-0040 thưởng khi ra 6 ở một xúc xắc |
 | adr-008 tối đa 3 lần tung | adr-0014 | |
 | adr-009 tổng hoặc tách, ràng buộc cực đại | adr-0015 | |
 | adr-010 không vào đích cùng phiên | adr-0016 | |
@@ -146,3 +147,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-20 | tạo khung và bảy adr đầu tiên | openhands |
 | 2026-12-20 | thêm adr-0008 (điểm bảng xếp hạng) để đóng q-007 | openhands |
 | 2026-12-20 | thêm vòng đời quyết định, mẫu adr, 28 adr từ sổ quyết định nguồn, bảng đối chiếu số hiệu, chuyển tám adr đầu sang approved | openhands |
+| 2026-12-21 | thêm adr-0040 (một xúc xắc thưởng lần tung khi ra 6), chuyển adr-0013 sang superseded | diaryofagianna |

@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | 01, 10, 11 | — | 2026-12-20 |
+| diaryofagianna | draft | v1.0 | 01, 10, 11 | — | 2026-12-21 |
 
 > mục đích: định nghĩa cách kiểm chứng sản phẩm và truy vết yêu cầu tới test.
 > ngoài phạm vi: nội dung luật (xem 10) và thiết kế engine (xem 11).
@@ -150,7 +150,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-unit-021 | không vào đường đích trong cùng phiên tung | req-dice-010 |
 | test-unit-022 | không có ô an toàn: mọi ô đều bị bắt | req-rule-019 |
 | test-unit-023 | số xúc xắc cố định trước ván | req-dice-002 |
-| test-unit-024 | một xúc xắc: ra 6 không có lượt thưởng | req-dice-003 |
+| test-unit-024 | một xúc xắc: ra 6 được thêm một lần tung; ba lần 6 liên tiếp thì mất lượt | req-dice-011 |
 | test-unit-030 | `apply` thuần, không i/o, không đọc đồng hồ | req-eng-001 |
 | test-unit-031 | state json round-trip không mất dữ liệu | req-eng-002 |
 | test-unit-032 | một `generateMoves` cho người, bot, server | req-eng-003 |
@@ -335,3 +335,4 @@ script đọc tag trong test để sinh bảng này; không sửa tay. một tes
 | 2026-12-20 | thêm test-unit-057..060 cho bộ nạp GLB, nhuộm theo ghế và chuỗi dự phòng | openhands |
 | 2026-12-20 | test-sim-002 có ngưỡng theo adr-0038; thêm test-unit-061 và test-proto-015 cho con giáp duy nhất | openhands |
 | 2026-12-20 | ma trận thiết bị nêu tên máy: iphone 17 pro max giữ cổng 60 fps, android tầm trung giữ sàn 30 fps | openhands |
+| 2026-12-21 | test-unit-024 theo adr-0040: một xúc xắc ra 6 được thêm một lần tung | diaryofagianna |
