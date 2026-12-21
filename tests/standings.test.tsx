@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { VictoryModal } from '../src/components/GameModals.tsx';
 import { VictoryOverlay } from '../src/components/VictoryOverlay.tsx';
-import { createGame, rankSeats, type GameState } from '../src/game/rules.ts';
+import { createGame, rankSeats, turnCapWinner, type GameState } from '../src/game/rules.ts';
 
 function noop() {}
 
@@ -168,4 +168,46 @@ test('VictoryModal renders forfeited human seats in group b after group a', () =
   assert.match(html, /data-seat="0" data-rank="3"/);
   assert.match(html, /Forfeited/);
   assert.match(html, /data-seat="1" data-rank="excluded"/);
+});
+
+test('VictoryOverlay names the standings leader at the turn cap and shows a draw only on a tie', () => {
+  const make = (human: number, bot: number): GameState => {
+    const s = createGame({
+      diceMode: 'one',
+      seats: [
+        { control: 'human', character: 'ty', name: 'Alice' },
+        { control: 'bot', character: 'suu', name: 'Bot Green' },
+        { control: 'off' },
+        { control: 'off' },
+      ],
+      firstSeat: 0,
+      matchId: `ui-cap-${human}-${bot}`,
+      seed: `ui-cap-${human}-${bot}`,
+    });
+    s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: human };
+    s.horses[1][0] = { ...s.horses[1][0], zone: 'TRACK', progress: bot };
+    return {
+      ...s,
+      phase: 'ENDED',
+      winner: turnCapWinner(s),
+      endReason: 'turn_cap',
+      endDetail: 'turn_cap',
+      ranking: rankSeats(s),
+    };
+  };
+  const render = (game: GameState) =>
+    renderToStaticMarkup(
+      React.createElement(VictoryOverlay, { lang: 'en', game, onPlayAgain: noop, onHome: noop })
+    );
+
+  const humanLeads = render(make(30, 10));
+  assert.match(humanLeads, /wins!/);
+  assert.doesNotMatch(humanLeads, /tied at the top/);
+
+  const botLeads = render(make(10, 30));
+  assert.match(botLeads, /The bot wins!/);
+  assert.doesNotMatch(botLeads, /tied at the top/);
+
+  const tied = render(make(10, 10));
+  assert.match(tied, /tied at the top/);
 });

@@ -1,7 +1,7 @@
 {
   "name": "008-turn-cap",
-  "description": "Timeout on turn 400 ends match with turn_cap",
-  "stateHashBefore": "sha256:7abd8ea619694784c68df0af46478af8ecc51abf80144eee4ce0447907fbfdd8",
+  "description": "Timeout on the last base turn ends match with turn_cap; standings leader (seat 1) wins",
+  "stateHashBefore": "sha256:c05a7dc036962913dd0eee7293a3bc2421598d76d34cc658f4ab30043b0d8e10",
   "state": {
     "matchId": "fx-008",
     "rulesVersion": "1.0.0",
@@ -95,8 +95,8 @@
         {
           "id": 0,
           "seat": 1,
-          "zone": "STABLE",
-          "progress": 0,
+          "zone": "TRACK",
+          "progress": 5,
           "target": null,
           "entryOrder": null
         },
@@ -201,7 +201,7 @@
     "rollsThisTurn": 0,
     "bonusRollsUsed": 0,
     "sixStreak": 0,
-    "turnCount": 399,
+    "turnCount": 1999,
     "winner": null,
     "endReason": null,
     "ranking": null,
@@ -230,7 +230,7 @@
           "seat": 0,
           "nextSeat": null,
           "reason": "timeout",
-          "turnCount": 400
+          "turnCount": 2000
         }
       },
       {
@@ -239,28 +239,28 @@
         "v": 1,
         "at": 4000,
         "payload": {
-          "winner": null,
+          "winner": 1,
           "endReason": "turn_cap",
           "endDetail": "turn_cap",
           "ranking": [
+            {
+              "seat": 1,
+              "control": "human",
+              "character": "mui",
+              "completedPieces": 0,
+              "progressPoints": 6,
+              "rank": 1,
+              "tiedRank": 1,
+              "group": "a"
+            },
             {
               "seat": 0,
               "control": "human",
               "character": "dan",
               "completedPieces": 0,
               "progressPoints": 0,
-              "rank": 1,
-              "tiedRank": 1,
-              "group": "a"
-            },
-            {
-              "seat": 1,
-              "control": "human",
-              "character": "mui",
-              "completedPieces": 0,
-              "progressPoints": 0,
-              "rank": 1,
-              "tiedRank": 1,
+              "rank": 2,
+              "tiedRank": 2,
               "group": "a"
             },
             {
@@ -287,6 +287,6 @@
         }
       }
     ],
-    "stateHash": "sha256:cf608641f601c112ba206487a9755aa27054ed6742522ad4f700aa2124c97836"
+    "stateHash": "sha256:fbd75c2232520c7b5767a815c3691506bcca11769159a9b05bc18e3835063d16"
   }
 }

@@ -8,10 +8,10 @@
 > ngoài phạm vi: nội dung luật (xem 10) và thiết kế engine (xem 11).
 >
 > **trạng thái hiện tại (2026-12-21):** đã triển khai các cổng kiểm chứng cục bộ & CI trong repo:
-> - **đã có:** `npm test` (45 test), `npm run test:v11` (9 test cho `start`, `take_control`, `leave`, `timeout`, commit–reveal SHA-256), `npm run test:fixtures` (12 fixture JSON chuẩn kèm `stateHash` SHA-256 tại `tests/fixtures/`), `npm run test:standings` (3 test SSR), `npm run check:bundles` (kiểm ngân sách gzip shell ≤300 kB, 3D ≤400 kB), `.github/workflows/ci.yml`, và `npm run test:sim`:
+> - **đã có:** `npm test` (48 test), `npm run test:v11` (9 test cho `start`, `take_control`, `leave`, `timeout`, commit–reveal SHA-256), `npm run test:fixtures` (12 fixture JSON chuẩn kèm `stateHash` SHA-256 tại `tests/fixtures/`), `npm run test:standings` (4 test SSR), `npm run check:bundles` (kiểm ngân sách gzip shell ≤300 kB, 3D ≤400 kB), `.github/workflows/ci.yml`, và `npm run test:sim`:
 >   - `test-prop-004`: 10⁶ lần rút PCG32, `χ² = 5.450` (< `15.086`, `α = 0.01`, `df = 5`).
->   - `test-sim-001`: 200 ván 4 `casual` kết thúc 100%, 0 vi phạm bất biến.
->   - `test-sim-002`: 1.000 ván (`1 smart + 3 casual`, luân phiên ghế) — chế độ 2 xúc xắc: `smart` dẫn đầu xếp hạng `46.7%` (trong dải 35–55% của adr-0038, `992/1000` chạm `turn_cap = 400`, `avgCaptures = 141.94`); chế độ 1 xúc xắc: `smart` dẫn đầu `33.7%` (`1000/1000` chạm `turn_cap = 400`, `avgCaptures = 69.27`).
+>   - `test-sim-001`: 200 ván 4 `casual` kết thúc 100% (99/200 chạm `turn_cap = 2000`), 0 vi phạm bất biến.
+>   - `test-sim-002`: 1.000 ván (`1 smart + 3 casual`, luân phiên ghế) — tỷ lệ **thắng** của `smart` (kể cả thắng theo xếp hạng khi chạm trần, adr-0041): 1 xúc xắc `36.3%` (552/1000 ván tự kết thúc, 448 chạm `turn_cap = 2000`, 5 hoà, `avgCaptures = 292.04`); 2 xúc xắc `53.1%` (939/1000 tự kết thúc, 61 chạm trần, 1 hoà, `avgCaptures = 405.87`). cả hai nằm trong dải 35–55% của adr-0038. `test:sim` chạy khoảng 2 phút.
 > - **còn chờ hạ tầng ngoài / v1.1:** `vitest` + ngưỡng coverage (95%/80%), `playwright` E2E/visual/i18n, `axe-core`, Lighthouse CI và `k6` load test (100 phòng online, cần backend Worker/Durable Object v1.1 chưa có trong repo).
 
 ## chiến lược theo tầng
@@ -71,7 +71,7 @@ fixture then chốt:
 | `005-gate-exact.json` | vượt ô cửa bị từ chối | req-rule-012 |
 | `006-target-order.json` | gán nấc đích 6, 5, 4, 3 | req-rule-013 |
 | `007-no-overtake.json` | không vượt nhau trong đường đích | req-rule-014 |
-| `008-turn-cap.json` | dừng ở 400 lượt gốc | req-rule-017 |
+| `008-turn-cap.json` | dừng ở trần lượt gốc (2000); ghế dẫn đầu xếp hạng thắng | req-rule-017 |
 | `009-forfeit-last.json` | nhóm b xếp cuối | req-rule-018 |
 | `010-maximal-dice.json` | từ chối nước tham lam | req-dice-008 |
 | `011-no-home-same-session.json` | cấm vào đích trong cùng phiên tung | req-dice-010 |
@@ -81,10 +81,10 @@ fixture then chốt:
 
 | mục tiêu | số ván | cách chọn seed | bất biến phải đúng |
 | --- | --- | --- | --- |
-| ván luôn kết thúc, không treo | 1000 ván 4 người (`smart` + 3 `casual`), tối thiểu 200 ván `casual` | seed cố định, tăng dần theo ván | 100% kết thúc; 0 vi phạm `inv-01..inv-14`; `turnCount ≤ 400` |
+| ván luôn kết thúc, không treo | 1000 ván 4 người (`smart` + 3 `casual`), tối thiểu 200 ván `casual` | seed cố định, tăng dần theo ván | 100% kết thúc; 0 vi phạm `inv-01..inv-14`; `turnCount ≤ 2000` |
 | phân bố độ dài ván | như trên | như trên | báo cáo p50, p75, p95 |
 | công bằng xúc xắc | ≥ 10⁶ lần đổ | — | chi-square với `α = 0.01` |
-| tỷ lệ thắng `smart` so với `casual` | như trên | như trên | đo, chưa đặt ngưỡng: xem q-008 ở 61 |
+| tỷ lệ thắng `smart` so với `casual` | như trên | như trên | 35–55% (mục tiêu 40%, adr-0038); tách báo cáo ván tự kết thúc và `turn_cap` |
 
 lệnh tham chiếu:
 
@@ -149,7 +149,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-unit-013 | vào đường đích từ ô cửa; vượt cửa bị từ chối | req-rule-011, req-rule-012 |
 | test-unit-014 | gán nấc đích 6, 5, 4, 3 theo thứ tự vào | req-rule-013 |
 | test-unit-015 | dừng tạm, hoàn tất, khoá quân | req-rule-015, req-rule-016 |
-| test-unit-016 | trần 400 lượt gốc | req-rule-017 |
+| test-unit-016 | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu thắng | req-rule-017 |
 | test-unit-017 | xếp hạng nhóm a và b, đồng hạng | req-rule-018 |
 | test-unit-018 | số ghế theo số người, thứ tự lượt | req-rule-003, req-rule-004 |
 | test-unit-019 | một hành động mỗi lần tung; xuất quân không di chuyển thêm | req-rule-007, req-rule-020 |
@@ -344,3 +344,4 @@ script đọc tag trong test để sinh bảng này; không sửa tay. một tes
 | 2026-12-20 | ma trận thiết bị nêu tên máy: iphone 17 pro max giữ cổng 60 fps, android tầm trung giữ sàn 30 fps | openhands |
 | 2026-12-21 | test-unit-024 theo adr-0040: một xúc xắc ra 6 được thêm một lần tung | diaryofagianna |
 | 2026-12-21 | hạ trạng thái tài liệu xuống "target state" và ghi rõ phạm vi repo hiện tại là local-only (43 test Node + 3 test SSR; chưa có công cụ CI/fixture/sim 1000 ván/chi-square 10⁶) | diaryofagianna |
+| 2026-12-21 | triển khai các cổng cục bộ & CI (`ci.yml`, 12 fixture JSON, `test-prop-004` 10⁶ lần tung, `test-sim-001/002`, `test:standings` với `tsx` pin trong `devDependencies`, `check:bundles`); áp dụng adr-0041 (`TURN_CAP = 2000`, `turnCapWinner`) và enforce ngưỡng 35–55% của adr-0038 trong `test:sim` | diaryofagianna |

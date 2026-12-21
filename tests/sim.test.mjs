@@ -7,6 +7,7 @@ import {
   createGame,
   createRngState,
   nextIntFromRngState,
+  turnCapWinner,
 } from '../src/game/rules.ts';
 
 function percentile(sorted, p) {
@@ -30,7 +31,8 @@ function playBotGame(diceMode, matchId, seed, levels) {
   let guard = 0;
   while (state.phase !== 'ENDED') {
     guard += 1;
-    assert.ok(guard < 5000, `${matchId}: exceeded move safety guard`);
+    // một lượt gốc tối đa 3 lần tung + 3 pha đi quân, nên 8 vòng lặp mỗi lượt gốc là đủ rộng
+    assert.ok(guard < TURN_CAP * 8, `${matchId}: exceeded move safety guard`);
     if (state.phase === 'ROLL') {
       const res = apply(state, { type: 'roll' });
       assertInvariants(res.state, { prevSeq: state.seq, events: res.events });
@@ -50,6 +52,9 @@ function playBotGame(diceMode, matchId, seed, levels) {
       state = res.state;
     }
   }
+  if (state.endReason === 'turn_cap') {
+    assert.equal(state.winner, turnCapWinner(state), `${matchId}: cap winner must be the standings leader`);
+  }
   return {
     winner: state.winner,
     topSeat: state.ranking?.[0]?.seat ?? null,
@@ -63,10 +68,11 @@ function runSmartVsCasual(label, diceMode, games) {
   const turns = [];
   let finishedWins = 0;
   let finishedGames = 0;
-  let rank1Wins = 0;
+  let wins = 0;
+  let capDraws = 0;
   let turnCaps = 0;
   let totalCaptures = 0;
-  const rank1BySeat = [0, 0, 0, 0];
+  const winsBySeat = [0, 0, 0, 0];
 
   for (let i = 0; i < games; i++) {
     const smartSeat = Math.floor(i / (games / 4));
@@ -81,22 +87,26 @@ function runSmartVsCasual(label, diceMode, games) {
       finishedGames += 1;
       if (res.winner === smartSeat) finishedWins += 1;
     }
-    if (res.topSeat === smartSeat) {
-      rank1Wins += 1;
-      rank1BySeat[smartSeat] += 1;
+    if (res.winner === null) capDraws += 1;
+    if (res.winner === smartSeat) {
+      wins += 1;
+      winsBySeat[smartSeat] += 1;
     }
   }
   turns.sort((a, b) => a - b);
-  const rank1Pct = (rank1Wins / games) * 100;
-  const band = rank1Pct >= 35 && rank1Pct <= 55 ? 'IN ADR-0038 BAND' : 'OUTSIDE ADR-0038 BAND';
+  const winPct = (wins / games) * 100;
+  const turnCapPct = (turnCaps / games) * 100;
+  const inBand = winPct >= 35 && winPct <= 55;
+  const band = inBand ? 'IN ADR-0038 BAND' : 'OUTSIDE ADR-0038 BAND';
+  const status = inBand ? 'ok  ' : 'warn';
   console.log(
-    `ok  - ${label} (${diceMode} die, ${games} games): rank1=${rank1Wins}/${games} (${rank1Pct.toFixed(1)}%, ${band}), finishedWins=${finishedWins}/${finishedGames}, turnCaps=${turnCaps}, p50=${percentile(turns, 0.5)} p75=${percentile(turns, 0.75)} p95=${percentile(turns, 0.95)}, avgCaptures=${(totalCaptures / games).toFixed(2)}, bySeat=[${rank1BySeat.join(',')}]`
+    `${status}- ${label} (${diceMode} die, ${games} games): smartWins=${wins}/${games} (${winPct.toFixed(1)}%, ${band}), finishedWins=${finishedWins}/${finishedGames}, turnCaps=${turnCaps}/${games} (${turnCapPct.toFixed(1)}%, draws=${capDraws}), p50=${percentile(turns, 0.5)} p75=${percentile(turns, 0.75)} p95=${percentile(turns, 0.95)}, avgCaptures=${(totalCaptures / games).toFixed(2)}, bySeat=[${winsBySeat.join(',')}]`
   );
   assert.ok(
-    rank1Pct > 25,
-    `${label}: smart bot rank-1 rate (${rank1Pct.toFixed(1)}%) did not beat 25% uniform baseline`
+    inBand,
+    `${label}: smart bot win rate (${winPct.toFixed(1)}%) fell outside ADR-0038 band (35%–55%)`
   );
-  return { rank1Pct, finishedWins, finishedGames, turnCaps };
+  return { winPct, turnCapPct, finishedWins, finishedGames, turnCaps };
 }
 
 // 1. Dice fairness (test-prop-004): >= 1,000,000 PCG32 rolls, chi-square alpha=0.01 (df=5, crit=15.086)

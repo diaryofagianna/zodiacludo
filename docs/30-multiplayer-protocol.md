@@ -337,7 +337,7 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | subprotocol `zodiac-ludo.v1`, `v: 1` | `zodiac-ludo.v2`, `v: 2` | bản mới |
 | ticket JWT dùng một lần, ttl 60 s | resume token cấp cho ghế | 01 §6.1: quyền sở hữu ghế do resume token; ticket có thể quay lại khi có tài khoản (v1.2) |
 | envelope `{ type: cmd/ack/evt/snap/err }` | message phẳng `{ v, type, ... }` | bản mới; một cấp `type` thay vì hai |
-| ring buffer 256 event để replay | luôn trả `snapshot` khi resume | bản mới; đơn giản hơn, chậm hơn không đáng kể với ván ≤ 400 lượt |
+| ring buffer 256 event để replay | luôn trả `snapshot` khi resume | bản mới; đơn giản hơn, chậm hơn không đáng kể với ván ≤ 2000 lượt |
 | `baseseq` để phát hiện lệch | `lastReceivedSeq` + `requestsnapshot` | cùng mục đích, một cơ chế |
 | heartbeat 15 s | ping 20 s, chết sau 45 s | thống nhất với 31 |
 | spectator, `featureflags` | không có | 01 §9 không có người xem |

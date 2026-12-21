@@ -2,8 +2,8 @@
   "name": "zodiac-ludo",
   "private": true,
   "version": "0.1.0",
-  "description": "zodiac ludo \u2014 a 3D zodiac-themed ludo horse race (React + Three.js + pure rules engine).",
-  "homepage": "https://ais-pre-cr4iz5sku6vks73nj524p3-15940858087.asia-southeast1.run.app/",
+  "description": "zodiac ludo — a 3D zodiac-themed ludo horse race (React + Three.js + pure rules engine).",
+  "homepage": "https://diaryofagianna.github.io/zodiacludo/",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -18,7 +18,7 @@
     "test:v11": "node tests/v11.test.mjs",
     "test:fixtures": "node tests/fixtures.test.mjs",
     "test:sim": "node tests/sim.test.mjs",
-    "test:standings": "npx --yes tsx --test tests/standings.test.tsx",
+    "test:standings": "tsx --test tests/standings.test.tsx",
     "test:all": "npm test && npm run test:v11 && npm run test:fixtures && npm run test:standings && npm run test:sim",
     "check:bundles": "node scripts/check-bundles.mjs"
   },
@@ -35,7 +35,9 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
     "typescript": "~7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

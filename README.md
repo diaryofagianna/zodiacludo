@@ -28,8 +28,8 @@ this repository started as a documentation-first project (19 specs + 40 adrs in 
   <img src="./docs/assets/demo.gif" alt="zodiac ludo live gameplay walkthrough" width="800" />
 </p>
 
-- **official demo:** https://ais-pre-cr4iz5sku6vks73nj524p3-15940858087.asia-southeast1.run.app/
-- **social preview (1200×630):** [`docs/assets/social-preview.jpg`](./docs/assets/social-preview.jpg) — served at `/social-preview.jpg` for opengraph/twitter link cards and ready to upload under github *settings → social preview*.
+- **official demo:** https://diaryofagianna.github.io/zodiacludo/
+- **social preview (1200×630):** [`public/social-preview.jpg`](./public/social-preview.jpg) — served at `/social-preview.jpg` for opengraph/twitter link cards and ready to upload under github *settings → social preview*.
 
 ## quick start
 
@@ -38,10 +38,10 @@ npm install
 npm run dev             # http://localhost:3000
 npm run build           # tsc --noEmit && vite build → dist/
 npm run preview         # serve the production build
-npm test                # 45 core rules/assets/pregame/retry tests (node >= 22)
+npm test                # 48 core rules/assets/pregame/retry tests (node >= 22)
 npm run test:v11        # 9 v1.1 engine/command/commit-reveal tests
 npm run test:fixtures   # 12 canonical json rule fixtures
-npm run test:standings  # 3 VictoryModal/VictoryOverlay ssr tests
+npm run test:standings  # 4 VictoryModal/VictoryOverlay ssr tests
 npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games
 npm run check:bundles   # verify docs/22 gzip bundle limits after build
 ```
@@ -106,10 +106,10 @@ zodiacludo/
 │   └── utils/sound.ts      webaudio synth sfx (no audio assets, mobile default mute)
 ├── scripts/                optimize-glbs.mjs, generate-fixtures.mjs, check-bundles.mjs
 ├── .github/workflows/      ci.yml (lint, tests, fixtures, ssr, build, bundle budget, simulation)
-├── tests/                  engine.test.mjs (31), assets.test.mjs (4), pregame.test.mjs (5),
-│                           roomEntryRetry.test.mjs (5), standings.test.tsx (3 ssr),
+├── tests/                  engine.test.mjs (34), assets.test.mjs (4), pregame.test.mjs (5),
+│                           roomEntryRetry.test.mjs (5), standings.test.tsx (4 ssr),
 │                           v11.test.mjs (9), fixtures.test.mjs (12 json fixtures),
-│                           sim.test.mjs (4 fairness/simulation checks) — 73 checks total
+│                           sim.test.mjs (4 fairness/simulation checks) — 77 checks total
 └── docs/                   19 specs + 40 adrs (source of truth for rules & architecture)
 ```
 
@@ -142,7 +142,7 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 - must stop exactly on the gate; home lane is entered on a **later roll** only, with targets assigned `6, 5, 4, 3`; no overtaking inside home.
 - 1-die: rolling 6 grants an extra roll, three consecutive 6s end the turn without a move.
 - 2-dice: `sum` or `split`, global maximality filter (`enumerateSplit`), bonus roll on doubles or a 1–6 pair, max 3 rolls per turn.
-- turn cap 400, ranking groups (humans / bots excluded), progress points, `assertInvariants`.
+- turn cap 2000: at the cap the standings leader wins (pieces home, then progress points; bots are compared too, forfeited humans are not; a tie at the top is a draw — `turnCapWinner`, adr-0041). Ranking groups (humans / bots excluded), progress points, `assertInvariants`.
 
 `MoveOption` carries `seat`, `horseId`, `pieceId`, `kind`, `dieIndices`, `diceValues`, `toZone`, `toProgress`, `kicks`, `finishes` — the shape consumed by the 3d canvas for target discs and highlights.
 
@@ -156,7 +156,7 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 
 ## assets & docs
 
-- cover, demo gif & social preview: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450, `social-preview.jpg` 1200×630) and `public/social-preview.jpg` for opengraph/twitter cards.
+- cover & demo gif: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450); social preview: `public/social-preview.jpg` (1200×630) for opengraph/twitter cards.
 - glb mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). see `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
 - the specs in `docs/` remain the source of truth; the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 1,000-game simulations, bundle budget checks (`npm run check:bundles`), and `.github/workflows/ci.yml`.
 - still pending external/v1.1 infra: online backend (worker + durable object), accounts, server-side persistence, `vitest` coverage thresholds, `playwright` e2e/visual/i18n, `axe-core`, lighthouse ci, `k6` 100-room load tests, and ktx2 conversion for embedded pngs in `mui-de`/`tuat-cho`. local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`).

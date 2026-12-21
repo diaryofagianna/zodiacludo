@@ -38,7 +38,12 @@ export const EVENT_SCHEMA_VERSION = 1;
 export const TRACK_LAST = 51;
 export const GATE_INDEX = 51;
 export const HOME_TARGETS = [6, 5, 4, 3] as const;
-export const TURN_CAP = 400;
+/**
+ * Trần lượt gốc mỗi ván (ADR-0041, thay ADR-0019 = 400). Ván chạm trần kết thúc với `turn_cap`
+ * và ghế dẫn đầu bảng xếp hạng thắng (`turnCapWinner`). Luật di chuyển giữ nguyên: với 4 bot `casual`,
+ * ván 1 xúc xắc cần trung vị ~1.9k lượt gốc để có người về đích đủ 4 quân, ván 2 xúc xắc ~1.5k.
+ */
+export const TURN_CAP = 2000;
 export const MAX_ROLLS_PER_TURN = 3;
 
 const DEFAULT_MATCH_ID = 'local-default';
@@ -940,13 +945,38 @@ function bonusEligible(state: GameState): boolean {
   const roll = state.roll;
   if (!roll) return false;
   if (state.rollsThisTurn >= MAX_ROLLS_PER_TURN) return false;
-  // Lượt gốc thứ 400 kết thúc là ván kết thúc: không phát thêm lượt thưởng (10, turn_cap).
+  // Lượt gốc cuối cùng (TURN_CAP) kết thúc là ván kết thúc: không phát thêm lượt thưởng (10, turn_cap).
   if (state.turnCount + 1 >= TURN_CAP) return false;
   if (state.diceMode === 'one') {
     return roll.dice[0] === 6 && state.sixStreak < MAX_ROLLS_PER_TURN;
   }
   const [d1, d2] = roll.dice;
   return d1 === d2 || (d1 === 1 && d2 === 6) || (d1 === 6 && d2 === 1);
+}
+
+/**
+ * Người thắng khi ván chạm trần: ghế dẫn đầu theo đúng thứ tự của bảng xếp hạng
+ * (số quân về đích, rồi điểm tiến độ).
+ * - Ghế bot cũng được so sánh dù không có hạng trong bảng: nếu không, một người chơi duy nhất đấu ba bot
+ *   sẽ luôn thắng khi chạm trần dù bot dẫn xa.
+ * - Ghế người thật đã `forfeited` (nhóm b) không đủ điều kiện.
+ * - Đồng hạng ở đầu bảng → `null` (hoà).
+ */
+export function turnCapWinner(state: GameState): SeatIndex | null {
+  const contenders = rankSeats(state).filter((row) => row.group !== 'b');
+  contenders.sort(
+    (a, b) => b.completedPieces - a.completedPieces || b.progressPoints - a.progressPoints
+  );
+  const [first, second] = contenders;
+  if (!first) return null;
+  if (
+    second &&
+    second.completedPieces === first.completedPieces &&
+    second.progressPoints === first.progressPoints
+  ) {
+    return null;
+  }
+  return first.seat;
 }
 
 function makeEvent<T extends Record<string, unknown>>(
@@ -1035,7 +1065,7 @@ function advanceTurnWithEvents(
     seq: nextSeq,
   };
   if (reachingTurnCap) {
-    return finalizeMatchWithEvents(base, 'turn_cap', null, events, at, 'turn_cap');
+    return finalizeMatchWithEvents(base, 'turn_cap', turnCapWinner(base), events, at, 'turn_cap');
   }
   return { ...base, phase: 'ROLL' };
 }

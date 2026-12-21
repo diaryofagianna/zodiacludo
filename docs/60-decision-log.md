@@ -76,7 +76,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0016](adr/ADR-0016-no-home-entry-same-session.md) | không vào đường đích trong cùng phiên tung sau khi tới cửa | approved | 2026-12-20 | — |
 | [adr-0017](adr/ADR-0017-target-order-six-to-three.md) | nấc đích giao 6, 5, 4, 3 theo thứ tự vào | approved | 2026-12-20 | — |
 | [adr-0018](adr/ADR-0018-no-overtaking-in-home.md) | không vượt nhau trong đường đích | approved | 2026-12-20 | — |
-| [adr-0019](adr/ADR-0019-turn-cap-400.md) | trần 400 lượt gốc mỗi ván | approved | 2026-12-20 | — |
+| [adr-0019](adr/ADR-0019-turn-cap-400.md) | trần 400 lượt gốc mỗi ván | superseded | 2026-12-20 | adr-0041 |
 | [adr-0020](adr/ADR-0020-ranking-groups-and-progress.md) | xếp hạng nhóm a/b cộng điểm tiến độ | approved | 2026-12-20 | — |
 | [adr-0021](adr/ADR-0021-seat-fields-and-controller-epoch.md) | bốn trường trạng thái ghế và `controllerEpoch` | approved | 2026-12-20 | — |
 | [adr-0022](adr/ADR-0022-seat-hold-45-60.md) | 45 giây phát hiện, 60 giây giữ chỗ, rồi bot tiếp quản | approved | 2026-12-20 | — |
@@ -98,6 +98,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0035](adr/ADR-0035-no-matchmaking-friends-tournaments.md) | không matchmaking công khai, không bạn bè, không giải đấu | rejected | 2026-12-20 | — |
 | [adr-0036](adr/ADR-0036-block-by-seat.md) | chặn người chơi theo ghế | proposed | 2026-12-20 | — |
 | [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md) | một xúc xắc thưởng lần tung khi ra 6 | approved | 2026-12-21 | — |
+| [adr-0041](adr/ADR-0041-turn-cap-2000-winner-by-standings.md) | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu xếp hạng thắng | approved | 2026-12-21 | adr-0019 (thay) |
 
 ## đối chiếu với sổ quyết định nguồn
 

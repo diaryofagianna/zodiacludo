@@ -227,12 +227,13 @@ function runNegative(name, description, state, command, expectedCode) {
   );
 }
 
-// 008-turn-cap: ending the 400th turn ends match with endReason = turn_cap
+// 008-turn-cap: ending the last base turn (TURN_CAP) ends match with endReason = turn_cap; the standings leader wins
 {
   const s = twoHumanTwoBot('one', 'fx-008');
   s.turnCount = TURN_CAP - 1;
   s.seq = 10;
-  runPositive('008-turn-cap', 'Timeout on turn 400 ends match with turn_cap', s, {
+  s.horses[1][0] = { ...s.horses[1][0], zone: 'TRACK', progress: 5 }; // seat 1 leads the standings
+  runPositive('008-turn-cap', 'Timeout on the last base turn ends match with turn_cap; standings leader (seat 1) wins', s, {
     type: 'timeout',
     seat: 0,
     expectedSeq: 10,

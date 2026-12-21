@@ -1,6 +1,6 @@
 import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from './game/characters.ts';
 import type { SeatIndex } from './game/boardGeometry.ts';
-import type { BotDifficulty, PlayerConfig, SeatControl } from './game/rules.ts';
+import { TURN_CAP, type BotDifficulty, type PlayerConfig, type SeatControl } from './game/rules.ts';
 
 export type Lang = 'vn' | 'en' | 'ru';
 
@@ -56,6 +56,10 @@ export interface I18nStrings {
   homeFootnote: string;
   languageLabel: string;
   settingsButton: string;
+  installAppButton: string;
+  installAppIosTitle: string;
+  installAppIosSteps: string;
+  installAppClose: string;
   mascotExportButton: string;
   mascotExportTitle: string;
   mascotExportHint: string;
@@ -497,6 +501,10 @@ const vn: I18nStrings = {
   homeFootnote: 'Không cần tài khoản · Một chạm để đi quân',
   languageLabel: 'Ngôn ngữ',
   settingsButton: 'cài đặt',
+  installAppButton: 'cài đặt ứng dụng',
+  installAppIosTitle: 'cài đặt trên iphone / ipad',
+  installAppIosSteps: '1. chạm nút chia sẻ trên safari. 2. cuộn xuống và chọn thêm vào màn hình chính.',
+  installAppClose: 'đóng',
   mascotExportButton: 'xuất ảnh linh vật 3d',
   mascotExportTitle: 'xuất ảnh linh vật 3d',
   mascotExportHint: 'png nền trong suốt cho cả 12 linh vật theo màu đội.',
@@ -557,7 +565,7 @@ const vn: I18nStrings = {
     },
     {
       title: 'Kết thúc',
-      body: 'Ván dừng khi có người đưa đủ 4 quân về đích hoặc chạm giới hạn 400 lượt. Xếp hạng theo số quân về đích, rồi đến điểm tiến độ.',
+      body: `Ván dừng khi có người đưa đủ 4 quân về đích hoặc chạm giới hạn ${TURN_CAP} lượt. Chạm giới hạn thì người dẫn đầu thắng: xếp hạng theo số quân về đích, rồi đến điểm tiến độ.`,
     },
   ],
 
@@ -707,7 +715,7 @@ const vn: I18nStrings = {
   rankRow: (seat, character, done, points) => `${seat} · ${character} — ${done}/4 quân · ${points} điểm`,
   playAgain: 'Chơi lại',
   backHome: 'Về màn hình chính',
-  drawTitle: 'Hết 400 lượt — ván đấu khép lại',
+  drawTitle: `Hết ${TURN_CAP} lượt — đầu bảng hoà nhau`,
 
   leaveConfirmTitle: 'Rời ván đấu?',
   leaveConfirmBody: 'Tiến độ ván hiện tại sẽ mất.',
@@ -735,7 +743,7 @@ const vn: I18nStrings = {
   quitOnlineConfirmBtn: 'Rời phòng',
 
   victoryKicker: 'Chiến thắng',
-  victoryTurnLimitKicker: 'Chạm giới hạn 400 lượt',
+  victoryTurnLimitKicker: `Chạm giới hạn ${TURN_CAP} lượt · thắng theo xếp hạng`,
   victoryForfeitKicker: 'Kết thúc do bỏ cuộc',
   victoryDrawTitle: 'Hoà — hết giới hạn lượt',
   victoryWinner: (name) => `${name} thắng!`,
@@ -857,6 +865,10 @@ const en: I18nStrings = {
   homeFootnote: 'No account needed · One tap to move',
   languageLabel: 'Language',
   settingsButton: 'settings',
+  installAppButton: 'install app',
+  installAppIosTitle: 'install on iphone / ipad',
+  installAppIosSteps: '1. tap the share button in safari. 2. scroll down and tap add to home screen.',
+  installAppClose: 'close',
   mascotExportButton: 'export 3d mascots',
   mascotExportTitle: 'export 3d mascots',
   mascotExportHint: 'transparent pngs for all 12 mascots in the chosen team color.',
@@ -917,7 +929,7 @@ const en: I18nStrings = {
     },
     {
       title: 'Ending a match',
-      body: 'The match ends when someone brings all 4 pieces home or the 400-turn cap is reached. Standings go by pieces home, then progress points.',
+      body: `The match ends when someone brings all 4 pieces home or the ${TURN_CAP}-turn cap is reached. At the cap the standings leader wins: pieces home first, then progress points.`,
     },
   ],
 
@@ -1067,7 +1079,7 @@ const en: I18nStrings = {
   rankRow: (seat, character, done, points) => `${seat} · ${character} — ${done}/4 home · ${points} pts`,
   playAgain: 'Play again',
   backHome: 'Main menu',
-  drawTitle: 'Turn cap reached — match over',
+  drawTitle: `Turn cap reached — tied at the top`,
 
   leaveConfirmTitle: 'Leave the match?',
   leaveConfirmBody: 'Current match progress will be lost.',
@@ -1095,7 +1107,7 @@ const en: I18nStrings = {
   quitOnlineConfirmBtn: 'Leave room',
 
   victoryKicker: 'Victory',
-  victoryTurnLimitKicker: '400-turn limit reached',
+  victoryTurnLimitKicker: `${TURN_CAP}-turn limit · decided by standings`,
   victoryForfeitKicker: 'Ended by forfeit',
   victoryDrawTitle: 'Draw — turn limit reached',
   victoryWinner: (name) => `${name} wins!`,
@@ -1217,6 +1229,10 @@ const ru: I18nStrings = {
   homeFootnote: 'Без аккаунта · Одно касание — ход',
   languageLabel: 'Язык',
   settingsButton: 'настройки',
+  installAppButton: 'установить приложение',
+  installAppIosTitle: 'установка на iphone / ipad',
+  installAppIosSteps: '1. нажмите «поделиться» в safari. 2. выберите «на экран домой».',
+  installAppClose: 'закрыть',
   mascotExportButton: 'экспорт 3d фигурок',
   mascotExportTitle: 'экспорт 3d фигурок',
   mascotExportHint: 'прозрачные png для всех 12 фигурок выбранного цвета.',
@@ -1277,7 +1293,7 @@ const ru: I18nStrings = {
     },
     {
       title: 'Конец матча',
-      body: 'Матч заканчивается, когда кто-то приведёт все 4 фишки домой, или по лимиту в 400 ходов. Места — по фишкам дома, затем по очкам прогресса.',
+      body: `Матч заканчивается, когда кто-то приведёт все 4 фишки домой, или по лимиту в ${TURN_CAP} ходов. При лимите побеждает лидер таблицы: сначала фишки дома, затем очки прогресса.`,
     },
   ],
 
@@ -1427,7 +1443,7 @@ const ru: I18nStrings = {
   rankRow: (seat, character, done, points) => `${seat} · ${character} — ${done}/4 дома · ${points} очк.`,
   playAgain: 'Ещё раз',
   backHome: 'В главное меню',
-  drawTitle: 'Лимит ходов — матч завершён',
+  drawTitle: `Лимит ходов — ничья на первом месте`,
 
   leaveConfirmTitle: 'Выйти из матча?',
   leaveConfirmBody: 'Прогресс текущего матча будет потерян.',
@@ -1455,7 +1471,7 @@ const ru: I18nStrings = {
   quitOnlineConfirmBtn: 'Покинуть',
 
   victoryKicker: 'Победа',
-  victoryTurnLimitKicker: 'Лимит 400 ходов',
+  victoryTurnLimitKicker: `Лимит ${TURN_CAP} ходов · по таблице`,
   victoryForfeitKicker: 'Победа из-за выхода',
   victoryDrawTitle: 'Ничья — лимит ходов',
   victoryWinner: (name) => `${name} побеждает!`,

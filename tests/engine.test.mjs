@@ -15,6 +15,7 @@ import {
   getNextTarget,
   getStandings,
   rankSeats,
+  turnCapWinner,
   TURN_CAP,
 } from '../src/game/rules.ts';
 import {
@@ -472,27 +473,29 @@ test('four-seat bot game terminates and produces ranking', () => {
   console.log('   4-seat game ended in', s.turnCount, 'turns, winner seat', s.winner, 'reason', s.endReason);
 });
 
-// 8. turn cap: the 400th base turn ends the match, no bonus roll is issued
-test('turn cap: no bonus roll after the 400th base turn ends (one die, roll 6)', () => {
+// 8. turn cap: the last base turn (TURN_CAP) ends the match, no bonus roll is issued; the standings leader wins
+test('turn cap: no bonus roll after the last base turn ends (one die, roll 6)', () => {
   let s = baseGame();
-  s.turnCount = TURN_CAP - 1; // the 400th base turn is in progress
+  s.turnCount = TURN_CAP - 1; // the last base turn is in progress
   s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
   s = rollDice(s, seqRng([6]));
   assert.equal(s.phase, 'MOVE');
   const { state: after, events } = apply(s, { type: 'move', move: legalMoves(s)[0] });
   assert.equal(after.phase, 'ENDED', 'match must end instead of granting a bonus roll');
-  assert.equal(after.currentSeat, 0, 'currentSeat must stay on the seat that played the 400th turn');
+  assert.equal(after.currentSeat, 0, 'currentSeat must stay on the seat that played the last turn');
   assert.equal(after.endReason, 'turn_cap');
   assert.equal(after.turnCount, TURN_CAP);
   assert.equal(after.bonusRollsUsed, 0);
   assert.equal(after.roll, null);
-  assert.equal(after.winner, null);
+  assert.equal(after.winner, 0, 'seat 0 is the only seat with a piece on the board, so it leads the standings');
+  assert.equal(after.endDetail, 'turn_cap');
   assert.equal(events.find((e) => e.type === 'turnended')?.payload.nextSeat, null);
+  assert.equal(events.find((e) => e.type === 'matchended')?.payload.winner, 0);
   assert.ok(Array.isArray(after.ranking));
   assertInvariants(after, { prevSeq: s.seq, events });
 });
 
-test('turn cap: no bonus roll after the 400th base turn ends (two dice, doubles)', () => {
+test('turn cap: no bonus roll after the last base turn ends (two dice, doubles)', () => {
   let s = createGame({
     diceMode: 'two',
     seats: [
@@ -503,7 +506,7 @@ test('turn cap: no bonus roll after the 400th base turn ends (two dice, doubles)
     ],
     firstSeat: 0,
   });
-  s.turnCount = TURN_CAP - 1; // the 400th base turn is in progress
+  s.turnCount = TURN_CAP - 1; // the last base turn is in progress
   s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
   s = rollDice(s, () => 0.5); // 4,4 doubles -> bonus eligible
   assert.deepEqual(s.lastDice, [4, 4]);
@@ -511,18 +514,19 @@ test('turn cap: no bonus roll after the 400th base turn ends (two dice, doubles)
   assert.ok(sum, 'sum move available');
   const { state: after, events } = apply(s, { type: 'move', move: sum });
   assert.equal(after.phase, 'ENDED', 'match must end instead of granting a bonus roll');
-  assert.equal(after.currentSeat, 0, 'currentSeat must stay on the seat that played the 400th turn');
+  assert.equal(after.currentSeat, 0, 'currentSeat must stay on the seat that played the last turn');
   assert.equal(after.endReason, 'turn_cap');
   assert.equal(after.turnCount, TURN_CAP);
   assert.equal(after.bonusRollsUsed, 0);
   assert.equal(after.roll, null);
+  assert.equal(after.winner, 0);
   assert.equal(events.find((e) => e.type === 'turnended')?.payload.nextSeat, null);
   assertInvariants(after, { prevSeq: s.seq, events });
 });
 
-test('turn cap: bonus roll still granted in the 399th base turn', () => {
+test('turn cap: bonus roll still granted in the second-to-last base turn', () => {
   let s = baseGame();
-  s.turnCount = TURN_CAP - 2; // the 399th base turn is in progress
+  s.turnCount = TURN_CAP - 2; // the second-to-last base turn is in progress
   s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
   s = rollDice(s, seqRng([6]));
   const after = applyMove(s, legalMoves(s)[0]);
@@ -530,6 +534,59 @@ test('turn cap: bonus roll still granted in the 399th base turn', () => {
   assert.equal(after.currentSeat, 0);
   assert.equal(after.turnCount, TURN_CAP - 2);
   assert.equal(after.bonusRollsUsed, 1);
+});
+
+function capSeats(...seats) {
+  return createGame({ diceMode: 'one', seats, firstSeat: 0 });
+}
+
+test('turn cap winner: more completed pieces beats more progress points', () => {
+  const s = capSeats(
+    { control: 'human', character: 'ty' },
+    { control: 'human', character: 'suu' },
+    { control: 'off' },
+    { control: 'off' }
+  );
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'FINISH', progress: 6, target: 6, entryOrder: 0 };
+  s.horses[1][0] = { ...s.horses[1][0], zone: 'TRACK', progress: 40 };
+  assert.equal(turnCapWinner(s), 0);
+});
+
+test('turn cap winner: bots are compared too, so a lone human cannot win by default', () => {
+  const s = capSeats(
+    { control: 'human', character: 'ty' },
+    { control: 'bot', botLevel: 'casual', character: 'suu' },
+    { control: 'bot', botLevel: 'casual', character: 'dan' },
+    { control: 'off' }
+  );
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
+  s.horses[1][0] = { ...s.horses[1][0], zone: 'TRACK', progress: 40 };
+  assert.equal(rankSeats(s)[0].seat, 0, 'standings table still lists the human first and leaves bots unranked');
+  assert.equal(turnCapWinner(s), 1, 'but the bot that is far ahead wins at the cap');
+});
+
+test('turn cap winner: tie at the top is a draw, forfeited humans cannot win', () => {
+  const tied = capSeats(
+    { control: 'human', character: 'ty' },
+    { control: 'human', character: 'suu' },
+    { control: 'off' },
+    { control: 'off' }
+  );
+  assert.equal(turnCapWinner(tied), null, 'nobody has moved: tied at 0/0');
+  tied.horses[0][0] = { ...tied.horses[0][0], zone: 'TRACK', progress: 10 };
+  tied.horses[1][0] = { ...tied.horses[1][0], zone: 'TRACK', progress: 10 };
+  assert.equal(turnCapWinner(tied), null, 'equal progress points: still a draw');
+
+  const forfeit = capSeats(
+    { control: 'human', character: 'ty' },
+    { control: 'off' },
+    { control: 'human', character: 'dan' },
+    { control: 'off' }
+  );
+  forfeit.players[0] = { ...forfeit.players[0], humanStatus: 'forfeited' };
+  forfeit.horses[0][0] = { ...forfeit.horses[0][0], zone: 'TRACK', progress: 40 };
+  forfeit.horses[2][0] = { ...forfeit.horses[2][0], zone: 'TRACK', progress: 5 };
+  assert.equal(turnCapWinner(forfeit), 2, 'the forfeited seat is ahead on the board but ineligible');
 });
 
 test('split chain: second home entry gets the next free target, not 6 again', () => {

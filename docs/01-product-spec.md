@@ -243,7 +243,7 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | ac-14 | nấc đích được giao theo thứ tự 6, 5, 4, 3 khi quân lần đầu vào đường đích | req-rule-013 | test-unit-014 |
 | ac-15 | không quân nào vượt quân khác trong đường đích | req-rule-014 | test-prop-003 |
 | ac-16 | thắng khi cả 4 quân hoàn tất đúng nấc được giao | req-rule-016 | test-unit-015 |
-| ac-17 | ván kết thúc ở 400 lượt gốc, xếp hạng theo nhóm a/b | req-rule-017 | test-unit-016 |
+| ac-17 | ván kết thúc ở 2000 lượt gốc, ghế dẫn đầu xếp hạng thắng, xếp hạng theo nhóm a/b | req-rule-017 | test-unit-016 |
 | ac-18 | ghế `forfeited` luôn xếp sau ghế người thật chưa forfeit | req-rule-018 | test-unit-017 |
 | ac-19 | xúc xắc do server sinh; kết quả đã xác nhận ghi trong event log; seed không công bố | req-dice-001 | test-prop-004 |
 | ac-20 | chế độ 2 xúc xắc: chỉ chấp nhận nước đi thuộc chuỗi dùng số viên cực đại | req-dice-008 | test-unit-020 |

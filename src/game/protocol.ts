@@ -1,13 +1,21 @@
 import type { SeatIndex } from './boardGeometry.ts';
 import type { CharacterId } from './characters.ts';
-import type { BotDifficulty, DiceMode, GameState, MoveOption, SeatControl } from './rules.ts';
+import type {
+  BotDifficulty,
+  BotReason,
+  DiceMode,
+  GameState,
+  HumanStatus,
+  MoveOption,
+  SeatControl,
+  SeatController,
+} from './rules.ts';
+
+export type { BotReason, HumanStatus, SeatController };
 
 export type TurnTimerSeconds = 20 | 30 | 60;
 export type StartingSeatMode = 'random' | SeatIndex;
 export type SeatType = 'human' | 'native-bot';
-export type SeatController = 'human' | 'bot';
-export type HumanStatus = 'connected' | 'disconnected' | 'forfeited';
-export type BotReason = 'configured' | 'timeout' | 'disconnect' | 'forfeited';
 
 export interface RoomSeatInfo {
   seat: SeatIndex;

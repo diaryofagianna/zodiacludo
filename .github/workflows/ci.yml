@@ -33,13 +33,35 @@ jobs:
         run: npm run test:fixtures
 
       - name: Victory standings SSR tests
-        run: npx --yes tsx --test tests/standings.test.tsx
+        run: npm run test:standings
 
       - name: Build production bundle
         run: npm run build
 
       - name: Verify bundle budgets (docs/22)
         run: npm run check:bundles
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
 
   simulation:
     runs-on: ubuntu-latest

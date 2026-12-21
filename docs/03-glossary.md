@@ -21,7 +21,7 @@
 | roll | lần tung | бросок | một lần gieo xúc xắc; số lần tung tối đa trong một lượt gốc do 10 quy định | turn (base) |
 | rollid | mã phiên tung | идентификатор броска | định danh một phiên tung gồm `d1`, `d2`, viên đã dùng và chế độ sum/split; lệnh `move` phải kèm `rollid` hiện hành | roll |
 | target | nấc đích | назначенная ступень финиша | nấc trong đường đích được giao cho một quân khi lần đầu vào đích, theo thứ tự 6, 5, 4, 3 | progress |
-| turn cap | trần lượt | предел ходов | 400 lượt gốc mỗi ván, tính tổng mọi ghế; chạm trần thì ván kết thúc với `reason = turn_cap` | roll |
+| turn cap | trần lượt | предел ходов | 2000 lượt gốc mỗi ván, tính tổng mọi ghế; chạm trần thì ván kết thúc với `reason = turn_cap` và ghế dẫn đầu xếp hạng thắng | roll |
 | matchseed | hạt giống trận | зерно матча | seed của prng sinh xúc xắc cho một ván; cam kết công khai bằng hash trước khi ván bắt đầu | resume token |
 | progresspoints | điểm tiến độ | очки продвижения | tổng điểm của các quân chưa hoàn tất: chuồng 0, vòng ngoài `o+1`, đường đích `52+s`; dùng để phá đồng hạng | progress |
 | rank, tiedrank | thứ hạng, hạng đồng | место, общее место | `rank` là thứ hạng cạnh tranh; `tiedrank` dùng cùng giá trị cho các ghế đồng hạng; `native-bot` nhận `null` | placement |

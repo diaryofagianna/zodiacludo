@@ -305,7 +305,7 @@ tính công bằng: xác suất mỗi mặt là `1/6` ± sai số thống kê ch
 | inv-10 | `seq` tăng đúng bằng số event | kiểm khi truyền `context.events` |
 | inv-11 | `controllerEpoch` không giảm | luôn kiểm `>= 0`; kiểm không giảm khi truyền `context.prevControllerEpochs` (bản cục bộ luôn bằng `0`) |
 | inv-12 | `matchended` xuất hiện tối đa một lần | luôn kiểm nhất quán `phase === 'ENDED'` với `endReason`/`winner`/`ranking`; kiểm duy nhất & cuối chuỗi khi truyền `context.events` |
-| inv-13 | `turnCount ≤ 400` | luôn kiểm |
+| inv-13 | `turnCount ≤ TURN_CAP` (2000) | luôn kiểm |
 | inv-14 | `d1, d2 ∈ [1, 6]` (`lastDice` và `roll.dice`) | luôn kiểm |
 
 ## xếp hạng

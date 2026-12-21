@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, ImageDown, Settings, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { I18N, type Lang } from '../i18n.ts';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 import type { RecordsTab } from './RecordsModal.tsx';
 
 interface SettingsMenuProps {
@@ -165,6 +166,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               <span className="truncate">{t.mascotExportButton}</span>
             </button>
           )}
+
+          {/* Install PWA */}
+          <PWAInstallButton lang={lang} onInstalled={() => setOpen(false)} />
         </div>
       )}
     </div>

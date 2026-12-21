@@ -259,7 +259,7 @@ quân đang ở nấc `s`, di chuyển thêm `r`:
 ván kết thúc ngay khi xảy ra một trong các điều kiện:
 
 1. một ghế hoàn thành cả bốn quân.
-2. ván đạt **400 lượt gốc**.
+2. ván đạt **2000 lượt gốc** (`turn_cap`); ghế dẫn đầu xếp hạng thắng, xem mục "trần lượt".
 3. không còn ghế người thật nào chưa `forfeited` có thể quay lại trận.
 
 `native-bot` có thể hoàn thành quân và có thể là nguyên nhân kết thúc ván, nhưng không phải người chơi thật, không nhận hạng người chơi, không được ghi điểm và không được tính là người thắng người thật.
@@ -308,7 +308,7 @@ thời gian và phép chuyển của `controller`, `humanstatus`, `botreason` th
 | --- | --- | --- |
 | ghế người thật hoàn thành 4 quân | `human_finished` | `humanwinnerseat` = ghế đó |
 | `native-bot` hoàn thành 4 quân trước | `native_bot_finished` | `humanwinnerseat = null`, `rankingeligible = false` |
-| chạm 400 lượt gốc | `turn_cap` | xếp hạng theo trạng thái ngay trước khi kết thúc; không phát thêm lượt thưởng |
+| chạm 2000 lượt gốc | `turn_cap` | xếp hạng theo trạng thái ngay trước khi kết thúc; ghế dẫn đầu (quân về đích, rồi điểm tiến độ) thắng, đồng hạng ở đầu bảng thì hoà; không phát thêm lượt thưởng |
 | ≥ 1 ghế người thật `forfeited` và chỉ còn 1 ghế người thật chưa `forfeited` | `remaining_human_wins` | ghế còn lại thắng, kể cả khi đang do bot điều khiển |
 | mọi ghế người thật đều `forfeited` | `no_human_remaining` | không có người thắng hợp lệ; ghế người thật xếp trong nhóm b để lưu lịch sử |
 
@@ -348,8 +348,8 @@ type matchended = {
 
 ## trần lượt
 
-- mỗi ván có trần **400 lượt gốc**; mỗi lượt của một người chơi tính là 1.
-- khi đạt trần, ván kết thúc và xếp hạng theo mục thắng và xếp hạng trong ván.
+- mỗi ván có trần **2000 lượt gốc** (adr-0041, thay 400 của adr-0019); mỗi lượt của một người chơi tính là 1.
+- khi đạt trần, ván kết thúc với `turn_cap` và **ghế dẫn đầu thắng**: so số quân về đích, rồi `progresspoints`, đúng thứ tự xếp hạng. ghế bot cũng được so sánh (nếu không, một người thật đấu ba bot sẽ luôn thắng khi chạm trần). ghế người thật `forfeited` không đủ điều kiện. đồng hạng ở đầu bảng thì không có người thắng (hoà). trong code là `turnCapWinner` ở `src/game/rules.ts`.
 - luật chặn đường không tạo bế tắc vĩnh viễn trên vòng ngoài, vì quân đứng đầu mỗi chuỗi luôn có khoảng trống phía trước. trần lượt là biện pháp an toàn và là điều kiện kết thúc bắt buộc để server không giữ phòng vô hạn.
 
 ## edge cases
@@ -367,7 +367,7 @@ type matchended = {
 | e9 | tất cả người thật rời | `no_human_remaining`, phòng đóng sau thời hạn khôi phục |
 | e10 | client gửi move với `rollid` cũ | `stale_roll`, không đổi trạng thái |
 | e11 | client gửi lệnh với `controllerepoch` cũ | `stale_controller_epoch`, không đổi trạng thái |
-| e12 | ván chạm 400 lượt khi nhiều ghế đồng điểm | đồng hạng theo mục thứ tự xếp hạng |
+| e12 | ván chạm 2000 lượt khi nhiều ghế đồng điểm | đồng hạng theo mục thứ tự xếp hạng; nếu đồng hạng ở đầu bảng thì hoà (`winner = null`) |
 
 ## biến thể luật
 
@@ -438,7 +438,7 @@ hết hành động -> được tung thưởng. tổng cộng tối đa 3 lần 
 | req-rule-014 | không vượt nhau trong đường đích | test-prop-003 |
 | req-rule-015 | khoá quân tại nấc đích | test-unit-015 |
 | req-rule-016 | thắng khi cả 4 quân hoàn tất | test-unit-015 |
-| req-rule-017 | trần 400 lượt gốc | test-unit-016 |
+| req-rule-017 | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu thắng | test-unit-016 |
 | req-rule-018 | ghế `forfeited` xếp sau ghế người thật chưa forfeit | test-unit-017 |
 | req-rule-019 | không có ô an toàn | test-unit-022 |
 | req-rule-020 | kết quả dùng xuất quân không di chuyển quân vừa thêm | test-unit-019 |
@@ -478,5 +478,6 @@ bản luật gốc có sáu dòng chưa cấp id. kết luận:
 | 2026-12-20 | ghi rõ 6 dòng yêu cầu cũ chưa cấp id và chỗ mâu thuẫn với 01 | openhands |
 | 2026-12-20 | cấp `req-rule-021`, `req-rule-022` và đóng bốn dòng cũ còn lại kèm lý do | openhands |
 | 2026-12-20 | bắt quân ghi trong `moved`, bỏ event `captured` riêng theo 11 | openhands |
+| 2026-12-21 | trần 400 → 2000 lượt gốc; chạm trần thì ghế dẫn đầu xếp hạng thắng thay vì hoà (adr-0041) | claude |
 | 2026-12-20 | ghi bản hiện thực hình học `boardGeometry.ts` và cách đọc `CLOCKWISE_SEATS` | openhands |
 | 2026-12-21 | một xúc xắc thưởng lần tung khi ra 6 theo [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md): sửa mục bonus, quy tắc 6, biến thể luật và `req-dice-011` | diaryofagianna |

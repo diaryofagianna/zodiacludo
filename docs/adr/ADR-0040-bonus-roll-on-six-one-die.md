@@ -17,7 +17,7 @@ một xúc xắc thưởng thêm một lần tung khi ra 6; hai xúc xắc thư�
 | phương án | ưu | nhược |
 | --- | --- | --- |
 | giữ adr-0013: một xúc xắc không thưởng | ván một xúc xắc ngắn hơn | phải sửa engine, test, quy tắc 6 và e1 của 10; người chơi quen "ra 6 đổ tiếp" sẽ thấy lạ |
-| thưởng khi ra 6 (đã chọn) | khớp quy tắc 6, e1 và code hiện có; quen thuộc | ván một xúc xắc dài hơn, trần 400 lượt gốc dễ chạm hơn |
+| thưởng khi ra 6 (đã chọn) | khớp quy tắc 6, e1 và code hiện có; quen thuộc | ván một xúc xắc dài hơn, trần lượt gốc dễ chạm hơn |
 | thưởng theo mọi cặp đôi | nhiều hành động | không áp dụng được cho một xúc xắc |
 
 ## hệ quả

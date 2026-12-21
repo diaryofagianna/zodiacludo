@@ -325,6 +325,45 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  const commitMove = useCallback(
+    (move: MoveOption, next: GameState, countPlayerKicks: boolean) => {
+      playMoveFeedback(move);
+      if (move.kicks.length > 0) {
+        if (countPlayerKicks) {
+          matchKicksRef.current += move.kicks.length;
+        }
+        kicksBySeatRef.current = {
+          ...kicksBySeatRef.current,
+          [move.seat]: (kicksBySeatRef.current[move.seat] ?? 0) + move.kicks.length,
+        };
+        setKicksBySeat(kicksBySeatRef.current);
+      }
+      const evKind =
+        next.phase === 'ENDED'
+          ? 'win'
+          : move.kicks.length > 0
+            ? 'kick'
+            : move.finishes
+              ? 'finish'
+              : move.kind === 'deploy'
+                ? 'deploy'
+                : 'move';
+      pushLog({
+        seat: move.seat,
+        kind: evKind,
+        steps: move.diceValues.reduce((sum, v) => sum + v, 0),
+        kicks: move.kicks.length,
+      });
+      pushReplayEvent({
+        seat: move.seat,
+        kind: evKind === 'deploy' ? 'move' : evKind,
+        board: encodeBoardSnapshot(next),
+      });
+      setGame(next);
+    },
+    [pushLog, pushReplayEvent]
+  );
+
   const goHome = useCallback(() => {
     setGame(null);
     setSelectedHorse(null);
@@ -390,42 +429,12 @@ export const App: React.FC = () => {
         console.warn('[engine] nước đi bị từ chối', error);
         return;
       }
-      playMoveFeedback(move);
-      if (move.kicks.length > 0) {
-        matchKicksRef.current += move.kicks.length;
-        kicksBySeatRef.current = {
-          ...kicksBySeatRef.current,
-          [move.seat]: (kicksBySeatRef.current[move.seat] ?? 0) + move.kicks.length,
-        };
-        setKicksBySeat(kicksBySeatRef.current);
-      }
-      const evKind =
-        next.phase === 'ENDED'
-          ? 'win'
-          : move.kicks.length > 0
-            ? 'kick'
-            : move.finishes
-              ? 'finish'
-              : move.kind === 'deploy'
-                ? 'deploy'
-                : 'move';
-      pushLog({
-        seat: move.seat,
-        kind: evKind,
-        steps: move.diceValues.reduce((sum, v) => sum + v, 0),
-        kicks: move.kicks.length,
-      });
-      pushReplayEvent({
-        seat: move.seat,
-        kind: evKind === 'deploy' ? 'move' : evKind,
-        board: encodeBoardSnapshot(next),
-      });
-      setGame(next);
+      commitMove(move, next, true);
       setSelectedHorse(null);
       setSelectedDieFilter(null);
       setAmbiguousMoves(null);
     },
-    [game, pushLog, pushReplayEvent]
+    [game, commitMove]
   );
 
   const handleAmbiguousMove = useCallback(
@@ -638,36 +647,7 @@ export const App: React.FC = () => {
           if (next.phase !== 'MOVE' || next.currentSeat !== move.seat) {
             botChainQueueRef.current = [];
           }
-          playMoveFeedback(move);
-          if (move.kicks.length > 0) {
-            kicksBySeatRef.current = {
-              ...kicksBySeatRef.current,
-              [move.seat]: (kicksBySeatRef.current[move.seat] ?? 0) + move.kicks.length,
-            };
-            setKicksBySeat(kicksBySeatRef.current);
-          }
-          const evKind =
-            next.phase === 'ENDED'
-              ? 'win'
-              : move.kicks.length > 0
-                ? 'kick'
-                : move.finishes
-                  ? 'finish'
-                  : move.kind === 'deploy'
-                    ? 'deploy'
-                    : 'move';
-          pushLog({
-            seat: move.seat,
-            kind: evKind,
-            steps: move.diceValues.reduce((sum, v) => sum + v, 0),
-            kicks: move.kicks.length,
-          });
-          pushReplayEvent({
-            seat: move.seat,
-            kind: evKind === 'deploy' ? 'move' : evKind,
-            board: encodeBoardSnapshot(next),
-          });
-          setGame(next);
+          commitMove(move, next, false);
         } catch (error) {
           botChainQueueRef.current = [];
           console.warn('[bot] nước đi không hợp lệ', error);
@@ -676,7 +656,7 @@ export const App: React.FC = () => {
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [screen, pauseOpen, game, pushLog, pushReplayEvent]);
+  }, [screen, pauseOpen, game, commitMove, pushLog, pushReplayEvent]);
 
   // Màn chuyển lượt (pass-and-play): hiện khi đổi sang người chơi người thật khác trong ván tại chỗ
   useEffect(() => {
