@@ -203,7 +203,7 @@ các mục sau **must not** được thiết kế, dựng hay đưa vào lịch 
 | v1.1 | phòng online riêng 2–4 người, mã/liên kết, bot lấp ghế, resume token, reconnect, chat và báo cáo, replay online | ac-03, ac-19 đến ac-27 |
 | v1.2 | tài khoản liên kết, đồng bộ thiết bị, bảng xếp hạng, lịch sử và thành tích dài hạn | ac-04 |
 
-phân bổ release ở bảng trên là đề xuất, chưa chốt: xem q-006 ở 61.
+phân bổ release ở bảng trên đã chốt theo `q-006` (answered) ở `61` và cả 19 tài liệu đã `approved`.
 
 ## yêu cầu
 
