@@ -4,7 +4,7 @@
 
 3D ludo-style horse race themed on the 12 Vietnamese zodiac animals. Built with React + TypeScript + Vite + Three.js, with a pure, deterministic rules engine that runs in the browser (and is ready to be shared with a server later).
 
-This repository started as a documentation-first project (19 specs + 39 ADRs in `docs/`, written in Vietnamese) plus a partial dump of scene/UI files. This branch scaffolds the Vite project, restores the missing modules, and wires a playable local app shell.
+This repository started as a documentation-first project (19 specs + 40 ADRs in `docs/`, written in Vietnamese) plus a partial dump of scene/UI files. This branch scaffolds the Vite project, restores the missing modules, and wires a playable local app shell.
 
 ## Quick start
 
@@ -45,7 +45,7 @@ zodiacludo/
 │   └── …                   favicons, PWA icons, manifest.webmanifest
 ├── src/
 │   ├── main.tsx            React entry
-│   ├── App.tsx             Screen flow: boot → home → setup → playing → victory
+│   ├── App.tsx             Screen flow: boot → home → mode → setup/quick play → playing → victory
 │   ├── i18n.ts             vi / en / ru strings (typed)
 │   ├── shared.ts           Zodiac sculpt kit types shared by the 12 mascot modules
 │   ├── index.css           Tailwind v4 theme, toy animations, safe-area helpers
@@ -53,7 +53,8 @@ zodiacludo/
 │   │   ├── boardGeometry.ts  15×15 grid, 52-cell ring, seat themes, start/gate/finish coords
 │   │   ├── characters.ts     CharacterId, ZODIAC_IDS, defaults, emoji map
 │   │   ├── rules.ts          GameState, legalMoves, legalChains, rollDice, applyMove, ranking, invariants
-│   │   └── bot.ts            casual / smart heuristics on top of the same move generator
+│   │   ├── bot.ts            casual / smart heuristics on top of the same move generator
+│   │   └── playerProfile.ts  localStorage career stats + last 20 matches
 │   ├── scene/               Three.js scene layer
 │   │   ├── ThreeBoardCanvas.tsx  React ↔ 3D boundary (board, pieces, dice, camera, raycasting)
 │   │   ├── clayEarthBootScene.ts Interactive boot globe
@@ -65,11 +66,13 @@ zodiacludo/
 │   │   ├── tapGesture.ts         Tap vs orbit-drag / pinch detection
 │   │   └── horseAvatarSnapshots.ts   Off-screen 3D thumbnails for the picker
 │   ├── mascots/            12 procedural zodiac sculpt modules (fallback path)
-│   ├── components/         BootScreen, HomeScreen, SetupScreen, GameHud, VictoryOverlay,
-│   │                       CharacterSelector, DiceTray, HorsePiece, LanguageSwitcher, GameIconPicture
+│   ├── components/         BootScreen, SetupScreen, GameHud, VictoryOverlay, CharacterSelector,
+│   │                       DiceTray, HorsePiece, LanguageSwitcher, GameIconPicture, ModalShell,
+│   │                       RulesModal, RecordsModal
+│   │   └── screens/        HomeScreen, ModeScreen, OnlineEntryScreen, PreGameShell, roomCode.ts
 │   └── utils/sound.ts      WebAudio synth SFX (no audio assets)
 ├── tests/engine.test.mjs   Engine rules + random/bot playout tests
-└── docs/                   19 specs + 39 ADRs (source of truth for rules & architecture)
+└── docs/                   19 specs + 40 ADRs (source of truth for rules & architecture)
 ```
 
 ## Rules engine (`src/game/rules.ts`)
@@ -111,4 +114,4 @@ Implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 
 - GLB mascots: `public/assets/zodiac/` (12 files, ~1.9 MB total). See `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
 - The specs in `docs/` remain the source of truth; this code follows `10`, `11`, `12`, `21`, `22` and the ADRs. Open items still tracked in `docs/61-risks-open-questions.md` (e.g. GLB size budget, instancing, DEBT-005/006/007) are intentionally out of scope for this scaffold.
-- Not implemented: online rooms, accounts, persistence, PWA service worker, i18n for dynamic document titles.
+- Not implemented: online rooms, accounts, server-side persistence, PWA service worker, i18n for dynamic document titles. Local career stats and match history live in `localStorage` (`zodiacludo.profile.v1`).

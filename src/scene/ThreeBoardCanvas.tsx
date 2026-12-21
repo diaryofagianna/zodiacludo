@@ -203,7 +203,6 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
   const cameraZoomFnRef = useRef<((dir: 'in' | 'out') => void) | null>(null);
   const exportImageFnRef = useRef<(() => void) | null>(null);
   const rebuildTargetsRef = useRef<(() => void) | null>(null);
-  const syncCharactersRef = useRef<(() => void) | null>(null);
   const cameraLockedRef = useRef(cameraLocked);
   cameraLockedRef.current = cameraLocked;
 
@@ -252,11 +251,6 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
     gameState.phase,
     gameState.currentSeat,
   ]);
-
-  // Swap board & victory piece models whenever seat characters change
-  useEffect(() => {
-    syncCharactersRef.current?.();
-  }, [seatCharacters, gameState.players, sceneMode]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -560,6 +554,7 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       });
 
       if (swappedAny) {
+        // Rebuild the raycast list from scratch so swapped-out hit meshes are dropped.
         horseHitMeshes = [];
         CLOCKWISE_SEATS.forEach((seat) => {
           for (let horseId = 0; horseId < 4; horseId++) {
@@ -570,12 +565,18 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
         cosmicHandle.setCharacters(desired);
       }
     };
-    syncCharactersRef.current = syncCharacters;
 
     // Load only the character models used by the active four seats.
     void ensureCharactersLoaded(Object.values(initialChars)).then(() => {
       if (!disposed) syncCharacters();
     });
+
+    // Characters can change while the board stays mounted (home picker, SetupScreen, a new
+    // match). The React effect only fires on prop changes, so the frame loop also re-checks
+    // when the seatCharacters map or the players record is replaced; syncCharacters is a
+    // cheap no-op when nothing changed.
+    let lastSeatCharacters = latestRef.current.seatCharacters;
+    let lastPlayersRef = latestRef.current.gameState.players;
 
     // Kick impact VFX pool (shockwave ring + bursting sparkle particles)
     const kickVfxGroup = new THREE.Group();
@@ -1188,6 +1189,18 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       if (prevMode !== mode) {
         camTransitionActive = true;
         prevMode = mode;
+      }
+
+      // Characters can change while the board is mounted (home picker, SetupScreen, a new
+      // match). The React effect only runs on prop changes, so also re-check here when the
+      // player list object changes; syncCharacters itself is a cheap no-op when unchanged.
+      if (
+        latestRef.current.seatCharacters !== lastSeatCharacters ||
+        gs.players !== lastPlayersRef
+      ) {
+        lastSeatCharacters = latestRef.current.seatCharacters;
+        lastPlayersRef = gs.players;
+        syncCharacters();
       }
 
       // Toggle tabletop vs showcase vs boot/cosmic diorama visibility

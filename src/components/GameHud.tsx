@@ -98,7 +98,9 @@ export const GameHud: React.FC<GameHudProps> = ({
     isHumanTurn && isMovePhase && game.roll !== null && game.roll.dice.length === 2 && game.roll.mode === null;
 
   const visibleMoves = moves.filter((move) => {
-    if (selectedHorse && move.horseId !== selectedHorse.horseId) return false;
+    if (selectedHorse && (move.seat !== selectedHorse.seat || move.horseId !== selectedHorse.horseId)) {
+      return false;
+    }
     if (selectedDieFilter !== null) {
       if (move.dieIndices.length !== 1 || move.dieIndices[0] !== selectedDieFilter) return false;
     }
@@ -137,7 +139,9 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div className="font-display text-[13px] font-extrabold leading-tight text-[#321E14]">
               {t.turnBanner(t.seatNames[game.currentSeat], t.characterNames[current.character])}
             </div>
-            <div className="truncate text-[11px] font-bold text-[#5B4435]">{hint}</div>
+            <div className="truncate text-[11px] font-bold text-[#5B4435]" role="status" aria-live="polite">
+              {hint}
+            </div>
           </div>
         </div>
 

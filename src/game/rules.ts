@@ -205,9 +205,17 @@ export function createGame(config: GameConfig): GameState {
   };
 }
 
-/** Nấc đích kế tiếp được giao cho ghế (6, 5, 4, 3) hoặc null nếu đã giao đủ 4. */
-export function getNextTarget(state: GameState, seat: SeatIndex): number | null {
-  const assigned = state.horses[seat].filter((h) => h.target !== null).length;
+/**
+ * Nấc đích kế tiếp được giao cho ghế (6, 5, 4, 3) hoặc null nếu đã giao đủ 4.
+ * `horses` mặc định là quân trong `state`; khi tính cho một chuỗi tách nhiều bước
+ * phải truyền bản sao đã mô phỏng, vì quân vừa vào đường đích ở bước trước đã chiếm nấc.
+ */
+export function getNextTarget(
+  state: GameState,
+  seat: SeatIndex,
+  horses: readonly HorseState[] = state.horses[seat]
+): number | null {
+  const assigned = horses.filter((h) => h.target !== null).length;
   return HOME_TARGETS[assigned] ?? null;
 }
 
@@ -330,6 +338,8 @@ function movesForDie(
   const occ = buildOccupancy(state);
   const roll = state.roll;
   const homeOfSeat = (slot: number) => occ.home.get(`${seat}:${slot}`);
+  const startCell = seatStartIndex(seat);
+  const startOccupant = occ.track.get(startCell);
 
   for (const horse of state.horses[seat]) {
     const pieceId = seat * 4 + horse.id;
@@ -337,9 +347,7 @@ function movesForDie(
     if (horse.zone === 'STABLE') {
       if (!includeDeploy) continue;
       if (die !== 1 && die !== 6) continue;
-      const startCell = seatStartIndex(seat);
-      const occupant = occ.track.get(startCell);
-      if (occupant && occupant.seat === seat) continue;
+      if (startOccupant && startOccupant.seat === seat) continue;
       out.push({
         seat,
         horseId: horse.id,
@@ -349,7 +357,10 @@ function movesForDie(
         diceValues: [...diceValues],
         toZone: 'TRACK',
         toProgress: 0,
-        kicks: occupant && occupant.seat !== seat ? [occupant.seat * 4 + occupant.id] : [],
+        kicks:
+          startOccupant && startOccupant.seat !== seat
+            ? [startOccupant.seat * 4 + startOccupant.id]
+            : [],
         finishes: false,
       });
       continue;
@@ -361,7 +372,7 @@ function movesForDie(
       if (o === GATE_INDEX) {
         // Vào đường đích: phải đứng ở ô cửa từ trước phiên tung và đúng nấc đích kế tiếp.
         if (roll && roll.reachedGate.includes(pieceId)) continue;
-        const target = getNextTarget(state, seat);
+        const target = getNextTarget(state, seat, state.horses[seat]);
         if (target === null || die > target) continue;
         let blocked = false;
         for (let slot = 1; slot <= die; slot++) {
@@ -529,7 +540,52 @@ function simulateMove(state: GameState, move: MoveOption): GameState {
 }
 
 function moveKey(move: MoveOption): string {
-  return `${move.horseId}|${move.kind}|${move.toZone}|${move.toProgress}|${move.dieIndices.join(',')}`;
+  return `${move.seat}|${move.horseId}|${move.kind}|${move.toZone}|${move.toProgress}|${move.dieIndices.join(',')}`;
+}
+
+function splitFirstKey(move: MoveOption): string {
+  return `${move.horseId}|${move.kind}|${move.toZone}|${move.toProgress}|${move.diceValues.join(',')}`;
+}
+
+interface TwoDiceOptions {
+  /** Nước tổng (dùng cả hai viên) và nước xuất quân (một nước, tiêu cả hai viên). */
+  singleStep: MoveOption[];
+  /** Nước đầu của các chuỗi tách cực đại; mỗi nước là [nước đầu, ...các bước còn lại]. */
+  splitChains: MoveOption[][];
+}
+
+/**
+ * Lựa chọn khi còn đủ hai viên xúc xắc (mode null): nước tổng, nước xuất quân và các
+ * chuỗi tách cực đại. `legalMoves` chỉ cần nước đầu; `legalChains` cần cả chuỗi.
+ */
+function twoDiceOptions(state: GameState, seat: SeatIndex): TwoDiceOptions {
+  const [d1, d2] = state.roll!.dice;
+  const singleStep: MoveOption[] = [];
+
+  const canDeploy = d1 === 1 || d1 === 6 || d2 === 1 || d2 === 6 || d1 === d2;
+  if (canDeploy) {
+    singleStep.push(...deployMoves(state, seat, [0, 1], [d1, d2]));
+  }
+
+  // Dùng tổng: một nước với d1 + d2, tiêu thụ cả hai viên.
+  singleStep.push(...movesForDie(state, seat, d1 + d2, [0, 1], [d1, d2], false));
+
+  // Tách viên: chỉ giữ chuỗi cực đại, mỗi nước đầu khác nhau một lần.
+  const chains = enumerateSplit(state, [0, 1]);
+  const maxLen = chains.reduce((best, chain) => Math.max(best, chain.length), 0);
+  const splitChains: MoveOption[][] = [];
+  if (maxLen > 0) {
+    const seen = new Set<string>();
+    for (const chain of chains) {
+      if (chain.length !== maxLen) continue;
+      const key = splitFirstKey(chain[0]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      splitChains.push(chain);
+    }
+  }
+
+  return { singleStep, splitChains };
 }
 
 /** Liệt kê toàn bộ chuỗi tách hợp lệ (tối đa 2 viên) cho ràng buộc cực đại. */
@@ -559,6 +615,23 @@ function enumerateSplit(state: GameState, remaining: number[]): MoveOption[][] {
 }
 
 /** Danh sách nước đi hợp lệ của state hiện tại (đã lọc theo ràng buộc cực đại). */
+/** Nước đi khi chỉ còn một viên dùng được: xúc xắc đơn (xuất quân được) hoặc viên thứ hai của chuỗi tách. */
+function movesForCurrentState(state: GameState, remaining: number[]): MoveOption[] {
+  const roll = state.roll;
+  if (!roll) return [];
+  const seat = state.currentSeat;
+  if (roll.dice.length === 1) {
+    const die = roll.dice[0];
+    return movesForDie(state, seat, die, [0], [die], true);
+  }
+  if (remaining.length === 1 && roll.mode === 'split') {
+    const idx = remaining[0];
+    const die = roll.dice[idx];
+    return movesForDie(state, seat, die, [idx], [die], false);
+  }
+  return [];
+}
+
 export function legalMoves(state: GameState): MoveOption[] {
   if (state.phase !== 'MOVE' || !state.roll) return [];
   const roll = state.roll;
@@ -566,48 +639,14 @@ export function legalMoves(state: GameState): MoveOption[] {
   const remaining = roll.dice.map((_, i) => i).filter((i) => !roll.used[i]);
   if (remaining.length === 0) return [];
 
-  if (roll.dice.length === 1) {
-    const die = roll.dice[0];
-    return movesForDie(state, seat, die, [0], [die], true);
+  if (roll.dice.length === 1 || roll.mode === 'split') {
+    return movesForCurrentState(state, remaining);
   }
 
-  // Hai xúc xắc
+  // Hai xúc xắc: nước tổng, nước xuất quân và nước đầu của các chuỗi tách cực đại.
   if (remaining.length === 2 && roll.mode === null) {
-    const [d1, d2] = roll.dice;
-    const options: MoveOption[] = [];
-
-    const canDeploy = d1 === 1 || d1 === 6 || d2 === 1 || d2 === 6 || d1 === d2;
-    if (canDeploy) {
-      options.push(...deployMoves(state, seat, [0, 1], [d1, d2]));
-    }
-
-    // Dùng tổng: một nước với d1 + d2, tiêu thụ cả hai viên.
-    const sum = d1 + d2;
-    const sumMoves = movesForDie(state, seat, sum, [0, 1], [d1, d2], false);
-    options.push(...sumMoves);
-
-    // Tách viên: chỉ giữ nước đầu của chuỗi cực đại.
-    const chains = enumerateSplit(state, [0, 1]);
-    const maxLen = chains.reduce((best, chain) => Math.max(best, chain.length), 0);
-    if (maxLen > 0) {
-      const seen = new Set<string>();
-      for (const chain of chains) {
-        if (chain.length !== maxLen) continue;
-        const first = chain[0];
-        const key = `${first.horseId}|${first.kind}|${first.toZone}|${first.toProgress}|${first.diceValues.join(',')}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        options.push(first);
-      }
-    }
-
-    return options;
-  }
-
-  if (remaining.length === 1 && roll.mode === 'split') {
-    const idx = remaining[0];
-    const die = roll.dice[idx];
-    return movesForDie(state, seat, die, [idx], [die], false);
+    const { singleStep, splitChains } = twoDiceOptions(state, seat);
+    return [...singleStep, ...splitChains.map((chain) => chain[0])];
   }
 
   return [];
@@ -825,36 +864,13 @@ export function legalChains(state: GameState): MoveOption[][] {
   const remaining = roll.dice.map((_, i) => i).filter((i) => !roll.used[i]);
   if (remaining.length === 0) return [];
 
-  if (roll.dice.length === 1) {
-    return legalMoves(state).map((move) => [move]);
+  if (roll.dice.length === 1 || roll.mode === 'split') {
+    return movesForCurrentState(state, remaining).map((move) => [move]);
   }
 
   if (remaining.length === 2 && roll.mode === null) {
-    const chains: MoveOption[][] = [];
-    const [d1, d2] = roll.dice;
-    const canDeploy = d1 === 1 || d1 === 6 || d2 === 1 || d2 === 6 || d1 === d2;
-    if (canDeploy) {
-      for (const move of deployMoves(state, state.currentSeat, [0, 1], [d1, d2])) chains.push([move]);
-    }
-    for (const move of movesForDie(state, state.currentSeat, d1 + d2, [0, 1], [d1, d2], false)) {
-      chains.push([move]);
-    }
-    const splits = enumerateSplit(state, [0, 1]);
-    const maxLen = splits.reduce((best, chain) => Math.max(best, chain.length), 0);
-    const seen = new Set<string>();
-    for (const chain of splits) {
-      if (chain.length !== maxLen || maxLen === 0) continue;
-      const first = chain[0];
-      const key = `${first.horseId}|${first.kind}|${first.toZone}|${first.toProgress}|${first.diceValues.join(',')}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      chains.push(chain);
-    }
-    return chains;
-  }
-
-  if (remaining.length === 1 && roll.mode === 'split') {
-    return legalMoves(state).map((move) => [move]);
+    const { singleStep, splitChains } = twoDiceOptions(state, state.currentSeat);
+    return [...singleStep.map((move) => [move]), ...splitChains];
   }
 
   return [];

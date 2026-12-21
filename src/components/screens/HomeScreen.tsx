@@ -53,8 +53,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const t = I18N[lang];
 
   // Mỗi con giáp chỉ thuộc một ghế: tập linh vật đang được dùng sẽ bị khóa ở các ghế khác.
+  // `classic` được miễn (adr-0039) vì là ngựa mặc định, không phải một con giáp trong bộ sưu tập.
   const takenCharacters = useMemo(
-    () => new Set<CharacterId>(Object.values(seatCharacters)),
+    () =>
+      new Set<CharacterId>(
+        Object.values(seatCharacters).filter((character) => character !== 'classic')
+      ),
     [seatCharacters]
   );
 

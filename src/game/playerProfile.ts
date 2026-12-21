@@ -89,9 +89,12 @@ export function loadPlayerProfile(): PlayerProfile {
           .filter((record): record is MatchRecord => record !== null)
           .slice(0, MAX_HISTORY)
       : [];
+    // Dữ liệu hỏng hoặc bị sửa tay: wins không thể vượt quá gamesPlayed, ngược lại tỷ lệ thắng > 100%.
+    const gamesPlayed = toCount(data.gamesPlayed);
+    const wins = Math.min(toCount(data.wins), gamesPlayed);
     return {
-      gamesPlayed: toCount(data.gamesPlayed),
-      wins: toCount(data.wins),
+      gamesPlayed,
+      wins,
       kicks: toCount(data.kicks),
       history,
     };

@@ -488,4 +488,35 @@ test('turn cap: bonus roll still granted in the 399th base turn', () => {
   assert.equal(after.bonusRollsUsed, 1);
 });
 
+test('split chain: second home entry gets the next free target, not 6 again', () => {
+  let s = createGame({
+    diceMode: 'two',
+    seats: [
+      { control: 'human', character: 'ty' },
+      { control: 'off' },
+      { control: 'human', character: 'dan' },
+      { control: 'off' },
+    ],
+    firstSeat: 0,
+  });
+  s.phase = 'MOVE';
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 51 };
+  s.horses[0][1] = { ...s.horses[0][1], zone: 'TRACK', progress: 51 };
+  s.roll = { id: 1, dice: [6, 5], used: [false, false], mode: null, reachedGate: [] };
+
+  const chains = legalChains(s);
+  const chain = chains.find((c) => c.length === 2);
+  assert.ok(chain, 'two pieces at the gate can enter home with 6 then 5');
+  assert.deepEqual(chain.map((m) => [m.kind, m.toProgress]), [['home-enter', 6], ['home-enter', 5]]);
+  // the second step must not reuse target 6 (that would land two pieces on the same slot)
+  assert.deepEqual(chain[1].kicks, []);
+
+  let t = applyMove(s, chain[0]);
+  assert.deepEqual(t.horses[0].map((h) => h.target), [6, null, null, null]);
+  t = applyMove(t, chain[1]);
+  assert.deepEqual(t.horses[0].map((h) => h.target), [6, 5, null, null]);
+  assert.equal(completedPieces(t, 0), 2);
+  assertInvariants(t);
+});
+
 console.log(`\n${passed} tests passed`);

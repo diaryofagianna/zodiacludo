@@ -52,8 +52,14 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   const t = I18N[lang];
   const activeSeats = useMemo(() => seatsForPlayers(config.players), [config.players]);
   // Chỉ tính linh vật của các ghế đang chơi để không khóa oan lựa chọn của ghế trống.
+  // `classic` được miễn (adr-0039) nên nhiều ghế có thể cùng dùng ngựa mặc định.
   const takenCharacters = useMemo(
-    () => new Set<CharacterId>(activeSeats.map((seat) => seatCharacters[seat] ?? DEFAULT_SEAT_CHARACTERS[seat])),
+    () =>
+      new Set<CharacterId>(
+        activeSeats
+          .map((seat) => seatCharacters[seat] ?? DEFAULT_SEAT_CHARACTERS[seat])
+          .filter((character) => character !== 'classic')
+      ),
     [activeSeats, seatCharacters]
   );
 

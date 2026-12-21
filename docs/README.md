@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | draft | v1.0 | — | — | 2026-12-20 |
+| diaryofagianna | draft | v1.0 | — | — | 2026-12-21 |
 
 > mục đích: chỉ cho người đọc mới biết bộ tài liệu gồm gì, đọc theo thứ tự nào, và viết thế nào.
 > ngoài phạm vi: nội dung kỹ thuật của từng mảng (xem 01 đến 61).
@@ -62,7 +62,7 @@ thứ tự viết theo phụ thuộc, không theo số: 00 → 01 → 03 → 02 
 
 14 tài liệu gate v1.0, 4 gate v1.1, 1 gate v1.2. phần online chỉ cần từ v1.1.
 
-trạng thái hiện tại: cả 19 tài liệu đã có nội dung và đã gán chủ sở hữu (`diaryofagianna`, q-003 đã đóng), không còn mục `(điền)`. sổ quyết định có 39 adr. không còn câu hỏi mở trong 61; việc kiểm bằng người thật và thiết bị thật nằm ở 41, mục kiểm sau phát hành (pc-001, pc-002). tài liệu vẫn ở `draft` cho tới khi chủ sở hữu chuyển từng tài liệu sang `approved` theo thứ tự phụ thuộc ở trên.
+trạng thái hiện tại: cả 19 tài liệu đã có nội dung và đã gán chủ sở hữu (`diaryofagianna`, q-003 đã đóng), không còn mục `(điền)`. sổ quyết định có 40 adr. không còn câu hỏi mở trong 61; việc kiểm bằng người thật và thiết bị thật nằm ở 41, mục kiểm sau phát hành (pc-001, pc-002). tài liệu vẫn ở `draft` cho tới khi chủ sở hữu chuyển từng tài liệu sang `approved` theo thứ tự phụ thuộc ở trên.
 
 ## quy ước
 
@@ -148,3 +148,4 @@ mục chưa cần cho gate hiện tại: giữ tiêu đề và ghi “chưa cầ
 | 2026-12-20 | đổi quy ước định danh command/event/message sang chữ thường theo 10 và 11 | openhands |
 | 2026-12-20 | thêm khóa idempotency (`cmdId`) vào bảng mẫu id | openhands |
 | 2026-12-20 | ghi trạng thái bộ tài liệu: 19 tài liệu có nội dung, 36 adr, 4 câu hỏi mở | openhands |
+| 2026-12-21 | cập nhật số adr trong sổ quyết định từ 39 lên 40 sau adr-0040 | openhands |

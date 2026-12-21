@@ -14,6 +14,7 @@ import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from './game/characters.ts'
 import type { SeatIndex } from './game/boardGeometry.ts';
 import { chooseBotMove } from './game/bot.ts';
 import {
+  PROFILE_STORAGE_KEY,
   loadPlayerProfile,
   recordMatch,
   savePlayerProfile,
@@ -310,6 +311,9 @@ export const App: React.FC = () => {
         return;
       }
 
+      // Hộp thoại luật/thành tích đang mở: chặn phím tắt ván đấu (R, 1–4, Enter) phía sau lớp phủ
+      if (rulesOpen || recordsTab !== null) return;
+
       if (screen !== 'playing' || !game) return;
       if (leaveConfirm) return;
 
@@ -470,6 +474,15 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [screen, game]);
 
+  // Đồng bộ hồ sơ khi tab khác ghi vào cùng localStorage (2 tab cùng mở game)
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === PROFILE_STORAGE_KEY) setProfile(loadPlayerProfile());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const toggleSound = useCallback(() => {
     setSoundOn((prev) => {
       const next = !prev;
@@ -478,6 +491,16 @@ export const App: React.FC = () => {
       return next;
     });
   }, []);
+
+  // Khoá cuộn trang khi đang mở hộp thoại (luật chơi / thành tích) trên thiết bị cảm ứng
+  useEffect(() => {
+    if (!rulesOpen && recordsTab === null) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [rulesOpen, recordsTab]);
 
   const handleSceneReady = useCallback(() => {
     setSceneReady(true);
