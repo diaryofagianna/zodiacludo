@@ -14,31 +14,48 @@ export type PreGameScreen = 'HOME' | 'MODE' | 'LOCAL_SETUP' | 'ONLINE_ENTRY' | '
  */
 export const ONLINE_ENABLED = false;
 
+export const ROOM_CODE_REGEX = /^[A-Z0-9]{6}$/;
+
+/** Kiểm tra nghiêm ngặt mã phòng đúng 6 ký tự chữ/số in hoa (ADR-0024). */
+export function isValidRoomCode(value: string): boolean {
+  return typeof value === 'string' && ROOM_CODE_REGEX.test(value.trim().toUpperCase());
+}
+
 /**
  * Tách mã phòng 6 ký tự từ chuỗi người dùng dán vào: link mời (`?room=CODE`),
- * URL đầy đủ, cụm từ ("phòng K7M2QX", "room: K7M2QX"…) hoặc chuỗi alphanum thuần.
+ * URL đầy đủ, cụm từ ("phòng K7M2QX", "room: K7M2QX"…) hoặc một từ chữ/số thuần.
+ * Chuỗi nhiều từ không có từ khoá mời sẽ bị từ chối thay vì bị cắt thành mã giả.
+ * Lưu ý: luồng gọi mạng/vào phòng luôn phải kiểm lại bằng `isValidRoomCode()`.
  */
 export function extractRoomCode(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
-  const queryMatch = trimmed.match(/[?&]room=([A-Za-z0-9]{4,10})/i);
+  const queryMatch = trimmed.match(/[?&]room=([A-Za-z0-9]{6})(?![A-Za-z0-9])/i);
   if (queryMatch?.[1]) {
-    return queryMatch[1].toUpperCase().slice(0, 6);
+    return queryMatch[1].toUpperCase();
   }
   if (/^https?:\/\//i.test(trimmed)) {
     try {
       const parsed = new URL(trimmed);
       const fromParam = parsed.searchParams.get('room');
       if (fromParam) {
-        return fromParam.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6);
+        const cleaned = fromParam.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6);
+        return isValidRoomCode(cleaned) ? cleaned : '';
       }
     } catch {
-      // Fall through to phrase/alphanumeric extraction
+      // Fall through to phrase/token extraction
     }
+    return '';
   }
-  const phraseMatch = trimmed.match(/(?:ph[oò]ng|room|m[aã]|code|комната)[\s:#-]*([A-Z0-9]{4,8})/i);
+  const phraseMatch = trimmed.match(
+    /(?:ph[oò]ng|room|m[aã]|code|комната)[\s:#-]*([A-Za-z0-9]{6})(?![A-Za-z0-9])/i
+  );
   if (phraseMatch?.[1]) {
-    return phraseMatch[1].toUpperCase().slice(0, 6);
+    return phraseMatch[1].toUpperCase();
+  }
+  // Reject arbitrary multi-word prose so random text cannot become a fake room code.
+  if (/\s/.test(trimmed)) {
+    return '';
   }
   return trimmed.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6);
 }

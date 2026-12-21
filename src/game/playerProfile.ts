@@ -1,6 +1,16 @@
 import type { SeatIndex } from './boardGeometry.ts';
 import { isCharacterId, type CharacterId } from './characters.ts';
-import type { BotDifficulty, DiceMode, GameState } from './rules.ts';
+import {
+  apply,
+  createGame,
+  type BotDifficulty,
+  type DiceMode,
+  type GameCommand,
+  type GameConfig,
+  type GameState,
+  type MoveOption,
+  type SeatConfig,
+} from './rules.ts';
 
 export type ReplayEventKind = 'start' | 'roll' | 'move' | 'kick' | 'finish' | 'skip' | 'win';
 export type ReplayBoardCell = ['S' | 'T' | 'F', number];
@@ -13,9 +23,20 @@ export interface ReplayEvent {
   board: ReplayBoardCell[];
 }
 
+export interface ReplayCommandLog {
+  config: GameConfig;
+  commands: GameCommand[];
+}
+
+export interface RebuiltReplay {
+  events: ReplayEvent[];
+  finalState: GameState;
+  verifiedEnded: boolean;
+}
+
 export const MAX_REPLAY_EVENTS = 260;
 
-/** Mã hoá bàn cờ 4×4 = 16 quân thành mảng gọn để lưu vào replay trong localStorage. */
+/** Mã hoá bàn cờ 4×4 = 16 quân thành mảng gọn để hiển thị trong ReplayModal. */
 export function encodeBoardSnapshot(state: GameState): ReplayBoardCell[] {
   const cells: ReplayBoardCell[] = [];
   for (let seat = 0; seat < 4; seat++) {
@@ -27,6 +48,66 @@ export function encodeBoardSnapshot(state: GameState): ReplayBoardCell[] {
     }
   }
   return cells;
+}
+
+/** Dựng lại toàn bộ replay và trạng thái cuối (`matchended`) bằng engine thuần `createGame` + `apply`. */
+export function rebuildReplayFromCommandLog(log: ReplayCommandLog): RebuiltReplay | null {
+  try {
+    let state = createGame(log.config);
+    const events: ReplayEvent[] = [
+      {
+        turn: state.turnCount,
+        seat: state.currentSeat,
+        kind: 'start',
+        board: encodeBoardSnapshot(state),
+      },
+    ];
+    for (const cmd of log.commands) {
+      const actingSeat = state.currentSeat;
+      const result = apply(state, cmd);
+      const next = result.state;
+      if (cmd.type === 'roll') {
+        const skipped = next.phase === 'ROLL' && next.currentSeat !== actingSeat;
+        events.push({
+          turn: next.turnCount,
+          seat: actingSeat,
+          kind: next.phase === 'ENDED' ? 'win' : skipped ? 'skip' : 'roll',
+          ...(next.lastDice ? { dice: next.lastDice } : {}),
+          board: encodeBoardSnapshot(next),
+        });
+      } else if (cmd.type === 'move') {
+        const kind: ReplayEventKind =
+          next.phase === 'ENDED'
+            ? 'win'
+            : cmd.move.kicks.length > 0
+              ? 'kick'
+              : cmd.move.finishes
+                ? 'finish'
+                : 'move';
+        events.push({
+          turn: next.turnCount,
+          seat: cmd.move.seat,
+          kind,
+          board: encodeBoardSnapshot(next),
+        });
+      } else if (next.phase === 'ENDED') {
+        events.push({
+          turn: next.turnCount,
+          seat: next.winner ?? actingSeat,
+          kind: 'win',
+          board: encodeBoardSnapshot(next),
+        });
+      }
+      state = next;
+    }
+    return {
+      events,
+      finalState: state,
+      verifiedEnded: state.phase === 'ENDED',
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** Một ván đã chơi xong, đủ gọn để hiển thị trong tab "Ván gần đây" và xem lại replay. */
@@ -48,7 +129,16 @@ export interface MatchRecord {
   /** Số quân đối thủ bị người chơi bắt trong ván. */
   kicks: number;
   reason: 'finished' | 'turn_cap' | null;
+  /** Nhật ký lệnh gốc cho `replayGame(config, commands)` — phát lại xác định tới `matchended`. */
+  commandLog?: ReplayCommandLog;
+  /** Snapshot cũ (giữ tương thích ngược với dữ liệu đã lưu trong localStorage). */
   replay?: ReplayEvent[];
+}
+
+export function hasReplayData(record: MatchRecord | null | undefined): boolean {
+  if (!record) return false;
+  if (record.commandLog && record.commandLog.commands.length > 0) return true;
+  return Boolean(record.replay && record.replay.length > 0);
 }
 
 export interface PlayerProfile {
@@ -73,6 +163,7 @@ export const EMPTY_PROFILE: PlayerProfile = {
 export const PROFILE_STORAGE_KEY = 'zodiacludo.profile.v1';
 export const MAX_HISTORY = 30;
 export const MAX_REPLAY_RECORDS = 8;
+export const MAX_COMMAND_LOG_RECORDS = 3;
 
 function toCount(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
@@ -80,6 +171,73 @@ function toCount(value: unknown): number {
 
 function isSeat(value: unknown): value is SeatIndex {
   return value === 0 || value === 1 || value === 2 || value === 3;
+}
+
+function sanitizeSeatConfig(raw: unknown): SeatConfig | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = raw as Record<string, unknown>;
+  const control = s.control === 'human' || s.control === 'bot' || s.control === 'off' ? s.control : null;
+  if (!control) return null;
+  const botLevel = s.botLevel === 'smart' || s.botLevel === 'casual' ? s.botLevel : undefined;
+  const character = isCharacterId(s.character) ? s.character : undefined;
+  const name = typeof s.name === 'string' ? s.name : undefined;
+  return {
+    control,
+    ...(botLevel ? { botLevel } : {}),
+    ...(character ? { character } : {}),
+    ...(name !== undefined ? { name } : {}),
+  };
+}
+
+function sanitizeMoveOption(raw: unknown): MoveOption | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const m = raw as Record<string, unknown>;
+  if (!isSeat(m.seat) || typeof m.horseId !== 'number' || typeof m.pieceId !== 'number') return null;
+  if (!Array.isArray(m.dieIndices) || !Array.isArray(m.diceValues) || !Array.isArray(m.kicks)) {
+    return null;
+  }
+  return raw as MoveOption;
+}
+
+function sanitizeCommandLog(raw: unknown): ReplayCommandLog | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  if (!obj.config || typeof obj.config !== 'object' || !Array.isArray(obj.commands)) return undefined;
+  const cfg = obj.config as Record<string, unknown>;
+  if (cfg.diceMode !== 'one' && cfg.diceMode !== 'two') return undefined;
+  if (!Array.isArray(cfg.seats) || cfg.seats.length !== 4) return undefined;
+  const seats = cfg.seats.map(sanitizeSeatConfig);
+  if (seats.some((s) => s === null)) return undefined;
+  const firstSeat = isSeat(cfg.firstSeat) ? cfg.firstSeat : undefined;
+  const matchId = typeof cfg.matchId === 'string' ? cfg.matchId : undefined;
+  const seed = typeof cfg.seed === 'string' ? cfg.seed : undefined;
+
+  const commands: GameCommand[] = [];
+  for (const item of obj.commands) {
+    if (!item || typeof item !== 'object') return undefined;
+    const cmd = item as Record<string, unknown>;
+    if (cmd.type === 'roll') {
+      commands.push({ type: 'roll' });
+    } else if (cmd.type === 'move') {
+      const move = sanitizeMoveOption(cmd.move);
+      if (!move) return undefined;
+      commands.push({ type: 'move', move });
+    } else {
+      return undefined;
+    }
+  }
+  if (commands.length === 0) return undefined;
+
+  return {
+    config: {
+      diceMode: cfg.diceMode,
+      seats: seats as [SeatConfig, SeatConfig, SeatConfig, SeatConfig],
+      ...(firstSeat !== undefined ? { firstSeat } : {}),
+      ...(matchId !== undefined ? { matchId } : {}),
+      ...(seed !== undefined ? { seed } : {}),
+    },
+    commands,
+  };
 }
 
 function sanitizeReplay(raw: unknown): ReplayEvent[] | undefined {
@@ -146,6 +304,7 @@ function sanitizeRecord(raw: unknown): MatchRecord | null {
   const participantNames = Array.isArray(item.participantNames)
     ? item.participantNames.filter((n): n is string => typeof n === 'string')
     : undefined;
+  const commandLog = sanitizeCommandLog(item.commandLog);
   const replay = sanitizeReplay(item.replay);
   return {
     id: item.id,
@@ -161,6 +320,7 @@ function sanitizeRecord(raw: unknown): MatchRecord | null {
     turns: toCount(item.turns),
     kicks: toCount(item.kicks),
     reason,
+    ...(commandLog ? { commandLog } : {}),
     ...(replay ? { replay } : {}),
   };
 }
@@ -197,21 +357,23 @@ export function loadPlayerProfile(): PlayerProfile {
 
 function stripReplays(history: MatchRecord[]): MatchRecord[] {
   return history.map((item) => {
-    if (!item.replay) return item;
+    if (!item.replay && !item.commandLog) return item;
     const rest = { ...item };
     delete rest.replay;
+    delete rest.commandLog;
     return rest;
   });
 }
 
 function pruneOldReplays(history: MatchRecord[]): MatchRecord[] {
   return history.map((item, idx) => {
-    if (idx >= MAX_REPLAY_RECORDS && item.replay) {
-      const rest = { ...item };
-      delete rest.replay;
-      return rest;
-    }
-    return item;
+    const dropSnapshot = idx >= MAX_REPLAY_RECORDS && Boolean(item.replay);
+    const dropLog = idx >= MAX_COMMAND_LOG_RECORDS && Boolean(item.commandLog);
+    if (!dropSnapshot && !dropLog) return item;
+    const rest = { ...item };
+    if (dropSnapshot) delete rest.replay;
+    if (dropLog) delete rest.commandLog;
+    return rest;
   });
 }
 
@@ -236,16 +398,21 @@ export function savePlayerProfile(profile: PlayerProfile): void {
 /** Hàm thuần: cộng dồn một ván vừa kết thúc vào hồ sơ, trả về hồ sơ mới.
  * Ván chơi chuyền tay (local) chỉ được lưu vào lịch sử/replay để không làm lệch thống kê cá nhân. */
 export function recordMatch(profile: PlayerProfile, record: MatchRecord): PlayerProfile {
+  const hasLog = Boolean(record.commandLog && record.commandLog.commands.length > 0);
   const trimmedReplay =
-    Array.isArray(record.replay) && record.replay.length > 0
+    !hasLog && Array.isArray(record.replay) && record.replay.length > 0
       ? record.replay.slice(-MAX_REPLAY_EVENTS)
       : undefined;
   const countsTowardStats = record.mode === 'bot';
   const nextRecord: MatchRecord = {
     ...record,
     humanWon: countsTowardStats && record.humanWon,
+    ...(hasLog && record.commandLog ? { commandLog: record.commandLog } : {}),
     ...(trimmedReplay ? { replay: trimmedReplay } : {}),
   };
+  if (hasLog) {
+    delete nextRecord.replay;
+  }
   return {
     ...profile,
     gamesPlayed: profile.gamesPlayed + (countsTowardStats ? 1 : 0),

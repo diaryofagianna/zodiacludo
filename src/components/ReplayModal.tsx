@@ -7,7 +7,11 @@ import {
   getHorseBoardCoord,
   type SeatIndex,
 } from '../game/boardGeometry.ts';
-import type { MatchRecord, ReplayEvent } from '../game/playerProfile.ts';
+import {
+  rebuildReplayFromCommandLog,
+  type MatchRecord,
+  type ReplayEvent,
+} from '../game/playerProfile.ts';
 import { I18N, type Lang } from '../i18n.ts';
 import { SeatShapeBadge } from './SeatShapeBadge.tsx';
 
@@ -31,7 +35,14 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
   onClose,
 }) => {
   const t = I18N[lang];
-  const events: ReplayEvent[] = useMemo(() => match?.replay ?? [], [match]);
+  const events: ReplayEvent[] = useMemo(() => {
+    if (!match) return [];
+    if (match.commandLog) {
+      const rebuilt = rebuildReplayFromCommandLog(match.commandLog);
+      if (rebuilt) return rebuilt.events;
+    }
+    return match.replay ?? [];
+  }, [match]);
   const [stepIdx, setStepIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
 

@@ -117,12 +117,29 @@ export function computeStateHash(state: unknown): string {
   return `sha256:${sha256Hex(canonicalJson(state))}`;
 }
 
-/** Commit–reveal helper: hash match seed before play begins (docs/11). */
+const SHA256_HEX_REGEX = /^[0-9a-f]{64}$/i;
+
+function timingSafeEqualLowerHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+/**
+ * Commit–reveal helper: hash match seed before play begins (docs/11).
+ * Note: for online matches, the seed MUST be generated server-side and committed before play.
+ */
 export function createSeedCommitment(seed: string): string {
   return sha256Hex(seed);
 }
 
-/** Verify revealed seed matches the pre-match commitment. */
+/** Verify revealed seed matches the pre-match 64-char SHA-256 hex commitment. */
 export function verifySeedReveal(seed: string, commitment: string): boolean {
-  return sha256Hex(seed) === commitment.toLowerCase();
+  if (typeof seed !== 'string' || typeof commitment !== 'string') return false;
+  const normalizedCommitment = commitment.trim().toLowerCase();
+  if (!SHA256_HEX_REGEX.test(normalizedCommitment)) return false;
+  return timingSafeEqualLowerHex(sha256Hex(seed), normalizedCommitment);
 }

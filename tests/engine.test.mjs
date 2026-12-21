@@ -24,7 +24,14 @@ import {
   computeCaptureProbability,
   scoreChain,
 } from '../src/game/bot.ts';
-import { EMPTY_PROFILE, recordMatch, winRate } from '../src/game/playerProfile.ts';
+import {
+  EMPTY_PROFILE,
+  encodeBoardSnapshot,
+  hasReplayData,
+  rebuildReplayFromCommandLog,
+  recordMatch,
+  winRate,
+} from '../src/game/playerProfile.ts';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -1175,6 +1182,90 @@ test('casual bot follows full priority order including advance-further tie-break
     const chosen = chooseBotChain(s, 'casual', () => 0);
     assert.equal(chosen[0].kind, 'deploy', 'deploy outranks plain track move');
   }
+});
+
+test('command-log replay matches replayGame and preserves legacy compatibility', () => {
+  const config = {
+    diceMode: 'two',
+    firstSeat: 0,
+    seed: 'replay-cmd-log-parity-seed',
+    matchId: 'replay-test-1',
+    seats: [
+      { control: 'bot', botLevel: 'smart', character: 'ty', name: 'Bot 0' },
+      { control: 'bot', botLevel: 'casual', character: 'suu', name: 'Bot 1' },
+      { control: 'off' },
+      { control: 'off' },
+    ],
+  };
+
+  let state = createGame(config);
+  const commands = [];
+  let guard = 0;
+  while (state.phase !== 'ENDED' && guard++ < TURN_CAP * 8) {
+    if (state.phase === 'ROLL') {
+      const cmd = { type: 'roll' };
+      commands.push(cmd);
+      state = apply(state, cmd).state;
+    } else if (state.phase === 'MOVE') {
+      const chain = chooseBotChain(state, 'casual', mulberry32(guard));
+      assert.ok(chain.length > 0, 'bot must choose a legal move chain');
+      const cmd = { type: 'move', move: chain[0] };
+      commands.push(cmd);
+      state = apply(state, cmd).state;
+    }
+  }
+
+  assert.equal(state.phase, 'ENDED', 'simulated match should reach ENDED');
+  const commandLog = { config, commands };
+  const rebuilt = rebuildReplayFromCommandLog(commandLog);
+  assert.ok(rebuilt, 'rebuildReplayFromCommandLog should succeed');
+  assert.equal(rebuilt.verifiedEnded, true, 'rebuilt replay must verify ENDED state');
+  assert.equal(rebuilt.events[0].kind, 'start', 'first replay event must be start');
+  assert.equal(
+    rebuilt.events[rebuilt.events.length - 1].kind,
+    'win',
+    'last replay event must be win',
+  );
+  assert.equal(
+    rebuilt.events.length,
+    commands.length + 1,
+    'command-log replay must not truncate intermediate events',
+  );
+
+  const replayed = replayGame(config, commands);
+  assert.deepEqual(
+    rebuilt.finalState,
+    replayed.state,
+    'rebuilt finalState must match replayGame(config, commands).state exactly',
+  );
+
+  const legacyEvent = {
+    turn: 0,
+    seat: 0,
+    kind: 'start',
+    board: encodeBoardSnapshot(createGame(config)),
+  };
+  assert.equal(hasReplayData({ id: 'a', finishedAt: 1, mode: 'bot', players: 2, diceMode: 'two', winnerSeat: 0, winnerCharacter: 'ty', humanWon: false, turns: 1, kicks: 0, reason: 'finished', commandLog }), true);
+  assert.equal(hasReplayData({ id: 'b', finishedAt: 1, mode: 'bot', players: 2, diceMode: 'two', winnerSeat: 0, winnerCharacter: 'ty', humanWon: false, turns: 1, kicks: 0, reason: 'finished', replay: [legacyEvent] }), true);
+  assert.equal(hasReplayData({ id: 'c', finishedAt: 1, mode: 'bot', players: 2, diceMode: 'two', winnerSeat: 0, winnerCharacter: 'ty', humanWon: false, turns: 1, kicks: 0, reason: 'finished' }), false);
+
+  const saved = recordMatch(EMPTY_PROFILE, {
+    id: 'm1',
+    finishedAt: Date.now(),
+    mode: 'bot',
+    players: 2,
+    diceMode: 'two',
+    winnerSeat: state.winner,
+    winnerCharacter: 'ty',
+    humanWon: false,
+    turns: state.turnCount,
+    kicks: 0,
+    reason: state.endReason,
+    commandLog,
+    replay: [legacyEvent],
+  });
+  assert.equal(saved.history[0].replay, undefined, 'redundant snapshot must be dropped when commandLog exists');
+  assert.equal(saved.history[0].commandLog.commands.length, commands.length, 'commandLog must be preserved untruncated');
 });
 
 console.log(`\n${passed} tests passed`);

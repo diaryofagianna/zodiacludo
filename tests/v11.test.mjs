@@ -46,6 +46,9 @@ test('sha256Hex matches node:crypto and commit-reveal verifies match seed', () =
   assert.equal(verifySeedReveal(seed, commitment), true);
   assert.equal(verifySeedReveal(seed, commitment.toUpperCase()), true);
   assert.equal(verifySeedReveal('wrong-seed', commitment), false);
+  assert.equal(verifySeedReveal(seed, commitment.slice(0, 32)), false);
+  assert.equal(verifySeedReveal(seed, 'g'.repeat(64)), false);
+  assert.equal(verifySeedReveal(seed, ''), false);
 
   const hashA = computeStateHash({ b: 2, a: 1, skip: undefined });
   const hashB = computeStateHash({ a: 1, b: 2 });

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ClipboardPaste, Loader2, RotateCcw, Users } from 'lucide-react';
 import type { DiceMode } from '../../game/rules.ts';
 import { I18N, type Lang } from '../../i18n.ts';
-import { extractRoomCode } from './roomCode.ts';
+import { extractRoomCode, isValidRoomCode, ONLINE_ENABLED } from './roomCode.ts';
 
 interface RoomLookupState {
   code: string;
@@ -10,6 +10,53 @@ interface RoomLookupState {
   status?: 'LOBBY' | 'PLAYING';
   playersCount?: number;
   openSeats?: number;
+}
+
+function isSeatCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 4;
+}
+
+function normalizeApiBaseUrl(raw: string): string | null {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    const isLocalHttp =
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    if (parsed.protocol !== 'https:' && !isLocalHttp) return null;
+    if (parsed.username || parsed.password) return null;
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return null;
+  }
+}
+
+function parseRoomLookupResponse(raw: unknown): Omit<RoomLookupState, 'code'> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  if (typeof record.exists !== 'boolean') return null;
+  if (!record.exists) return { exists: false };
+
+  let status: 'LOBBY' | 'PLAYING' | undefined;
+  if (record.status !== undefined) {
+    if (record.status !== 'LOBBY' && record.status !== 'PLAYING') return null;
+    status = record.status;
+  }
+
+  let playersCount: number | undefined;
+  if (record.playersCount !== undefined) {
+    if (!isSeatCount(record.playersCount)) return null;
+    playersCount = record.playersCount;
+  }
+
+  let openSeats: number | undefined;
+  if (record.openSeats !== undefined) {
+    if (!isSeatCount(record.openSeats)) return null;
+    openSeats = record.openSeats;
+  }
+
+  return { exists: true, status, playersCount, openSeats };
 }
 
 interface OnlineEntryScreenProps {
@@ -62,31 +109,33 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
     const clean = joinCodeInput.trim().toUpperCase();
     // Mã đổi (hoặc đang kết nối) thì xoá kết quả cũ để không hiện thông tin của mã trước.
     setRoomLookup(null);
-    if (wsConnecting || clean.length < 4) return;
+    if (!ONLINE_ENABLED || wsConnecting || !isValidRoomCode(clean)) return;
+
+    const safeBaseUrl = normalizeApiBaseUrl(apiBaseUrl);
+    if (safeBaseUrl === null) return;
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const res = await fetch(`${apiBaseUrl}/api/rooms/${encodeURIComponent(clean)}`, {
+        const res = await fetch(`${safeBaseUrl}/api/rooms/${encodeURIComponent(clean)}`, {
           signal: controller.signal,
+          headers: { Accept: 'application/json' },
         });
         if (!res.ok) {
-          setRoomLookup({ code: clean, exists: false });
+          if (!controller.signal.aborted) {
+            setRoomLookup({ code: clean, exists: false });
+          }
           return;
         }
-        const data = (await res.json()) as {
-          exists: boolean;
-          status?: 'LOBBY' | 'PLAYING';
-          playersCount?: number;
-          openSeats?: number;
-        };
+        const contentType = res.headers.get('content-type') ?? '';
+        if (!contentType.includes('application/json')) return;
+        const raw: unknown = await res.json().catch(() => null);
         if (controller.signal.aborted) return;
+        const validated = parseRoomLookupResponse(raw);
+        if (!validated) return;
         setRoomLookup({
           code: clean,
-          exists: Boolean(data.exists),
-          status: data.status,
-          playersCount: data.playersCount,
-          openSeats: data.openSeats,
+          ...validated,
         });
       } catch {
         // Ignore aborted or transient fetch errors
@@ -100,13 +149,17 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
   }, [apiBaseUrl, joinCodeInput, wsConnecting]);
 
   useEffect(() => {
-    if (!resumableRoomCode || !onClearResumableRoom) return;
+    if (!ONLINE_ENABLED || !resumableRoomCode || !onClearResumableRoom) return;
     const clean = resumableRoomCode.trim().toUpperCase();
-    if (!clean) return;
+    if (!isValidRoomCode(clean)) return;
+    const safeBaseUrl = normalizeApiBaseUrl(apiBaseUrl);
+    if (safeBaseUrl === null) return;
+
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 5000);
-    fetch(`${apiBaseUrl}/api/rooms/${encodeURIComponent(clean)}`, {
+    fetch(`${safeBaseUrl}/api/rooms/${encodeURIComponent(clean)}`, {
       signal: controller.signal,
+      headers: { Accept: 'application/json' },
     })
       .then(async (res) => {
         if (res.status === 404) {
@@ -114,8 +167,11 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
           return;
         }
         if (!res.ok) return;
-        const data = (await res.json().catch(() => null)) as { exists?: boolean } | null;
-        if (data && data.exists === false) {
+        const contentType = res.headers.get('content-type') ?? '';
+        if (!contentType.includes('application/json')) return;
+        const raw: unknown = await res.json().catch(() => null);
+        const validated = parseRoomLookupResponse(raw);
+        if (validated && validated.exists === false) {
           onClearResumableRoom(clean);
         }
       })
@@ -257,7 +313,7 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!wsConnecting && joinCodeInput.trim()) onJoinRoom();
+            if (!wsConnecting && isValidRoomCode(joinCodeInput)) onJoinRoom();
           }}
           className="flex flex-col min-[380px]:flex-row items-stretch gap-2"
         >
@@ -297,7 +353,7 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
           </div>
           <button
             type="submit"
-            disabled={wsConnecting || !joinCodeInput.trim()}
+            disabled={wsConnecting || !isValidRoomCode(joinCodeInput)}
             className="h-12 sm:h-14 px-5 rounded-2xl bg-[#321E14] text-[#FAF0DC] font-bold text-sm hover:bg-[#492C1E] disabled:opacity-45 cursor-pointer shrink-0 whitespace-nowrap"
           >
             {wsConnecting ? (

@@ -8,7 +8,12 @@ import {
   X,
 } from 'lucide-react';
 import type { CharacterId } from '../game/characters.ts';
-import { winRate as calcWinRate, type MatchRecord, type PlayerProfile } from '../game/playerProfile.ts';
+import {
+  hasReplayData,
+  winRate as calcWinRate,
+  type MatchRecord,
+  type PlayerProfile,
+} from '../game/playerProfile.ts';
 import type { BotDifficulty } from '../game/rules.ts';
 import { I18N, type Lang } from '../i18n.ts';
 import { HorsePiece } from './HorsePiece.tsx';
@@ -304,7 +309,7 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
                             )}
                           </div>
                         </div>
-                        {onOpenReplay && m.replay && m.replay.length > 0 && (
+                        {onOpenReplay && hasReplayData(m) && (
                           <button
                             type="button"
                             onClick={() => onOpenReplay(m)}

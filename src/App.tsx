@@ -19,35 +19,26 @@ import {
   type CharacterId,
 } from './game/characters.ts';
 import { CLOCKWISE_SEATS, SEAT_THEMES, type SeatIndex } from './game/boardGeometry.ts';
-import { chooseBotChain } from './game/bot.ts';
 import {
-  MAX_REPLAY_EVENTS,
   PROFILE_STORAGE_KEY,
-  encodeBoardSnapshot,
+  hasReplayData,
   loadPlayerProfile,
-  recordMatch,
   savePlayerProfile,
   type MatchRecord,
   type PlayerProfile,
-  type ReplayEvent,
 } from './game/playerProfile.ts';
 import {
-  apply,
   createGame,
-  legalMoves,
   type BotDifficulty,
-  type DiceMode,
-  type GameState,
-  type MoveOption,
   type PlayerConfig,
   type SeatConfig,
 } from './game/rules.ts';
+import { useGameSession } from './hooks/useGameSession.ts';
 import {
   I18N,
   createLocalizedPlayers,
   isDefaultPlayerName,
   normalizeLang,
-  type GameLogEntry,
   type Lang,
 } from './i18n.ts';
 import type { SceneMode } from './scene/ThreeBoardCanvas.tsx';
@@ -84,35 +75,6 @@ function readInitialTurnHandoff(): boolean {
   }
 }
 
-function createLocalMatchIdentity(): { matchId: string; seed: string } {
-  const bytes = new Uint8Array(16);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
-  } else {
-    const now = Date.now();
-    for (let i = 0; i < bytes.length; i++) {
-      bytes[i] = (now + i * 31) & 0xff;
-    }
-  }
-  const seed = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return {
-    matchId: `local-${seed.slice(0, 12)}`,
-    seed,
-  };
-}
-
-function playMoveFeedback(move: MoveOption): void {
-  if (move.kicks.length > 0) {
-    soundFx.playKick();
-  } else if (move.finishes) {
-    soundFx.playFinishSlot();
-  } else if (move.kind === 'deploy') {
-    soundFx.playDeploy();
-  } else {
-    soundFx.playHop();
-  }
-}
-
 export const App: React.FC = () => {
   const [screen, setScreen] = useState<Screen>('boot');
   const [lang, setLang] = useState<Lang>(readInitialLang);
@@ -125,48 +87,74 @@ export const App: React.FC = () => {
     createLocalizedPlayers(readInitialLang(), readStoredCharacters())
   );
   const [turnHandoffEnabled, setTurnHandoffEnabled] = useState<boolean>(readInitialTurnHandoff);
-  const [handoffPendingSeat, setHandoffPendingSeat] = useState<SeatIndex | null>(null);
-  const [matchKind, setMatchKind] = useState<'setup' | 'local'>('setup');
-  // Trạng thái màn OnlineEntry (chỉ dùng khi ONLINE_ENABLED = true; hiện chưa có lớp mạng)
   const [playerName, setPlayerName] = useState<string>(
     () => I18N[readInitialLang()].defaultOnlinePlayer
   );
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [onlineError, setOnlineError] = useState<string | null>(null);
 
-  const [game, setGame] = useState<GameState | null>(null);
-  const [selectedHorse, setSelectedHorse] = useState<{ seat: SeatIndex; horseId: number } | null>(null);
-  const [selectedDieFilter, setSelectedDieFilter] = useState<number | null>(null);
-  const [keyboardMoveIndex, setKeyboardMoveIndex] = useState<number | null>(null);
-  const [ambiguousMoves, setAmbiguousMoves] = useState<MoveOption[] | null>(null);
-  const [rollSignal, setRollSignal] = useState(0);
   const [cameraResetSignal, setCameraResetSignal] = useState(0);
   const [exportImageSignal, setExportImageSignal] = useState(0);
   const [zoomSignal, setZoomSignal] = useState<{ dir: 'in' | 'out'; seq: number } | null>(null);
   const [cameraLocked, setCameraLocked] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
-  const [matchLogs, setMatchLogs] = useState<GameLogEntry[]>([]);
   const [profile, setProfile] = useState<PlayerProfile>(loadPlayerProfile);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [mascotExportOpen, setMascotExportOpen] = useState(false);
   const [recordsTab, setRecordsTab] = useState<RecordsTab | null>(null);
   const [replayMatch, setReplayMatch] = useState<MatchRecord | null>(null);
-  const [lastMatchRecord, setLastMatchRecord] = useState<MatchRecord | null>(null);
-  const [kicksBySeat, setKicksBySeat] = useState<Partial<Record<SeatIndex, number>>>({});
-  // Số lần người chơi bắt quân trong ván hiện tại + chống ghi trùng một ván vào hồ sơ.
-  const matchKicksRef = useRef(0);
-  const kicksBySeatRef = useRef<Partial<Record<SeatIndex, number>>>({});
-  const replayEventsRef = useRef<ReplayEvent[]>([]);
-  const logSeqRef = useRef(0);
-  const recordedMatchRef = useRef<string | null>(null);
-  // Màn chuyển lượt (pass-and-play): ghế + khoá lượt của lần trước để phát hiện đổi người.
-  const lastHandoffSeatRef = useRef<SeatIndex | null>(null);
-  const lastHandoffTurnKeyRef = useRef<string>('');
-  const botChainQueueRef = useRef<MoveOption[]>([]);
   const t = I18N[lang];
 
-  // Đồng bộ ngôn ngữ / âm thanh ra ngoài
+  const handleSessionStarted = useCallback(() => {
+    setReplayMatch(null);
+    setCameraLocked(false);
+    setPauseOpen(false);
+    setLogOpen(false);
+    setScreen('playing');
+  }, []);
+
+  const handleVictory = useCallback(() => {
+    setScreen('victory');
+  }, []);
+
+  const session = useGameSession({
+    isPlayingScreen: screen === 'playing',
+    pauseOpen,
+    turnHandoffEnabled,
+    onVictory: handleVictory,
+    onRecordMatch: setProfile,
+    onSessionStarted: handleSessionStarted,
+  });
+
+  const {
+    game,
+    matchKind,
+    moves,
+    canHumanAct,
+    selectedHorse,
+    setSelectedHorse,
+    selectedDieFilter,
+    setSelectedDieFilter,
+    keyboardMoveIndex,
+    setKeyboardMoveIndex,
+    ambiguousMoves,
+    setAmbiguousMoves,
+    rollSignal,
+    matchLogs,
+    kicksBySeat,
+    handoffPendingSeat,
+    clearHandoff,
+    lastMatchRecord,
+    launchGame,
+    resetSession,
+    handleRoll,
+    handleSelectHorse,
+    handleExecuteMove,
+    handleAmbiguousMove,
+  } = session;
+
+  // Sync language & profile persistence
   useEffect(() => {
     document.documentElement.lang = lang;
     try {
@@ -180,7 +168,7 @@ export const App: React.FC = () => {
     savePlayerProfile(profile);
   }, [profile]);
 
-  // State tĩnh cho cảnh SHOWCASE (màn hình chính / thiết lập): cả 4 ghế hiện quân
+  // Static showcase board for home/setup screens
   const showcaseGame = useMemo(
     () =>
       createGame({
@@ -198,59 +186,6 @@ export const App: React.FC = () => {
   const activeGame = game ?? showcaseGame;
   const sceneMode: SceneMode =
     screen === 'playing' ? 'PLAYING' : screen === 'victory' ? 'VICTORY' : 'SHOWCASE';
-
-  const moves = useMemo(() => (game ? legalMoves(game) : []), [game]);
-
-  const currentPlayer = game ? game.players[game.currentSeat] : null;
-  const canHumanAct =
-    game !== null &&
-    screen === 'playing' &&
-    game.phase !== 'ENDED' &&
-    currentPlayer !== null &&
-    currentPlayer.control === 'human';
-
-  const launchGame = useCallback(
-    (
-      diceMode: DiceMode,
-      seats: [SeatConfig, SeatConfig, SeatConfig, SeatConfig],
-      firstSeat: SeatIndex | undefined,
-      kind: 'setup' | 'local'
-    ) => {
-      matchKicksRef.current = 0;
-      kicksBySeatRef.current = {};
-      setKicksBySeat({});
-      recordedMatchRef.current = null;
-      setLastMatchRecord(null);
-      setReplayMatch(null);
-      setMatchLogs([]);
-      logSeqRef.current = 0;
-      soundFx.unlock();
-      setMatchKind(kind);
-      const { matchId, seed } = createLocalMatchIdentity();
-      const initial = createGame({ diceMode, seats, firstSeat, matchId, seed });
-      replayEventsRef.current = [
-        {
-          seat: initial.currentSeat,
-          kind: 'start',
-          board: encodeBoardSnapshot(initial),
-        },
-      ];
-      setGame(initial);
-      setSelectedHorse(null);
-      setSelectedDieFilter(null);
-      setAmbiguousMoves(null);
-      setRollSignal(0);
-      setCameraLocked(false);
-      setPauseOpen(false);
-      setLogOpen(false);
-      setHandoffPendingSeat(null);
-      lastHandoffSeatRef.current = null;
-      lastHandoffTurnKeyRef.current = '';
-      botChainQueueRef.current = [];
-      setScreen('playing');
-    },
-    []
-  );
 
   const beginMatch = useCallback(
     (config: SetupConfig) => {
@@ -278,20 +213,15 @@ export const App: React.FC = () => {
     [lang, launchGame, seatCharacters]
   );
 
-  // Bắt đầu theo cấu hình hiện tại trong SetupScreen
   const startMatch = useCallback(() => beginMatch(setup), [beginMatch, setup]);
 
-  // Chơi nhanh từ ModeScreen: 1 người + 1 bot, dùng luật xúc xắc / độ khó đang chọn
   const startQuickPlay = useCallback(
     () => beginMatch({ ...setup, mode: 'bot', players: 2, firstSeat: 'random' }),
     [beginMatch, setup]
   );
 
-  // Vào bàn 3D từ LocalSetupScreen: dùng đúng tên, người/bot/tắt và linh vật từng ghế
   const handleStartLocalCustom = useCallback(() => {
-    const activeSeats = CLOCKWISE_SEATS.filter(
-      (seat) => localPlayers[seat].control !== 'off'
-    );
+    const activeSeats = CLOCKWISE_SEATS.filter((seat) => localPlayers[seat].control !== 'off');
     if (activeSeats.length < 2) return;
     const dict = I18N[lang];
     const seats = ([0, 1, 2, 3] as SeatIndex[]).map((seat): SeatConfig => {
@@ -309,156 +239,17 @@ export const App: React.FC = () => {
         name: player.name.trim() || fallbackName,
       };
     }) as [SeatConfig, SeatConfig, SeatConfig, SeatConfig];
-    // firstSeat = undefined → engine chọn ghế bật đầu tiên theo chiều kim đồng hồ (như cocangua)
     launchGame(setup.diceMode, seats, undefined, 'local');
   }, [lang, launchGame, localPlayers, seatCharacters, setup.diceMode]);
 
-  const pushLog = useCallback((entry: Omit<GameLogEntry, 'id'>) => {
-    logSeqRef.current += 1;
-    const id = `log-${logSeqRef.current}`;
-    setMatchLogs((prev) => [{ ...entry, id }, ...prev].slice(0, 30));
-  }, []);
-
-  const pushReplayEvent = useCallback((event: ReplayEvent) => {
-    if (replayEventsRef.current.length < MAX_REPLAY_EVENTS) {
-      replayEventsRef.current.push(event);
-    }
-  }, []);
-
-  const commitMove = useCallback(
-    (move: MoveOption, next: GameState, countPlayerKicks: boolean) => {
-      playMoveFeedback(move);
-      if (move.kicks.length > 0) {
-        if (countPlayerKicks) {
-          matchKicksRef.current += move.kicks.length;
-        }
-        kicksBySeatRef.current = {
-          ...kicksBySeatRef.current,
-          [move.seat]: (kicksBySeatRef.current[move.seat] ?? 0) + move.kicks.length,
-        };
-        setKicksBySeat(kicksBySeatRef.current);
-      }
-      const evKind =
-        next.phase === 'ENDED'
-          ? 'win'
-          : move.kicks.length > 0
-            ? 'kick'
-            : move.finishes
-              ? 'finish'
-              : move.kind === 'deploy'
-                ? 'deploy'
-                : 'move';
-      pushLog({
-        seat: move.seat,
-        kind: evKind,
-        steps: move.diceValues.reduce((sum, v) => sum + v, 0),
-        kicks: move.kicks.length,
-      });
-      pushReplayEvent({
-        seat: move.seat,
-        kind: evKind === 'deploy' ? 'move' : evKind,
-        board: encodeBoardSnapshot(next),
-      });
-      setGame(next);
-    },
-    [pushLog, pushReplayEvent]
-  );
-
   const goHome = useCallback(() => {
-    setGame(null);
-    setSelectedHorse(null);
-    setSelectedDieFilter(null);
-    setAmbiguousMoves(null);
+    resetSession();
     setPauseOpen(false);
     setLogOpen(false);
-    setHandoffPendingSeat(null);
-    lastHandoffSeatRef.current = null;
-    lastHandoffTurnKeyRef.current = '';
-    botChainQueueRef.current = [];
     setScreen('home');
-  }, []);
+  }, [resetSession]);
 
-  const handleRoll = useCallback(() => {
-    if (!game || game.phase !== 'ROLL') return;
-    if (game.players[game.currentSeat].control !== 'human') return;
-    const actingSeat = game.currentSeat;
-    soundFx.unlock();
-    soundFx.playDiceRoll();
-    const { state: next } = apply(game, { type: 'roll' });
-    const skipped = next.phase === 'ROLL' && next.currentSeat !== actingSeat;
-    if (skipped) soundFx.playNoMoves();
-    pushLog({
-      seat: actingSeat,
-      kind: skipped ? 'skip' : 'roll',
-      dice: next.lastDice,
-    });
-    pushReplayEvent({
-      seat: actingSeat,
-      kind: skipped ? 'skip' : 'roll',
-      dice: next.lastDice,
-      board: encodeBoardSnapshot(next),
-    });
-    setGame(next);
-    setRollSignal((value) => value + 1);
-    setSelectedHorse(null);
-    setSelectedDieFilter(null);
-  }, [game, pushLog, pushReplayEvent]);
-
-  const handleSelectHorse = useCallback(
-    (seat: SeatIndex, horseId: number) => {
-      if (!game || game.phase !== 'MOVE') return;
-      if (game.players[game.currentSeat].control !== 'human') return;
-      if (seat !== game.currentSeat) return;
-      soundFx.playSelect();
-      setSelectedDieFilter(null);
-      setSelectedHorse((prev) =>
-        prev && prev.seat === seat && prev.horseId === horseId ? null : { seat, horseId }
-      );
-    },
-    [game]
-  );
-
-  const handleExecuteMove = useCallback(
-    (move: MoveOption) => {
-      if (!game || game.phase !== 'MOVE') return;
-      if (game.players[game.currentSeat].control !== 'human') return;
-      let next: GameState;
-      try {
-        next = apply(game, { type: 'move', move }).state;
-      } catch (error) {
-        console.warn('[engine] nước đi bị từ chối', error);
-        return;
-      }
-      commitMove(move, next, true);
-      setSelectedHorse(null);
-      setSelectedDieFilter(null);
-      setAmbiguousMoves(null);
-    },
-    [game, commitMove]
-  );
-
-  const handleAmbiguousMove = useCallback(
-    (options: MoveOption[]) => {
-      if (options.length === 0) return;
-      // Bộ đôi cùng giá trị: mọi phương án tương đương nhau, chọn phương án đầu.
-      const allSameDieValue = options.every(
-        (move) => move.diceValues.join(',') === options[0].diceValues.join(',')
-      );
-      if (allSameDieValue) {
-        handleExecuteMove(options[0]);
-        return;
-      }
-      setAmbiguousMoves(options);
-    },
-    [handleExecuteMove]
-  );
-
-  // Đổi lựa chọn quân thì đưa con trỏ bàn phím về chip đầu tiên
-  useEffect(() => {
-    setKeyboardMoveIndex(null);
-  }, [selectedHorse]);
-
-  // Phím tắt (docs/20 · a11y): R tung, 1–4 chọn quân, Enter xác nhận, Esc đóng hộp thoại
+  // Keyboard shortcuts (docs/20 · a11y): R roll, 1–4 select piece, Enter confirm, Esc close overlay
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat) return;
@@ -472,7 +263,6 @@ export const App: React.FC = () => {
       }
       const key = event.key.toLowerCase();
 
-      // Esc: đóng lớp phủ trên cùng, rồi bỏ chọn
       if (key === 'escape') {
         if (replayMatch !== null) {
           event.preventDefault();
@@ -514,11 +304,8 @@ export const App: React.FC = () => {
 
       if (rulesOpen || recordsTab !== null || replayMatch !== null) return;
       if (handoffPendingSeat !== null) return;
+      if (screen !== 'playing' || !game || pauseOpen) return;
 
-      if (screen !== 'playing' || !game) return;
-      if (pauseOpen) return;
-
-      // Hộp chọn viên xúc xắc: số thứ tự chọn thẳng phương án
       if (ambiguousMoves) {
         const pick = Number(key);
         if (Number.isInteger(pick) && pick >= 1 && pick <= ambiguousMoves.length) {
@@ -542,7 +329,6 @@ export const App: React.FC = () => {
       const isDigit = Number.isInteger(digit) && digit >= 1 && digit <= 4;
 
       if (key === 'enter') {
-        // Nút đang focus tự xử lý Enter, tránh kích hoạt hai lần
         const active = document.activeElement as HTMLElement | null;
         if (active && active.tagName === 'BUTTON') return;
         if (game.phase !== 'MOVE' || !selectedHorse) return;
@@ -567,7 +353,6 @@ export const App: React.FC = () => {
       if (horseMoves.length === 0) return;
       event.preventDefault();
 
-      // Một nước duy nhất: đi luôn. Nhiều nước: chọn quân rồi lặp phím để chọn phương án.
       if (horseMoves.length === 1) {
         handleExecuteMove(horseMoves[0]);
         return;
@@ -599,142 +384,13 @@ export const App: React.FC = () => {
     screen,
     selectedDieFilter,
     selectedHorse,
+    setAmbiguousMoves,
+    setKeyboardMoveIndex,
+    setSelectedDieFilter,
+    setSelectedHorse,
   ]);
 
-  // Lượt bot: tự tung rồi tự đi theo mức đã chọn, trễ 600–900 ms (docs/12)
-  useEffect(() => {
-    if (screen !== 'playing' || pauseOpen || !game || game.phase === 'ENDED') return;
-    const player = game.players[game.currentSeat];
-    if (player.control !== 'bot') return;
-
-    const delay = 620 + Math.random() * 260;
-    const timer = window.setTimeout(() => {
-      if (game.phase === 'ROLL') {
-        const actingSeat = game.currentSeat;
-        soundFx.playDiceRoll();
-        const { state: next } = apply(game, { type: 'roll' });
-        const skipped = next.phase === 'ROLL' && next.currentSeat !== actingSeat;
-        if (skipped) soundFx.playNoMoves();
-        pushLog({
-          seat: actingSeat,
-          kind: skipped ? 'skip' : 'roll',
-          dice: next.lastDice,
-        });
-        pushReplayEvent({
-          seat: actingSeat,
-          kind: skipped ? 'skip' : 'roll',
-          dice: next.lastDice,
-          board: encodeBoardSnapshot(next),
-        });
-        setGame(next);
-        setRollSignal((value) => value + 1);
-        return;
-      }
-      if (game.phase === 'MOVE') {
-        let move: MoveOption | null = null;
-        if (botChainQueueRef.current.length > 0 && game.roll?.mode === 'split') {
-          const [queued, ...rest] = botChainQueueRef.current;
-          botChainQueueRef.current = rest;
-          move = queued;
-        } else {
-          const chain = chooseBotChain(game, player.botLevel);
-          if (!chain || chain.length === 0) return;
-          move = chain[0];
-          botChainQueueRef.current = chain.slice(1);
-        }
-        try {
-          const { state: next } = apply(game, { type: 'move', move });
-          if (next.phase !== 'MOVE' || next.currentSeat !== move.seat) {
-            botChainQueueRef.current = [];
-          }
-          commitMove(move, next, false);
-        } catch (error) {
-          botChainQueueRef.current = [];
-          console.warn('[bot] nước đi không hợp lệ', error);
-        }
-      }
-    }, delay);
-
-    return () => window.clearTimeout(timer);
-  }, [screen, pauseOpen, game, commitMove, pushLog, pushReplayEvent]);
-
-  // Màn chuyển lượt (pass-and-play): hiện khi đổi sang người chơi người thật khác trong ván tại chỗ
-  useEffect(() => {
-    if (screen !== 'playing' || matchKind !== 'local' || !turnHandoffEnabled) {
-      setHandoffPendingSeat(null);
-      return;
-    }
-    if (!game || game.phase !== 'ROLL') return;
-    const humanSeatsCount = CLOCKWISE_SEATS.filter(
-      (seat) => game.players[seat].control === 'human'
-    ).length;
-    if (humanSeatsCount < 2) return;
-    const activePlayer = game.players[game.currentSeat];
-    if (activePlayer.control !== 'human') return;
-
-    const turnKey = `${game.turnCount}-${game.currentSeat}-${game.bonusRollsUsed}`;
-    if (
-      lastHandoffSeatRef.current !== null &&
-      lastHandoffSeatRef.current !== game.currentSeat &&
-      lastHandoffTurnKeyRef.current !== turnKey
-    ) {
-      setHandoffPendingSeat(game.currentSeat);
-    }
-    lastHandoffSeatRef.current = game.currentSeat;
-    lastHandoffTurnKeyRef.current = turnKey;
-  }, [game, matchKind, screen, turnHandoffEnabled]);
-
-  // Ghi ván vừa kết thúc vào hồ sơ — mỗi matchId chỉ ghi đúng một lần
-  useEffect(() => {
-    if (screen !== 'playing' || !game || game.phase !== 'ENDED') return;
-    if (recordedMatchRef.current === game.matchId) return;
-    recordedMatchRef.current = game.matchId;
-    const winnerSeat = game.winner;
-    const winnerPlayer = winnerSeat !== null ? game.players[winnerSeat] : null;
-    // Suy ra chế độ / số người từ chính ván đấu để "Chơi nhanh" cũng ghi đúng.
-    const activeSeats = ([0, 1, 2, 3] as SeatIndex[]).filter(
-      (seat) => game.players[seat].control !== 'off'
-    );
-    const matchMode: 'bot' | 'local' = activeSeats.some(
-      (seat) => game.players[seat].control === 'bot'
-    )
-      ? 'bot'
-      : 'local';
-    const matchPlayers = (activeSeats.length === 3 ? 3 : activeSeats.length === 4 ? 4 : 2) as
-      | 2
-      | 3
-      | 4;
-    const record: MatchRecord = {
-      id: game.matchId,
-      finishedAt: Date.now(),
-      mode: matchMode,
-      players: matchPlayers,
-      diceMode: game.diceMode,
-      winnerSeat,
-      winnerCharacter: winnerPlayer?.character ?? null,
-      winnerName: winnerPlayer?.name,
-      participantNames: activeSeats.map((seat) => game.players[seat].name),
-      humanWon: matchMode === 'bot' && winnerPlayer !== null && winnerPlayer.control === 'human',
-      turns: game.turnCount,
-      kicks: matchMode === 'bot' ? matchKicksRef.current : 0,
-      reason: game.endReason,
-      replay: replayEventsRef.current.length > 0 ? [...replayEventsRef.current] : undefined,
-    };
-    setLastMatchRecord(record);
-    setProfile((prev) => recordMatch(prev, record));
-  }, [game, screen]);
-
-  // Kết thúc ván: chờ animation nước đi cuối rồi chuyển sang cảnh Victory
-  useEffect(() => {
-    if (screen !== 'playing' || !game || game.phase !== 'ENDED') return;
-    const timer = window.setTimeout(() => {
-      setScreen('victory');
-      soundFx.playVictory();
-    }, 1100);
-    return () => window.clearTimeout(timer);
-  }, [screen, game]);
-
-  // Đồng bộ hồ sơ khi tab khác ghi vào cùng localStorage (2 tab cùng mở game)
+  // Cross-tab profile sync
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === PROFILE_STORAGE_KEY) setProfile(loadPlayerProfile());
@@ -752,7 +408,7 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  // Khoá cuộn trang khi đang mở hộp thoại (luật chơi / thành tích / xem lại) trên thiết bị cảm ứng
+  // Lock body scroll while modals are open on touch devices
   useEffect(() => {
     if (!rulesOpen && recordsTab === null && replayMatch === null) return;
     const previous = document.body.style.overflow;
@@ -765,17 +421,6 @@ export const App: React.FC = () => {
   const handleStartVsAi = useCallback(() => {
     setSetup((prev) => ({ ...prev, mode: 'bot' }));
     setScreen('setup');
-  }, []);
-
-  const handleModeNavigate = useCallback((target: PreGameScreen) => {
-    if (target === 'ONLINE_ENTRY') {
-      setOnlineError(null);
-      setScreen('online_entry');
-      return;
-    }
-    if (target === 'LOCAL_SETUP') {
-      setScreen('local_setup');
-    }
   }, []);
 
   const handleHomeNavigate = useCallback((target: PreGameScreen) => {
@@ -797,7 +442,6 @@ export const App: React.FC = () => {
 
   const handleChangeLang = useCallback((nextLang: Lang) => {
     setLang(nextLang);
-    // Đổi tên mặc định của các ghế đang dùng tên theo ngôn ngữ; tên người chơi tự đặt giữ nguyên.
     setLocalPlayers((prev) => {
       const next = { ...prev };
       const dict = I18N[nextLang];
@@ -860,12 +504,10 @@ export const App: React.FC = () => {
     []
   );
 
-  // Chưa có lớp mạng online (ONLINE_ENABLED = false): báo lỗi kết nối thay vì tạo phòng giả.
   const notifyOnlineUnavailable = useCallback(() => {
     setOnlineError(I18N[lang].wsConnectError);
   }, [lang]);
 
-  // Chơi lại: ván tại chỗ dựng lại từ LocalSetupScreen, còn ván với AI dùng SetupScreen.
   const restartCurrentMatch = matchKind === 'local' ? handleStartLocalCustom : startMatch;
 
   const handleSaveProfile = useCallback((displayName: string, botDifficulty: BotDifficulty) => {
@@ -1050,14 +692,13 @@ export const App: React.FC = () => {
           onToggleMute={toggleSound}
           onPlayAgain={restartCurrentMatch}
           onQuitToTitle={goHome}
-          canReplay={Boolean(lastMatchRecord?.replay && lastMatchRecord.replay.length > 0)}
+          canReplay={hasReplayData(lastMatchRecord)}
           onOpenReplay={() => {
             if (lastMatchRecord) setReplayMatch(lastMatchRecord);
           }}
         />
       )}
 
-      {/* Màn chuyển lượt khi chơi chung một thiết bị (LocalSetupScreen bật "Màn hình chuyển lượt") */}
       {screen === 'playing' && game && handoffPendingSeat !== null && (
         <div
           role="dialog"
@@ -1092,7 +733,7 @@ export const App: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => setHandoffPendingSeat(null)}
+              onClick={clearHandoff}
               className="w-full h-12 px-5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-extrabold text-sm hover:bg-[#DF4E46] cursor-pointer"
             >
               {t.turnHandoffReadyBtn}
@@ -1101,7 +742,6 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* Bảng luật chơi + bảng thành tích + xem lại + tạm dừng */}
       <RulesModal open={rulesOpen} lang={lang} onClose={() => setRulesOpen(false)} />
       <MascotExportModal
         open={mascotExportOpen}
@@ -1140,7 +780,6 @@ export const App: React.FC = () => {
         onQuitToTitle={goHome}
       />
 
-      {/* Hộp chọn viên xúc xắc khi một cú chạm ứng với nhiều nước khác nhau */}
       {ambiguousMoves && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#080E24]/55 p-4">
           <div className="w-full max-w-xs animate-pop-in rounded-3xl border-2 border-[#321E14] bg-[#FAF0DC] p-4 shadow-toy">

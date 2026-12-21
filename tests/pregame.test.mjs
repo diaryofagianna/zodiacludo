@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { extractRoomCode, ONLINE_ENABLED } from '../src/components/screens/roomCode.ts';
+import {
+  extractRoomCode,
+  isValidRoomCode,
+  ONLINE_ENABLED,
+} from '../src/components/screens/roomCode.ts';
 import { DEFAULT_SEAT_CHARACTERS } from '../src/game/characters.ts';
 import { createGame } from '../src/game/rules.ts';
 import { I18N, createLocalizedPlayers, isDefaultPlayerName } from '../src/i18n.ts';
@@ -29,6 +33,12 @@ check('extractRoomCode pulls 6-char codes from text, links and phrases', () => {
   assert.equal(extractRoomCode('mã   a1b2c3'), 'A1B2C3');
   assert.equal(extractRoomCode('комната q1w2e3'), 'Q1W2E3');
   assert.equal(extractRoomCode('phòng: 98ZX76'), '98ZX76');
+  assert.equal(extractRoomCode('hello world random prose'), '');
+  assert.equal(isValidRoomCode('K7M2QX'), true);
+  assert.equal(isValidRoomCode('k7m2qx'), true);
+  assert.equal(isValidRoomCode('K7M2Q'), false);
+  assert.equal(isValidRoomCode('K7M2QX9'), false);
+  assert.equal(isValidRoomCode('K7M-2Q'), false);
 });
 
 check('createLocalizedPlayers localizes names and keeps 1 human + 3 bots', () => {

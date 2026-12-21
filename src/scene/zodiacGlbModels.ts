@@ -62,8 +62,130 @@ function assetBase(): string {
   return meta.env?.BASE_URL ?? '/';
 }
 
+const GLTF_MAG_FILTERS: Record<number, THREE.MagnificationTextureFilter> = {
+  9728: THREE.NearestFilter,
+  9729: THREE.LinearFilter,
+};
+
+const GLTF_MIN_FILTERS: Record<number, THREE.MinificationTextureFilter> = {
+  9728: THREE.NearestFilter,
+  9729: THREE.LinearFilter,
+  9984: THREE.NearestMipmapNearestFilter,
+  9985: THREE.LinearMipmapNearestFilter,
+  9986: THREE.NearestMipmapLinearFilter,
+  9987: THREE.LinearMipmapLinearFilter,
+};
+
+const GLTF_WRAPPINGS: Record<number, THREE.Wrapping> = {
+  33071: THREE.ClampToEdgeWrapping,
+  33648: THREE.MirroredRepeatWrapping,
+  10497: THREE.RepeatWrapping,
+};
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function loadImageFromDataUri(bytes: Uint8Array, mimeType: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+    img.src = `data:${mimeType};base64,${bytesToBase64(bytes)}`;
+  });
+}
+
+function registerInlineGlbTexturePlugin(gltfLoader: GLTFLoader): void {
+  gltfLoader.register((parser) => {
+    const textureCache = new Map<string, Promise<THREE.Texture>>();
+    return {
+      name: 'zodiac-inline-bufferview-texture',
+      loadTexture(textureIndex: number): Promise<THREE.Texture> | null {
+        const json = parser.json as {
+          textures?: {
+            source?: number;
+            sampler?: number;
+            name?: string;
+            extensions?: Record<string, unknown>;
+          }[];
+          images?: { bufferView?: number; mimeType?: string; uri?: string; name?: string }[];
+          samplers?: { magFilter?: number; minFilter?: number; wrapS?: number; wrapT?: number }[];
+        };
+        const textureDef = json.textures?.[textureIndex];
+        if (!textureDef || textureDef.source === undefined) return null;
+        // Leave specialized compressed texture extensions to Three's built-in handlers.
+        if (textureDef.extensions?.KHR_texture_basisu || textureDef.extensions?.EXT_texture_webp) {
+          return null;
+        }
+        const sourceDef = json.images?.[textureDef.source];
+        if (!sourceDef || sourceDef.bufferView === undefined) return null;
+
+        const cacheKey = `${sourceDef.bufferView}:${textureDef.sampler ?? 'default'}`;
+        const existing = textureCache.get(cacheKey);
+        if (existing) return existing;
+
+        const promise = (
+          parser.getDependency('bufferView', sourceDef.bufferView) as Promise<ArrayBuffer>
+        ).then(async (bufferView) => {
+          const mimeType = sourceDef.mimeType || 'image/png';
+          const bytes = new Uint8Array(bufferView);
+          let image: ImageBitmap | HTMLImageElement;
+          if (typeof createImageBitmap === 'function') {
+            try {
+              const blob = new Blob([bytes], { type: mimeType });
+              image = await createImageBitmap(blob, {
+                premultiplyAlpha: 'none',
+                colorSpaceConversion: 'none',
+              });
+            } catch {
+              image = await loadImageFromDataUri(bytes, mimeType);
+            }
+          } else {
+            image = await loadImageFromDataUri(bytes, mimeType);
+          }
+
+          const texture = new THREE.Texture(image);
+          texture.flipY = false;
+          texture.name = textureDef.name || sourceDef.name || '';
+          const sampler =
+            textureDef.sampler !== undefined ? json.samplers?.[textureDef.sampler] ?? {} : {};
+          texture.magFilter =
+            (sampler.magFilter !== undefined && GLTF_MAG_FILTERS[sampler.magFilter]) ||
+            THREE.LinearFilter;
+          texture.minFilter =
+            (sampler.minFilter !== undefined && GLTF_MIN_FILTERS[sampler.minFilter]) ||
+            THREE.LinearMipmapLinearFilter;
+          texture.wrapS =
+            (sampler.wrapS !== undefined && GLTF_WRAPPINGS[sampler.wrapS]) ||
+            THREE.RepeatWrapping;
+          texture.wrapT =
+            (sampler.wrapT !== undefined && GLTF_WRAPPINGS[sampler.wrapT]) ||
+            THREE.RepeatWrapping;
+          texture.generateMipmaps =
+            texture.minFilter !== THREE.NearestFilter && texture.minFilter !== THREE.LinearFilter;
+          texture.userData.mimeType = mimeType;
+          texture.needsUpdate = true;
+          parser.associations.set(texture, { textures: textureIndex });
+          return texture;
+        });
+
+        textureCache.set(cacheKey, promise);
+        return promise;
+      },
+    };
+  });
+}
+
 function getLoader(): GLTFLoader {
-  if (!loader) loader = new GLTFLoader();
+  if (!loader) {
+    loader = new GLTFLoader();
+    registerInlineGlbTexturePlugin(loader);
+  }
   return loader;
 }
 
