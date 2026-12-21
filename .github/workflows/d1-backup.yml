@@ -3,7 +3,7 @@ name: D1 off-site backup
 # Off-site copy of the production D1 database (docs/41, docs/33).
 # Target: RPO 24 h, RTO ~10 min. Artifacts live on branch `backups/d1`
 # outside the deploy path, with git history as retention.
-# Requires repo secret CLOUDFLARE_API_TOKEN with D1:Read + Account:Read.
+# Requires repo secret CLOUDFLARE_API_TOKEN with D1 Edit/Write (export needs write, not read).
 
 on:
   schedule:
