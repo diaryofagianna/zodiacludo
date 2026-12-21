@@ -159,4 +159,10 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 - cover, demo gif & social preview: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450, `social-preview.jpg` 1200×630) and `public/social-preview.jpg` for opengraph/twitter cards.
 - glb mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). see `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
 - the specs in `docs/` remain the source of truth; the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 1,000-game simulations, bundle budget checks (`npm run check:bundles`), and `.github/workflows/ci.yml`.
-- still pending external/v1.1 infra: online backend (worker + durable object), accounts, server-side persistence, `vitest` coverage thresholds, `playwright` e2e/visual/i18n, `axe-core`, lighthouse ci, `k6` 100-room load tests, and ktx2 conversion for embedded pngs in `mui-de`/`tuat-cho`. local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `co_ca_ngua_muted`).
+- still pending external/v1.1 infra: online backend (worker + durable object), accounts, server-side persistence, `vitest` coverage thresholds, `playwright` e2e/visual/i18n, `axe-core`, lighthouse ci, `k6` 100-room load tests, and ktx2 conversion for embedded pngs in `mui-de`/`tuat-cho`. local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`).
+
+---
+
+<p align="center">
+  <em>made with care by <strong>diaryofagianna</strong>.</em>
+</p>
