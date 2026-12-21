@@ -1,22 +1,44 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const PRODUCTION_CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "media-src 'self'",
-  "connect-src 'self' blob:",
-  "font-src 'self'",
-  "worker-src 'self'",
-  "manifest-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join('; ');
+function extractAllowedOrigin(raw: string | undefined, protocols: readonly string[]): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (!protocols.includes(parsed.protocol)) return null;
+    if (parsed.username || parsed.password) return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+function buildProductionCsp(env: Record<string, string>): string {
+  const connectSources = new Set<string>(["'self'", 'blob:']);
+  const apiOrigin = extractAllowedOrigin(env.VITE_API_BASE, ['https:', 'http:']);
+  if (apiOrigin) connectSources.add(apiOrigin);
+  const wsOrigin = extractAllowedOrigin(env.VITE_WS_BASE, ['wss:', 'ws:']);
+  if (wsOrigin) connectSources.add(wsOrigin);
+
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self'",
+    `connect-src ${Array.from(connectSources).join(' ')}`,
+    "font-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+}
 
 const DEV_CSP = [
   "default-src 'self'",
@@ -35,7 +57,8 @@ const DEV_CSP = [
 
 // Inject strict CSP meta tag into production dist/index.html (GitHub Pages has no custom HTTP headers).
 // Applied only on build so Vite's dev React Refresh preamble continues to work cleanly.
-function injectProductionCspPlugin(): Plugin {
+// When online mode is enabled with VITE_API_BASE / VITE_WS_BASE, their exact origins are added to connect-src.
+function injectProductionCspPlugin(csp: string): Plugin {
   return {
     name: 'inject-production-csp',
     apply: 'build',
@@ -45,7 +68,7 @@ function injectProductionCspPlugin(): Plugin {
           tag: 'meta',
           attrs: {
             'http-equiv': 'Content-Security-Policy',
-            content: PRODUCTION_CSP,
+            content: csp,
           },
           injectTo: 'head-prepend',
         },
@@ -55,10 +78,14 @@ function injectProductionCspPlugin(): Plugin {
 }
 
 // Static build for GitHub Pages: relative base so the app works from any sub-path.
-export default defineConfig({
-  base: './',
-  plugins: [
-    injectProductionCspPlugin(),
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const productionCsp = buildProductionCsp(env);
+
+  return {
+    base: './',
+    plugins: [
+      injectProductionCspPlugin(productionCsp),
     react(),
     tailwindcss(),
     VitePWA({
@@ -136,8 +163,9 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 3000,
     allowedHosts: true,
-    headers: {
-      'Content-Security-Policy': DEV_CSP,
+      headers: {
+        'Content-Security-Policy': DEV_CSP,
+      },
     },
-  },
+  };
 });

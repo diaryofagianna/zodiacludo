@@ -225,13 +225,14 @@ function isRankedEligible(m: Match): boolean {
     && m.humanSeats >= 2
     && m.allHumansLoggedInBeforeStart
     && !m.abandoned                       // không phải mọi ghế human đều forfeited
-    && m.reason !== "turn_cap"
+    && !(m.reason === "turn_cap" && m.winner === null)
     && m.reason !== "forfeited_seat_finished";
 }
 ```
 
 - ván có ghế bot tiếp quản vẫn đủ điều kiện.
 - ghế `forfeited` xếp cuối nhưng ván vẫn tính cho người còn lại.
+- ván chạm trần có người thắng theo bảng xếp hạng (adr-0041) vẫn đủ điều kiện; chỉ ván chạm trần hoà (`winner === null`) bị loại.
 - bảy điều kiện sản phẩm ở 01 §6.3; điểm số theo [adr-0008](adr/ADR-0008-leaderboard-scoring.md); chống cày điểm và bảng điểm ở 33.
 
 ## replay

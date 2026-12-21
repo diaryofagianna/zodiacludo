@@ -36,6 +36,6 @@ giữ nguyên luật di chuyển, bắt quân, xúc xắc và về đích. chỉ
 - mô phỏng sau thay đổi (1000 ván `1 smart + 3 casual` mỗi chế độ): 1 xúc xắc 552/1000 ván tự kết thúc, 448 do xếp hạng quyết định (5 hoà); 2 xúc xắc 939/1000 tự kết thúc, 61 do xếp hạng (1 hoà). tỷ lệ thắng của `smart` là 36,3% và 53,1%, cùng nằm trong dải adr-0038.
 - ván dài hơn: trần tăng gấp 5, nên thời lượng ván của người thật có thể lên rất cao. nếu cần, giảm `TURN_CAP`; mọi chuỗi và test đều lấy từ hằng số này.
 - `test:sim` chạy khoảng 2 phút thay vì vài chục giây.
-- điều kiện tính điểm bảng xếp hạng (01 §6.3, mục 6: ván không kết thúc do `turn_cap`) và bộ lọc ở 32 **chưa đổi**. ván chạm trần nay có người thắng, nên chủ sở hữu cần quyết định có mở lại điều kiện này không.
+- điều kiện tính điểm bảng xếp hạng (01 §6.3, mục 6) và `isRankedEligible` ở 32 đã được cập nhật cho khớp: ván chạm trần có người thắng (`winner !== null`) được tính điểm; chỉ ván chạm trần hoà (`winner === null`) bị loại.
 
 liên kết: 10 §9; req-rule-017; test-unit-016; adr-0019; adr-0020; adr-0038.

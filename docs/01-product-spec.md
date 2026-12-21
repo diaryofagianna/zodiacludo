@@ -156,7 +156,7 @@ quy tắc:
 3. có ít nhất hai ghế người thật.
 4. mọi người chơi thật đã đăng nhập trước khi ván bắt đầu.
 5. ván không bỏ dở (không phải mọi ghế người thật đều `forfeited`).
-6. ván không kết thúc do trần lượt (`turn_cap`).
+6. ván không kết thúc hoà ở trần lượt (`turn_cap` có đồng hạng đầu bảng, `winner = null`). Theo [adr-0041](adr/ADR-0041-turn-cap-2000-winner-by-standings.md), ván chạm trần mà xác định được ghế dẫn đầu thắng vẫn đủ điều kiện tính điểm.
 7. ván không kết thúc do ghế đã forfeited về đích trước (`forfeited_seat_finished`).
 
 ván có ghế đang bị bot tiếp quản **vẫn tính điểm**. ghế `forfeited` xếp cuối nên bỏ ván không tránh được mất điểm.
