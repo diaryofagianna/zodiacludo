@@ -314,6 +314,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 - [ ] hàng đợi báo cáo dưới 50 trước khi mở chat.
 - [x] rollback frontend đã diễn tập trong 30 ngày gần nhất (`rehearse:rollback`, 2026-12-21).
 - [x] rollback worker / time travel d1 / cờ `online` đã diễn tập trên prod (`reports/prod-rollback-drill.json`, 2026-12-21).
+- [x] cờ `chat`/`leaderboard` và ván đang chơi qua rollback sang mã khác đã diễn tập trên prod (`reports/prod-flags-continuity.json`, 2026-12-21); bản sao d1 ngoài có nhánh `backups/d1`.
 
 ## ma trận thiết bị
 

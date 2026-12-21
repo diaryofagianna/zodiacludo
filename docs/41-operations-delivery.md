@@ -133,6 +133,8 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng.
 - [ ] cảnh báo p1 có người nhận và runbook.
 - [x] diễn tập khôi phục frontend trong 30 ngày gần nhất (`npm run rehearse:rollback`, 2026-12-21).
 - [x] diễn tập rollback worker / time travel d1 / cờ `online` trên prod trong quý gần nhất (2026-12-21; `reports/prod-rollback-drill.json`).
+- [x] diễn tập cờ `chat`/`leaderboard` và ván đang chơi sống qua rollback sang mã khác (2026-12-21; `reports/prod-flags-continuity.json`).
+- [x] chốt nơi lưu bản sao ngoài d1 (`backups/d1`) và đã đẩy bản export đầu tiên; còn phải thêm repo secret `CLOUDFLARE_API_TOKEN` để workflow chạy tự động.
 - [ ] trang chính sách dữ liệu cập nhật nếu release đụng dữ liệu cá nhân.
 
 ## kiểm sau phát hành
