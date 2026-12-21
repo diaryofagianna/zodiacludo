@@ -8,11 +8,11 @@
 > ngoài phạm vi: nội dung luật (xem 10) và thiết kế engine (xem 11).
 >
 > **trạng thái hiện tại (2026-12-21):** đã triển khai các cổng kiểm chứng cục bộ & CI trong repo:
-> - **đã có:** `npm test` (48 test), `npm run test:v11` (9 test cho `start`, `take_control`, `leave`, `timeout`, commit–reveal SHA-256), `npm run test:fixtures` (12 fixture JSON chuẩn kèm `stateHash` SHA-256 tại `tests/fixtures/`), `npm run test:standings` (4 test SSR), `npm run check:bundles` (kiểm ngân sách gzip shell ≤300 kB, 3D ≤400 kB), `.github/workflows/ci.yml`, và `npm run test:sim`:
+> - **đã có:** `npm test` (50 test, gồm `test-unit-001` cho guest id UUID v4 cục bộ theo `ac-02` / `req-prod-002`, replay command-log khớp `replayGame`, và kiểm tra mã phòng 6 ký tự), `npm run test:v11` (9 test cho `start`, `take_control`, `leave`, `timeout`, commit–reveal SHA-256), `npm run test:fixtures` (12 fixture JSON chuẩn kèm `stateHash` SHA-256 tại `tests/fixtures/`), `npm run test:standings` (4 test SSR), `npm run test:coverage` (Node 22 built-in: `rules.ts` **97.94%** line / **91.25%** branch, `bot.ts` **100%** / **96.67%**, `crypto.ts` **100%** / **92.59%**), `npm run check:bundles` (kiểm ngân sách gzip shell ≤300 kB, 3D ≤400 kB), `.github/workflows/ci.yml`, và `npm run test:sim`:
 >   - `test-prop-004`: 10⁶ lần rút PCG32, `χ² = 5.450` (< `15.086`, `α = 0.01`, `df = 5`).
 >   - `test-sim-001`: 200 ván 4 `casual` kết thúc 100% (99/200 chạm `turn_cap = 2000`), 0 vi phạm bất biến.
 >   - `test-sim-002`: 1.000 ván (`1 smart + 3 casual`, luân phiên ghế) — tỷ lệ **thắng** của `smart` (kể cả thắng theo xếp hạng khi chạm trần, adr-0041): 1 xúc xắc `36.3%` (552/1000 ván tự kết thúc, 448 chạm `turn_cap = 2000`, 5 hoà, `avgCaptures = 292.04`); 2 xúc xắc `53.1%` (939/1000 tự kết thúc, 61 chạm trần, 1 hoà, `avgCaptures = 405.87`). cả hai nằm trong dải 35–55% của adr-0038. `test:sim` chạy khoảng 2 phút.
-> - **còn chờ hạ tầng ngoài / v1.1:** `vitest` + ngưỡng coverage (95%/80%), `playwright` E2E/visual/i18n, `axe-core`, Lighthouse CI và `k6` load test (100 phòng online, cần backend Worker/Durable Object v1.1 chưa có trong repo).
+> - **còn chờ hạ tầng ngoài / v1.1 (hoặc quyết định miễn trừ gate v1.0):** `playwright` E2E/visual/i18n 5×3, `axe-core`, Lighthouse CI (TTI 4G ≤3s), đo FPS/draw call trên thiết bị thật (`risk-002`, `risk-003`), diễn tập rollback, coverage toàn repo UI, và `k6` load test (100 phòng online, cần backend Worker/Durable Object v1.1 chưa có trong repo).
 
 ## chiến lược theo tầng
 

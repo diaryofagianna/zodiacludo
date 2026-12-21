@@ -19,6 +19,7 @@
     "test:fixtures": "node tests/fixtures.test.mjs",
     "test:sim": "node tests/sim.test.mjs",
     "test:standings": "tsx --test tests/standings.test.tsx",
+    "test:coverage": "node --test --experimental-test-coverage tests/engine.test.mjs tests/v11.test.mjs tests/fixtures.test.mjs tests/pregame.test.mjs tests/roomEntryRetry.test.mjs",
     "test:all": "npm test && npm run test:v11 && npm run test:fixtures && npm run test:standings && npm run test:sim",
     "check:bundles": "node scripts/check-bundles.mjs"
   },

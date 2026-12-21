@@ -19,6 +19,7 @@ import {
   type CharacterId,
 } from './game/characters.ts';
 import { CLOCKWISE_SEATS, SEAT_THEMES, type SeatIndex } from './game/boardGeometry.ts';
+import { loadOrCreateGuestId } from './game/guestId.ts';
 import {
   PROFILE_STORAGE_KEY,
   hasReplayData,
@@ -167,6 +168,15 @@ export const App: React.FC = () => {
   useEffect(() => {
     savePlayerProfile(profile);
   }, [profile]);
+
+  // ac-02 / req-prod-002: ensure a local UUID v4 guest id exists; never transmitted in bot/local mode.
+  useEffect(() => {
+    try {
+      loadOrCreateGuestId();
+    } catch {
+      /* ignore if WebCrypto is unavailable in legacy environment */
+    }
+  }, []);
 
   // Static showcase board for home/setup screens
   const showcaseGame = useMemo(

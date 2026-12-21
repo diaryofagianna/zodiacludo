@@ -4,6 +4,12 @@ import {
   isValidRoomCode,
   ONLINE_ENABLED,
 } from '../src/components/screens/roomCode.ts';
+import {
+  GUEST_ID_STORAGE_KEY,
+  generateGuestId,
+  isValidUuidV4,
+  loadOrCreateGuestId,
+} from '../src/game/guestId.ts';
 import { DEFAULT_SEAT_CHARACTERS } from '../src/game/characters.ts';
 import { createGame } from '../src/game/rules.ts';
 import { I18N, createLocalizedPlayers, isDefaultPlayerName } from '../src/i18n.ts';
@@ -102,6 +108,46 @@ check('engine keeps localized names, control and bot level from local setup', ()
   assert.equal(game.players[2].botLevel, 'casual');
   assert.equal(game.players[3].name, 'Alex');
   assert.equal(game.players[3].control, 'human');
+});
+
+check('test-unit-001: guest id is UUID v4, persisted locally, and degrades safely', () => {
+  const first = generateGuestId();
+  const second = generateGuestId();
+  assert.equal(isValidUuidV4(first), true);
+  assert.equal(isValidUuidV4(second), true);
+  assert.notEqual(first, second);
+  assert.equal(isValidUuidV4('not-a-uuid'), false);
+  assert.equal(isValidUuidV4('00000000-0000-1000-8000-000000000000'), false); // v1 rejected
+
+  const store = new Map();
+  const mockStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => {
+      store.set(k, v);
+    },
+  };
+  const created = loadOrCreateGuestId(mockStorage);
+  assert.equal(isValidUuidV4(created), true);
+  assert.equal(store.get(GUEST_ID_STORAGE_KEY), created);
+  assert.equal(loadOrCreateGuestId(mockStorage), created);
+
+  // Corrupted or non-v4 stored value is replaced with a fresh UUID v4.
+  store.set(GUEST_ID_STORAGE_KEY, 'corrupted-value');
+  const recovered = loadOrCreateGuestId(mockStorage);
+  assert.equal(isValidUuidV4(recovered), true);
+  assert.notEqual(recovered, 'corrupted-value');
+  assert.equal(store.get(GUEST_ID_STORAGE_KEY), recovered);
+
+  // Throwing storage degrades cleanly without crashing.
+  const failingStorage = {
+    getItem: () => {
+      throw new Error('blocked');
+    },
+    setItem: () => {
+      throw new Error('quota');
+    },
+  };
+  assert.equal(isValidUuidV4(loadOrCreateGuestId(failingStorage)), true);
 });
 
 console.log(`\n${passed} tests passed`);
