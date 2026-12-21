@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck / Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: v1.1 engine tests
+        run: npm run test:v11
+
+      - name: Canonical fixtures (12)
+        run: npm run test:fixtures
+
+      - name: Victory standings SSR tests
+        run: npx --yes tsx --test tests/standings.test.tsx
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Verify bundle budgets (docs/22)
+        run: npm run check:bundles
+
+  simulation:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Dice fairness (test-prop-004) & mass bot simulation (test-sim-001/002)
+        run: npm run test:sim

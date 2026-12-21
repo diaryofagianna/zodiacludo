@@ -1,5 +1,8 @@
 import { SEAT_THEMES, type SeatIndex } from './boardGeometry.ts';
 import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from './characters.ts';
+import { createSeedCommitment } from './crypto.ts';
+
+export { computeStateHash, createSeedCommitment, sha256Hex, verifySeedReveal } from './crypto.ts';
 
 /**
  * Bộ luật thuần cho Zodiac Ludo (biến thể cục bộ — xem docs/10 và docs/11).
@@ -17,7 +20,16 @@ export type HorseZone = 'STABLE' | 'TRACK' | 'FINISH';
 export type DiceMode = 'one' | 'two';
 export type GamePhase = 'ROLL' | 'MOVE' | 'ENDED';
 export type SeatControl = 'human' | 'bot' | 'off';
+export type HumanStatus = 'connected' | 'disconnected' | 'forfeited';
+export type SeatController = 'human' | 'bot';
+export type BotReason = 'configured' | 'timeout' | 'disconnect' | 'forfeited';
 export type BotLevel = 'casual' | 'smart';
+export type EndDetail =
+  | 'human_finished'
+  | 'native_bot_finished'
+  | 'turn_cap'
+  | 'remaining_human_wins'
+  | 'no_human_remaining';
 /** Bí danh của `BotLevel` cho các màn hình chọn chế độ (ModeScreen dùng tên này). */
 export type BotDifficulty = BotLevel;
 
@@ -44,18 +56,30 @@ export interface RngState {
   draws: number;
 }
 
-export type GameEventType = 'matchstarted' | 'rolled' | 'moved' | 'turnended' | 'matchended';
+export type GameEventType =
+  | 'matchstarted'
+  | 'rolled'
+  | 'moved'
+  | 'turnended'
+  | 'seatstatechanged'
+  | 'matchended';
 
 export interface DomainEvent<T = Record<string, unknown>> {
   seq: number;
   type: GameEventType;
   v: number;
+  /** Timestamp do bên gọi truyền (tùy chọn); engine không tự đọc đồng hồ hệ thống. */
+  at?: number;
   payload: T;
 }
 
 export type GameCommand =
-  | { type: 'roll'; rng?: Rng }
-  | { type: 'move'; move: MoveOption };
+  | { type: 'start'; seed: string; firstSeat?: SeatIndex; diceMode?: DiceMode; at?: number }
+  | { type: 'roll'; rng?: Rng; controllerEpoch?: number; at?: number }
+  | { type: 'move'; move: MoveOption; rollId?: number; controllerEpoch?: number; at?: number }
+  | { type: 'take_control'; seat: SeatIndex; controllerEpoch: number; at?: number }
+  | { type: 'leave'; seat: SeatIndex; at?: number }
+  | { type: 'timeout'; seat: SeatIndex; expectedSeq: number; at?: number };
 
 export interface ApplyResult {
   state: GameState;
@@ -72,8 +96,13 @@ export type EngineErrorCode =
   | 'not_awaiting_roll'
   | 'not_awaiting_move'
   | 'stale_roll'
+  | 'stale_controller_epoch'
   | 'illegal_move'
-  | 'match_finished';
+  | 'match_finished'
+  | 'already_started'
+  | 'already_forfeited'
+  | 'cannot_take_control'
+  | 'invalid_command';
 
 export class EngineError extends Error {
   readonly code: EngineErrorCode;
@@ -104,6 +133,14 @@ export interface PlayerState {
   name: string;
   /** Đơn điệu không giảm (inv-11); ở bản cục bộ luôn bắt đầu từ 0. */
   controllerEpoch: number;
+  /** Ai đang cầm quyền điều khiển ghế hiện tại (v1.1). */
+  controller?: SeatController;
+  /** Trạng thái người thật (native-bot không có trường này — test-unit-054). */
+  humanStatus?: HumanStatus;
+  /** Lý do bot đang điều khiển ghế (configured | timeout | disconnect | forfeited). */
+  botReason?: BotReason | null;
+  /** Số lần hết giờ liên tiếp trong lượt hiện tại (đạt 3 chuyển sang bot). */
+  consecutiveTimeouts?: number;
 }
 
 export interface RollSession {
@@ -131,7 +168,10 @@ export interface GameState {
   turnCount: number;
   winner: SeatIndex | null;
   endReason: 'finished' | 'turn_cap' | null;
+  endDetail?: EndDetail | null;
   ranking: SeatRank[] | null;
+  started?: boolean;
+  seedCommitment?: string | null;
   rng: RngState;
   seq: number;
 }
@@ -202,7 +242,8 @@ export function trackGlobalIndex(seat: SeatIndex, o: number): number {
 function nextActiveSeat(players: Record<SeatIndex, PlayerState>, from: SeatIndex): SeatIndex {
   for (let step = 1; step <= 4; step++) {
     const candidate = ((from + step) % 4) as SeatIndex;
-    if (players[candidate].control !== 'off') return candidate;
+    const p = players[candidate];
+    if (p.control !== 'off' && p.humanStatus !== 'forfeited') return candidate;
   }
   return from;
 }
@@ -321,6 +362,10 @@ export function createGame(config: GameConfig): GameState {
       character: cfg?.character ?? DEFAULT_SEAT_CHARACTERS[seat],
       name: cfg?.name ?? `Seat ${seat + 1}`,
       controllerEpoch: 0,
+      controller: control === 'human' ? 'human' : 'bot',
+      ...(control === 'human' ? { humanStatus: 'connected' as HumanStatus } : {}),
+      botReason: control === 'bot' ? 'configured' : null,
+      consecutiveTimeouts: 0,
     };
     horses[seat] = [0, 1, 2, 3].map((id) => ({
       id,
@@ -416,8 +461,10 @@ export function rankSeats(
   const rows: SeatRank[] = activeSeats(state)
     .map((seat) => {
       const player = state.players[seat];
+      const isForfeited =
+        player.control === 'human' && (player.humanStatus === 'forfeited' || forfeitedSeats.has(seat));
       const group: SeatRank['group'] =
-        player.control === 'bot' ? 'excluded' : forfeitedSeats.has(seat) ? 'b' : 'a';
+        player.control === 'bot' ? 'excluded' : isForfeited ? 'b' : 'a';
       return {
         seat,
         control: player.control,
@@ -457,6 +504,38 @@ export function rankSeats(
   return rows;
 }
 
+export interface StandingRow extends SeatRank {
+  isTied: boolean;
+  isExcluded: boolean;
+  isForfeited: boolean;
+}
+
+/**
+ * Chuẩn hoá bảng xếp hạng hiển thị từ `state.ranking` của engine (fallback sang `rankSeats(state)` nếu null).
+ * Giữ nguyên thứ tự, thứ hạng cạnh tranh (1, 1, 3) và nhóm `excluded` (`rank = null`) của bot.
+ */
+export function getStandings(state: GameState): StandingRow[] {
+  const ranking = state.ranking ?? rankSeats(state);
+  const rankCounts = new Map<string, number>();
+  for (const row of ranking) {
+    if (row.group === 'excluded' || row.rank === null) continue;
+    const key = `${row.group}:${row.rank}`;
+    rankCounts.set(key, (rankCounts.get(key) ?? 0) + 1);
+  }
+  return ranking.map((row) => {
+    const isExcluded = row.group === 'excluded' || row.rank === null;
+    const isForfeited = row.group === 'b';
+    const isTied =
+      !isExcluded && row.rank !== null && (rankCounts.get(`${row.group}:${row.rank}`) ?? 0) > 1;
+    return {
+      ...row,
+      isTied,
+      isExcluded,
+      isForfeited,
+    };
+  });
+}
+
 interface Occupancy {
   track: Map<number, HorseState>;
   home: Map<string, HorseState>;
@@ -494,9 +573,18 @@ function cloneRoll(roll: RollSession): RollSession {
   };
 }
 
+function clonePlayers(state: GameState): Record<SeatIndex, PlayerState> {
+  const out = {} as Record<SeatIndex, PlayerState>;
+  for (const seat of SEAT_LIST) {
+    out[seat] = { ...state.players[seat] };
+  }
+  return out;
+}
+
 function cloneState(state: GameState): GameState {
   return {
     ...state,
+    players: clonePlayers(state),
     horses: cloneHorses(state),
     roll: state.roll ? cloneRoll(state.roll) : null,
     lastDice: [...state.lastDice],
@@ -864,31 +952,48 @@ function bonusEligible(state: GameState): boolean {
 function makeEvent<T extends Record<string, unknown>>(
   seq: number,
   type: GameEventType,
-  payload: T
+  payload: T,
+  at?: number
 ): DomainEvent<T> {
-  return { seq, type, v: EVENT_SCHEMA_VERSION, payload };
+  return at !== undefined ? { seq, type, v: EVENT_SCHEMA_VERSION, at, payload } : { seq, type, v: EVENT_SCHEMA_VERSION, payload };
 }
 
 function finalizeMatchWithEvents(
   state: GameState,
   reason: 'finished' | 'turn_cap',
   winner: SeatIndex | null,
-  events: DomainEvent[]
+  events: DomainEvent[],
+  at?: number,
+  endDetail?: EndDetail
 ): GameState {
   const nextSeq = state.seq + 1;
   const ranking = rankSeats(state);
+  const resolvedDetail: EndDetail =
+    endDetail ??
+    (reason === 'turn_cap'
+      ? 'turn_cap'
+      : winner !== null && state.players[winner]?.control === 'bot'
+        ? 'native_bot_finished'
+        : 'human_finished');
   events.push(
-    makeEvent(nextSeq, 'matchended', {
-      winner,
-      endReason: reason,
-      ranking,
-    })
+    makeEvent(
+      nextSeq,
+      'matchended',
+      {
+        winner,
+        endReason: reason,
+        endDetail: resolvedDetail,
+        ranking,
+      },
+      at
+    )
   );
   return {
     ...state,
     phase: 'ENDED',
     winner,
     endReason: reason,
+    endDetail: resolvedDetail,
     ranking,
     roll: null,
     seq: nextSeq,
@@ -898,7 +1003,8 @@ function finalizeMatchWithEvents(
 function advanceTurnWithEvents(
   state: GameState,
   reason: string,
-  events: DomainEvent[]
+  events: DomainEvent[],
+  at?: number
 ): GameState {
   const prevSeat = state.currentSeat;
   const turnCount = state.turnCount + 1;
@@ -906,12 +1012,17 @@ function advanceTurnWithEvents(
   const nextSeat = reachingTurnCap ? prevSeat : nextActiveSeat(state.players, prevSeat);
   const nextSeq = state.seq + 1;
   events.push(
-    makeEvent(nextSeq, 'turnended', {
-      seat: prevSeat,
-      nextSeat: reachingTurnCap ? null : nextSeat,
-      reason,
-      turnCount,
-    })
+    makeEvent(
+      nextSeq,
+      'turnended',
+      {
+        seat: prevSeat,
+        nextSeat: reachingTurnCap ? null : nextSeat,
+        reason,
+        turnCount,
+      },
+      at
+    )
   );
   const base: GameState = {
     ...state,
@@ -924,7 +1035,7 @@ function advanceTurnWithEvents(
     seq: nextSeq,
   };
   if (reachingTurnCap) {
-    return finalizeMatchWithEvents(base, 'turn_cap', null, events);
+    return finalizeMatchWithEvents(base, 'turn_cap', null, events, at, 'turn_cap');
   }
   return { ...base, phase: 'ROLL' };
 }
@@ -933,7 +1044,8 @@ function advanceTurnWithEvents(
 function finishSessionWithEvents(
   state: GameState,
   reason: string,
-  events: DomainEvent[]
+  events: DomainEvent[],
+  at?: number
 ): GameState {
   if (!state.roll) return state;
   if (bonusEligible(state)) {
@@ -944,7 +1056,7 @@ function finishSessionWithEvents(
       bonusRollsUsed: state.bonusRollsUsed + 1,
     };
   }
-  return advanceTurnWithEvents(state, reason, events);
+  return advanceTurnWithEvents(state, reason, events, at);
 }
 
 export type Rng = () => number;
@@ -980,39 +1092,232 @@ function drawDiceForRoll(state: GameState, rng?: Rng): { dice: number[]; nextRng
  */
 export function apply(state: GameState, cmd: GameCommand): ApplyResult {
   const events: DomainEvent[] = [];
+  const at = cmd.at;
+
+  if (cmd.type === 'start') {
+    if (state.phase === 'ENDED') throw new EngineError('match_finished');
+    if (state.started || state.seq > 0) throw new EngineError('already_started');
+    const diceMode = cmd.diceMode ?? state.diceMode;
+    const firstSeat =
+      cmd.firstSeat !== undefined && state.players[cmd.firstSeat]?.control !== 'off'
+        ? cmd.firstSeat
+        : state.currentSeat;
+    const seedCommitment = createSeedCommitment(cmd.seed);
+    const nextSeq = state.seq + 1;
+    events.push(
+      makeEvent(
+        nextSeq,
+        'matchstarted',
+        {
+          firstSeat,
+          diceMode,
+          rulesVersion: state.rulesVersion,
+          seedCommitment,
+          seats: activeSeats(state),
+        },
+        at
+      )
+    );
+    return {
+      state: {
+        ...state,
+        diceMode,
+        currentSeat: firstSeat,
+        started: true,
+        seedCommitment,
+        rng: createRngState(cmd.seed, state.matchId),
+        seq: nextSeq,
+      },
+      events,
+    };
+  }
+
+  if (cmd.type === 'take_control') {
+    if (state.phase === 'ENDED') throw new EngineError('match_finished');
+    const player = state.players[cmd.seat];
+    if (!player || player.control !== 'human' || player.humanStatus === 'forfeited') {
+      throw new EngineError('cannot_take_control');
+    }
+    if (cmd.controllerEpoch !== player.controllerEpoch) {
+      throw new EngineError('stale_controller_epoch');
+    }
+    if ((player.controller ?? 'human') !== 'bot') {
+      throw new EngineError('cannot_take_control');
+    }
+    const next = cloneState(state);
+    const nextPlayer = next.players[cmd.seat];
+    nextPlayer.controller = 'human';
+    nextPlayer.humanStatus = 'connected';
+    nextPlayer.botReason = null;
+    nextPlayer.consecutiveTimeouts = 0;
+    nextPlayer.controllerEpoch += 1;
+    const nextSeq = state.seq + 1;
+    next.seq = nextSeq;
+    events.push(
+      makeEvent(
+        nextSeq,
+        'seatstatechanged',
+        {
+          seat: cmd.seat,
+          controller: 'human',
+          humanStatus: 'connected',
+          botReason: null,
+          controllerEpoch: nextPlayer.controllerEpoch,
+        },
+        at
+      )
+    );
+    return { state: next, events };
+  }
+
+  if (cmd.type === 'leave') {
+    if (state.phase === 'ENDED') throw new EngineError('match_finished');
+    const player = state.players[cmd.seat];
+    if (!player || player.control !== 'human') {
+      throw new EngineError('invalid_command');
+    }
+    if (player.humanStatus === 'forfeited') {
+      throw new EngineError('already_forfeited');
+    }
+    let next = cloneState(state);
+    const nextPlayer = next.players[cmd.seat];
+    nextPlayer.humanStatus = 'forfeited';
+    nextPlayer.controller = 'bot';
+    nextPlayer.botReason = 'forfeited';
+    nextPlayer.controllerEpoch += 1;
+    const seatSeq = next.seq + 1;
+    next.seq = seatSeq;
+    events.push(
+      makeEvent(
+        seatSeq,
+        'seatstatechanged',
+        {
+          seat: cmd.seat,
+          controller: 'bot',
+          humanStatus: 'forfeited',
+          botReason: 'forfeited',
+          controllerEpoch: nextPlayer.controllerEpoch,
+        },
+        at
+      )
+    );
+
+    const humans = SEAT_LIST.filter((seat) => next.players[seat].control === 'human');
+    const remainingHumans = humans.filter((seat) => next.players[seat].humanStatus !== 'forfeited');
+    if (remainingHumans.length === 0) {
+      next = finalizeMatchWithEvents(next, 'finished', null, events, at, 'no_human_remaining');
+      return { state: next, events };
+    }
+    if (remainingHumans.length === 1 && humans.length > remainingHumans.length) {
+      next = finalizeMatchWithEvents(
+        next,
+        'finished',
+        remainingHumans[0],
+        events,
+        at,
+        'remaining_human_wins'
+      );
+      return { state: next, events };
+    }
+    if (next.currentSeat === cmd.seat) {
+      next = advanceTurnWithEvents(next, 'forfeited', events, at);
+    }
+    return { state: next, events };
+  }
+
+  if (cmd.type === 'timeout') {
+    // Idempotent when match already ended or seq changed (docs/11).
+    if (state.phase === 'ENDED' || cmd.expectedSeq !== state.seq) {
+      return { state, events: [] };
+    }
+    if (cmd.seat !== state.currentSeat) {
+      throw new EngineError('invalid_command');
+    }
+    let next = cloneState(state);
+    const nextPlayer = next.players[cmd.seat];
+    const streak = (nextPlayer.consecutiveTimeouts ?? 0) + 1;
+    nextPlayer.consecutiveTimeouts = streak;
+    if (
+      nextPlayer.control === 'human' &&
+      streak >= 3 &&
+      (nextPlayer.controller ?? 'human') !== 'bot'
+    ) {
+      nextPlayer.controller = 'bot';
+      nextPlayer.botReason = 'timeout';
+      nextPlayer.controllerEpoch += 1;
+      const seatSeq = next.seq + 1;
+      next.seq = seatSeq;
+      events.push(
+        makeEvent(
+          seatSeq,
+          'seatstatechanged',
+          {
+            seat: cmd.seat,
+            controller: 'bot',
+            humanStatus: nextPlayer.humanStatus ?? 'connected',
+            botReason: 'timeout',
+            controllerEpoch: nextPlayer.controllerEpoch,
+          },
+          at
+        )
+      );
+    }
+    next = advanceTurnWithEvents(next, 'timeout', events, at);
+    return { state: next, events };
+  }
 
   if (cmd.type === 'roll') {
     if (state.phase === 'ENDED') throw new EngineError('match_finished');
     if (state.phase !== 'ROLL') throw new EngineError('not_awaiting_roll');
+    if (
+      cmd.controllerEpoch !== undefined &&
+      cmd.controllerEpoch !== state.players[state.currentSeat].controllerEpoch
+    ) {
+      throw new EngineError('stale_controller_epoch');
+    }
 
     const { dice, nextRng } = drawDiceForRoll(state, cmd.rng);
     const nextStreak = state.diceMode === 'one' ? (dice[0] === 6 ? state.sixStreak + 1 : 0) : 0;
     const rollId = (state.roll?.id ?? 0) + 1;
     const rollIndex = state.rollsThisTurn + 1;
     const actingSeat = state.currentSeat;
+    const playersAfterAct =
+      state.players[actingSeat].controller === 'human' &&
+      (state.players[actingSeat].consecutiveTimeouts ?? 0) > 0
+        ? {
+            ...state.players,
+            [actingSeat]: { ...state.players[actingSeat], consecutiveTimeouts: 0 },
+          }
+        : state.players;
 
     // Ba lần 6 liên tiếp trong cùng một lượt: lượt kết thúc ngay, lần 6 thứ ba không tạo nước đi.
     if (state.diceMode === 'one' && nextStreak >= MAX_ROLLS_PER_TURN) {
       const rollSeq = state.seq + 1;
       events.push(
-        makeEvent(rollSeq, 'rolled', {
-          seat: actingSeat,
-          rollId,
-          dice: [...dice],
-          rollIndex,
-          bonusGranted: false,
-          skipped: true,
-        })
+        makeEvent(
+          rollSeq,
+          'rolled',
+          {
+            seat: actingSeat,
+            rollId,
+            dice: [...dice],
+            rollIndex,
+            bonusGranted: false,
+            skipped: true,
+          },
+          at
+        )
       );
       const ended: GameState = {
         ...state,
+        players: playersAfterAct,
         lastDice: dice,
         roll: null,
         rng: nextRng,
         seq: rollSeq,
       };
       return {
-        state: advanceTurnWithEvents(ended, 'three_sixes', events),
+        state: advanceTurnWithEvents(ended, 'three_sixes', events, at),
         events,
       };
     }
@@ -1028,6 +1333,7 @@ export function apply(state: GameState, cmd: GameCommand): ApplyResult {
     const rollSeq = state.seq + 1;
     const base: GameState = {
       ...state,
+      players: playersAfterAct,
       lastDice: dice,
       roll,
       rollsThisTurn: rollIndex,
@@ -1044,22 +1350,27 @@ export function apply(state: GameState, cmd: GameCommand): ApplyResult {
       : state.diceMode === 'two' && bonusEligible(base);
 
     events.push(
-      makeEvent(rollSeq, 'rolled', {
-        seat: actingSeat,
-        rollId,
-        dice: [...dice],
-        rollIndex,
-        bonusGranted,
-        skipped,
-      })
+      makeEvent(
+        rollSeq,
+        'rolled',
+        {
+          seat: actingSeat,
+          rollId,
+          dice: [...dice],
+          rollIndex,
+          bonusGranted,
+          skipped,
+        },
+        at
+      )
     );
 
     if (skipped) {
       // e1: một xúc xắc tung 6 mà không còn nước hợp lệ thì mất lượt, không nhận thưởng.
       const next =
         state.diceMode === 'one'
-          ? advanceTurnWithEvents(base, 'no_moves', events)
-          : finishSessionWithEvents(base, 'no_moves', events);
+          ? advanceTurnWithEvents(base, 'no_moves', events, at)
+          : finishSessionWithEvents(base, 'no_moves', events, at);
       return { state: next, events };
     }
     return { state: base, events };
@@ -1068,6 +1379,15 @@ export function apply(state: GameState, cmd: GameCommand): ApplyResult {
   // cmd.type === 'move'
   if (state.phase === 'ENDED') throw new EngineError('match_finished');
   if (state.phase !== 'MOVE' || !state.roll) throw new EngineError('not_awaiting_move');
+  if (
+    cmd.controllerEpoch !== undefined &&
+    cmd.controllerEpoch !== state.players[state.currentSeat].controllerEpoch
+  ) {
+    throw new EngineError('stale_controller_epoch');
+  }
+  if (cmd.rollId !== undefined && cmd.rollId !== state.roll.id) {
+    throw new EngineError('stale_roll');
+  }
 
   const legal = legalMoves(state);
   const key = moveKey(cmd.move);
@@ -1077,34 +1397,42 @@ export function apply(state: GameState, cmd: GameCommand): ApplyResult {
   const moveSeq = state.seq + 1;
   const rollId = state.roll.id;
   let next = simulateMove(state, matched);
+  if (next.players[state.currentSeat].controller === 'human') {
+    next.players[state.currentSeat].consecutiveTimeouts = 0;
+  }
   next.seq = moveSeq;
 
   const remaining = next.roll ? next.roll.dice.map((_, i) => i).filter((i) => !next.roll!.used[i]) : [];
   events.push(
-    makeEvent(moveSeq, 'moved', {
-      seat: matched.seat,
-      rollId,
-      pieceId: matched.pieceId,
-      horseId: matched.horseId,
-      kind: matched.kind,
-      toZone: matched.toZone,
-      toProgress: matched.toProgress,
-      captured: matched.kicks.length > 0,
-      capturedPieceIds: [...matched.kicks],
-      diceUsed: [...matched.diceValues],
-      remainingDice: remaining.map((idx) => next.roll!.dice[idx]),
-      finishes: matched.finishes,
-    })
+    makeEvent(
+      moveSeq,
+      'moved',
+      {
+        seat: matched.seat,
+        rollId,
+        pieceId: matched.pieceId,
+        horseId: matched.horseId,
+        kind: matched.kind,
+        toZone: matched.toZone,
+        toProgress: matched.toProgress,
+        captured: matched.kicks.length > 0,
+        capturedPieceIds: [...matched.kicks],
+        diceUsed: [...matched.diceValues],
+        remainingDice: remaining.map((idx) => next.roll!.dice[idx]),
+        finishes: matched.finishes,
+      },
+      at
+    )
   );
 
   const seat = state.currentSeat;
   if (completedPieces(next, seat) === 4) {
-    next = finalizeMatchWithEvents(next, 'finished', seat, events);
+    next = finalizeMatchWithEvents(next, 'finished', seat, events, at);
     return { state: next, events };
   }
 
   if (!next.roll || remaining.length === 0 || legalMoves(next).length === 0) {
-    next = finishSessionWithEvents(next, 'session_complete', events);
+    next = finishSessionWithEvents(next, 'session_complete', events, at);
   }
   return { state: next, events };
 }
@@ -1211,8 +1539,11 @@ export function assertInvariants(state: GameState, context?: InvariantContext): 
     }
   }
 
-  // inv-08: ở bản cục bộ chưa có trạng thái forfeited, chỉ kiểm ghế đang đi không bị tắt ('off').
+  // inv-08: ghế đang đi không bị tắt ('off') và chưa bị đánh dấu bỏ cuộc ('forfeited').
   if (state.players[state.currentSeat].control === 'off') fail('inv-08', 'current seat is off');
+  if (state.phase !== 'ENDED' && state.players[state.currentSeat].humanStatus === 'forfeited') {
+    fail('inv-08', 'current seat is forfeited');
+  }
 
   // inv-09: khi đang trong phiên tung/nhận lượt thưởng thì rollsThisTurn ∈ [1, 3]; đầu lượt mới hoặc ENDED cho phép 0.
   const inActiveRoll = state.phase === 'MOVE' || (state.phase === 'ROLL' && state.bonusRollsUsed > 0);

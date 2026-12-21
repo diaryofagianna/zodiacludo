@@ -28,7 +28,11 @@ import {
   ensureCharactersLoaded,
   isCharacterModelReady,
 } from './zodiacModels.ts';
-import { disposeZodiacGlbCache } from './zodiacGlbModels.ts';
+import {
+  createSeatInstancer,
+  disposeZodiacGlbCache,
+  type SeatInstancer,
+} from './zodiacGlbModels.ts';
 import { createToyBoard } from './boardModel.ts';
 import { create3DDice } from './diceModel.ts';
 import { createTapGestureTracker } from './tapGesture.ts';
@@ -481,6 +485,27 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       }
     });
 
+    const seatInstancers = new Map<SeatIndex, SeatInstancer>();
+    const rebuildSeatInstancer = (seat: SeatIndex) => {
+      const existing = seatInstancers.get(seat);
+      if (existing) {
+        existing.dispose();
+        seatInstancers.delete(seat);
+      }
+      const handles: HorseMeshHandle[] = [];
+      for (let horseId = 0; horseId < 4; horseId++) {
+        const h = horsesMap.get(`${seat}-${horseId}`);
+        if (h) handles.push(h);
+      }
+      const instancer = createSeatInstancer(activeSeatChars[seat], seat, handles, !isSoftwareGl);
+      if (instancer) {
+        tabletopGroup.add(instancer.group);
+        seatInstancers.set(seat, instancer);
+      }
+    };
+
+    CLOCKWISE_SEATS.forEach((seat) => rebuildSeatInstancer(seat));
+
     scene.add(tabletopGroup);
 
     // Home / Showcase Stage for the Hero Sleepy Goat Mascot
@@ -567,6 +592,7 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
           tabletopGroup.add(freshHandle.group);
           horsesMap.set(key, freshHandle);
         }
+        rebuildSeatInstancer(seat);
       });
 
       if (swappedAny) {
@@ -1504,6 +1530,7 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       }
 
       controls.update();
+      seatInstancers.forEach((instancer) => instancer.sync());
       if (renderer.getContext().isContextLost()) {
         contextLost = true;
         setContextLostUi(true);
@@ -1545,6 +1572,8 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
         container.removeChild(renderer.domElement);
       }
 
+      seatInstancers.forEach((instancer) => instancer.dispose());
+      seatInstancers.clear();
       horsesMap.forEach((h) => h.dispose());
       sleepyGoat.dispose();
       mascotPadGeo.dispose();

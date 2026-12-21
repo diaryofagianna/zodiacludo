@@ -90,6 +90,19 @@ function getHaloGeometry(): THREE.RingGeometry {
  * Gộp primitive theo vật liệu. Một file có 11-23 primitive; sau khi gộp còn 4-10
  * mesh, đủ để 16 quân nằm trong ngân sách draw call của 22.
  */
+function ensureFloat32Attr(geom: THREE.BufferGeometry, name: string): void {
+  const attr = geom.getAttribute(name);
+  if (!attr || !attr.normalized || attr.array instanceof Float32Array) return;
+  const out = new Float32Array(attr.count * attr.itemSize);
+  for (let i = 0; i < attr.count; i++) {
+    if (attr.itemSize >= 1) out[i * attr.itemSize] = attr.getX(i);
+    if (attr.itemSize >= 2) out[i * attr.itemSize + 1] = attr.getY(i);
+    if (attr.itemSize >= 3) out[i * attr.itemSize + 2] = attr.getZ(i);
+    if (attr.itemSize >= 4) out[i * attr.itemSize + 3] = attr.getW(i);
+  }
+  geom.setAttribute(name, new THREE.BufferAttribute(out, attr.itemSize));
+}
+
 function mergeByMaterial(source: THREE.Object3D): THREE.Group {
   const merged = new THREE.Group();
   const buckets = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[] }>();
@@ -104,6 +117,8 @@ function mergeByMaterial(source: THREE.Object3D): THREE.Group {
     const key = `${mesh.material.uuid}|${mesh.geometry.index ? 'i' : 'n'}|${attributes}`;
     const bucket = buckets.get(key);
     const geometry = mesh.geometry.clone();
+    ensureFloat32Attr(geometry, 'position');
+    ensureFloat32Attr(geometry, 'normal');
     geometry.applyMatrix4(mesh.matrixWorld);
     if (bucket) {
       bucket.geometries.push(geometry);
@@ -285,6 +300,96 @@ export function createZodiacGlbPiece(
   };
 
   return handle;
+}
+
+export interface SeatInstancer {
+  group: THREE.Group;
+  sync: () => void;
+  dispose: () => void;
+}
+
+/**
+ * Gộp 4 quân cùng ghế vào một bộ `InstancedMesh` theo vật liệu của template GLB,
+ * giảm draw call 4× (16 quân GLB từ ~112 xuống ~28–33). Giữ nguyên `hitMesh` và `halo`
+ * của từng `HorseMeshHandle`. Trả `null` nếu template GLB chưa sẵn sàng.
+ */
+export function createSeatInstancer(
+  character: CharacterId,
+  seat: SeatIndex,
+  handles: readonly HorseMeshHandle[],
+  castShadows: boolean
+): SeatInstancer | null {
+  const template = templates.get(character);
+  if (!template || handles.length === 0) return null;
+
+  const group = new THREE.Group();
+  group.name = `seat-instanced-${character}-${seat}`;
+
+  const parts: { mesh: THREE.InstancedMesh; localMatrix: THREE.Matrix4 }[] = [];
+  template.updateWorldMatrix(true, true);
+  template.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    const mat = seatTint(character, seat, mesh.material);
+    const instanced = new THREE.InstancedMesh(mesh.geometry, mat, handles.length);
+    instanced.castShadow = castShadows;
+    instanced.receiveShadow = false;
+    instanced.frustumCulled = false;
+    group.add(instanced);
+    parts.push({ mesh: instanced, localMatrix: mesh.matrixWorld.clone() });
+  });
+
+  if (parts.length === 0) return null;
+
+  // Hide per-horse cloned body meshes; their transforms drive the instanced matrices.
+  for (const handle of handles) {
+    handle.bodyGroup.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (mesh.isMesh) mesh.visible = false;
+    });
+  }
+
+  const tmpMatrix = new THREE.Matrix4();
+  const bodyLocal = new THREE.Matrix4();
+  const parentInv = new THREE.Matrix4();
+  const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+
+  const sync = () => {
+    const parent = group.parent;
+    if (parent) {
+      parent.updateWorldMatrix(true, false);
+      parentInv.copy(parent.matrixWorld).invert();
+    } else {
+      parentInv.identity();
+    }
+    for (let i = 0; i < handles.length; i++) {
+      const handle = handles[i];
+      if (!handle.group.visible) {
+        for (const part of parts) part.mesh.setMatrixAt(i, zeroMatrix);
+        continue;
+      }
+      handle.group.updateWorldMatrix(true, false);
+      handle.bodyGroup.updateMatrix();
+      bodyLocal.multiplyMatrices(parentInv, handle.group.matrixWorld);
+      bodyLocal.multiply(handle.bodyGroup.matrix);
+      for (const part of parts) {
+        tmpMatrix.multiplyMatrices(bodyLocal, part.localMatrix);
+        part.mesh.setMatrixAt(i, tmpMatrix);
+      }
+    }
+    for (const part of parts) part.mesh.instanceMatrix.needsUpdate = true;
+  };
+
+  sync();
+
+  return {
+    group,
+    sync,
+    dispose() {
+      group.removeFromParent();
+      for (const part of parts) part.mesh.dispose();
+    },
+  };
 }
 
 /** Giải phóng toàn bộ template và vật liệu đã nhuộm. Gọi khi gỡ cảnh. */

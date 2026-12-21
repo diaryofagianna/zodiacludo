@@ -281,6 +281,12 @@ export interface I18nStrings {
   victoryStatsTurns: (turns: number) => string;
   victoryStatsKicks: (kicks: number) => string;
   rankLabel: (rank: number) => string;
+  rankTiedLabel: (rank: number) => string;
+  rankExcludedTag: string;
+  playerStandingsTitle: string;
+  excludedBotsTitle: string;
+  finishedFirstTag: string;
+  victoryBotExcludedNote: string;
   groupForfeitedTag: string;
   shareResult: string;
   copiedResult: string;
@@ -736,6 +742,12 @@ const vn: I18nStrings = {
   victoryStatsTurns: (turns) => `${turns} lượt`,
   victoryStatsKicks: (kicks) => `${kicks} lần đá`,
   rankLabel: (rank) => `Hạng ${rank}`,
+  rankTiedLabel: (rank) => `Đồng hạng ${rank}`,
+  rankExcludedTag: 'Không xếp hạng',
+  playerStandingsTitle: 'Xếp hạng người chơi',
+  excludedBotsTitle: 'Bot (không xếp hạng)',
+  finishedFirstTag: 'Về đích trước',
+  victoryBotExcludedNote: 'Bot thắng ván — không tính vào bảng xếp hạng người chơi',
   groupForfeitedTag: 'Bỏ cuộc',
   shareResult: 'Chia sẻ',
   copiedResult: 'Đã chép',
@@ -1090,6 +1102,12 @@ const en: I18nStrings = {
   victoryStatsTurns: (turns) => `${turns} turns`,
   victoryStatsKicks: (kicks) => `${kicks} kicks`,
   rankLabel: (rank) => `Rank #${rank}`,
+  rankTiedLabel: (rank) => `Tied #${rank}`,
+  rankExcludedTag: 'Unranked',
+  playerStandingsTitle: 'Player standings',
+  excludedBotsTitle: 'Bots (unranked)',
+  finishedFirstTag: 'Finished first',
+  victoryBotExcludedNote: 'Bot won the race — excluded from player rankings',
   groupForfeitedTag: 'Forfeited',
   shareResult: 'Share',
   copiedResult: 'Copied',
@@ -1444,6 +1462,12 @@ const ru: I18nStrings = {
   victoryStatsTurns: (turns) => `${turns} ход.`,
   victoryStatsKicks: (kicks) => `${kicks} срубл.`,
   rankLabel: (rank) => `Место ${rank}`,
+  rankTiedLabel: (rank) => `Ничья · ${rank}`,
+  rankExcludedTag: 'Вне рейтинга',
+  playerStandingsTitle: 'Рейтинг игроков',
+  excludedBotsTitle: 'Боты (вне рейтинга)',
+  finishedFirstTag: 'Финишировал первым',
+  victoryBotExcludedNote: 'Бот победил — не учитывается в рейтинге игроков',
   groupForfeitedTag: 'Выбыл',
   shareResult: 'Поделиться',
   copiedResult: 'Скопировано',

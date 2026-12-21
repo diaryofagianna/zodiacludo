@@ -13,6 +13,7 @@ import {
   completedPieces,
   progressPoints,
   getNextTarget,
+  getStandings,
   rankSeats,
   TURN_CAP,
 } from '../src/game/rules.ts';
@@ -945,6 +946,178 @@ test('computeCaptureProbability matches exact 1-die and 2-dice reach and deploy 
   // Blocker between opponent (global 6) and target (global 10) reduces risk to 0
   twoDice.horses[0][1] = { ...twoDice.horses[0][1], zone: 'TRACK', progress: 8 };
   assert.equal(computeCaptureProbability(twoDice, 0, 10), 0);
+});
+
+test('getStandings consumes state.ranking directly with tie, forfeited, and excluded flags', () => {
+  const s = createGame({
+    diceMode: 'one',
+    seats: [
+      { control: 'human', character: 'ty', name: 'Alice' },
+      { control: 'bot', character: 'suu', name: 'Bot B' },
+      { control: 'human', character: 'dan', name: 'Bob' },
+      { control: 'human', character: 'mao', name: 'Carol' },
+    ],
+    firstSeat: 0,
+    matchId: 'standings-1',
+    seed: 'standings-1',
+  });
+  s.horses[2][0] = { ...s.horses[2][0], zone: 'TRACK', progress: 4 }; // 5 pts
+  s.horses[3][0] = { ...s.horses[3][0], zone: 'TRACK', progress: 4 }; // 5 pts
+  s.horses[1][0] = { ...s.horses[1][0], zone: 'FINISH', progress: 6, target: 6, entryOrder: 1 };
+
+  // Fallback when state.ranking is null
+  const fallback = getStandings(s);
+  assert.deepEqual(
+    fallback.map((r) => ({
+      seat: r.seat,
+      rank: r.rank,
+      group: r.group,
+      isTied: r.isTied,
+      isExcluded: r.isExcluded,
+      isForfeited: r.isForfeited,
+    })),
+    [
+      { seat: 2, rank: 1, group: 'a', isTied: true, isExcluded: false, isForfeited: false },
+      { seat: 3, rank: 1, group: 'a', isTied: true, isExcluded: false, isForfeited: false },
+      { seat: 0, rank: 3, group: 'a', isTied: false, isExcluded: false, isForfeited: false },
+      { seat: 1, rank: null, group: 'excluded', isTied: false, isExcluded: true, isForfeited: false },
+    ]
+  );
+
+  // Consumes explicit state.ranking (including forfeited group b) directly without re-sorting
+  const explicitRanking = rankSeats(s, new Set([0]));
+  const ended = {
+    ...s,
+    phase: 'ENDED',
+    winner: null,
+    endReason: 'turn_cap',
+    ranking: explicitRanking,
+  };
+  const standings = getStandings(ended);
+  assert.deepEqual(
+    standings.map((r) => ({
+      seat: r.seat,
+      rank: r.rank,
+      isTied: r.isTied,
+      isForfeited: r.isForfeited,
+      isExcluded: r.isExcluded,
+    })),
+    [
+      { seat: 2, rank: 1, isTied: true, isForfeited: false, isExcluded: false },
+      { seat: 3, rank: 1, isTied: true, isForfeited: false, isExcluded: false },
+      { seat: 0, rank: 3, isTied: false, isForfeited: true, isExcluded: false },
+      { seat: 1, rank: null, isTied: false, isForfeited: false, isExcluded: true },
+    ]
+  );
+
+  // Must not override state.ranking even if local horse state differs from snapshot
+  const mutatedAfterEnd = {
+    ...ended,
+    horses: {
+      ...ended.horses,
+      0: ended.horses[0].map((h, i) =>
+        i === 0 ? { ...h, zone: 'FINISH', progress: 6, target: 6, entryOrder: 1 } : h
+      ),
+    },
+  };
+  assert.deepEqual(
+    getStandings(mutatedAfterEnd).map((r) => [r.seat, r.rank, r.completedPieces]),
+    explicitRanking.map((r) => [r.seat, r.rank, r.completedPieces])
+  );
+});
+
+test('casual bot follows full priority order including advance-further tie-break (test-unit-033)', () => {
+  const makeState = (dice) => {
+    const s = createGame({
+      diceMode: dice.length === 1 ? 'one' : 'two',
+      seats: [
+        { control: 'bot', botLevel: 'casual', character: 'ty' },
+        { control: 'off' },
+        { control: 'human', character: 'dan' },
+        { control: 'off' },
+      ],
+      firstSeat: 0,
+      matchId: 'casual-prio',
+      seed: 'casual-prio',
+    });
+    return {
+      ...s,
+      phase: 'MOVE',
+      lastDice: [...dice],
+      rollsThisTurn: 1,
+      roll: { id: 1, dice: [...dice], used: dice.map(() => false), mode: null, reachedGate: [] },
+    };
+  };
+
+  // 1) Within rank 1 (non-finishing moves), higher step count wins deterministically:
+  // Dice [2, 4], single horse in home lane at s=1 with target=6 -> 1+2+4=7 > 6, so maxLen=1.
+  // Legal chains are [move +2] (rank 1, 2 steps) and [move +4] (rank 1, 4 steps).
+  // Casual bot MUST prefer +4 regardless of rng.
+  {
+    const s = makeState([2, 4]);
+    s.horses[0][0] = { ...s.horses[0][0], zone: 'FINISH', progress: 1, target: 6, entryOrder: 1 };
+    const chosenLow = chooseBotChain(s, 'casual', () => 0);
+    const chosenHigh = chooseBotChain(s, 'casual', () => 0.9999);
+    assert.equal(chosenLow.length, 1);
+    assert.equal(chosenLow[0].toProgress, 5, 'must prefer 4 steps over 2 steps inside rank 1');
+    assert.equal(chosenHigh[0].toProgress, 5, 'step preference must not depend on rng');
+  }
+
+  // 2) Truly equal (rank=1, steps=7) chains still break ties randomly
+  {
+    const s = makeState([2, 5]);
+    s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
+    s.horses[0][1] = { ...s.horses[0][1], zone: 'TRACK', progress: 20 };
+    const chosenFirst = chooseBotChain(s, 'casual', () => 0);
+    const chosenLast = chooseBotChain(s, 'casual', () => 0.9999);
+    const stepsOfChain = (chain) =>
+      chain.reduce((sum, m) => sum + m.diceValues.reduce((a, b) => a + b, 0), 0);
+    assert.equal(stepsOfChain(chosenFirst), 7);
+    assert.equal(stepsOfChain(chosenLast), 7);
+    assert.notDeepEqual(
+      chosenFirst.map((m) => [m.horseId, m.toProgress]),
+      chosenLast.map((m) => [m.horseId, m.toProgress]),
+      'equal rank and steps should break ties randomly'
+    );
+  }
+
+  // 3) Capture (rank 5, 1 step) outranks advancing further (rank 1, 6 steps)
+  {
+    const s = makeState([1, 5]);
+    s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
+    s.horses[0][1] = { ...s.horses[0][1], zone: 'TRACK', progress: 30 };
+    s.horses[2][0] = { ...s.horses[2][0], zone: 'TRACK', progress: (11 - 26 + 52) % 52 };
+    const chosen = chooseBotChain(s, 'casual', () => 0);
+    assert.ok(chosen.some((m) => m.kicks.length > 0), 'capture outranks advancing further');
+  }
+
+  // 4) Finish (rank 4) outranks home-enter (rank 3) and deploy (rank 2)
+  {
+    const s = makeState([1, 6]);
+    s.horses[0][0] = { ...s.horses[0][0], zone: 'FINISH', progress: 5, target: 6, entryOrder: 1 };
+    s.horses[0][1] = { ...s.horses[0][1], zone: 'TRACK', progress: 51 };
+    s.horses[0][2] = { ...s.horses[0][2], zone: 'STABLE', progress: 0 };
+    const chosen = chooseBotChain(s, 'casual', () => 0);
+    assert.ok(chosen.some((m) => m.finishes), 'finish outranks home-enter and deploy');
+  }
+
+  // 5) Home-enter (rank 3) outranks deploy (rank 2)
+  {
+    const s = makeState([1, 6]);
+    s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 51 };
+    s.horses[0][1] = { ...s.horses[0][1], zone: 'STABLE', progress: 0 };
+    const chosen = chooseBotChain(s, 'casual', () => 0);
+    assert.ok(chosen.some((m) => m.kind === 'home-enter'), 'home-enter outranks deploy');
+  }
+
+  // 6) Deploy (rank 2) outranks plain track advance (rank 1)
+  {
+    const s = makeState([6]);
+    s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
+    s.horses[0][1] = { ...s.horses[0][1], zone: 'STABLE', progress: 0 };
+    const chosen = chooseBotChain(s, 'casual', () => 0);
+    assert.equal(chosen[0].kind, 'deploy', 'deploy outranks plain track move');
+  }
 });
 
 console.log(`\n${passed} tests passed`);

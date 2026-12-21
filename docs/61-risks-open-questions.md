@@ -23,7 +23,7 @@
 | risk-010 | secret lọt vào bundle frontend qua biến build | cao | cao | không secret ở pages, ci quét `dist/` bằng gitleaks (40) | diaryofagianna | open |
 | risk-011 | cày điểm bằng phòng riêng giữa các tài khoản của cùng một người | trung bình | trung bình | 3 ván mỗi cặp mỗi tuần, tối thiểu 3 đối thủ, `pair_history` (33) | diaryofagianna | open |
 | risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được, endpoint kiểm quyền (30) | diaryofagianna | open |
-| risk-013 | 16 quân GLB cho 80-160 draw call, vượt ngân sách 80 của 22; 5 file vượt 150 kb | cao | trung bình | instancing theo ghế, hoặc gộp về một vật liệu bằng vertex color cho 10 mô hình không texture; nén bằng gltf-transform trước khi phát hành | diaryofagianna | open |
+| risk-013 | 16 quân GLB cho 80-160 draw call, vượt ngân sách 80 của 22; 5 file vượt 150 kb | cao | trung bình | đã tối ưu 5 GLB bằng `scripts/optimize-glbs.mjs` (`KHR_mesh_quantization` + bỏ UV thừa, tất cả ≤141.6 kB, tổng 1.5 MB) và thêm instancing theo ghế (`createSeatInstancer`) giảm draw call quân cờ xuống ~28–33 | diaryofagianna | closed |
 
 ## nợ kỹ thuật
 
@@ -33,8 +33,8 @@
 | DEBT-002 | 12 file linh vật ở gốc repo, import `'../shared.ts'` không giải được | chưa ảnh hưởng tài liệu | trước khi build client | closed: đã chuyển vào `zodiacludo/src/mascots/` |
 | DEBT-003 | kit vật liệu dùng tên cũ `mats.goat*` (`goatBeardCream` dùng cho 7 con) | đổi tên phải sửa cả 12 module | v1.0 | open |
 | DEBT-004 | linh vật và `shared.ts` đang ở `zodiacludo/src/`, nhưng 11 §2 đặt client ở `apps/web/` | monorepo chưa dựng | v1.0, khi tạo `packages/rules` và `apps/web` | open |
-| DEBT-005 | 12 file client mới ở gốc repo import những module chưa có (`characters.ts`, `horseModel.ts`, `characterAvatarSnapshots.ts`, `tapGesture.ts`, `cosmicVictory.ts`, `zodiac/shared.ts`, `zodiac/builders/<id>.ts`, `buildZodiacPiece`) | đã hoàn thiện toàn bộ module và đường dự phòng thủ tục | trước khi cần chế độ offline không có GLB | closed: `buildZodiacPiece` tại `src/scene/zodiac/shared.ts` (đế tiện, mắt đốm sáng, biểu cảm theo ghế), 12 wrapper tại `src/scene/zodiac/builders/`, các module cảnh đều có đủ và `tsc --noEmit` + `vite build` + 25 test đều đạt |
-| DEBT-006 | 5 file `.glb` vượt ngân sách 150 kb: `suu-trau` 243 kb, `than-khi` 228 kb, `mao-meo` 206 kb, `mui-de` 200 kb, `dan-ho` 151 kb; hai file `mui-de` và `tuat-cho` có texture PNG nhúng chưa chuyển ktx2 | GLB đã là nguồn chính (adr-0037) | trước v1.0 | open |
+| DEBT-005 | 12 file client mới ở gốc repo import những module chưa có (`characters.ts`, `horseModel.ts`, `characterAvatarSnapshots.ts`, `tapGesture.ts`, `cosmicVictory.ts`, `zodiac/shared.ts`, `zodiac/builders/<id>.ts`, `buildZodiacPiece`) | đã hoàn thiện toàn bộ module và đường dự phòng thủ tục | trước khi cần chế độ offline không có GLB | closed: `buildZodiacPiece` tại `src/scene/zodiac/shared.ts`, 12 wrapper tại `src/scene/zodiac/builders/`, các module cảnh đều có đủ và `tsc --noEmit` + `vite build` + 73 kiểm thử/check (45 `npm test` + 3 SSR + 9 v1.1 + 12 fixtures + 4 fairness/sim) đều đạt |
+| DEBT-006 | 5 file `.glb` vượt ngân sách 150 kb: `suu-trau` 243 kb, `than-khi` 228 kb, `mao-meo` 206 kb, `mui-de` 200 kb, `dan-ho` 151 kb; hai file `mui-de` và `tuat-cho` có texture PNG nhúng chưa chuyển ktx2 | GLB đã là nguồn chính (adr-0037) | trước v1.0 | mitigated: 5 GLB đã nén về ≤141.6 kB (`dan-ho` 97.4, `mao-meo` 128.0, `mui-de` 133.1, `suu-trau` 134.6, `than-khi` 141.6 kB; tổng 1.5 MB), kiểm tự động trong `tests/assets.test.mjs`; còn lại PNG nhúng của `mui-de`/`tuat-cho` chưa chuyển KTX2 |
 | DEBT-007 | 22 mô tả builder ở `src/mascots/`, mã dựng cảnh import wrapper tại `./zodiac/builders/<id>.ts` (re-export từ `src/mascots/`) | đường dẫn đổi khi gom vào `scene/` | khi dựng cây `src/` thật | open |
 
 ## giả định
@@ -86,3 +86,5 @@
 | 2026-12-20 | chuyển việc kiểm độ khó cảm nhận sang 41 mục kiểm sau phát hành thành pc-001; không còn câu hỏi mở | openhands |
 | 2026-12-20 | DEBT-005 ghi rõ builder nằm ở `zodiacludo/src/mascots` và `buildZodiacPiece` chưa tồn tại, nên bậc dự phòng thủ tục chưa gọi được | openhands |
 | 2026-12-21 | đóng DEBT-005 sau review: `buildZodiacPiece`, `src/scene/zodiac/shared.ts`, 12 wrapper `builders/` và toàn bộ module cảnh đã tồn tại, build/lint/test đều xanh | diaryofagianna |
+| 2026-12-21 | cập nhật DEBT-005 theo số test thực tế (43 test `npm test` + 3 test SSR = 46); `ThreeBoardCanvas` đã tách chunk lazy-load (shell ~190 kB gzip, 3D ~206 kB gzip); 5 GLB >150 kB và draw call vẫn open ở risk-013/DEBT-006 | diaryofagianna |
+| 2026-12-21 | đóng risk-013 và giảm nhẹ DEBT-006 (12 GLB ≤141.6 kB, tổng 1.5 MB, instancing theo ghế trong `ThreeBoardCanvas`); bổ sung lệnh v1.1 + SHA-256 commit-reveal, 12 JSON fixtures, test công bằng xúc xắc (`χ²=5.450`), simulation 1000 ván, `check:bundles` và CI workflow (73 check tổng) | diaryofagianna |

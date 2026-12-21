@@ -14,7 +14,7 @@ import {
 
 /**
  * Bot AI (docs/12): dùng chung `legalChains` của engine, chỉ khác heuristic chọn.
- * - `casual`: xếp hạng theo bậc ưu tiên, chọn ngẫu nhiên trong nhóm cao nhất.
+ * - `casual`: xếp hạng theo bậc ưu tiên (ăn → về đích → vào đường đích → xuất quân → nhiều bước hơn), chọn ngẫu nhiên khi thật sự bằng nhau.
  * - `smart`: chấm điểm theo bảng trọng số, chọn chuỗi điểm cao nhất.
  */
 
@@ -211,13 +211,16 @@ export function chooseBotChain(
 
   if (level === 'casual') {
     let bestRank = -1;
+    let bestSteps = -1;
     let best: MoveOption[][] = [];
     for (const chain of chains) {
       const rank = chain.reduce((max, move) => Math.max(max, rankMove(move)), 0);
-      if (rank > bestRank) {
+      const steps = chain.reduce((sum, move) => sum + stepsOf(move), 0);
+      if (rank > bestRank || (rank === bestRank && steps > bestSteps)) {
         bestRank = rank;
+        bestSteps = steps;
         best = [chain];
-      } else if (rank === bestRank) {
+      } else if (rank === bestRank && steps === bestSteps) {
         best.push(chain);
       }
     }

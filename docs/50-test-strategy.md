@@ -6,6 +6,13 @@
 
 > mục đích: định nghĩa cách kiểm chứng sản phẩm và truy vết yêu cầu tới test.
 > ngoài phạm vi: nội dung luật (xem 10) và thiết kế engine (xem 11).
+>
+> **trạng thái hiện tại (2026-12-21):** đã triển khai các cổng kiểm chứng cục bộ & CI trong repo:
+> - **đã có:** `npm test` (45 test), `npm run test:v11` (9 test cho `start`, `take_control`, `leave`, `timeout`, commit–reveal SHA-256), `npm run test:fixtures` (12 fixture JSON chuẩn kèm `stateHash` SHA-256 tại `tests/fixtures/`), `npm run test:standings` (3 test SSR), `npm run check:bundles` (kiểm ngân sách gzip shell ≤300 kB, 3D ≤400 kB), `.github/workflows/ci.yml`, và `npm run test:sim`:
+>   - `test-prop-004`: 10⁶ lần rút PCG32, `χ² = 5.450` (< `15.086`, `α = 0.01`, `df = 5`).
+>   - `test-sim-001`: 200 ván 4 `casual` kết thúc 100%, 0 vi phạm bất biến.
+>   - `test-sim-002`: 1.000 ván (`1 smart + 3 casual`, luân phiên ghế) — chế độ 2 xúc xắc: `smart` dẫn đầu xếp hạng `46.7%` (trong dải 35–55% của adr-0038, `992/1000` chạm `turn_cap = 400`, `avgCaptures = 141.94`); chế độ 1 xúc xắc: `smart` dẫn đầu `33.7%` (`1000/1000` chạm `turn_cap = 400`, `avgCaptures = 69.27`).
+> - **còn chờ hạ tầng ngoài / v1.1:** `vitest` + ngưỡng coverage (95%/80%), `playwright` E2E/visual/i18n, `axe-core`, Lighthouse CI và `k6` load test (100 phòng online, cần backend Worker/Durable Object v1.1 chưa có trong repo).
 
 ## chiến lược theo tầng
 
@@ -336,3 +343,4 @@ script đọc tag trong test để sinh bảng này; không sửa tay. một tes
 | 2026-12-20 | test-sim-002 có ngưỡng theo adr-0038; thêm test-unit-061 và test-proto-015 cho con giáp duy nhất | openhands |
 | 2026-12-20 | ma trận thiết bị nêu tên máy: iphone 17 pro max giữ cổng 60 fps, android tầm trung giữ sàn 30 fps | openhands |
 | 2026-12-21 | test-unit-024 theo adr-0040: một xúc xắc ra 6 được thêm một lần tung | diaryofagianna |
+| 2026-12-21 | hạ trạng thái tài liệu xuống "target state" và ghi rõ phạm vi repo hiện tại là local-only (43 test Node + 3 test SSR; chưa có công cụ CI/fixture/sim 1000 ván/chi-square 10⁶) | diaryofagianna |

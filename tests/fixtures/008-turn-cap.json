@@ -1,0 +1,292 @@
+{
+  "name": "008-turn-cap",
+  "description": "Timeout on turn 400 ends match with turn_cap",
+  "stateHashBefore": "sha256:7abd8ea619694784c68df0af46478af8ecc51abf80144eee4ce0447907fbfdd8",
+  "state": {
+    "matchId": "fx-008",
+    "rulesVersion": "1.0.0",
+    "phase": "ROLL",
+    "currentSeat": 0,
+    "diceMode": "one",
+    "players": {
+      "0": {
+        "seat": 0,
+        "control": "human",
+        "botLevel": "casual",
+        "character": "dan",
+        "name": "H0",
+        "controllerEpoch": 0,
+        "controller": "human",
+        "humanStatus": "connected",
+        "botReason": null,
+        "consecutiveTimeouts": 0
+      },
+      "1": {
+        "seat": 1,
+        "control": "human",
+        "botLevel": "casual",
+        "character": "mui",
+        "name": "H1",
+        "controllerEpoch": 0,
+        "controller": "human",
+        "humanStatus": "connected",
+        "botReason": null,
+        "consecutiveTimeouts": 0
+      },
+      "2": {
+        "seat": 2,
+        "control": "bot",
+        "botLevel": "casual",
+        "character": "mao",
+        "name": "B2",
+        "controllerEpoch": 0,
+        "controller": "bot",
+        "botReason": "configured",
+        "consecutiveTimeouts": 0
+      },
+      "3": {
+        "seat": 3,
+        "control": "bot",
+        "botLevel": "smart",
+        "character": "thin",
+        "name": "B3",
+        "controllerEpoch": 0,
+        "controller": "bot",
+        "botReason": "configured",
+        "consecutiveTimeouts": 0
+      }
+    },
+    "horses": {
+      "0": [
+        {
+          "id": 0,
+          "seat": 0,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 0,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 0,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 0,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ],
+      "1": [
+        {
+          "id": 0,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ],
+      "2": [
+        {
+          "id": 0,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ],
+      "3": [
+        {
+          "id": 0,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ]
+    },
+    "lastDice": [
+      1
+    ],
+    "roll": null,
+    "rollsThisTurn": 0,
+    "bonusRollsUsed": 0,
+    "sixStreak": 0,
+    "turnCount": 399,
+    "winner": null,
+    "endReason": null,
+    "ranking": null,
+    "rng": {
+      "seed": "fx-008-seed",
+      "state": "ec8d97c06706813c",
+      "draws": 0
+    },
+    "seq": 10
+  },
+  "command": {
+    "type": "timeout",
+    "seat": 0,
+    "expectedSeq": 10,
+    "at": 4000
+  },
+  "expected": {
+    "error": null,
+    "events": [
+      {
+        "seq": 11,
+        "type": "turnended",
+        "v": 1,
+        "at": 4000,
+        "payload": {
+          "seat": 0,
+          "nextSeat": null,
+          "reason": "timeout",
+          "turnCount": 400
+        }
+      },
+      {
+        "seq": 12,
+        "type": "matchended",
+        "v": 1,
+        "at": 4000,
+        "payload": {
+          "winner": null,
+          "endReason": "turn_cap",
+          "endDetail": "turn_cap",
+          "ranking": [
+            {
+              "seat": 0,
+              "control": "human",
+              "character": "dan",
+              "completedPieces": 0,
+              "progressPoints": 0,
+              "rank": 1,
+              "tiedRank": 1,
+              "group": "a"
+            },
+            {
+              "seat": 1,
+              "control": "human",
+              "character": "mui",
+              "completedPieces": 0,
+              "progressPoints": 0,
+              "rank": 1,
+              "tiedRank": 1,
+              "group": "a"
+            },
+            {
+              "seat": 2,
+              "control": "bot",
+              "character": "mao",
+              "completedPieces": 0,
+              "progressPoints": 0,
+              "rank": null,
+              "tiedRank": null,
+              "group": "excluded"
+            },
+            {
+              "seat": 3,
+              "control": "bot",
+              "character": "thin",
+              "completedPieces": 0,
+              "progressPoints": 0,
+              "rank": null,
+              "tiedRank": null,
+              "group": "excluded"
+            }
+          ]
+        }
+      }
+    ],
+    "stateHash": "sha256:cf608641f601c112ba206487a9755aa27054ed6742522ad4f700aa2124c97836"
+  }
+}

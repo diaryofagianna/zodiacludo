@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "zodiac ludo \u2014 a 3D zodiac-themed ludo horse race (React + Three.js + pure rules engine).",
+  "homepage": "https://ais-pre-cr4iz5sku6vks73nj524p3-15940858087.asia-southeast1.run.app/",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -13,7 +14,13 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "node tests/engine.test.mjs && node tests/assets.test.mjs && node tests/pregame.test.mjs && node tests/roomEntryRetry.test.mjs"
+    "test": "node tests/engine.test.mjs && node tests/assets.test.mjs && node tests/pregame.test.mjs && node tests/roomEntryRetry.test.mjs",
+    "test:v11": "node tests/v11.test.mjs",
+    "test:fixtures": "node tests/fixtures.test.mjs",
+    "test:sim": "node tests/sim.test.mjs",
+    "test:standings": "npx --yes tsx --test tests/standings.test.tsx",
+    "test:all": "npm test && npm run test:v11 && npm run test:fixtures && npm run test:standings && npm run test:sim",
+    "check:bundles": "node scripts/check-bundles.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.94.0",

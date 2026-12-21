@@ -2,9 +2,7 @@ import React from 'react';
 import { Home, RefreshCw, Trophy } from 'lucide-react';
 import { SEAT_THEMES, type SeatIndex } from '../game/boardGeometry.ts';
 import {
-  activeSeats,
-  completedPieces,
-  progressPoints,
+  getStandings,
   type GameState,
   type PlayerState,
 } from '../game/rules.ts';
@@ -28,20 +26,15 @@ export const VictoryOverlay: React.FC<VictoryOverlayProps> = ({ lang, game, onPl
   const winner = game.winner;
   const isDraw = game.endReason === 'turn_cap' && winner === null;
 
-  const standings = activeSeats(game)
-    .map((seat) => ({
-      seat,
-      player: game.players[seat],
-      done: completedPieces(game, seat),
-      points: progressPoints(game, seat),
-    }))
-    .sort((a, b) => {
-      if (b.done !== a.done) return b.done - a.done;
-      if (b.points !== a.points) return b.points - a.points;
-      return a.seat - b.seat;
-    });
+  const standings = getStandings(game).map((row) => ({
+    ...row,
+    player: game.players[row.seat],
+  }));
+  const rankedRows = standings.filter((row) => !row.isExcluded);
+  const excludedRows = standings.filter((row) => row.isExcluded);
 
   const winnerPlayer = winner !== null ? game.players[winner] : null;
+  const botWon = winnerPlayer?.control === 'bot';
   const title = isDraw
     ? t.drawTitle
     : winnerPlayer
@@ -84,39 +77,93 @@ export const VictoryOverlay: React.FC<VictoryOverlayProps> = ({ lang, game, onPl
               <h2 className="truncate font-display text-xl font-black leading-tight text-[#321E14]">
                 {title}
               </h2>
+              {botWon && (
+                <p className="mt-0.5 text-[11px] font-semibold text-[#5B4435]">
+                  {t.victoryBotExcludedNote}
+                </p>
+              )}
             </div>
           </div>
 
-          <ul className="mt-3 space-y-1.5">
-            {standings.map((row, index) => (
-              <li
-                key={row.seat}
-                className={`flex items-center gap-2 rounded-2xl border-2 px-2.5 py-2 ${
-                  row.seat === winner
-                    ? 'border-[#321E14] bg-[#FAD282]'
-                    : 'border-[#321E14]/20 bg-[#FFF9ED]'
-                }`}
-              >
-                <span className="w-5 shrink-0 text-center font-display text-sm font-black text-[#5B4435]">
-                  {index + 1}
-                </span>
-                <HorsePiece
-                  seat={row.seat}
-                  horseId={0}
-                  character={row.player.character}
-                  size={26}
-                  lang={lang}
-                />
-                <span className="min-w-0 flex-1 truncate text-xs font-extrabold text-[#321E14]">
-                  {t.seatNames[row.seat]} · {t.characterNames[row.player.character]}
-                </span>
-                <span className="shrink-0 text-[11px] font-bold text-[#5B4435]">
-                  {t.homePieces(row.done)}
-                  {row.points > 0 ? ` · ${row.points}` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {rankedRows.length > 0 && (
+            <ul className="mt-3 space-y-1.5" aria-label={t.playerStandingsTitle}>
+              {rankedRows.map((row) => (
+                <li
+                  key={row.seat}
+                  data-seat={row.seat}
+                  data-rank={row.rank ?? undefined}
+                  data-tied={row.isTied ? 'true' : undefined}
+                  className={`flex items-center gap-2 rounded-2xl border-2 px-2.5 py-2 ${
+                    row.seat === winner
+                      ? 'border-[#321E14] bg-[#FAD282]'
+                      : 'border-[#321E14]/20 bg-[#FFF9ED]'
+                  }`}
+                >
+                  <span className="shrink-0 text-center font-display text-xs font-black text-[#5B4435] min-w-[2.25rem]">
+                    {row.isTied && row.rank !== null
+                      ? t.rankTiedLabel(row.rank)
+                      : row.rank}
+                  </span>
+                  <HorsePiece
+                    seat={row.seat}
+                    horseId={0}
+                    character={row.player.character}
+                    size={26}
+                    lang={lang}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-xs font-extrabold text-[#321E14]">
+                    {t.seatNames[row.seat]} · {t.characterNames[row.player.character]}
+                    {row.isForfeited ? ` · ${t.groupForfeitedTag}` : ''}
+                  </span>
+                  <span className="shrink-0 text-[11px] font-bold text-[#5B4435]">
+                    {t.homePieces(row.completedPieces)}
+                    {row.progressPoints > 0 ? ` · ${row.progressPoints}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {excludedRows.length > 0 && (
+            <div className="mt-2.5 pt-2 border-t border-[#321E14]/15">
+              <div className="mb-1 text-[10px] font-bold tracking-wide text-[#5B4435]">
+                {t.excludedBotsTitle}
+              </div>
+              <ul className="space-y-1.5" aria-label={t.excludedBotsTitle}>
+                {excludedRows.map((row) => (
+                  <li
+                    key={row.seat}
+                    data-seat={row.seat}
+                    data-rank="excluded"
+                    className={`flex items-center gap-2 rounded-2xl border px-2.5 py-2 ${
+                      row.seat === winner
+                        ? 'border-[#321E14]/50 bg-[#FAD282]/35'
+                        : 'border-[#321E14]/15 bg-[#EFE3CA]/70'
+                    }`}
+                  >
+                    <span className="shrink-0 text-center font-display text-[11px] font-bold text-[#5B4435] min-w-[2.25rem]">
+                      —
+                    </span>
+                    <HorsePiece
+                      seat={row.seat}
+                      horseId={0}
+                      character={row.player.character}
+                      size={24}
+                      lang={lang}
+                    />
+                    <span className="min-w-0 flex-1 truncate text-xs font-bold text-[#321E14]">
+                      {t.seatNames[row.seat]} · {t.characterNames[row.player.character]}
+                      {row.seat === winner ? ` · ${t.finishedFirstTag}` : ` · ${t.rankExcludedTag}`}
+                    </span>
+                    <span className="shrink-0 text-[11px] font-bold text-[#5B4435]">
+                      {t.homePieces(row.completedPieces)}
+                      {row.progressPoints > 0 ? ` · ${row.progressPoints}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="mt-4 flex gap-2">
             <button

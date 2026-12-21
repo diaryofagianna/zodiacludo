@@ -1,0 +1,249 @@
+{
+  "name": "007-no-overtake",
+  "description": "Reject home-lane move that overtakes an earlier-entered piece",
+  "stateHashBefore": "sha256:865af6e011233e406b46d85bf00ef693b651069eea9537e0b077624d92b0c1bb",
+  "state": {
+    "matchId": "fx-007",
+    "rulesVersion": "1.0.0",
+    "phase": "MOVE",
+    "currentSeat": 0,
+    "diceMode": "one",
+    "players": {
+      "0": {
+        "seat": 0,
+        "control": "human",
+        "botLevel": "casual",
+        "character": "dan",
+        "name": "H0",
+        "controllerEpoch": 0,
+        "controller": "human",
+        "humanStatus": "connected",
+        "botReason": null,
+        "consecutiveTimeouts": 0
+      },
+      "1": {
+        "seat": 1,
+        "control": "human",
+        "botLevel": "casual",
+        "character": "mui",
+        "name": "H1",
+        "controllerEpoch": 0,
+        "controller": "human",
+        "humanStatus": "connected",
+        "botReason": null,
+        "consecutiveTimeouts": 0
+      },
+      "2": {
+        "seat": 2,
+        "control": "bot",
+        "botLevel": "casual",
+        "character": "mao",
+        "name": "B2",
+        "controllerEpoch": 0,
+        "controller": "bot",
+        "botReason": "configured",
+        "consecutiveTimeouts": 0
+      },
+      "3": {
+        "seat": 3,
+        "control": "bot",
+        "botLevel": "smart",
+        "character": "thin",
+        "name": "B3",
+        "controllerEpoch": 0,
+        "controller": "bot",
+        "botReason": "configured",
+        "consecutiveTimeouts": 0
+      }
+    },
+    "horses": {
+      "0": [
+        {
+          "id": 0,
+          "seat": 0,
+          "zone": "FINISH",
+          "progress": 3,
+          "target": 6,
+          "entryOrder": 1
+        },
+        {
+          "id": 1,
+          "seat": 0,
+          "zone": "FINISH",
+          "progress": 1,
+          "target": 5,
+          "entryOrder": 2
+        },
+        {
+          "id": 2,
+          "seat": 0,
+          "zone": "TRACK",
+          "progress": 10,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 0,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ],
+      "1": [
+        {
+          "id": 0,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ],
+      "2": [
+        {
+          "id": 0,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ],
+      "3": [
+        {
+          "id": 0,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ]
+    },
+    "lastDice": [
+      4
+    ],
+    "roll": {
+      "id": 1,
+      "dice": [
+        4
+      ],
+      "used": [
+        false
+      ],
+      "mode": null,
+      "reachedGate": []
+    },
+    "rollsThisTurn": 1,
+    "bonusRollsUsed": 0,
+    "sixStreak": 0,
+    "turnCount": 0,
+    "winner": null,
+    "endReason": null,
+    "ranking": null,
+    "rng": {
+      "seed": "fx-007-seed",
+      "state": "ba6a518657db4c6e",
+      "draws": 0
+    },
+    "seq": 1
+  },
+  "command": {
+    "type": "move",
+    "move": {
+      "seat": 0,
+      "horseId": 1,
+      "pieceId": 1,
+      "kind": "home-move",
+      "dieIndices": [
+        0
+      ],
+      "diceValues": [
+        4
+      ],
+      "toZone": "FINISH",
+      "toProgress": 5,
+      "kicks": [],
+      "finishes": true
+    }
+  },
+  "expected": {
+    "error": "illegal_move",
+    "events": [],
+    "stateHash": "sha256:865af6e011233e406b46d85bf00ef693b651069eea9537e0b077624d92b0c1bb"
+  }
+}

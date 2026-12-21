@@ -89,3 +89,45 @@ test('every zodiac GLB keeps all of its materials after normalization', async ()
     }
   }
 });
+
+test('every zodiac GLB stays within the 150 kB per-file and 2 MB total budget', async () => {
+  const files = (await fs.readdir(ASSET_DIR)).filter((name) => name.endsWith('.glb')).sort();
+  assert.ok(files.length >= 12);
+  let total = 0;
+  for (const file of files) {
+    const stat = await fs.stat(path.join(ASSET_DIR, file));
+    total += stat.size;
+    assert.ok(
+      stat.size <= 150 * 1024,
+      `${file} exceeds 150 kB budget (${(stat.size / 1024).toFixed(1)} kB)`
+    );
+  }
+  assert.ok(
+    total <= 2 * 1024 * 1024,
+    `total zodiac GLB size exceeds 2 MB (${(total / (1024 * 1024)).toFixed(2)} MB)`
+  );
+});
+
+test('normalizeZodiacTemplate dequantizes normalized Int16 position and Int8 normal attributes cleanly', () => {
+  const g1 = new THREE.BufferGeometry();
+  g1.setAttribute('position', new THREE.Int16BufferAttribute([0, 0, 0, 16384, 0, 0, 0, 16384, 0], 3, true));
+  g1.setAttribute('normal', new THREE.Int8BufferAttribute([0, 0, 127, 0, 0, 127, 0, 0, 127], 3, true));
+  const m = new THREE.MeshStandardMaterial({ name: 'shared' });
+  const root = new THREE.Group();
+  const mesh1 = new THREE.Mesh(g1, m);
+  mesh1.scale.setScalar(2);
+  const mesh2 = new THREE.Mesh(g1.clone(), m);
+  mesh2.position.x = 2;
+  mesh2.scale.setScalar(2);
+  root.add(mesh1, mesh2);
+
+  const normalized = normalizeZodiacTemplate(root);
+  const meshes = collectMeshes(normalized);
+  assert.equal(meshes.length, 1, 'same material meshes must merge cleanly');
+  const pos = meshes[0].geometry.getAttribute('position');
+  assert.ok(pos.array instanceof Float32Array, 'quantized positions must promote to Float32Array');
+  const box = new THREE.Box3().setFromObject(normalized);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  assert.ok(Math.abs(size.y - 1.0) < 1e-4, `normalized height should be 1.0, got ${size.y}`);
+});

@@ -1,0 +1,286 @@
+{
+  "name": "004-capture",
+  "description": "Capture opponent piece by landing exactly on its cell",
+  "stateHashBefore": "sha256:e206881c86ed7d3292616fcdd0d42bf160366a6a645bfec60ac63d8263dce9d9",
+  "state": {
+    "matchId": "fx-004",
+    "rulesVersion": "1.0.0",
+    "phase": "MOVE",
+    "currentSeat": 0,
+    "diceMode": "one",
+    "players": {
+      "0": {
+        "seat": 0,
+        "control": "human",
+        "botLevel": "casual",
+        "character": "dan",
+        "name": "H0",
+        "controllerEpoch": 0,
+        "controller": "human",
+        "humanStatus": "connected",
+        "botReason": null,
+        "consecutiveTimeouts": 0
+      },
+      "1": {
+        "seat": 1,
+        "control": "human",
+        "botLevel": "casual",
+        "character": "mui",
+        "name": "H1",
+        "controllerEpoch": 0,
+        "controller": "human",
+        "humanStatus": "connected",
+        "botReason": null,
+        "consecutiveTimeouts": 0
+      },
+      "2": {
+        "seat": 2,
+        "control": "bot",
+        "botLevel": "casual",
+        "character": "mao",
+        "name": "B2",
+        "controllerEpoch": 0,
+        "controller": "bot",
+        "botReason": "configured",
+        "consecutiveTimeouts": 0
+      },
+      "3": {
+        "seat": 3,
+        "control": "bot",
+        "botLevel": "smart",
+        "character": "thin",
+        "name": "B3",
+        "controllerEpoch": 0,
+        "controller": "bot",
+        "botReason": "configured",
+        "consecutiveTimeouts": 0
+      }
+    },
+    "horses": {
+      "0": [
+        {
+          "id": 0,
+          "seat": 0,
+          "zone": "TRACK",
+          "progress": 1,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 0,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 0,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 0,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ],
+      "1": [
+        {
+          "id": 0,
+          "seat": 1,
+          "zone": "TRACK",
+          "progress": 44,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 1,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ],
+      "2": [
+        {
+          "id": 0,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 2,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ],
+      "3": [
+        {
+          "id": 0,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 1,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 2,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        },
+        {
+          "id": 3,
+          "seat": 3,
+          "zone": "STABLE",
+          "progress": 0,
+          "target": null,
+          "entryOrder": null
+        }
+      ]
+    },
+    "lastDice": [
+      4
+    ],
+    "roll": {
+      "id": 1,
+      "dice": [
+        4
+      ],
+      "used": [
+        false
+      ],
+      "mode": null,
+      "reachedGate": []
+    },
+    "rollsThisTurn": 1,
+    "bonusRollsUsed": 0,
+    "sixStreak": 0,
+    "turnCount": 0,
+    "winner": null,
+    "endReason": null,
+    "ranking": null,
+    "rng": {
+      "seed": "fx-004-seed",
+      "state": "e13e09342d6db8fc",
+      "draws": 0
+    },
+    "seq": 1
+  },
+  "command": {
+    "type": "move",
+    "move": {
+      "seat": 0,
+      "horseId": 0,
+      "pieceId": 0,
+      "kind": "track",
+      "dieIndices": [
+        0
+      ],
+      "diceValues": [
+        4
+      ],
+      "toZone": "TRACK",
+      "toProgress": 5,
+      "kicks": [
+        4
+      ],
+      "finishes": false
+    }
+  },
+  "expected": {
+    "error": null,
+    "events": [
+      {
+        "seq": 2,
+        "type": "moved",
+        "v": 1,
+        "payload": {
+          "seat": 0,
+          "rollId": 1,
+          "pieceId": 0,
+          "horseId": 0,
+          "kind": "track",
+          "toZone": "TRACK",
+          "toProgress": 5,
+          "captured": true,
+          "capturedPieceIds": [
+            4
+          ],
+          "diceUsed": [
+            4
+          ],
+          "remainingDice": [],
+          "finishes": false
+        }
+      },
+      {
+        "seq": 3,
+        "type": "turnended",
+        "v": 1,
+        "payload": {
+          "seat": 0,
+          "nextSeat": 1,
+          "reason": "session_complete",
+          "turnCount": 1
+        }
+      }
+    ],
+    "stateHash": "sha256:104fd072535ec05796bd2a346f1600649753977b94effe09b0c74db40c42e3ba"
+  }
+}

@@ -1,10 +1,35 @@
-# Zodiac Ludo
+<p align="center">
+  <img src="./docs/assets/cover.jpg" alt="Zodiac Ludo — 3D Vietnamese Zodiac Horse Race cover" width="100%" />
+</p>
 
-> A little horse race, a lot of fun.
+<h1 align="center">Zodiac Ludo</h1>
+
+<p align="center">
+  <em>A little horse race, a lot of fun.</em>
+</p>
+
+<p align="center">
+  <a href="https://ais-pre-cr4iz5sku6vks73nj524p3-15940858087.asia-southeast1.run.app/"><strong>Play Live Demo</strong></a>
+  ·
+  <a href="#quick-start">Quick Start</a>
+  ·
+  <a href="#what-works-now">Features</a>
+  ·
+  <a href="./docs/50-test-strategy.md">Test Strategy</a>
+</p>
 
 3D ludo-style horse race themed on the 12 Vietnamese zodiac animals. Built with React + TypeScript + Vite + Three.js, with a pure, deterministic rules engine that runs in the browser (and is ready to be shared with a server later).
 
 This repository started as a documentation-first project (19 specs + 40 ADRs in `docs/`, written in Vietnamese) plus a partial dump of scene/UI files. This branch scaffolds the Vite project, restores the missing modules, and wires a playable local app shell.
+
+## Demo Preview
+
+<p align="center">
+  <img src="./docs/assets/demo.gif" alt="Zodiac Ludo live gameplay walkthrough" width="800" />
+</p>
+
+- **Official Demo:** https://ais-pre-cr4iz5sku6vks73nj524p3-15940858087.asia-southeast1.run.app/
+- **Social Preview (1200×630):** [`docs/assets/social-preview.jpg`](./docs/assets/social-preview.jpg) — served at `/social-preview.jpg` for OpenGraph/Twitter link cards and ready to upload under GitHub *Settings → Social preview*.
 
 ## Quick start
 
@@ -13,7 +38,12 @@ npm install
 npm run dev        # http://localhost:3000
 npm run build      # tsc --noEmit && vite build  → dist/
 npm run preview    # serve the production build
-npm test           # rules engine test suite (Node ≥ 22, built-in TS stripping)
+npm test           # 45 core rules/assets/pregame/retry tests (Node ≥ 22)
+npm run test:v11   # 9 v1.1 engine/command/commit-reveal tests
+npm run test:fixtures   # 12 canonical JSON rule fixtures
+npm run test:standings  # 3 VictoryModal/VictoryOverlay SSR tests
+npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games
+npm run check:bundles   # verify docs/22 gzip bundle limits after build
 ```
 
 Requirements: Node 22+ (the test script imports `.ts` files directly via Node's type stripping).
@@ -31,7 +61,7 @@ Requirements: Node 22+ (the test script imports `.ts` files directly via Node's 
 | Character picker per seat (3D snapshot thumbnails, emoji fallback) | ✅ |
 | Victory cosmic diorama + standings | ✅ |
 | Vietnamese / English / Russian UI | ✅ |
-| Online rooms (Cloudflare Worker + Durable Object) | ⏳ v1.1, not in this repo |
+| Online rooms (Cloudflare Worker + Durable Object) | ⏳ v1.1 backend not in this repo; client scaffolds (`protocol.ts`, `roomEntryRetry.ts`, entry/lobby screens, retry tests) present and disabled behind `ONLINE_ENABLED = false` |
 
 ## Project structure
 
@@ -54,6 +84,8 @@ zodiacludo/
 │   │   ├── characters.ts     CharacterId, ZODIAC_IDS, defaults, emoji map
 │   │   ├── rules.ts          GameState, legalMoves, legalChains, rollDice, applyMove, ranking, invariants
 │   │   ├── bot.ts            casual / smart heuristics on top of the same move generator
+│   │   ├── protocol.ts       online protocol types (scaffold, inactive behind ONLINE_ENABLED = false)
+│   │   ├── roomEntryRetry.ts retry/backoff helpers for online room entry (inactive behind ONLINE_ENABLED = false)
 │   │   └── playerProfile.ts  localStorage career stats + last 20 matches
 │   ├── scene/               Three.js scene layer
 │   │   ├── ThreeBoardCanvas.tsx  React ↔ 3D boundary (board, pieces, dice, camera, raycasting)
@@ -72,7 +104,12 @@ zodiacludo/
 │   │                       ReplayModal, ErrorBoundary
 │   │   └── screens/        HomeScreen, ModeScreen, LocalSetupScreen, OnlineEntryScreen, LobbyScreen, roomCode.ts
 │   └── utils/sound.ts      WebAudio synth SFX (no audio assets, mobile default mute)
-├── tests/                  engine.test.mjs, assets.test.mjs, pregame.test.mjs (25 tests)
+├── scripts/                optimize-glbs.mjs, generate-fixtures.mjs, check-bundles.mjs
+├── .github/workflows/      ci.yml (lint, tests, fixtures, SSR, build, bundle budget, simulation)
+├── tests/                  engine.test.mjs (31), assets.test.mjs (4), pregame.test.mjs (5),
+│                           roomEntryRetry.test.mjs (5), standings.test.tsx (3 SSR),
+│                           v11.test.mjs (9), fixtures.test.mjs (12 JSON fixtures),
+│                           sim.test.mjs (4 fairness/simulation checks) — 73 checks total
 └── docs/                   19 specs + 40 ADRs (source of truth for rules & architecture)
 ```
 
@@ -119,6 +156,7 @@ Implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 
 ## Assets & docs
 
-- GLB mascots: `public/assets/zodiac/` (12 files, ~1.9 MB total). See `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
-- The specs in `docs/` remain the source of truth; this code follows `10`, `11`, `12`, `21`, `22` and the ADRs. `DEBT-005` is now closed; open items still tracked in `docs/61-risks-open-questions.md` (e.g. GLB size budget, instancing, DEBT-003/004/006/007) remain intentionally out of scope for this local build.
-- Not implemented: online rooms, accounts, server-side persistence, PWA service worker, i18n for dynamic document titles. Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `co_ca_ngua_muted`).
+- Cover, demo GIF & social preview: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450, `social-preview.jpg` 1200×630) and `public/social-preview.jpg` for OpenGraph/Twitter cards.
+- GLB mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). See `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
+- The specs in `docs/` remain the source of truth; the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, SHA-256 commit–reveal), 12 canonical JSON fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 1,000-game simulations, bundle budget checks (`npm run check:bundles`), and `.github/workflows/ci.yml`.
+- Still pending external/v1.1 infra: online backend (Worker + Durable Object), accounts, server-side persistence, `vitest` coverage thresholds, `playwright` E2E/visual/i18n, `axe-core`, Lighthouse CI, `k6` 100-room load tests, and KTX2 conversion for embedded PNGs in `mui-de`/`tuat-cho`. Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `co_ca_ngua_muted`).

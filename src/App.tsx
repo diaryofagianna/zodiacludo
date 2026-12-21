@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BootScreen } from './components/BootScreen.tsx';
 import { PauseModal, VictoryModal } from './components/GameModals.tsx';
 import PlayingHud from './components/PlayingHud.tsx';
@@ -50,8 +50,10 @@ import {
   type GameLogEntry,
   type Lang,
 } from './i18n.ts';
-import { ThreeBoardCanvas, type SceneMode } from './scene/ThreeBoardCanvas.tsx';
+import type { SceneMode } from './scene/ThreeBoardCanvas.tsx';
 import { soundFx } from './utils/sound.ts';
+
+const LazyThreeBoardCanvas = lazy(() => import('./scene/ThreeBoardCanvas.tsx'));
 
 type Screen =
   | 'boot'
@@ -912,25 +914,27 @@ export const App: React.FC = () => {
     <div className="relative h-full w-full overflow-hidden bg-[#321E14]">
       {screen !== 'boot' && (
         <div className="absolute inset-0 z-0">
-          <ThreeBoardCanvas
-            lang={lang}
-            sceneMode={sceneMode}
-            gameState={activeGame}
-            seatCharacters={seatCharacters}
-            legalMoves={moves}
-            canHumanAct={canHumanAct}
-            selectedHorse={selectedHorse}
-            selectedDieFilter={selectedDieFilter}
-            rollSignal={rollSignal}
-            cameraResetSignal={cameraResetSignal}
-            cameraLocked={cameraLocked}
-            zoomSignal={zoomSignal}
-            exportImageSignal={exportImageSignal}
-            onRollDice={handleRoll}
-            onSelectHorse={handleSelectHorse}
-            onExecuteMove={handleExecuteMove}
-            onAmbiguousMove={handleAmbiguousMove}
-          />
+          <Suspense fallback={<div className="h-full w-full bg-[#321E14]" aria-hidden="true" />}>
+            <LazyThreeBoardCanvas
+              lang={lang}
+              sceneMode={sceneMode}
+              gameState={activeGame}
+              seatCharacters={seatCharacters}
+              legalMoves={moves}
+              canHumanAct={canHumanAct}
+              selectedHorse={selectedHorse}
+              selectedDieFilter={selectedDieFilter}
+              rollSignal={rollSignal}
+              cameraResetSignal={cameraResetSignal}
+              cameraLocked={cameraLocked}
+              zoomSignal={zoomSignal}
+              exportImageSignal={exportImageSignal}
+              onRollDice={handleRoll}
+              onSelectHorse={handleSelectHorse}
+              onExecuteMove={handleExecuteMove}
+              onAmbiguousMove={handleAmbiguousMove}
+            />
+          </Suspense>
         </div>
       )}
 
