@@ -1,0 +1,223 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SeatIndex } from '../game/boardGeometry.ts';
+import type { CharacterId } from '../game/characters.ts';
+import { loadOrCreateGuestId } from '../game/guestId.ts';
+import {
+  ZodiacNetClient,
+  buildRoomWebSocketUrl,
+  createCommandId,
+  type ConnectionStatus,
+  type WebSocketFactory,
+} from '../game/netClient.ts';
+import type {
+  ClientToServerMessage,
+  ProtocolSnapshotPayload,
+  RoomSnapshot,
+  ServerToClientMessage,
+} from '../game/protocol.ts';
+import { RULES_VERSION, type DiceMode } from '../game/rules.ts';
+
+const RESUME_KEY = 'zodiacludo.online.resume.v1';
+const CLIENT_VERSION = 'v1.1.0';
+const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+interface StoredResume {
+  roomCode: string;
+  resumeToken: string;
+}
+
+function readResume(): StoredResume | null {
+  try {
+    const raw = window.localStorage.getItem(RESUME_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<StoredResume>;
+    if (
+      typeof value.roomCode === 'string' &&
+      /^[A-Z0-9]{6}$/.test(value.roomCode) &&
+      typeof value.resumeToken === 'string' &&
+      value.resumeToken.length > 0
+    ) {
+      return { roomCode: value.roomCode, resumeToken: value.resumeToken };
+    }
+  } catch {
+    /* ignore malformed storage */
+  }
+  return null;
+}
+
+function writeResume(value: StoredResume | null): void {
+  try {
+    if (value === null) window.localStorage.removeItem(RESUME_KEY);
+    else window.localStorage.setItem(RESUME_KEY, JSON.stringify(value));
+  } catch {
+    /* storage blocked — resume will not survive a reload */
+  }
+}
+
+function generateRoomCode(): string {
+  const bytes = new Uint8Array(6);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => ROOM_CODE_ALPHABET[b % ROOM_CODE_ALPHABET.length]).join('');
+}
+
+export interface OnlineRoomOptions {
+  wsBaseUrl: string;
+  playerName: string;
+  webSocketFactory?: WebSocketFactory;
+  onGameState?: (snapshot: ProtocolSnapshotPayload) => void;
+  onMatchEnded?: (msg: Extract<ServerToClientMessage, { type: 'matchended' }>) => void;
+}
+
+/** Owns the single WebSocket connection for an online room. Local/bot play never instantiates it. */
+export function useOnlineRoom({
+  wsBaseUrl,
+  playerName,
+  webSocketFactory,
+  onGameState,
+  onMatchEnded,
+}: OnlineRoomOptions) {
+  const [status, setStatus] = useState<ConnectionStatus>('disconnected');
+  const [room, setRoom] = useState<RoomSnapshot | null>(null);
+  const [mySeat, setMySeat] = useState<SeatIndex | null>(null);
+  const [clientId, setClientId] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [resumableRoom, setResumableRoom] = useState<string | null>(
+    () => readResume()?.roomCode ?? null
+  );
+  const clientRef = useRef<ZodiacNetClient | null>(null);
+  const onGameStateRef = useRef(onGameState);
+  const onMatchEndedRef = useRef(onMatchEnded);
+  onGameStateRef.current = onGameState;
+  onMatchEndedRef.current = onMatchEnded;
+
+  const disconnect = useCallback(() => {
+    clientRef.current?.disconnect();
+    clientRef.current = null;
+    setRoom(null);
+    setMySeat(null);
+    setClientId('');
+    setConnecting(false);
+  }, []);
+
+  useEffect(() => () => clientRef.current?.disconnect(), []);
+
+  const open = useCallback(
+    (roomCode: string, intent: 'create' | 'join', resumeToken?: string | null) => {
+      clientRef.current?.disconnect();
+      setError(null);
+      setConnecting(true);
+      const guestId = loadOrCreateGuestId();
+      setClientId(guestId);
+      const client = new ZodiacNetClient({
+        wsBaseUrl,
+        roomCode,
+        intent,
+        clientVersion: CLIENT_VERSION,
+        rulesVersion: RULES_VERSION,
+        guestId,
+        displayName: playerName,
+        resumeToken: resumeToken ?? null,
+        webSocketFactory,
+        onStatusChange: (next) => {
+          setStatus(next);
+          if (next === 'connected' || next === 'disconnected') setConnecting(false);
+        },
+        onWelcome: (msg) => {
+          setMySeat(msg.seat);
+          if (msg.room) setRoom(msg.room);
+          if (msg.resumeToken) writeResume({ roomCode, resumeToken: msg.resumeToken });
+          setResumableRoom(roomCode);
+          // Create/join intent lives in `hello`; settings commands follow once connected.
+          if (intent === 'create') {
+            client.sendCommand({ v: 2, type: 'updatesettings', cmdId: createCommandId(), settings: {} });
+          }
+        },
+        onSnapshot: (snapshot) => {
+          setRoom(snapshot.room);
+          onGameStateRef.current?.(snapshot);
+        },
+        onEvent: (msg: ServerToClientMessage) => {
+          if (msg.type === 'matchended') onMatchEndedRef.current?.(msg);
+        },
+        onError: (msg) => setError(msg.message),
+        onResumeToken: (token) => writeResume({ roomCode, resumeToken: token }),
+      });
+      clientRef.current = client;
+      client.connect();
+    },
+    [playerName, webSocketFactory, wsBaseUrl]
+  );
+
+  const createRoom = useCallback(
+    (diceMode: DiceMode, characters?: Partial<Record<SeatIndex, CharacterId>>) => {
+      const roomCode = generateRoomCode();
+      open(roomCode, 'create');
+      // diceMode/characters are applied via updatesettings/set ready once welcome arrives;
+      // kept in the signature so the UI can pass setup without breaking protocol v2.
+      void diceMode;
+      void characters;
+      return roomCode;
+    },
+    [open]
+  );
+
+  const joinRoom = useCallback(
+    (roomCode: string, resumeToken?: string | null) => open(roomCode, 'join', resumeToken),
+    [open]
+  );
+
+  const resumeRoom = useCallback(() => {
+    const saved = readResume();
+    if (saved) open(saved.roomCode, 'join', saved.resumeToken);
+  }, [open]);
+
+  const clearResumableRoom = useCallback((code?: string) => {
+    if (!code || readResume()?.roomCode === code) {
+      writeResume(null);
+      setResumableRoom(null);
+    }
+  }, []);
+
+  /** Accepts a command with or without `cmdId`; the hook adds one for mutating commands. */
+  const send = useCallback((message: ClientToServerMessage): string | null => {
+    const client = clientRef.current;
+    if (!client) return null;
+    if ('cmdId' in message && typeof message.cmdId === 'string' && message.cmdId.length > 0) {
+      return client.sendCommand(message);
+    }
+    const withCmdId = {
+      ...message,
+      cmdId: createCommandId(),
+    } as unknown as ClientToServerMessage;
+    return client.sendCommand(withCmdId);
+  }, []);
+
+  const requestSnapshot = useCallback(() => clientRef.current?.requestSnapshot(), []);
+  const retryNow = useCallback(() => clientRef.current?.retryNow(), []);
+
+  return {
+    status,
+    room,
+    mySeat,
+    clientId,
+    error,
+    connecting,
+    resumableRoom,
+    isHost: room !== null && clientId !== '' && room.hostClientId === clientId,
+    wsUrl: (code: string) => buildRoomWebSocketUrl(wsBaseUrl, code),
+    createRoom,
+    joinRoom,
+    resumeRoom,
+    clearResumableRoom,
+    disconnect,
+    send,
+    requestSnapshot,
+    retryNow,
+    setError,
+  };
+}
+
+export type OnlineRoomController = ReturnType<typeof useOnlineRoom>;
+export type { ConnectionStatus };

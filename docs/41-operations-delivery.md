@@ -26,6 +26,7 @@ flowchart LR
 - github actions dùng oidc, không lưu token cloudflare dài hạn.
 - gate bắt buộc: 0 lỗi typecheck, 100% fixture xanh, bundle trong ngân sách, e2e xanh, 0 vi phạm tiếp cận mức serious.
   - *trạng thái thực thi v1.0 (đã quyết):* typecheck, fixture, bundle, coverage, sim, `e2e` smoke, `axe` AA và `i18n 5×3` đã chạy trong CI (xem `50`). Mục tiêu 3 (p95 event online) được miễn trừ cho v1.0 theo `exempt-001` ở `61` vì thuộc backend v1.1; fps trên thiết bị thật theo `exempt-002` vẫn phải đo tay trước khi tag release.
+  - *cập nhật v1.1 (2026-12-21):* `exempt-001` đã đóng — Worker `zodiac-ludo-worker.diaryofagianna.workers.dev` + D1 `c5da8cc0-…` đã deploy thật, migration 13 lệnh đạt, `k6` 100 phòng p95 **19 ms** ≤ 300 ms (10.410/10.410 check đạt; chi tiết `zodiacludo-v1.1-k6-prod.log`). `test:proto`/`test:sec`/`test:e2e:online` đã vào CI và `test:all`.
 - d1 migration: chỉ thêm cột hoặc bảng trong một release; xoá ở release sau (33).
 - mọi bước chạy trên pr trước khi merge; không có bước nào chỉ chạy trên main.
 

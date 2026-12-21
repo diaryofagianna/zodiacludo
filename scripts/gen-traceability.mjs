@@ -25,6 +25,9 @@ const modulesForFile = {
   'i18n.spec.ts': 'src/i18n.ts',
   'assets.test.mjs': 'public/assets/zodiac',
   'sim.test.mjs': 'src/game/bot.ts',
+  'proto.test.mjs': 'src/game/protocol.ts',
+  'sec.test.mjs': 'workers/room/security.ts',
+  'online.spec.ts': 'src/hooks/useOnlineRoom.ts',
 };
 
 function walk(dir) {

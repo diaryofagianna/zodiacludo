@@ -1,0 +1,34 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Online E2E (v1.1): runs the Vite client with ONLINE_ENABLED against a locally
+ * running Worker (`wrangler dev --local --port 8787`). Start the Worker first:
+ *   npx wrangler dev --local --port 8787
+ * Then: npm run test:e2e:online
+ */
+const chromePath = process.env.CHROME_PATH;
+
+export default defineConfig({
+  testDir: './tests/e2e',
+  testMatch: /online\.spec\.ts/,
+  workers: 1,
+  retries: 0,
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
+  reporter: [['list'], ['json', { outputFile: 'reports/e2e-online-results.json' }]],
+  use: {
+    baseURL: 'http://127.0.0.1:3000',
+    ...devices['Desktop Chrome'],
+    launchOptions: {
+      executablePath: chromePath || undefined,
+      channel: chromePath ? undefined : process.env.CI ? undefined : 'chrome',
+      args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    },
+  },
+  webServer: {
+    command: 'npm run dev -- --mode test',
+    url: 'http://127.0.0.1:3000',
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+});

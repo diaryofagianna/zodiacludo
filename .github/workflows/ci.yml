@@ -29,6 +29,12 @@ jobs:
       - name: v1.1 engine tests
         run: npm run test:v11
 
+      - name: Protocol v2 tests
+        run: npm run test:proto
+
+      - name: Security / fairness tests
+        run: npm run test:sec
+
       - name: Canonical fixtures (12)
         run: npm run test:fixtures
 
@@ -46,6 +52,25 @@ jobs:
 
       - name: Browser gates (E2E smoke, axe AA, i18n 5x3)
         run: npm run test:browser
+
+      - name: Apply local D1 migrations for online E2E
+        run: npx wrangler d1 migrations apply DB --local
+
+      - name: Start local Worker for online E2E
+        run: |
+          npx wrangler dev --local --port 8787 > /tmp/zodiac-wrangler-dev.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8787/health > /dev/null 2>&1; then
+              echo "worker ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/zodiac-wrangler-dev.log
+          exit 1
+
+      - name: Online room E2E (v1.1, local Worker)
+        run: npm run test:e2e:online
 
       - name: Build production bundle
         run: npm run build

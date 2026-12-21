@@ -28,10 +28,12 @@
     "test:browser": "playwright test",
     "gen:trace": "node scripts/gen-traceability.mjs",
     "check:trace": "node scripts/gen-traceability.mjs --check",
-    "test:all": "npm test && npm run test:v11 && npm run test:fixtures && npm run test:standings && npm run test:coverage && npm run check:trace && npm run test:browser && npm run test:sim",
+    "test:all": "npm test && npm run test:v11 && npm run test:proto && npm run test:sec && npm run test:fixtures && npm run test:standings && npm run test:coverage && npm run check:trace && npm run test:browser && npm run test:sim",
     "check:bundles": "node scripts/check-bundles.mjs",
     "measure:perf": "node scripts/measure-perf.mjs",
-    "rehearse:rollback": "node scripts/rehearse-rollback.mjs"
+    "rehearse:rollback": "node scripts/rehearse-rollback.mjs",
+    "test:e2e:online": "playwright test --config=playwright.online.config.ts",
+    "load:online": "k6 run -e WS_BASE=ws://127.0.0.1:8787 -e RULES_VERSION=1.0.0 scripts/load/room-load.k6.js"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.3.1",
@@ -53,6 +55,7 @@
     "tsx": "^4.23.16",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "wrangler": "^4.176.1"
   }
 }

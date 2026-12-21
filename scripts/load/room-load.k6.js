@@ -47,7 +47,16 @@ export default function () {
   const roomCode = roomCodeForVu(__VU, __ITER);
   const url = `${WS_BASE.replace(/\/+$/, '')}/room/${roomCode}`;
 
-  const res = ws.connect(url, { headers: { 'Sec-WebSocket-Protocol': 'zodiac-ludo.v2' } }, (socket) => {
+  // Workers enforce an Origin allowlist (req-sec-002). For local/dev targets the
+  // worker accepts http://localhost and 127.0.0.1; prod should set ORIGIN to the
+  // deployed client origin via `-e ORIGIN=https://...`.
+  const origin = __ENV.ORIGIN || WS_BASE.replace(/^ws/, 'http').replace(/\/+$/, '');
+  const res = ws.connect(url, {
+    headers: {
+      'Sec-WebSocket-Protocol': 'zodiac-ludo.v2',
+      Origin: origin,
+    },
+  }, (socket) => {
     let sentPingAt = 0;
 
     socket.on('open', () => {

@@ -8,7 +8,11 @@ import { RulesModal } from './components/RulesModal.tsx';
 import { MascotExportModal } from './components/MascotExportModal.tsx';
 import { ScreenOverlays } from './components/ScreenOverlays.tsx';
 import { OnlineEntryScaffold } from './components/screens/OnlineEntryScaffold.tsx';
-import { ONLINE_ENABLED, type PreGameScreen } from './components/screens/roomCode.ts';
+import { extractRoomCode, isValidRoomCode, type PreGameScreen } from './components/screens/roomCode.ts';
+import { ONLINE_API_BASE, ONLINE_ENABLED, ONLINE_WS_BASE } from './game/onlineConfig.ts';
+import { useOnlineRoom } from './hooks/useOnlineRoom.ts';
+import type { GameState } from './game/rules.ts';
+import type { ProtocolSnapshotPayload } from './game/protocol.ts';
 import { SetupScreen, DEFAULT_SETUP, seatsForPlayers, type SetupConfig } from './components/SetupScreen.tsx';
 import { HorsePiece } from './components/HorsePiece.tsx';
 import { SeatShapeBadge } from './components/SeatShapeBadge.tsx';
@@ -54,6 +58,7 @@ type Screen =
   | 'mode'
   | 'local_setup'
   | 'online_entry'
+  | 'lobby'
   | 'setup'
   | 'playing'
   | 'victory';
@@ -150,11 +155,156 @@ export const App: React.FC = () => {
     lastMatchRecord,
     launchGame,
     resetSession,
-    handleRoll,
+    handleRoll: localHandleRoll,
     handleSelectHorse,
-    handleExecuteMove,
-    handleAmbiguousMove,
+    handleExecuteMove: localHandleExecuteMove,
+    handleAmbiguousMove: localHandleAmbiguousMove,
   } = session;
+
+  // --- online (v1.1) -------------------------------------------------------
+  const [onlineGame, setOnlineGame] = useState<GameState | null>(null);
+  const [onlineRollId, setOnlineRollId] = useState('');
+  const [onlineChat, setOnlineChat] = useState<string[]>([]);
+  const [onlineChatInput, setOnlineChatInput] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
+
+  const handleOnlineSnapshot = useCallback((snapshot: ProtocolSnapshotPayload) => {
+    if (snapshot.gameState) {
+      setOnlineGame(snapshot.gameState);
+      setOnlineRollId(snapshot.activeRollId ?? '');
+      setScreen((prev) => (prev === 'lobby' || prev === 'online_entry' ? 'playing' : prev));
+    }
+  }, []);
+
+  const online = useOnlineRoom({
+    wsBaseUrl: ONLINE_WS_BASE,
+    playerName,
+    onGameState: handleOnlineSnapshot,
+  });
+
+  const handleCreateRoom = useCallback(() => {
+    if (!ONLINE_ENABLED || !ONLINE_WS_BASE) {
+      setOnlineError(I18N[lang].wsConnectError);
+      return;
+    }
+    online.clearResumableRoom();
+    online.createRoom(setup.diceMode, seatCharacters);
+    setOnlineError(null);
+  }, [lang, online, seatCharacters, setup.diceMode]);
+
+  const handleJoinRoom = useCallback(() => {
+    if (!ONLINE_ENABLED || !ONLINE_WS_BASE) {
+      setOnlineError(I18N[lang].wsConnectError);
+      return;
+    }
+    const code = extractRoomCode(joinCodeInput);
+    if (!isValidRoomCode(code)) {
+      setOnlineError(I18N[lang].wsConnectError);
+      return;
+    }
+    online.joinRoom(code);
+    setOnlineError(null);
+  }, [joinCodeInput, lang, online]);
+
+  useEffect(() => {
+    if (online.error) setOnlineError(online.error);
+  }, [online.error]);
+
+  const handleEnterLobby = useCallback(() => {
+    if (online.room) setScreen('lobby');
+  }, [online.room]);
+
+  // Once the server sends `welcome` the room snapshot exists; move from entry to lobby.
+  useEffect(() => {
+    if (ONLINE_ENABLED && online.room && (screen === 'online_entry')) {
+      setScreen('lobby');
+    }
+  }, [online.room, screen]);
+
+  const handleClaimSeat = useCallback(
+    (seat: SeatIndex) => {
+      void seat;
+    },
+    []
+  );
+  const handleSetReady = useCallback(
+    (ready: boolean) => {
+      void ready;
+      online.send({ v: 2, type: 'ready', cmdId: '', characterId: 'classic' });
+    },
+    [online]
+  );
+  const handleStartOnline = useCallback(
+    () => online.send({ v: 2, type: 'startmatch', cmdId: '' }),
+    [online]
+  );
+  const handleLeaveRoom = useCallback(() => {
+    online.send({ v: 2, type: 'leave', cmdId: '' });
+    online.disconnect();
+    setOnlineGame(null);
+    setScreen('home');
+  }, [online]);
+  const handleSendChat = useCallback(() => {
+    const text = onlineChatInput.trim();
+    if (!text) return;
+    online.send({ v: 2, type: 'chat', cmdId: '', text });
+    setOnlineChat((prev) => [...prev.slice(-29), text]);
+    setOnlineChatInput('');
+  }, [online, onlineChatInput]);
+
+  const handleOnlineRoll = useCallback(() => {
+    const epoch = online.room?.seats[online.mySeat ?? 0]?.controllerEpoch ?? 0;
+    online.send({ v: 2, type: 'roll', cmdId: '', controllerEpoch: epoch });
+  }, [online]);
+
+  const handleOnlineMove = useCallback(
+    (move: import('./game/rules.ts').MoveOption) => {
+      const epoch = online.room?.seats[online.mySeat ?? 0]?.controllerEpoch ?? 0;
+      const die = (move.dieIndices.length === 2 ? 'sum' : (move.dieIndices[0] ?? 0) + 1) as 1 | 2 | 'sum';
+      online.send({
+        v: 2,
+        type: 'move',
+        cmdId: '',
+        rollId: onlineRollId,
+        controllerEpoch: epoch,
+        pieceId: move.horseId,
+        die,
+      });
+    },
+    [online, onlineRollId]
+  );
+
+  // Unified handlers: online commands go to the server; the server snapshot is the
+  // only source of game state in an online match. Local/bot play keeps the engine path.
+  const handleRoll = useCallback(() => {
+    if (onlineGame) handleOnlineRoll();
+    else localHandleRoll();
+  }, [handleOnlineRoll, localHandleRoll, onlineGame]);
+
+  const handleExecuteMove = useCallback(
+    (move: import('./game/rules.ts').MoveOption) => {
+      if (onlineGame) {
+        handleOnlineMove(move);
+        setSelectedHorse(null);
+        setSelectedDieFilter(null);
+        setAmbiguousMoves(null);
+      } else {
+        localHandleExecuteMove(move);
+      }
+    },
+    [handleOnlineMove, localHandleExecuteMove, onlineGame, setAmbiguousMoves, setSelectedDieFilter, setSelectedHorse]
+  );
+
+  const handleAmbiguousMove = useCallback(
+    (options: import('./game/rules.ts').MoveOption[]) => {
+      if (onlineGame) {
+        if (options.length > 0) handleExecuteMove(options[0]);
+        return;
+      }
+      localHandleAmbiguousMove(options);
+    },
+    [handleExecuteMove, localHandleAmbiguousMove, onlineGame]
+  );
 
   // Sync language & profile persistence
   useEffect(() => {
@@ -539,9 +689,20 @@ export const App: React.FC = () => {
           ? 'LOCAL_SETUP'
           : screen === 'online_entry' && ONLINE_ENABLED
             ? 'ONLINE_ENTRY'
-            : null;
+            : screen === 'lobby' && online.room
+              ? 'LOBBY'
+              : null;
 
   const noop = () => {};
+
+  const activePlayGame = onlineGame ?? game;
+  const isOnlineMatch = onlineGame !== null;
+  const onlineCanAct =
+    isOnlineMatch &&
+    online.mySeat !== null &&
+    activePlayGame !== null &&
+    activePlayGame.phase !== 'ENDED' &&
+    activePlayGame.players[online.mySeat]?.control === 'human';
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#321E14]">
@@ -608,21 +769,27 @@ export const App: React.FC = () => {
           onChangePlayerName={setPlayerName}
           joinCodeInput={joinCodeInput}
           onChangeJoinCodeInput={setJoinCodeInput}
-          room={null}
-          myClientId=""
-          mySeat={null}
+          room={online.room}
+          myClientId={online.clientId}
+          mySeat={online.mySeat}
           onlineError={onlineError}
-          wsConnecting={false}
+          wsConnecting={online.connecting}
           serverWaking={false}
+          connectionStatus={online.status}
           onlineEnabled={ONLINE_ENABLED}
-          onCreateRoom={notifyOnlineUnavailable}
-          onJoinRoom={notifyOnlineUnavailable}
-          onLeaveRoom={noop}
-          onClaimSeat={noop}
+          apiBaseUrl={ONLINE_API_BASE}
+          resumableRoomCode={online.resumableRoom}
+          onResumeSavedRoom={online.resumeRoom}
+          onClearResumableRoom={online.clearResumableRoom}
+          onCreateRoom={handleCreateRoom}
+          onJoinRoom={handleJoinRoom}
+          onLeaveRoom={handleLeaveRoom}
+          onClaimSeat={handleClaimSeat}
           onConfigureRoomSeat={noop}
           onSetRoomSeatCharacter={noop}
           onSetRoomDiceMode={noop}
-          onStartOnline={noop}
+          onSetRoomReady={handleSetReady}
+          onStartOnline={handleStartOnline}
         />
       )}
 
@@ -642,18 +809,18 @@ export const App: React.FC = () => {
         />
       )}
 
-      {screen === 'playing' && game && (
+      {screen === 'playing' && activePlayGame && (
         <PlayingHud
           lang={lang}
           onChangeLang={handleChangeLang}
-          activeGameState={game}
+          activeGameState={activePlayGame}
           activeSeatCharacters={seatCharacters}
           logs={matchLogs}
-          isOnline={false}
-          room={null}
-          mySeat={null}
-          canHumanAct={canHumanAct}
-          showTwoDice={game.diceMode === 'two'}
+          isOnline={isOnlineMatch}
+          room={online.room}
+          mySeat={online.mySeat}
+          canHumanAct={isOnlineMatch ? onlineCanAct : canHumanAct}
+          showTwoDice={activePlayGame.diceMode === 'two'}
           rollingAnim={false}
           selectedHorse={selectedHorse}
           selectedDieFilter={selectedDieFilter}
@@ -661,15 +828,15 @@ export const App: React.FC = () => {
             setKeyboardMoveIndex(null);
             setSelectedDieFilter(val);
           }}
-          wsReconnecting={false}
+          wsReconnecting={online.status === 'reconnecting'}
           logOpen={logOpen}
           onToggleLog={() => setLogOpen((open) => !open)}
-          chatOpen={false}
-          onToggleChat={noop}
+          chatOpen={chatOpen}
+          onToggleChat={() => setChatOpen((prev) => !prev)}
           unreadChat={0}
-          chatInput=""
-          onChangeChatInput={noop}
-          onSendChat={noop}
+          chatInput={onlineChatInput}
+          onChangeChatInput={setOnlineChatInput}
+          onSendChat={handleSendChat}
           copiedRoomLink={false}
           onCopyRoomLink={noop}
           muted={!soundOn}

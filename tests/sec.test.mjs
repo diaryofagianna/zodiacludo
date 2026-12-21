@@ -26,7 +26,7 @@ function check(name, fn) {
   console.log(`ok  - ${name}`);
 }
 
-check('test-sec-001: production bundle has no obvious hardcoded secret patterns when dist exists', () => {
+check('test-sec-001 [req-sec-001][req-cli-002]: production bundle has no obvious hardcoded secret patterns when dist exists', () => {
   const distDir = path.resolve('dist');
   if (!fs.existsSync(distDir)) return;
   const patterns = [/sk-[a-zA-Z0-9]{24,}/, /ghp_[a-zA-Z0-9]{30,}/, /AIza[0-9A-Za-z_-]{35}/];
@@ -45,7 +45,7 @@ check('test-sec-001: production bundle has no obvious hardcoded secret patterns 
   walk(distDir);
 });
 
-check('test-sec-002: WebSocket origin allowlist enforces exact origin + dev localhost', () => {
+check('test-sec-002 [req-sec-002]: WebSocket origin allowlist enforces exact origin + dev localhost', () => {
   const allow = ['https://diaryofagianna.github.io'];
   assert.equal(isAllowedOrigin('https://diaryofagianna.github.io', allow, false), true);
   assert.equal(isAllowedOrigin('https://evil.example', allow, false), false);
@@ -55,7 +55,7 @@ check('test-sec-002: WebSocket origin allowlist enforces exact origin + dev loca
   assert.equal(isAllowedOrigin('http://localhost:3000', allow, false), false);
 });
 
-check('test-sec-003: CSP validator rejects unsafe-eval and unsafe-inline script-src', () => {
+check('test-sec-003 [req-sec-003]: CSP validator rejects unsafe-eval and unsafe-inline script-src', () => {
   assert.equal(
     validateCspHeader("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';").valid,
     true,
@@ -70,7 +70,7 @@ check('test-sec-003: CSP validator rejects unsafe-eval and unsafe-inline script-
   );
 });
 
-check('test-sec-004: resume token never appears in URL and is hashed with constant-time compare', () => {
+check('test-sec-004 [req-sec-004][req-sec-011]: resume token never appears in URL and is hashed with constant-time compare', () => {
   const token = generateResumeToken();
   assert.ok(token.length >= 43);
   const hash = hashResumeToken(token);
@@ -83,7 +83,7 @@ check('test-sec-004: resume token never appears in URL and is hashed with consta
   assert.equal(urlContainsForbiddenTokenParam('wss://worker.example/room/K7M2QX?resumeToken=abc'), true);
 });
 
-check('test-sec-005 / 006: chat sanitization blocks HTML, links, blocked words, and enforces 5/10s rate limit', () => {
+check('test-sec-005 / 006 [req-sec-005][req-sec-006][req-proto-010]: chat sanitization blocks HTML, links, blocked words, and enforces 5/10s rate limit', () => {
   assert.deepEqual(sanitizeChatText('Xin chào!'), { ok: true, value: 'Xin chào!' });
   assert.equal(sanitizeChatText('<script>alert(1)</script>').ok, false);
   assert.equal(sanitizeChatText('check https://spam.example').ok, false);
@@ -102,7 +102,7 @@ check('test-sec-005 / 006: chat sanitization blocks HTML, links, blocked words, 
   assert.equal(limiter.check('guest-1', 'chat_10s', t0 + 10_500).allowed, true);
 });
 
-check('test-sec-009: log redactor strips tokens, seed, email, raw IP, and chat text', () => {
+check('test-sec-009 [req-sec-007][req-sec-009]: log redactor strips tokens, seed, email, raw IP, and chat text', () => {
   const safe = redactForLog({
     traceId: 't1',
     matchId: 'm1',
@@ -125,7 +125,7 @@ check('test-sec-009: log redactor strips tokens, seed, email, raw IP, and chat t
   assert.equal(safe.nested.ok, true);
 });
 
-check('test-sec-010: room-code probing is rate limited and creates zero durable state', () => {
+check('test-sec-010 [req-sec-010]: room-code probing is rate limited and creates zero durable state', () => {
   assert.equal(normalizeRoomCode('k7m2qx'), 'K7M2QX');
   assert.equal(normalizeRoomCode('0O1I23'), null);
 
@@ -167,7 +167,7 @@ check('test-sec-010: room-code probing is rate limited and creates zero durable 
   assert.equal(room.hasPersistedData(), false);
 });
 
-check('test-sec-011: client-supplied dice values and seeds are rejected', () => {
+check('test-sec-011 [req-sec-012]: client-supplied dice values and seeds are rejected', () => {
   assert.equal(hasClientSuppliedDice({ v: 2, type: 'roll', dice: [6] }), true);
   assert.equal(hasClientSuppliedDice({ v: 2, type: 'roll', seed: 'abc' }), true);
   assert.equal(hasClientSuppliedDice({ v: 2, type: 'roll', cmdId: 'c1', controllerEpoch: 0 }), false);

@@ -5,6 +5,8 @@
 name = "zodiac-ludo-worker"
 main = "workers/room/index.ts"
 compatibility_date = "2026-12-01"
+# Cloudflare account that owns the D1 database and this Worker.
+account_id = "6e156d947f68ebbd8448703ac21d68dc"
 
 [vars]
 # Comma-separated origin allowlist for WebSocket + API requests (req-sec-002).
@@ -23,8 +25,8 @@ new_sqlite_classes = ["RoomDurableObject"]
 [[d1_databases]]
 binding = "DB"
 database_name = "zodiac-ludo"
-# Replace with the real D1 database ID provisioned via `wrangler d1 create zodiac-ludo`.
-database_id = "00000000-0000-0000-0000-000000000000"
+# Real D1 database provisioned in the Cloudflare dashboard.
+database_id = "c5da8cc0-3582-4ee8-8340-10664fa471fa"
 migrations_dir = "workers/migrations"
 
 [triggers]

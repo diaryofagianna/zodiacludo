@@ -15,7 +15,9 @@
 > - **browser gates đã có trong CI:** `npm run test:browser` gồm E2E smoke (`test-e2e-001/004/006`), axe WCAG 2.1 AA (`test-a11y-001`: 0 serious/critical, 44 px, tương phản) và i18n 5 khung hình × 3 ngôn ngữ (`test-i18n-001/002`); `npm run check:trace` chặn CI nếu ma trận truy vết lỗi thời. Khi chạy local cần Chrome (`CHROME_PATH`) hoặc bản Chromium do playwright cài.
 > - **đã đo (`npm run measure:perf`, headless Chrome + 4G giả lập, 2026-12-21):** proxy TTI (nút vào chơi đầu tiên) **1250 ms (1,25 s)** ≤ 3 s; home sau **8061 ms (8,06 s)** do màn hình boot cố ý 5,6 s; 0 vi phạm `color-contrast`; fps headless software WebGL 60,2 — **không** thay thế phép đo fps trên thiết bị thật. Kết quả JSON tại `reports/perf-measurement.json`.
 > - **đã diễn tập local (2026-12-21):** `npm run rehearse:rollback` đổi artifact frontend đang phục vụ từ bản lỗi sang bản tốt, xác nhận state trong localStorage sống qua cả hai lần đổi; 7/7 kiểm đạt, rollback xác nhận trong 87 ms (`reports/rollback-rehearsal.json`). Worker rollback, migration d1 và cờ tính năng **chưa** diễn tập vì không có quyền truy cập prod; xem `41`.
-> - **còn chờ hạ tầng ngoài / v1.1 (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn), đo FPS/draw call trên thiết bị thật (`risk-002`, `exempt-002`; bản release có công cụ `?perf=1`, hướng dẫn ở `41`), diễn tập rollback worker/d1/cờ trên prod, coverage toàn repo UI, và `k6` load test (100 phòng online, cần backend Worker/Durable Object v1.1; p95 online `exempt-001`).
+> - **đo trên prod v1.1 (2026-12-21):** Worker/D1 thật đã deploy (`zodiac-ludo-worker.diaryofagianna.workers.dev`), migration chạy 13 lệnh thành công. `k6` 100 phòng đồng thời: `zodiac_cmd_latency_ms` p95 **19 ms** (avg 13,08 ms, max 334 ms) ≤ 300 ms, 10.410/10.410 check `ws upgraded (101)` đạt; `exempt-001` đã đóng ở `61`. Origin sai bị từ chối 403, origin hợp lệ nâng cấp 101 — khớp `req-sec-002`. Evidence: `zodiacludo-v1.1-k6-prod.log`.
+> - **đã nối vào CI/`test:all` (2026-12-21):** `npm run test:proto` (7 test), `npm run test:sec` (8 test) và `npm run test:e2e:online` (3 test, chạy với Worker local sau khi apply migration D1 local). `test:browser` dùng `testIgnore` để tách riêng online E2E khỏi 22 gate v1.0. 15 test proto/sec đã gắn tag `req-*` trong ma trận truy vết.
+> - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn), đo FPS/draw call trên thiết bị thật (`risk-002`, `exempt-002`; bản release có công cụ `?perf=1`, hướng dẫn ở `41`), diễn tập rollback worker/d1/cờ trên prod, và coverage toàn repo UI. `k6` load test và p95 online (`exempt-001`) **không còn** nằm ở đây — đã đo xong trên prod.
 
 ## chiến lược theo tầng
 
@@ -333,8 +335,26 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-prod-001 | ac-01 | — | `src/App.tsx` | test-e2e-001 | pass (CI) |
 | req-cli-013 | — | — | `src/App.tsx` | test-e2e-004 | pass (CI) |
 | req-cli-003 | ac-07 | — | `src/App.tsx` | test-e2e-006 | pass (CI) |
+| req-be-006 | — | — | `src/hooks/useOnlineRoom.ts` | test-e2e-007 | pass (CI) |
+| req-be-001, req-proto-002 | — | — | `src/hooks/useOnlineRoom.ts` | test-e2e-008 | pass (CI) |
+| req-be-002, req-proto-004 | — | — | `src/hooks/useOnlineRoom.ts` | test-e2e-009 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
+| req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-000 | pass (CI) |
+| req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-001 | pass (CI) |
+| req-proto-002, req-proto-003, req-proto-004, req-sec-010 | — | — | `src/game/protocol.ts` | test-proto-002 | pass (CI) |
+| req-proto-005, req-proto-006, req-proto-008, req-proto-009, req-proto-012, req-proto-013, req-seat-002, req-seat-004 | — | — | `src/game/protocol.ts` | test-proto-005 | pass (CI) |
+| req-proto-007, req-proto-011 | — | — | `src/game/protocol.ts` | test-proto-007 | pass (CI) |
+| req-proto-010 | — | — | `src/game/protocol.ts` | test-proto-010 | pass (CI) |
+| req-proto-013 | — | — | `src/game/protocol.ts` | test-proto-012 | pass (CI) |
+| req-sec-001, req-cli-002 | — | — | `workers/room/security.ts` | test-sec-001 | pass (CI) |
+| req-sec-002 | — | — | `workers/room/security.ts` | test-sec-002 | pass (CI) |
+| req-sec-003 | — | — | `workers/room/security.ts` | test-sec-003 | pass (CI) |
+| req-sec-004, req-sec-011 | — | — | `workers/room/security.ts` | test-sec-004 | pass (CI) |
+| req-sec-005, req-sec-006, req-proto-010 | — | — | `workers/room/security.ts` | test-sec-005 | pass (CI) |
+| req-sec-007, req-sec-009 | — | — | `workers/room/security.ts` | test-sec-009 | pass (CI) |
+| req-sec-010 | — | — | `workers/room/security.ts` | test-sec-010 | pass (CI) |
+| req-sec-012 | — | — | `workers/room/security.ts` | test-sec-011 | pass (CI) |
 <!-- TRACE:END -->
 
 script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. test không có tag `req`/`ac`/`r` không xuất hiện trong ma trận và được báo cáo là thiếu truy vết. `npm run check:trace` chặn CI nếu bảng lỗi thời; số test chưa gắn tag được cảnh báo và bổ sung dần.

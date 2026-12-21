@@ -29,10 +29,10 @@
 
 | id | gate | phạm vi | lý do | biện pháp bù đắp | xem lại | trạng thái |
 | --- | --- | --- | --- | --- | --- | --- |
-| exempt-001 | mục tiêu 3 / `test-perf-001` (độ trễ event online p95 ≤ 300 ms) | chỉ v1.0 (local/bot) | backend online thuộc v1.1; `ONLINE_ENABLED = false`, không có endpoint để đo | giữ nguyên gate cho v1.1, đo bằng `k6` khi bật Worker/Durable Object | v1.1 | accepted |
+| exempt-001 | mục tiêu 3 / `test-perf-001` (độ trễ event online p95 ≤ 300 ms) | chỉ v1.0 (local/bot) | backend online thuộc v1.1; `ONLINE_ENABLED = false`, không có endpoint để đo | đã deploy Worker/D1 thật và đo bằng `k6`: 100 phòng đồng thời, `p(95) = 19 ms` (avg 13,08 ms, max 334 ms), 10.410/10.410 check `ws upgraded (101)` đạt — xem `41` và evidence `zodiacludo-v1.1-k6-prod.log` | v1.1 | closed |
 | exempt-002 | mục tiêu 2 (fps ≥ 30/60 trên thiết bị tham chiếu) | chỉ pipeline CI của v1.0 | CI không có iphone 17 pro max / android tầm trung; headless software WebGL không đại diện được thiết bị thật | `npm run measure:perf` đo proxy TTI/contrast trong CI; bản release có sẵn công cụ đo bật bằng `?perf=1` (`window.__zodiacPerf.snapshot()`, hướng dẫn ở `41`), bắt buộc chạy tay theo ma trận thiết bị ở `50` trước khi tag release; `risk-002` giữ `open` | trước tag v1.0 | accepted-with-manual-check |
 
-> Cả hai là miễn trừ phạm vi, không phải miễn trừ chất lượng: `exempt-001` dời gate sang release có backend, `exempt-002` dời phép đo fps sang thiết bị thật theo đúng ma trận `50`. Các gate E2E smoke, axe AA và i18n 5×3 **không** được miễn trừ — đã triển khai và chạy trong CI (xem `50`).
+> Cả hai là miễn trừ phạm vi, không phải miễn trừ chất lượng: `exempt-001` đã dời gate sang release có backend và **đã đóng 2026-12-21** sau khi đo p95 trên Worker/D1 thật (19 ms ≤ 300 ms); `exempt-002` vẫn dời phép đo fps sang thiết bị thật theo đúng ma trận `50`. Các gate E2E smoke, axe AA và i18n 5×3 **không** được miễn trừ — đã triển khai và chạy trong CI (xem `50`).
 
 ## nợ kỹ thuật
 

@@ -63,7 +63,7 @@ class MockWebSocket {
   }
 }
 
-check('protocol constants match docs/30 v2 contract', () => {
+check('test-proto-000 [req-proto-001] protocol constants match docs/30 v2 contract', () => {
   assert.equal(PROTOCOL_VERSION, 2);
   assert.deepEqual(SUPPORTED_PROTOCOL_VERSIONS, [2]);
   assert.equal(PROTOCOL_SUBPROTOCOL, 'zodiac-ludo.v2');
@@ -80,7 +80,7 @@ check('protocol constants match docs/30 v2 contract', () => {
   }
 });
 
-check('test-proto-001: envelopes accept v2 with extra fields and reject invalid shapes', () => {
+check('test-proto-001 [req-proto-001]: envelopes accept v2 with extra fields and reject invalid shapes', () => {
   const hello = parseClientEnvelope({
     v: 2,
     type: 'hello',
@@ -102,7 +102,7 @@ check('test-proto-001: envelopes accept v2 with extra fields and reject invalid 
   assert.equal(parseServerEnvelope({ v: 1, type: 'pong', t: 1, serverTime: 2 }), null);
 });
 
-check('test-proto-002 / 003 / 004: RoomCore hello, rulesVersion mismatch, room_exists, room_not_found', () => {
+check('test-proto-002 / 003 / 004 [req-proto-002][req-proto-003][req-proto-004][req-sec-010]: RoomCore hello, rulesVersion mismatch, room_exists, room_not_found', () => {
   const room = new RoomCore('K7M2QX');
   const now = 1_700_000_000_000;
 
@@ -181,7 +181,7 @@ check('test-proto-002 / 003 / 004: RoomCore hello, rulesVersion mismatch, room_e
   assert.equal(dup.direct[0].code, 'room_exists');
 });
 
-check('test-proto-005 / 008 / 009 / 012 / 013: epoch, rollId, cmdId idempotency, snapshot fields, character_taken', () => {
+check('test-proto-005 / 008 / 009 / 012 / 013 [req-proto-005][req-proto-006][req-proto-008][req-proto-009][req-proto-012][req-proto-013][req-seat-002][req-seat-004]: epoch, rollId, cmdId idempotency, snapshot fields, character_taken', () => {
   const room = new RoomCore('ABCD23');
   const t0 = 1_700_000_000_000;
 
@@ -368,7 +368,7 @@ check('test-proto-005 / 008 / 009 / 012 / 013: epoch, rollId, cmdId idempotency,
   assert.equal(tc.broadcast[0].controllerEpoch, postBotSnap.controllerEpoch[0] + 1);
 });
 
-check('test-proto-007: seq continuity check, requestsnapshot helper, and ZodiacNetClient resync', () => {
+check('test-proto-007 [req-proto-007][req-proto-011]: seq continuity check, requestsnapshot helper, and ZodiacNetClient resync', () => {
   assert.equal(isNextExpectedSeq(0, 1), true);
   assert.equal(isNextExpectedSeq(5, 6), true);
   assert.equal(isNextExpectedSeq(5, 5), false);
@@ -435,7 +435,7 @@ check('test-proto-007: seq continuity check, requestsnapshot helper, and ZodiacN
   client.disconnect();
 });
 
-check('test-proto-010: error codes are prefix-free and validated on error envelopes', () => {
+check('test-proto-010 [req-proto-010]: error codes are prefix-free and validated on error envelopes', () => {
   const expected = [
     'rules_version_mismatch',
     'room_exists',
@@ -465,7 +465,7 @@ check('test-proto-010: error codes are prefix-free and validated on error envelo
   assert.equal(parseServerEnvelope({ v: 2, type: 'error', code: 'unknown', message: 'x' }), null);
 });
 
-check('test-proto-012: mutating commands require cmdId and enforce field bounds', () => {
+check('test-proto-012 [req-proto-013]: mutating commands require cmdId and enforce field bounds', () => {
   assert.equal(parseClientEnvelope({ v: 2, type: 'roll', controllerEpoch: 0 }), null);
   assert.equal(parseClientEnvelope({ v: 2, type: 'chat', cmdId: 'c', text: '   ' }), null);
   assert.equal(

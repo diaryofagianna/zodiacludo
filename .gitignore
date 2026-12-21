@@ -6,6 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+!.env.test
 reports/
 test-results/
 playwright-report/
+.wrangler/
