@@ -1,0 +1,323 @@
+import { sha256Hex } from '../../src/game/crypto.ts';
+import { MAX_CHAT_LENGTH, ROOM_CODE_ALPHABET } from '../../src/game/protocol.ts';
+
+/**
+ * Security, sanitization, rate limiting, and safe logging helpers for the Worker / DO.
+ * Aligned with `docs/30`, `docs/31`, and `docs/40-security-fair-play-privacy.md`.
+ */
+
+const ROOM_CODE_STRICT_RE = new RegExp(`^[${ROOM_CODE_ALPHABET}]{6}$`);
+const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f]/g;
+const URL_LIKE_RE = /(?:https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|gg|vn|ru|xyz|me)\b)/i;
+const HTML_TAG_RE = /<[^>]*>/g;
+const DIACRITICS_RE = /[\u0300-\u036f]/g;
+const HEX_64_RE = /^[0-9a-f]{64}$/i;
+
+/** Compact baseline blocklist for VI/EN/RU moderation filter (docs/40). Extend via moderation config in v1.2. */
+const BLOCKED_TERMS_NORMALIZED = [
+  'fuck',
+  'shit',
+  'bitch',
+  'asshole',
+  'du ma',
+  'dit me',
+  'dm ',
+  'vl ',
+  'сука',
+  'блять',
+  'хуй',
+];
+
+export const RATE_LIMIT_RULES = {
+  create_10m: { limit: 5, windowMs: 10 * 60 * 1000 },
+  create_day: { limit: 20, windowMs: 24 * 60 * 60 * 1000 },
+  join_10m: { limit: 20, windowMs: 10 * 60 * 1000 },
+  chat_10s: { limit: 5, windowMs: 10 * 1000 },
+  reaction_10s: { limit: 10, windowMs: 10 * 1000 },
+  snapshot_1m: { limit: 30, windowMs: 60 * 1000 },
+  reconnect_1m: { limit: 30, windowMs: 60 * 1000 },
+} as const;
+
+export type RateLimitRuleKey = keyof typeof RATE_LIMIT_RULES;
+
+export const PENALTY_COOLDOWN_MS = 15 * 60 * 1000;
+export const PENALTY_STRIKE_THRESHOLD = 5;
+
+/** Normalize and validate a 6-character room code using the ambiguity-free 32-char alphabet (docs/30, docs/31). */
+export function normalizeRoomCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const upper = raw.trim().toUpperCase();
+  return ROOM_CODE_STRICT_RE.test(upper) ? upper : null;
+}
+
+/** Check Origin header against configured allowlist plus localhost/127.0.0.1 in dev (req-sec-002). */
+export function isAllowedOrigin(
+  originHeader: string | null,
+  allowedOrigins: readonly string[],
+  allowLocalhost = true,
+): boolean {
+  if (!originHeader || originHeader.trim() === '') return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(originHeader);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+
+  const normalized = parsed.origin.toLowerCase();
+  for (const candidate of allowedOrigins) {
+    const trimmed = candidate.trim().toLowerCase();
+    if (trimmed && trimmed === normalized) return true;
+  }
+
+  if (allowLocalhost && parsed.protocol === 'http:') {
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function parseAllowedOrigins(envValue: string | undefined): string[] {
+  if (!envValue) return [];
+  return envValue
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
+/** Normalize Unicode and strip Vietnamese diacritics for moderation matching (docs/40). */
+export function normalizeForModeration(input: string): string {
+  return input
+    .normalize('NFKD')
+    .replace(DIACRITICS_RE, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function containsBlockedTerm(input: string): boolean {
+  const normalized = ` ${normalizeForModeration(input)} `;
+  return BLOCKED_TERMS_NORMALIZED.some((term) => normalized.includes(term));
+}
+
+export interface SanitizeResult {
+  ok: boolean;
+  value: string;
+  reason?: 'empty' | 'too_long' | 'contains_html' | 'contains_link' | 'blocked_term';
+}
+
+/** Sanitize chat text as plain text only (no HTML, no links, <= 120 chars, no control chars). */
+export function sanitizeChatText(raw: unknown, maxLength = MAX_CHAT_LENGTH): SanitizeResult {
+  if (typeof raw !== 'string') return { ok: false, value: '', reason: 'empty' };
+  const stripped = raw.normalize('NFC').replace(CONTROL_CHARS_RE, '').trim();
+  if (!stripped) return { ok: false, value: '', reason: 'empty' };
+  if (HTML_TAG_RE.test(stripped)) {
+    HTML_TAG_RE.lastIndex = 0;
+    return { ok: false, value: '', reason: 'contains_html' };
+  }
+  const cleaned = stripped;
+  if (cleaned.length > maxLength) return { ok: false, value: '', reason: 'too_long' };
+  if (URL_LIKE_RE.test(cleaned)) return { ok: false, value: '', reason: 'contains_link' };
+  if (containsBlockedTerm(cleaned)) return { ok: false, value: '', reason: 'blocked_term' };
+  return { ok: true, value: cleaned };
+}
+
+/** Sanitize player display names with the same plain-text rules (max 24 chars). */
+export function sanitizeDisplayName(raw: unknown, fallback = 'Player'): string {
+  const result = sanitizeChatText(raw, 24);
+  return result.ok ? result.value : fallback;
+}
+
+/** Generate a cryptographically random 256-bit opaque resume token (base64url, no padding). */
+export function generateResumeToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+/** Hash a resume token before storing it in DO storage (never store raw tokens, docs/32). */
+export function hashResumeToken(token: string): string {
+  return sha256Hex(token);
+}
+
+/** Constant-time SHA-256 hex digest comparison for resume tokens. */
+export function timingSafeEqualHex(a: string, b: string): boolean {
+  if (!HEX_64_RE.test(a) || !HEX_64_RE.test(b)) return false;
+  const la = a.toLowerCase();
+  const lb = b.toLowerCase();
+  let diff = 0;
+  for (let i = 0; i < la.length; i++) {
+    diff |= la.charCodeAt(i) ^ lb.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+/** Generate a random opaque ID (matchId, cmdId fallback, rollId). */
+export function generateOpaqueId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID().replace(/-/g, '')}`;
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${prefix}_${hex}`;
+}
+
+/** Generate a 256-bit hex CSPRNG match seed (server-side only, never exposed before matchended). */
+export function generateMatchSeed(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const SENSITIVE_LOG_KEYS = new Set([
+  'accesstoken',
+  'refreshtoken',
+  'resumetoken',
+  'token',
+  'seed',
+  'email',
+  'ip',
+  'clientip',
+  'authorization',
+  'cookie',
+  'text',
+  'chattext',
+  'messagetext',
+]);
+
+/** Ensure sensitive fields never enter structured logs (req-sec-007, req-sec-011, test-sec-009). */
+export function redactForLog(entry: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(entry)) {
+    if (SENSITIVE_LOG_KEYS.has(key.toLowerCase())) {
+      out[key] = '[REDACTED]';
+      continue;
+    }
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      out[key] = redactForLog(value as Record<string, unknown>);
+      continue;
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+/** Reject URLs that attempt to pass resume tokens or secrets in query strings (q-009, req-sec-011). */
+export function urlContainsForbiddenTokenParam(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    for (const key of parsed.searchParams.keys()) {
+      const lower = key.toLowerCase();
+      if (lower === 'token' || lower === 'resumetoken' || lower === 'resume_token' || lower === 'access_token') {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+interface RateBucketState {
+  timestamps: number[];
+  strikes: number;
+  blockedUntil: number;
+}
+
+export interface RateCheckResult {
+  allowed: boolean;
+  retryAfterSeconds: number;
+}
+
+/** In-memory/DO-serializable sliding-window rate limiter matching docs/40 (never uses KV). */
+export class RateLimiter {
+  private readonly buckets = new Map<string, RateBucketState>();
+
+  check(bucketKey: string, rule: RateLimitRuleKey, nowMs: number): RateCheckResult {
+    const cfg = RATE_LIMIT_RULES[rule];
+    const key = `${rule}:${bucketKey}`;
+    let state = this.buckets.get(key);
+    if (!state) {
+      state = { timestamps: [], strikes: 0, blockedUntil: 0 };
+      this.buckets.set(key, state);
+    }
+
+    if (state.blockedUntil > nowMs) {
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(1, Math.ceil((state.blockedUntil - nowMs) / 1000)),
+      };
+    }
+
+    const cutoff = nowMs - cfg.windowMs;
+    state.timestamps = state.timestamps.filter((ts) => ts > cutoff);
+
+    if (state.timestamps.length >= cfg.limit) {
+      state.strikes += 1;
+      if (state.strikes >= PENALTY_STRIKE_THRESHOLD) {
+        state.blockedUntil = nowMs + PENALTY_COOLDOWN_MS;
+        return {
+          allowed: false,
+          retryAfterSeconds: Math.ceil(PENALTY_COOLDOWN_MS / 1000),
+        };
+      }
+      const oldest = state.timestamps[0] ?? nowMs;
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(1, Math.ceil((oldest + cfg.windowMs - nowMs) / 1000)),
+      };
+    }
+
+    state.timestamps.push(nowMs);
+    if (state.strikes > 0 && state.timestamps.length === 1) {
+      state.strikes = 0;
+    }
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+
+  /** Purge buckets older than 24 hours so IP/guest rate-limit state never lingers (req-sec-007). */
+  prune(nowMs: number): void {
+    const maxWindowMs = RATE_LIMIT_RULES.create_day.windowMs;
+    for (const [key, state] of this.buckets.entries()) {
+      const latest = state.timestamps[state.timestamps.length - 1] ?? 0;
+      if (state.blockedUntil <= nowMs && nowMs - latest > maxWindowMs) {
+        this.buckets.delete(key);
+      }
+    }
+  }
+}
+
+/** Check whether a raw client JSON payload attempts to inject dice values (req-sec-012). */
+export function hasClientSuppliedDice(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const obj = raw as Record<string, unknown>;
+  return 'dice' in obj || 'diceValues' in obj || 'rollValue' in obj || 'seed' in obj;
+}
+
+/** Check CSP string contains no unsafe-eval and keeps script-src 'self' (req-sec-003). */
+export function validateCspHeader(csp: string): { valid: boolean; issues: string[] } {
+  const issues: string[] = [];
+  const lower = csp.toLowerCase();
+  const scriptMatch = lower.match(/script-src\s+([^;]+)/);
+  if (!scriptMatch) {
+    issues.push('missing script-src directive');
+  } else {
+    const directive = scriptMatch[1];
+    if (directive.includes("'unsafe-eval'")) issues.push("script-src allows 'unsafe-eval'");
+    if (directive.includes("'unsafe-inline'")) issues.push("script-src allows 'unsafe-inline'");
+    if (!directive.includes("'self'")) issues.push("script-src missing 'self'");
+  }
+  if (lower.includes("'unsafe-eval'")) {
+    issues.push("CSP allows 'unsafe-eval'");
+  }
+  return { valid: issues.length === 0, issues };
+}

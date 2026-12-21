@@ -1,0 +1,418 @@
+import type { SeatIndex } from './boardGeometry.ts';
+import {
+  PING_INTERVAL_MS,
+  PROTOCOL_SUBPROTOCOL,
+  PROTOCOL_VERSION,
+  createRequestSnapshotMessage,
+  isNextExpectedSeq,
+  parseServerEnvelope,
+  type ClientToServerMessage,
+  type ProtocolErrorCode,
+  type ProtocolSnapshotPayload,
+  type RoomIntent,
+  type RoomSnapshot,
+  type ServerToClientMessage,
+} from './protocol.ts';
+import { RULES_VERSION } from './rules.ts';
+
+/**
+ * Client WebSocket transport implementing `docs/30-multiplayer-protocol.md` v2.
+ *
+ * - Keeps `ONLINE_ENABLED = false` in `roomCode.ts` until backend deployment is complete.
+ * - Subprotocol: `zodiac-ludo.v2`. Resume token travels ONLY inside `hello` (never URL/query).
+ * - Strict continuous `seq` tracking: any gap/duplicate/out-of-order triggers `requestsnapshot`.
+ * - Idempotency: preserves `cmdId` across up to 3 retries, then falls back to `requestsnapshot`.
+ * - Clock sync: ping every 20s, EWMA offset (`α = 0.2`) from `pong.serverTime`.
+ * - Reconnect backoff: 1s, 2s, 4s, 8s, 15s (±20% jitter), capped at 60s continuous failure.
+ */
+
+export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
+export const RECONNECT_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as const;
+export const RECONNECT_MAX_DURATION_MS = 60_000;
+export const CLOCK_EWMA_ALPHA = 0.2;
+export const MAX_CMD_RETRIES = 3;
+
+const TERMINAL_ERROR_CODES: ReadonlySet<ProtocolErrorCode> = new Set([
+  'room_closed',
+  'invalid_token',
+  'rules_version_mismatch',
+  'session_replaced',
+]);
+
+const RESYNC_ERROR_CODES: ReadonlySet<ProtocolErrorCode> = new Set([
+  'stale_controller_epoch',
+  'stale_roll',
+]);
+
+export interface WebSocketLike {
+  readyState: number;
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  onopen: ((ev?: unknown) => void) | null;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  onclose: ((ev?: { code?: number; reason?: string }) => void) | null;
+  onerror: ((ev?: unknown) => void) | null;
+}
+
+export type WebSocketFactory = (url: string, protocols: string) => WebSocketLike;
+
+export interface NetClientOptions {
+  wsBaseUrl: string;
+  roomCode: string;
+  intent: RoomIntent;
+  clientVersion: string;
+  rulesVersion?: string;
+  guestId?: string | null;
+  displayName?: string;
+  resumeToken?: string | null;
+  webSocketFactory?: WebSocketFactory;
+  now?: () => number;
+  random?: () => number;
+  onStatusChange?: (status: ConnectionStatus) => void;
+  onWelcome?: (msg: Extract<ServerToClientMessage, { type: 'welcome' }>) => void;
+  onSnapshot?: (snapshot: ProtocolSnapshotPayload) => void;
+  onEvent?: (msg: ServerToClientMessage) => void;
+  onError?: (msg: Extract<ServerToClientMessage, { type: 'error' }>) => void;
+  onResumeToken?: (token: string) => void;
+}
+
+interface PendingCommand {
+  cmdId: string;
+  message: ClientToServerMessage;
+  retries: number;
+}
+
+export function createCommandId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Build WebSocket room URL strictly without any token query parameter (`q-009`, `req-sec-011`). */
+export function buildRoomWebSocketUrl(wsBaseUrl: string, roomCode: string): string {
+  const base = wsBaseUrl.replace(/\/+$/, '');
+  const code = roomCode.trim().toUpperCase();
+  return `${base}/room/${encodeURIComponent(code)}`;
+}
+
+/** Compute reconnect delay in ms with ±20% jitter matching docs/30 backoff schedule. */
+export function computeReconnectDelayMs(attempt: number, randomValue = 0.5): number {
+  const safeAttempt = Math.max(0, Math.floor(attempt));
+  const base =
+    RECONNECT_BACKOFF_MS[Math.min(safeAttempt, RECONNECT_BACKOFF_MS.length - 1)] ?? 15_000;
+  const clampedRand = Math.max(0, Math.min(1, randomValue));
+  const jitterFactor = 0.8 + clampedRand * 0.4; // [0.8, 1.2]
+  return Math.round(base * jitterFactor);
+}
+
+/** Update EWMA clock offset (`offset = serverTime - clientNow`, α = 0.2). */
+export function updateClockOffsetEwma(
+  currentOffset: number | null,
+  serverTime: number,
+  clientNow: number,
+  alpha = CLOCK_EWMA_ALPHA,
+): number {
+  const sample = serverTime - clientNow;
+  if (currentOffset === null) return sample;
+  return currentOffset + alpha * (sample - currentOffset);
+}
+
+export class ZodiacNetClient {
+  private readonly opts: NetClientOptions;
+  private readonly wsFactory: WebSocketFactory;
+  private readonly now: () => number;
+  private readonly random: () => number;
+
+  private ws: WebSocketLike | null = null;
+  private status: ConnectionStatus = 'disconnected';
+  private seat: SeatIndex | null = null;
+  private resumeToken: string | null;
+  private room: RoomSnapshot | null = null;
+  private lastReceivedSeq = 0;
+  private clockOffsetMs: number | null = null;
+  private reconnectAttempt = 0;
+  private reconnectStartedAt: number | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private intentionallyClosed = false;
+  private pendingCommands = new Map<string, PendingCommand>();
+
+  constructor(opts: NetClientOptions) {
+    this.opts = opts;
+    this.resumeToken = opts.resumeToken ?? null;
+    this.wsFactory =
+      opts.webSocketFactory ??
+      ((url, protocol) => new WebSocket(url, protocol) as unknown as WebSocketLike);
+    this.now = opts.now ?? (() => Date.now());
+    this.random = opts.random ?? (() => Math.random());
+  }
+
+  getStatus(): ConnectionStatus {
+    return this.status;
+  }
+
+  getSeat(): SeatIndex | null {
+    return this.seat;
+  }
+
+  getLastReceivedSeq(): number {
+    return this.lastReceivedSeq;
+  }
+
+  getResumeToken(): string | null {
+    return this.resumeToken;
+  }
+
+  getRoomSnapshot(): RoomSnapshot | null {
+    return this.room;
+  }
+
+  getClockOffsetMs(): number {
+    return this.clockOffsetMs ?? 0;
+  }
+
+  /** Display-only remaining time using server-synced clock offset (never triggers timeout locally). */
+  getRemainingMs(deadlineAt: number): number {
+    return Math.max(0, Math.round(deadlineAt - (this.now() + this.getClockOffsetMs())));
+  }
+
+  connect(): void {
+    this.intentionallyClosed = false;
+    this.clearReconnectTimer();
+    this.setStatus(this.reconnectAttempt > 0 ? 'reconnecting' : 'connecting');
+
+    const url = buildRoomWebSocketUrl(this.opts.wsBaseUrl, this.opts.roomCode);
+    const socket = this.wsFactory(url, PROTOCOL_SUBPROTOCOL);
+    this.ws = socket;
+
+    socket.onopen = () => {
+      this.reconnectAttempt = 0;
+      this.reconnectStartedAt = null;
+      this.startPingLoop();
+      this.sendRaw({
+        v: PROTOCOL_VERSION,
+        type: 'hello',
+        roomCode: this.opts.roomCode.trim().toUpperCase(),
+        intent: this.opts.intent,
+        resumeToken: this.resumeToken,
+        guestId: this.opts.guestId ?? null,
+        clientVersion: this.opts.clientVersion,
+        rulesVersion: this.opts.rulesVersion ?? RULES_VERSION,
+        ...(this.opts.displayName ? { displayName: this.opts.displayName } : {}),
+      });
+    };
+
+    socket.onmessage = (ev) => {
+      this.handleRawFrame(ev.data);
+    };
+
+    socket.onclose = () => {
+      this.stopPingLoop();
+      this.ws = null;
+      if (this.intentionallyClosed) {
+        this.setStatus('disconnected');
+        return;
+      }
+      this.scheduleReconnect();
+    };
+
+    socket.onerror = () => {
+      // Close handler manages reconnect scheduling cleanly.
+    };
+  }
+
+  disconnect(): void {
+    this.intentionallyClosed = true;
+    this.clearReconnectTimer();
+    this.stopPingLoop();
+    if (this.ws) {
+      try {
+        this.ws.close(1000, 'client_disconnect');
+      } catch {
+        // Ignore close failures.
+      }
+      this.ws = null;
+    }
+    this.setStatus('disconnected');
+  }
+
+  /** Manual retry after `disconnected` state (e.g. `online` event or button click). */
+  retryNow(): void {
+    if (!this.resumeToken && this.opts.intent === 'join' && this.status === 'disconnected') {
+      this.reconnectAttempt = 0;
+      this.reconnectStartedAt = null;
+    }
+    this.connect();
+  }
+
+  requestSnapshot(): void {
+    this.sendRaw(createRequestSnapshotMessage(this.lastReceivedSeq));
+  }
+
+  /** Send a mutating command with stable `cmdId` for idempotency (`req-proto-013`). */
+  sendCommand(message: ClientToServerMessage): string | null {
+    const cmdId = 'cmdId' in message ? message.cmdId : null;
+    if (cmdId) {
+      const existing = this.pendingCommands.get(cmdId);
+      if (existing) {
+        if (existing.retries >= MAX_CMD_RETRIES) {
+          this.pendingCommands.delete(cmdId);
+          this.requestSnapshot();
+          return null;
+        }
+        existing.retries += 1;
+      } else {
+        this.pendingCommands.set(cmdId, { cmdId, message, retries: 0 });
+      }
+    }
+    this.sendRaw(message);
+    return cmdId;
+  }
+
+  handleRawFrame(rawData: unknown): void {
+    if (typeof rawData !== 'string') return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawData);
+    } catch {
+      return;
+    }
+    const msg = parseServerEnvelope(parsed);
+    if (!msg) return;
+    this.handleServerMessage(msg);
+  }
+
+  private handleServerMessage(msg: ServerToClientMessage): void {
+    if (msg.type === 'pong') {
+      this.clockOffsetMs = updateClockOffsetEwma(this.clockOffsetMs, msg.serverTime, this.now());
+      return;
+    }
+
+    if (msg.type === 'error') {
+      this.opts.onError?.(msg);
+      if (TERMINAL_ERROR_CODES.has(msg.code)) {
+        this.intentionallyClosed = true;
+        this.clearReconnectTimer();
+        this.stopPingLoop();
+        this.setStatus('disconnected');
+        return;
+      }
+      if (RESYNC_ERROR_CODES.has(msg.code)) {
+        this.pendingCommands.clear();
+        this.requestSnapshot();
+      }
+      return;
+    }
+
+    if (msg.type === 'welcome') {
+      this.seat = msg.seat;
+      this.room = msg.room;
+      if (msg.resumeToken) {
+        this.resumeToken = msg.resumeToken;
+        this.opts.onResumeToken?.(msg.resumeToken);
+      }
+      if (msg.snapshot) {
+        this.lastReceivedSeq = msg.snapshot.seq;
+        this.room = msg.snapshot.room;
+        this.opts.onSnapshot?.(msg.snapshot);
+      } else {
+        this.lastReceivedSeq = msg.seq;
+      }
+      this.setStatus('connected');
+      this.opts.onWelcome?.(msg);
+      return;
+    }
+
+    if (msg.type === 'snapshot') {
+      this.lastReceivedSeq = msg.snapshot.seq;
+      this.room = msg.snapshot.room;
+      this.pendingCommands.clear();
+      this.opts.onSnapshot?.(msg.snapshot);
+      return;
+    }
+
+    // Strict continuous seq check (req-proto-005): NEVER apply out-of-order or skip gaps.
+    if ('seq' in msg && typeof msg.seq === 'number') {
+      if (!isNextExpectedSeq(this.lastReceivedSeq, msg.seq)) {
+        this.requestSnapshot();
+        return;
+      }
+      this.lastReceivedSeq = msg.seq;
+    }
+
+    // Clear oldest pending command once server acknowledges with an event.
+    if (this.pendingCommands.size > 0) {
+      const firstKey = this.pendingCommands.keys().next().value;
+      if (firstKey) this.pendingCommands.delete(firstKey);
+    }
+
+    this.opts.onEvent?.(msg);
+  }
+
+  private scheduleReconnect(): void {
+    if (!this.resumeToken) {
+      this.setStatus('disconnected');
+      return;
+    }
+    const nowMs = this.now();
+    if (this.reconnectStartedAt === null) {
+      this.reconnectStartedAt = nowMs;
+    }
+    if (nowMs - this.reconnectStartedAt >= RECONNECT_MAX_DURATION_MS) {
+      this.setStatus('disconnected');
+      return;
+    }
+    this.setStatus('reconnecting');
+    const delay = computeReconnectDelayMs(this.reconnectAttempt, this.random());
+    this.reconnectAttempt += 1;
+    this.clearReconnectTimer();
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (!this.intentionallyClosed) {
+        this.connect();
+      }
+    }, delay);
+  }
+
+  private startPingLoop(): void {
+    this.stopPingLoop();
+    this.pingTimer = setInterval(() => {
+      this.sendRaw({ v: PROTOCOL_VERSION, type: 'ping', t: this.now() });
+    }, PING_INTERVAL_MS);
+  }
+
+  private stopPingLoop(): void {
+    if (this.pingTimer !== null) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  private sendRaw(msg: ClientToServerMessage): void {
+    if (!this.ws || this.ws.readyState !== 1) return;
+    try {
+      this.ws.send(JSON.stringify(msg));
+    } catch {
+      // Socket close handler manages reconnect.
+    }
+  }
+
+  private setStatus(next: ConnectionStatus): void {
+    if (this.status === next) return;
+    this.status = next;
+    this.opts.onStatusChange?.(next);
+  }
+}

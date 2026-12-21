@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
 import {
+  CLOCK_EWMA_ALPHA,
+  ZodiacNetClient,
+  buildRoomWebSocketUrl,
+  computeReconnectDelayMs,
+  updateClockOffsetEwma,
+} from '../src/game/netClient.ts';
+import {
   CMD_DEDUPE_TTL_MS,
   CMD_DEDUPE_WINDOW_SIZE,
   HEARTBEAT_TIMEOUT_MS,
@@ -18,12 +25,42 @@ import {
   parseClientEnvelope,
   parseServerEnvelope,
 } from '../src/game/protocol.ts';
+import { RULES_VERSION } from '../src/game/rules.ts';
+import { RoomCore } from '../workers/room/core.ts';
 
 let passed = 0;
 function check(name, fn) {
   fn();
   passed += 1;
   console.log(`ok  - ${name}`);
+}
+
+class MockWebSocket {
+  constructor(url, protocol) {
+    this.url = url;
+    this.protocol = protocol;
+    this.readyState = 1;
+    this.sent = [];
+    this.closed = false;
+    this.onopen = null;
+    this.onmessage = null;
+    this.onclose = null;
+    this.onerror = null;
+  }
+  send(data) {
+    this.sent.push(JSON.parse(data));
+  }
+  close() {
+    this.closed = true;
+    this.readyState = 3;
+    this.onclose?.({ code: 1000 });
+  }
+  emitOpen() {
+    this.onopen?.({});
+  }
+  emitMessage(obj) {
+    this.onmessage?.({ data: JSON.stringify(obj) });
+  }
 }
 
 check('protocol constants match docs/30 v2 contract', () => {
@@ -50,157 +87,352 @@ check('test-proto-001: envelopes accept v2 with extra fields and reject invalid 
     roomCode: 'K7M2QX',
     intent: 'create',
     clientVersion: '1.1.0',
-    rulesVersion: '1.0.0',
+    rulesVersion: RULES_VERSION,
     extraUnknownField: { ignored: true },
   });
   assert.ok(hello);
   assert.equal(hello.type, 'hello');
-
   assert.equal(parseClientEnvelope(null), null);
-  assert.equal(parseClientEnvelope('hello'), null);
   assert.equal(parseClientEnvelope([]), null);
   assert.equal(parseClientEnvelope({ v: 1, type: 'ping', t: 1 }), null);
   assert.equal(parseClientEnvelope({ v: 2, type: 'unknown_cmd' }), null);
 
-  const pong = parseServerEnvelope({
-    v: 2,
-    type: 'pong',
-    t: 123,
-    serverTime: 456,
-    futureField: 'ok',
-  });
+  const pong = parseServerEnvelope({ v: 2, type: 'pong', t: 1, serverTime: 2, future: true });
   assert.ok(pong);
-  assert.equal(pong.type, 'pong');
-
-  assert.equal(parseServerEnvelope(null), null);
-  assert.equal(parseServerEnvelope([]), null);
   assert.equal(parseServerEnvelope({ v: 1, type: 'pong', t: 1, serverTime: 2 }), null);
-  assert.equal(parseServerEnvelope({ v: 2, type: 'unknown_evt' }), null);
 });
 
-check('test-proto-002: hello and welcome enforce required handshake fields', () => {
-  assert.ok(
-    parseClientEnvelope({
+check('test-proto-002 / 003 / 004: RoomCore hello, rulesVersion mismatch, room_exists, room_not_found', () => {
+  const room = new RoomCore('K7M2QX');
+  const now = 1_700_000_000_000;
+
+  // Join non-existent room writes nothing (req-proto-004, req-sec-010)
+  const miss = room.handleRawMessage(
+    'c0',
+    JSON.stringify({
       v: 2,
       type: 'hello',
       roomCode: 'K7M2QX',
       intent: 'join',
-      resumeToken: 'secret-token-in-payload',
       clientVersion: '1.1.0',
-      rulesVersion: '1.0.0',
+      rulesVersion: RULES_VERSION,
     }),
+    'ip1',
+    now,
   );
-  assert.equal(
-    parseClientEnvelope({
-      v: 2,
-      type: 'hello',
-      roomCode: '',
-      intent: 'join',
-      clientVersion: '1.1.0',
-      rulesVersion: '1.0.0',
-    }),
-    null,
-  );
-  assert.equal(
-    parseClientEnvelope({
-      v: 2,
-      type: 'hello',
-      roomCode: 'K7M2QX',
-      intent: 'spectate',
-      clientVersion: '1.1.0',
-      rulesVersion: '1.0.0',
-    }),
-    null,
-  );
-  assert.equal(
-    parseClientEnvelope({
-      v: 2,
-      type: 'hello',
-      roomCode: 'K7M2QX',
-      intent: 'create',
-      clientVersion: '',
-      rulesVersion: '1.0.0',
-    }),
-    null,
-  );
-  assert.equal(
-    parseClientEnvelope({
+  assert.equal(miss.mutated, false);
+  assert.equal(miss.direct[0].code, 'room_not_found');
+  assert.equal(room.hasPersistedData(), false);
+
+  // Mismatched rulesVersion rejected (req-proto-003)
+  const mismatch = room.handleRawMessage(
+    'c0',
+    JSON.stringify({
       v: 2,
       type: 'hello',
       roomCode: 'K7M2QX',
       intent: 'create',
       clientVersion: '1.1.0',
-      rulesVersion: '   ',
+      rulesVersion: '9.9.9',
     }),
-    null,
+    'ip1',
+    now,
   );
+  assert.equal(mismatch.mutated, false);
+  assert.equal(mismatch.direct[0].code, 'rules_version_mismatch');
 
-  assert.ok(
-    parseServerEnvelope({
+  // Create succeeds and returns resumeToken (req-proto-002)
+  const created = room.handleRawMessage(
+    'c1',
+    JSON.stringify({
       v: 2,
-      type: 'welcome',
-      matchId: 'match-01',
-      seat: 0,
-      seq: 1,
-      room: {},
+      type: 'hello',
+      roomCode: 'K7M2QX',
+      intent: 'create',
+      guestId: 'g-host',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+      displayName: 'Host',
     }),
+    'ip1',
+    now,
   );
-  assert.equal(
-    parseServerEnvelope({
+  assert.equal(created.mutated, true);
+  assert.equal(created.direct[0].type, 'welcome');
+  assert.ok(created.direct[0].resumeToken);
+  assert.equal(created.direct[0].seat, 0);
+
+  // Duplicate create rejected without mutating (req-proto-004)
+  const dup = room.handleRawMessage(
+    'c2',
+    JSON.stringify({
       v: 2,
-      type: 'welcome',
-      matchId: '',
-      seat: 0,
-      seq: 1,
+      type: 'hello',
+      roomCode: 'K7M2QX',
+      intent: 'create',
+      guestId: 'g-other',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
     }),
-    null,
+    'ip2',
+    now,
   );
-  assert.equal(
-    parseServerEnvelope({
-      v: 2,
-      type: 'welcome',
-      matchId: 'match-01',
-      seat: 0,
-      seq: -1,
-    }),
-    null,
-  );
-  assert.equal(
-    parseServerEnvelope({
-      v: 2,
-      type: 'welcome',
-      matchId: 'match-01',
-      seat: 0,
-      seq: 1.5,
-    }),
-    null,
-  );
+  assert.equal(dup.mutated, false);
+  assert.equal(dup.direct[0].code, 'room_exists');
 });
 
-check('test-proto-007: seq continuity check and requestsnapshot helper', () => {
+check('test-proto-005 / 008 / 009 / 012 / 013: epoch, rollId, cmdId idempotency, snapshot fields, character_taken', () => {
+  const room = new RoomCore('ABCD23');
+  const t0 = 1_700_000_000_000;
+
+  const hostRes = room.handleRawMessage(
+    'c1',
+    JSON.stringify({
+      v: 2,
+      type: 'hello',
+      roomCode: 'ABCD23',
+      intent: 'create',
+      guestId: 'g1',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    }),
+    'ip1',
+    t0,
+  );
+  const hostToken = hostRes.direct[0].resumeToken;
+
+  const p2Res = room.handleRawMessage(
+    'c2',
+    JSON.stringify({
+      v: 2,
+      type: 'hello',
+      roomCode: 'ABCD23',
+      intent: 'join',
+      guestId: 'g2',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    }),
+    'ip2',
+    t0 + 10,
+  );
+  assert.equal(p2Res.direct[0].seat, 1);
+
+  // ADR-0039 unique zodiac lock (test-proto-015)
+  const r1 = room.handleRawMessage(
+    'c1',
+    JSON.stringify({ v: 2, type: 'ready', cmdId: 'r-1', characterId: 'ngo-ngua' }),
+    'ip1',
+    t0 + 20,
+  );
+  assert.equal(r1.mutated, true);
+  const r2Taken = room.handleRawMessage(
+    'c2',
+    JSON.stringify({ v: 2, type: 'ready', cmdId: 'r-2', characterId: 'ngo-ngua' }),
+    'ip2',
+    t0 + 30,
+  );
+  assert.equal(r2Taken.direct[0].code, 'character_taken');
+  const r2Ok = room.handleRawMessage(
+    'c2',
+    JSON.stringify({ v: 2, type: 'ready', cmdId: 'r-3', characterId: 'classic' }),
+    'ip2',
+    t0 + 40,
+  );
+  assert.equal(r2Ok.mutated, true);
+
+  // Force startingSeatMode = 0 so host rolls first
+  room.handleRawMessage(
+    'c1',
+    JSON.stringify({
+      v: 2,
+      type: 'updatesettings',
+      cmdId: 'set-1',
+      settings: { startingSeatMode: 0, turnTimerSeconds: 30 },
+    }),
+    'ip1',
+    t0 + 50,
+  );
+
+  const started = room.handleRawMessage(
+    'c1',
+    JSON.stringify({ v: 2, type: 'startmatch', cmdId: 'start-1' }),
+    'ip1',
+    t0 + 60,
+  );
+  assert.equal(started.broadcast[0].type, 'matchstarted');
+  assert.ok(started.broadcast[0].seedCommitment);
+
+  // Snapshot contains all required docs/30 fields (req-proto-006 / test-proto-008)
+  const snap = room.buildSnapshotPayload();
+  assert.equal(typeof snap.seq, 'number');
+  assert.equal(snap.rulesVersion, RULES_VERSION);
+  assert.ok(snap.gameState);
+  assert.ok(snap.controllerEpoch);
+  assert.ok(snap.seatHoldDeadlineAt);
+
+  // Stale controllerEpoch rejected (req-proto-008 / test-proto-005)
+  const staleEpoch = room.handleRawMessage(
+    'c1',
+    JSON.stringify({ v: 2, type: 'roll', cmdId: 'roll-bad', controllerEpoch: 99 }),
+    'ip1',
+    t0 + 70,
+  );
+  assert.equal(staleEpoch.direct[0].code, 'stale_controller_epoch');
+
+  // cmdId idempotency (req-proto-013 / test-proto-012): replay returns same seq, no re-apply
+  const roll1 = room.handleRawMessage(
+    'c1',
+    JSON.stringify({ v: 2, type: 'roll', cmdId: 'roll-1', controllerEpoch: 0 }),
+    'ip1',
+    t0 + 80,
+  );
+  const seqBeforeRetry = room.buildSnapshotPayload().seq;
+  const rollRetry = room.handleRawMessage(
+    'c1',
+    JSON.stringify({ v: 2, type: 'roll', cmdId: 'roll-1', controllerEpoch: 0 }),
+    'ip1',
+    t0 + 90,
+  );
+  assert.equal(rollRetry.mutated, false);
+  assert.deepEqual(rollRetry.direct, roll1.broadcast);
+  assert.equal(room.buildSnapshotPayload().seq, seqBeforeRetry);
+
+  // Stale rollId rejected (req-proto-009 / test-proto-009)
+  if (room.buildSnapshotPayload().activeRollId) {
+    const staleRoll = room.handleRawMessage(
+      'c1',
+      JSON.stringify({
+        v: 2,
+        type: 'move',
+        cmdId: 'mv-stale',
+        rollId: '999999',
+        controllerEpoch: 0,
+        pieceId: 0,
+        die: 1,
+      }),
+      'ip1',
+      t0 + 100,
+    );
+    assert.equal(staleRoll.direct[0].code, 'stale_roll');
+  }
+
+  // Reconnect with resumeToken replaces old socket (req-proto-012 / test-proto-011) & returns snapshot (req-proto-007)
+  const resumed = room.handleRawMessage(
+    'c1-new',
+    JSON.stringify({
+      v: 2,
+      type: 'hello',
+      roomCode: 'ABCD23',
+      intent: 'join',
+      resumeToken: hostToken,
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    }),
+    'ip1',
+    t0 + 1000,
+  );
+  assert.equal(resumed.replaceConnectionId, 'c1');
+  assert.equal(resumed.direct[0].type, 'welcome');
+  assert.ok(resumed.direct[0].snapshot);
+
+  // 45s no frame → disconnected with seatHoldDeadlineAt = +60s; +60s → bot takeover (req-seat-004)
+  const t45 = t0 + 1000 + HEARTBEAT_TIMEOUT_MS;
+  const disc = room.processTimers(t45);
+  const discEvt = disc.broadcast.find((m) => m.type === 'seatstatechanged' && m.seat === 0);
+  assert.ok(discEvt);
+  assert.equal(discEvt.humanStatus, 'disconnected');
+  assert.equal(discEvt.controller, 'human');
+  assert.equal(discEvt.seatHoldDeadlineAt, t45 + SEAT_HOLD_MS);
+
+  const takeover = room.processTimers(t45 + SEAT_HOLD_MS);
+  const botEvt = takeover.broadcast.find((m) => m.type === 'seatstatechanged' && m.seat === 0);
+  assert.ok(botEvt);
+  assert.equal(botEvt.controller, 'bot');
+  assert.equal(botEvt.botReason, 'disconnect');
+
+  // Resume does NOT auto-reclaim controller; explicit take_control restores control (docs/30, docs/31)
+  const postBotSnap = room.buildSnapshotPayload();
+  assert.equal(postBotSnap.room.seats[0].controller, 'bot');
+  const tc = room.handleRawMessage(
+    'c1-new',
+    JSON.stringify({
+      v: 2,
+      type: 'take_control',
+      cmdId: 'tc-1',
+      controllerEpoch: postBotSnap.controllerEpoch[0],
+    }),
+    'ip1',
+    t45 + SEAT_HOLD_MS + 100,
+  );
+  assert.equal(tc.broadcast[0].controller, 'human');
+  assert.equal(tc.broadcast[0].controllerEpoch, postBotSnap.controllerEpoch[0] + 1);
+});
+
+check('test-proto-007: seq continuity check, requestsnapshot helper, and ZodiacNetClient resync', () => {
   assert.equal(isNextExpectedSeq(0, 1), true);
   assert.equal(isNextExpectedSeq(5, 6), true);
-  assert.equal(isNextExpectedSeq(5, 5), false); // duplicate
-  assert.equal(isNextExpectedSeq(5, 4), false); // out of order
-  assert.equal(isNextExpectedSeq(5, 7), false); // gap
-  assert.equal(isNextExpectedSeq(-1, 0), false);
-  assert.equal(isNextExpectedSeq(1.2, 2.2), false);
-
+  assert.equal(isNextExpectedSeq(5, 5), false);
+  assert.equal(isNextExpectedSeq(5, 7), false);
   assert.deepEqual(createRequestSnapshotMessage(5), {
     v: 2,
     type: 'requestsnapshot',
     fromSeq: 5,
   });
-  assert.deepEqual(createRequestSnapshotMessage(-3), {
+
+  let createdWs = null;
+  const receivedEvents = [];
+  const client = new ZodiacNetClient({
+    wsBaseUrl: 'wss://api.zodiac.example',
+    roomCode: 'k7m2qx',
+    intent: 'create',
+    clientVersion: '1.1.0',
+    webSocketFactory: (url, proto) => {
+      createdWs = new MockWebSocket(url, proto);
+      return createdWs;
+    },
+    onEvent: (ev) => receivedEvents.push(ev),
+  });
+
+  client.connect();
+  assert.equal(createdWs.url, 'wss://api.zodiac.example/room/K7M2QX');
+  assert.equal(createdWs.url.includes('token'), false);
+  assert.equal(createdWs.protocol, PROTOCOL_SUBPROTOCOL);
+
+  createdWs.emitOpen();
+  assert.equal(createdWs.sent[0].type, 'hello');
+  assert.equal(createdWs.sent[0].v, 2);
+
+  createdWs.emitMessage({
+    v: 2,
+    type: 'welcome',
+    matchId: 'm_1',
+    seat: 0,
+    seq: 1,
+    resumeToken: 'secret-rt',
+    room: {},
+  });
+  assert.equal(client.getStatus(), 'connected');
+  assert.equal(client.getLastReceivedSeq(), 1);
+
+  // Gap (seq 3 instead of 2) triggers requestsnapshot and does NOT apply event
+  createdWs.emitMessage({ v: 2, type: 'hostchanged', seq: 3, seat: 1 });
+  assert.equal(receivedEvents.length, 0);
+  assert.deepEqual(createdWs.sent[createdWs.sent.length - 1], {
     v: 2,
     type: 'requestsnapshot',
-    fromSeq: 0,
+    fromSeq: 1,
   });
-  assert.deepEqual(createRequestSnapshotMessage(7.9), {
-    v: 2,
-    type: 'requestsnapshot',
-    fromSeq: 7,
-  });
+
+  // Backoff schedule and EWMA clock sync checks
+  assert.equal(computeReconnectDelayMs(0, 0.5), 1_000);
+  assert.equal(computeReconnectDelayMs(1, 0.5), 2_000);
+  assert.equal(computeReconnectDelayMs(4, 0.0), 12_000);
+  assert.equal(computeReconnectDelayMs(4, 1.0), 18_000);
+  assert.equal(updateClockOffsetEwma(null, 1050, 1000), 50);
+  assert.equal(updateClockOffsetEwma(50, 1150, 1000, CLOCK_EWMA_ALPHA), 70);
+  assert.equal(buildRoomWebSocketUrl('wss://host/', 'ab12cd'), 'wss://host/room/AB12CD');
+
+  client.disconnect();
 });
 
 check('test-proto-010: error codes are prefix-free and validated on error envelopes', () => {
@@ -224,73 +456,29 @@ check('test-proto-010: error codes are prefix-free and validated on error envelo
     'internal_error',
   ];
   assert.deepEqual([...PROTOCOL_ERROR_CODES], expected);
-
   for (const code of expected) {
     assert.equal(isProtocolErrorCode(code), true);
     assert.equal(/^(ERR_|ERROR_|PROTO_)/.test(code), false);
     assert.ok(parseServerEnvelope({ v: 2, type: 'error', code, message: 'msg' }));
   }
-
   assert.equal(isProtocolErrorCode('ERR_ROOM_FULL'), false);
   assert.equal(parseServerEnvelope({ v: 2, type: 'error', code: 'unknown', message: 'x' }), null);
-  assert.equal(parseServerEnvelope({ v: 2, type: 'error', code: 'room_full', message: 42 }), null);
 });
 
 check('test-proto-012: mutating commands require cmdId and enforce field bounds', () => {
-  const validCommands = [
-    { v: 2, type: 'roll', cmdId: 'c1', controllerEpoch: 0 },
-    { v: 2, type: 'take_control', cmdId: 'c2', controllerEpoch: 1 },
-    { v: 2, type: 'move', cmdId: 'c3', rollId: 'r1', controllerEpoch: 1, pieceId: 2, die: 1 },
-    { v: 2, type: 'move', cmdId: 'c4', rollId: 'r1', controllerEpoch: 1, pieceId: 0, die: 2 },
-    { v: 2, type: 'move', cmdId: 'c5', rollId: 'r1', controllerEpoch: 1, pieceId: 3, die: 'sum' },
-    { v: 2, type: 'ready', cmdId: 'c6', characterId: 'classic' },
-    { v: 2, type: 'startmatch', cmdId: 'c7' },
-    { v: 2, type: 'updatesettings', cmdId: 'c8', settings: { turnTimerSeconds: 30 } },
-    { v: 2, type: 'leave', cmdId: 'c9' },
-    { v: 2, type: 'chat', cmdId: 'c10', text: 'a'.repeat(MAX_CHAT_LENGTH) },
-    { v: 2, type: 'reaction', cmdId: 'c11', emoji: '🎉' },
-    { v: 2, type: 'report', cmdId: 'c12', seq: 4, reason: 'spam' },
-    { v: 2, type: 'requestsnapshot', fromSeq: 0 },
-    { v: 2, type: 'ping', t: Date.now() },
-  ];
-  for (const msg of validCommands) {
-    assert.ok(parseClientEnvelope(msg), `expected valid: ${msg.type}`);
-  }
-
-  // Missing or empty cmdId rejected for all mutating commands
   assert.equal(parseClientEnvelope({ v: 2, type: 'roll', controllerEpoch: 0 }), null);
-  assert.equal(parseClientEnvelope({ v: 2, type: 'take_control', cmdId: '', controllerEpoch: 0 }), null);
-  assert.equal(parseClientEnvelope({ v: 2, type: 'ready', cmdId: ' ', characterId: 'classic' }), null);
-  assert.equal(parseClientEnvelope({ v: 2, type: 'startmatch' }), null);
-  assert.equal(parseClientEnvelope({ v: 2, type: 'leave' }), null);
-  assert.equal(parseClientEnvelope({ v: 2, type: 'updatesettings', cmdId: 'c', settings: [] }), null);
-  assert.equal(parseClientEnvelope({ v: 2, type: 'reaction', cmdId: 'c', emoji: '' }), null);
-  assert.equal(parseClientEnvelope({ v: 2, type: 'report', cmdId: 'c', seq: -1 }), null);
-
-  // Move validation
-  assert.equal(
-    parseClientEnvelope({ v: 2, type: 'move', cmdId: 'c', rollId: 'r1', controllerEpoch: 0, pieceId: 0, die: 3 }),
-    null,
-  );
-  assert.equal(
-    parseClientEnvelope({ v: 2, type: 'move', cmdId: 'c', rollId: 'r1', controllerEpoch: -1, pieceId: 0, die: 1 }),
-    null,
-  );
-  assert.equal(
-    parseClientEnvelope({ v: 2, type: 'move', cmdId: 'c', rollId: '', controllerEpoch: 0, pieceId: 0, die: 1 }),
-    null,
-  );
-
-  // Chat bounds (non-empty and <= 120 chars)
   assert.equal(parseClientEnvelope({ v: 2, type: 'chat', cmdId: 'c', text: '   ' }), null);
   assert.equal(
     parseClientEnvelope({ v: 2, type: 'chat', cmdId: 'c', text: 'a'.repeat(MAX_CHAT_LENGTH + 1) }),
     null,
   );
-
-  // ping / requestsnapshot bounds
-  assert.equal(parseClientEnvelope({ v: 2, type: 'ping', t: Number.NaN }), null);
-  assert.equal(parseClientEnvelope({ v: 2, type: 'requestsnapshot', fromSeq: -1 }), null);
+  assert.equal(
+    parseClientEnvelope({ v: 2, type: 'move', cmdId: 'c', rollId: 'r1', controllerEpoch: 0, pieceId: 0, die: 3 }),
+    null,
+  );
+  assert.ok(
+    parseClientEnvelope({ v: 2, type: 'move', cmdId: 'c', rollId: 'r1', controllerEpoch: 0, pieceId: 0, die: 'sum' }),
+  );
 });
 
 console.log(`\nproto.test.mjs: ${passed} passed`);

@@ -33,7 +33,7 @@ yêu cầu miền `req-proto-*` phát biểu ở cuối tài liệu này.
 endpoint:
 
 ```
-wss://<worker-host>/room/<roomcode>?token=<resumetoken>
+wss://<worker-host>/room/<roomCode>
 ```
 
 resume token **must not** xuất hiện trong url, chat, log hay referral. token chỉ đi trong message `hello`. lý do: trình duyệt không cho đặt header tuỳ biến cho websocket, còn `sec-websocket-protocol` và query đều bị ghi vào log của proxy và cdn. vì vậy `ac-03` giữ nguyên, không có ngoại lệ query (q-009 đã đóng).

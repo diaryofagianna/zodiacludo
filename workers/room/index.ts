@@ -1,0 +1,447 @@
+import { PROTOCOL_SUBPROTOCOL, PROTOCOL_VERSION, type ServerToClientMessage } from '../../src/game/protocol.ts';
+import { RoomCore, type MatchArchivePayload, type PersistedRoomState } from './core.ts';
+import {
+  isAllowedOrigin,
+  normalizeRoomCode,
+  parseAllowedOrigins,
+  redactForLog,
+  urlContainsForbiddenTokenParam,
+} from './security.ts';
+
+/**
+ * Cloudflare Worker + RoomDurableObject adapter (docs/30, docs/32, docs/33, docs/40).
+ *
+ * - Routes every room request directly via `env.ROOM.idFromName(roomCode)` (never KV or D1).
+ * - Rejects resume tokens in URL query strings (`q-009`, `req-sec-011`).
+ * - Validates WebSocket Origin against `ALLOWED_ORIGINS` (+ localhost in dev).
+ * - Persists finished matches and event logs to D1 in parameterized batches <= 100 rows.
+ */
+
+interface D1PreparedStatementLike {
+  bind(...values: unknown[]): D1PreparedStatementLike;
+  run(): Promise<unknown>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+}
+
+interface D1DatabaseLike {
+  prepare(query: string): D1PreparedStatementLike;
+  batch(statements: D1PreparedStatementLike[]): Promise<unknown[]>;
+}
+
+interface DurableObjectIdLike {
+  toString(): string;
+}
+
+interface DurableObjectStubLike {
+  fetch(request: Request): Promise<Response>;
+}
+
+interface DurableObjectNamespaceLike {
+  idFromName(name: string): DurableObjectIdLike;
+  get(id: DurableObjectIdLike): DurableObjectStubLike;
+}
+
+interface WebSocketLike {
+  send(message: string): void;
+  close(code?: number, reason?: string): void;
+  accept?(): void;
+  serializeAttachment?(attachment: unknown): void;
+  deserializeAttachment?(): unknown;
+}
+
+interface DurableObjectStorageLike {
+  get<T = unknown>(key: string): Promise<T | undefined>;
+  put<T = unknown>(key: string, value: T): Promise<void>;
+  deleteAll(): Promise<void>;
+  setAlarm(scheduledTime: number): Promise<void>;
+}
+
+interface DurableObjectStateLike {
+  storage: DurableObjectStorageLike;
+  blockConcurrencyWhile<T>(fn: () => Promise<T>): Promise<T>;
+  acceptWebSocket?(ws: WebSocketLike, tags?: string[]): void;
+  getWebSockets?(): WebSocketLike[];
+}
+
+export interface Env {
+  ROOM: DurableObjectNamespaceLike;
+  DB: D1DatabaseLike;
+  ALLOWED_ORIGINS?: string;
+  PUBLIC_REPLAY_ENABLED?: string;
+}
+
+const STORAGE_KEY_ROOM = 'room_state_v2';
+const D1_BATCH_LIMIT = 100;
+
+/** Persist match archive to D1 using parameterized statements in <= 100-row batches (docs/33). */
+async function flushArchiveToD1(db: D1DatabaseLike, archive: MatchArchivePayload): Promise<void> {
+  const matchStmt = db
+    .prepare(
+      `INSERT OR IGNORE INTO matches
+        (id, room_code, dice_mode, rules_version, started_at, ended_at, reason, human_winner_seat, ranking_eligible, replay_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      archive.match.id,
+      archive.match.roomCode,
+      archive.match.diceMode,
+      archive.match.rulesVersion,
+      archive.match.startedAt,
+      archive.match.endedAt,
+      archive.match.reason,
+      archive.match.humanWinnerSeat,
+      archive.match.rankingEligible,
+      archive.match.replayExpiresAt,
+    );
+
+  const playerStmts = archive.players.map((p) =>
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO match_players
+          (match_id, seat, account_id, seat_type, controller, human_status, completed, progress_points, rank, tied_rank, points_earned)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        p.matchId,
+        p.seat,
+        p.accountId,
+        p.seatType,
+        p.controller,
+        p.humanStatus,
+        p.completed,
+        p.progressPoints,
+        p.rank,
+        p.tiedRank,
+        p.pointsEarned,
+      ),
+  );
+
+  await db.batch([matchStmt, ...playerStmts]);
+
+  for (let i = 0; i < archive.events.length; i += D1_BATCH_LIMIT) {
+    const chunk = archive.events.slice(i, i + D1_BATCH_LIMIT);
+    await db.batch(
+      chunk.map((ev) =>
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO match_events (match_id, seq, type, at, v, actor, payload)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(ev.matchId, ev.seq, ev.type, ev.at, ev.v, ev.actor, ev.payload),
+      ),
+    );
+  }
+}
+
+function jsonResponse(body: unknown, status = 200, corsOrigin?: string | null): Response {
+  const headers: Record<string, string> = {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+  };
+  if (corsOrigin) {
+    headers['access-control-allow-origin'] = corsOrigin;
+    headers['vary'] = 'Origin';
+  }
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+export class RoomDurableObject {
+  private readonly state: DurableObjectStateLike;
+  private readonly env: Env;
+  private core: RoomCore | null = null;
+  private readonly sockets = new Map<string, WebSocketLike>();
+
+  constructor(state: DurableObjectStateLike, env: Env) {
+    this.state = state;
+    this.env = env;
+  }
+
+  private async ensureCore(roomCode: string): Promise<RoomCore> {
+    if (this.core) return this.core;
+    const saved = await this.state.storage.get<PersistedRoomState>(STORAGE_KEY_ROOM);
+    this.core = new RoomCore(roomCode, saved ?? null);
+    return this.core;
+  }
+
+  private async commitAndDispatch(
+    core: RoomCore,
+    senderSocket: WebSocketLike | null,
+    outcome: ReturnType<RoomCore['handleRawMessage']>,
+  ): Promise<void> {
+    // Persist BEFORE broadcasting (docs/32: never broadcast uncommitted state).
+    if (outcome.mutated) {
+      if (core.getLifecycle() === 'expired') {
+        await this.state.storage.deleteAll();
+      } else {
+        await this.state.storage.put(STORAGE_KEY_ROOM, core.serialize());
+      }
+      if (outcome.nextAlarmAt !== null) {
+        await this.state.storage.setAlarm(outcome.nextAlarmAt);
+      }
+    }
+
+    if (outcome.replaceConnectionId) {
+      const oldSocket = this.sockets.get(outcome.replaceConnectionId);
+      if (oldSocket) {
+        const replacedMsg: ServerToClientMessage = {
+          v: PROTOCOL_VERSION,
+          type: 'error',
+          code: 'session_replaced',
+          message: 'Session replaced by a newer connection',
+        };
+        try {
+          oldSocket.send(JSON.stringify(replacedMsg));
+          oldSocket.close(1000, 'session_replaced');
+        } catch {
+          // Ignore closed socket errors.
+        }
+        this.sockets.delete(outcome.replaceConnectionId);
+      }
+    }
+
+    for (const msg of outcome.broadcast) {
+      const encoded = JSON.stringify(msg);
+      for (const ws of this.getActiveSockets()) {
+        try {
+          ws.send(encoded);
+        } catch {
+          // Client will resync via snapshot on reconnect.
+        }
+      }
+    }
+
+    if (senderSocket) {
+      for (const msg of outcome.direct) {
+        try {
+          senderSocket.send(JSON.stringify(msg));
+        } catch {
+          // Ignore closed socket errors.
+        }
+      }
+    }
+
+    if (outcome.archiveReady) {
+      try {
+        await flushArchiveToD1(this.env.DB, outcome.archiveReady);
+      } catch (err) {
+        console.error(
+          JSON.stringify(
+            redactForLog({
+              event: 'd1_archive_failed',
+              matchId: outcome.archiveReady.match.id,
+              error: err instanceof Error ? err.message : 'unknown',
+            }),
+          ),
+        );
+      }
+    }
+  }
+
+  private getActiveSockets(): WebSocketLike[] {
+    if (this.state.getWebSockets) {
+      return this.state.getWebSockets();
+    }
+    return Array.from(this.sockets.values());
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const segments = url.pathname.split('/').filter(Boolean);
+    const roomCode = normalizeRoomCode(segments[segments.length - 1] ?? '');
+    if (!roomCode) {
+      return jsonResponse({ error: 'invalid_room_code' }, 400);
+    }
+
+    const origin = request.headers.get('origin');
+    const allowedOrigins = parseAllowedOrigins(this.env.ALLOWED_ORIGINS);
+    const corsOrigin = origin && isAllowedOrigin(origin, allowedOrigins) ? origin : null;
+
+    if (url.pathname.startsWith('/api/rooms/')) {
+      const core = await this.ensureCore(roomCode);
+      return jsonResponse(core.getPublicLookup(), 200, corsOrigin);
+    }
+
+    // Reject WebSocket upgrade carrying resume tokens in URL (q-009, req-sec-011).
+    if (urlContainsForbiddenTokenParam(request.url)) {
+      return jsonResponse({ error: 'token_in_url_forbidden' }, 400, corsOrigin);
+    }
+    if (!isAllowedOrigin(origin, allowedOrigins)) {
+      return jsonResponse({ error: 'origin_not_allowed' }, 403);
+    }
+    if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
+      return jsonResponse({ error: 'expected_websocket' }, 426, corsOrigin);
+    }
+
+    const requestedProto = request.headers.get('sec-websocket-protocol') ?? '';
+    const supportsV2 = requestedProto
+      .split(',')
+      .map((p) => p.trim())
+      .includes(PROTOCOL_SUBPROTOCOL);
+    if (!supportsV2) {
+      return jsonResponse({ error: 'unsupported_subprotocol', supported: [PROTOCOL_SUBPROTOCOL] }, 400);
+    }
+
+    await this.ensureCore(roomCode);
+    const pairCtor = (globalThis as unknown as { WebSocketPair?: new () => { 0: WebSocketLike; 1: WebSocketLike } }).WebSocketPair;
+    if (!pairCtor) {
+      return jsonResponse({ error: 'websocket_unavailable' }, 500);
+    }
+
+    const pair = new pairCtor();
+    const client = pair[0];
+    const server = pair[1];
+    const connectionId = crypto.randomUUID();
+    const ipHash = request.headers.get('cf-connecting-ip') ? `ip_${connectionId.slice(0, 8)}` : 'anon';
+
+    this.sockets.set(connectionId, server);
+    if (this.state.acceptWebSocket) {
+      this.state.acceptWebSocket(server, [connectionId]);
+      server.serializeAttachment?.({ connectionId, roomCode, clientIpKey: ipHash });
+    } else {
+      server.accept?.();
+    }
+
+    return new Response(null, {
+      status: 101,
+      headers: {
+        'sec-websocket-protocol': PROTOCOL_SUBPROTOCOL,
+      },
+      // @ts-expect-error Cloudflare Workers runtime extension.
+      webSocket: client,
+    });
+  }
+
+  async webSocketMessage(ws: WebSocketLike, rawMessage: string | ArrayBuffer): Promise<void> {
+    const attachment = (ws.deserializeAttachment?.() ?? {}) as {
+      connectionId?: string;
+      roomCode?: string;
+      clientIpKey?: string;
+    };
+    const roomCode = attachment.roomCode ?? 'AAAAAA';
+    const connectionId = attachment.connectionId ?? 'unknown';
+    const clientIpKey = attachment.clientIpKey ?? 'anon';
+    this.sockets.set(connectionId, ws);
+
+    const text =
+      typeof rawMessage === 'string'
+        ? rawMessage
+        : new TextDecoder().decode(new Uint8Array(rawMessage));
+
+    await this.state.blockConcurrencyWhile(async () => {
+      const core = await this.ensureCore(roomCode);
+      const outcome = core.handleRawMessage(connectionId, text, clientIpKey, Date.now());
+      await this.commitAndDispatch(core, ws, outcome);
+    });
+  }
+
+  async webSocketClose(ws: WebSocketLike): Promise<void> {
+    const attachment = (ws.deserializeAttachment?.() ?? {}) as { connectionId?: string };
+    if (attachment.connectionId) {
+      this.sockets.delete(attachment.connectionId);
+    }
+  }
+
+  async alarm(): Promise<void> {
+    await this.state.blockConcurrencyWhile(async () => {
+      const saved = await this.state.storage.get<PersistedRoomState>(STORAGE_KEY_ROOM);
+      if (!saved) return;
+      const core = new RoomCore(saved.roomCode, saved);
+      this.core = core;
+      const outcome = core.processTimers(Date.now());
+      await this.commitAndDispatch(core, null, outcome);
+    });
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const origin = request.headers.get('origin');
+    const allowedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS);
+    const corsOrigin = origin && isAllowedOrigin(origin, allowedOrigins) ? origin : null;
+
+    if (request.method === 'OPTIONS') {
+      if (!corsOrigin) return new Response(null, { status: 403 });
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'access-control-allow-origin': corsOrigin,
+          'access-control-allow-methods': 'GET, OPTIONS',
+          'access-control-allow-headers': 'content-type, authorization',
+          vary: 'Origin',
+        },
+      });
+    }
+
+    // Health check endpoint.
+    if (url.pathname === '/health') {
+      return jsonResponse({ ok: true, protocol: PROTOCOL_SUBPROTOCOL }, 200, corsOrigin);
+    }
+
+    // Replay endpoint (docs/30, docs/33): parameterized D1 query, strips resume tokens.
+    const replayMatch = url.pathname.match(/^\/api\/matches\/([a-zA-Z0-9_-]+)\/replay$/);
+    if (replayMatch && request.method === 'GET') {
+      if (env.PUBLIC_REPLAY_ENABLED !== 'true') {
+        return jsonResponse({ error: 'replay_forbidden' }, 403, corsOrigin);
+      }
+      const matchId = replayMatch[1];
+      const matchRes = await env.DB.prepare(
+        `SELECT id, room_code, dice_mode, rules_version, started_at, ended_at, reason, human_winner_seat, replay_expires_at
+         FROM matches WHERE id = ?`,
+      )
+        .bind(matchId)
+        .all<{
+          id: string;
+          rules_version: string;
+          replay_expires_at: number | null;
+        }>();
+      const row = matchRes.results[0];
+      if (!row || (row.replay_expires_at !== null && row.replay_expires_at < Date.now())) {
+        return jsonResponse({ error: 'replay_unavailable' }, 404, corsOrigin);
+      }
+      const eventsRes = await env.DB.prepare(
+        `SELECT seq, type, at, v, actor, payload FROM match_events WHERE match_id = ? ORDER BY seq ASC`,
+      )
+        .bind(matchId)
+        .all();
+      return jsonResponse({ match: row, events: eventsRes.results }, 200, corsOrigin);
+    }
+
+    // Room lookup & WebSocket upgrade: strict `idFromName(roomCode)` routing (no KV/D1 lookup).
+    const roomMatch = url.pathname.match(/^\/(?:api\/rooms|room)\/([^/]+)$/);
+    if (roomMatch) {
+      if (urlContainsForbiddenTokenParam(request.url)) {
+        return jsonResponse({ error: 'token_in_url_forbidden' }, 400, corsOrigin);
+      }
+      const roomCode = normalizeRoomCode(roomMatch[1]);
+      if (!roomCode) {
+        return jsonResponse({ error: 'invalid_room_code' }, 400, corsOrigin);
+      }
+      const id = env.ROOM.idFromName(roomCode);
+      const stub = env.ROOM.get(id);
+      return stub.fetch(request);
+    }
+
+    return jsonResponse({ error: 'not_found' }, 404, corsOrigin);
+  },
+
+  /** Scheduled retention sweep matching docs/33 (30d replays, 90d reports, 8w pair_history, 2y matches). */
+  async scheduled(_controller: { scheduledTime: number }, env: Env): Promise<void> {
+    const now = Date.now();
+    const ninetyDaysAgo = now - 90 * 24 * 60 * 60 * 1000;
+    const twoYearsAgo = now - 730 * 24 * 60 * 60 * 1000;
+
+    await env.DB.batch([
+      env.DB.prepare(
+        `DELETE FROM match_events WHERE match_id IN (SELECT id FROM matches WHERE replay_expires_at IS NOT NULL AND replay_expires_at < ?)`,
+      ).bind(now),
+      env.DB.prepare(
+        `DELETE FROM reports WHERE status != 'open' AND resolved_at IS NOT NULL AND resolved_at < ?`,
+      ).bind(ninetyDaysAgo),
+      env.DB.prepare(
+        `DELETE FROM match_players WHERE match_id IN (SELECT id FROM matches WHERE ended_at IS NOT NULL AND ended_at < ?)`,
+      ).bind(twoYearsAgo),
+      env.DB.prepare(`DELETE FROM matches WHERE ended_at IS NOT NULL AND ended_at < ?`).bind(twoYearsAgo),
+    ]);
+  },
+};

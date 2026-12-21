@@ -1,0 +1,32 @@
+# Zodiac Ludo v1.1 Cloudflare Worker + Durable Object + D1 configuration.
+# Follow docs/32-backend-architecture.md and docs/33-data-persistence.md.
+# Note: Do NOT add Workers KV bindings for room-code lookup (req-be-009).
+
+name = "zodiac-ludo-worker"
+main = "workers/room/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Comma-separated origin allowlist for WebSocket + API requests (req-sec-002).
+ALLOWED_ORIGINS = "https://diaryofagianna.github.io"
+# Public replay access toggle (false = match participants only, risk-012).
+PUBLIC_REPLAY_ENABLED = "false"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "RoomDurableObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDurableObject"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "zodiac-ludo"
+# Replace with the real D1 database ID provisioned via `wrangler d1 create zodiac-ludo`.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "workers/migrations"
+
+[triggers]
+# Daily retention sweep: match_events (30d), reports (90d), pair_history (8w), matches (2y).
+crons = ["0 3 * * *"]
