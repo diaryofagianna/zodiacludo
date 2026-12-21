@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/engine.test.mjs && node tests/assets.test.mjs"
+    "test": "node tests/engine.test.mjs && node tests/assets.test.mjs && node tests/pregame.test.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.94.0",

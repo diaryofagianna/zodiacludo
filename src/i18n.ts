@@ -1,5 +1,6 @@
-import type { CharacterId } from './game/characters.ts';
+import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from './game/characters.ts';
 import type { SeatIndex } from './game/boardGeometry.ts';
+import type { BotDifficulty, PlayerConfig, SeatControl } from './game/rules.ts';
 
 export type Lang = 'vn' | 'en' | 'ru';
 
@@ -111,6 +112,77 @@ export interface I18nStrings {
   back: string;
   firstSeatLabel: string;
   firstSeatRandom: string;
+
+  // Thiết lập ván chuyền tay nâng cao (LocalSetupScreen) + màn chuyển lượt
+  localSetupTitle: string;
+  playerCountLabel: string;
+  defaultPlayerHuman: (seatName: string) => string;
+  defaultPlayerBot: (seatName: string) => string;
+  defaultPlayerYou: (seatName: string) => string;
+  diceModeLabel: string;
+  twoDiceShort: string;
+  ctrlHuman: string;
+  ctrlBot: string;
+  ctrlOff: string;
+  needTwoTeams: string;
+  enter3dBoard: string;
+  turnHandoffToggleLabel: string;
+  turnHandoffToggleDesc: string;
+  turnHandoffKicker: string;
+  turnHandoffTitle: (name: string) => string;
+  turnHandoffDesc: string;
+  turnHandoffReadyBtn: string;
+
+  // Online (v1.1) — port từ cocangua, ẩn sau cờ ONLINE_ENABLED cho tới khi có lớp net
+  wakingServerDesc: string;
+  connConnecting: string;
+  connConnected: string;
+  connReconnecting: string;
+  connDisconnected: string;
+  defaultOnlinePlayer: string;
+  wsConnectError: string;
+  displayNameLabel: string;
+  displayNamePlaceholder: string;
+  roomCodePlaceholder: string;
+  roomCodeAria: string;
+  pasteRoomCode: string;
+  pasteFailedHint: string;
+  createRoom: string;
+  joinRoom: string;
+  resumeSavedRoomBtn: (code: string) => string;
+  roomLookupMissing: string;
+  roomLookupPlaying: string;
+  roomLookupFound: (players: number, openSeats: number) => string;
+  lobbyTitle: string;
+  inviteCodeLabel: string;
+  copiedCodeOnly: string;
+  copyCodeOnly: string;
+  copiedInvite: string;
+  copyInvite: string;
+  shareInviteNative: string;
+  youTag: string;
+  hostTag: string;
+  lobbyPlayerReady: string;
+  lobbyPlayerNotReady: string;
+  statusReconnecting: string;
+  statusBot: string;
+  statusClosed: string;
+  statusWaiting: string;
+  chooseSeat: string;
+  seatWaitShort: string;
+  seatBotShort: string;
+  seatOffShort: string;
+  turnTimerLabel: string;
+  turnTimerSec: (s: number) => string;
+  startingSeatLabel: string;
+  startingSeatRandom: string;
+  deleteRoomConfirmTitle: string;
+  cancelBtn: string;
+  deleteRoomConfirmBtn: string;
+  deleteRoomBtn: string;
+  lobbyNotReadyBtn: string;
+  lobbyReadyBtn: string;
+  waitingForHost: string;
 
   turnBanner: (seatName: string, characterName: string) => string;
   rollButton: string;
@@ -389,6 +461,76 @@ const vn: I18nStrings = {
   firstSeatLabel: 'Người đi trước',
   firstSeatRandom: 'Ngẫu nhiên',
 
+  localSetupTitle: 'Chơi chung một thiết bị',
+  playerCountLabel: 'Số người chơi',
+  defaultPlayerHuman: (seatName) => `Người chơi ${seatName}`,
+  defaultPlayerBot: (seatName) => `Máy ${seatName}`,
+  defaultPlayerYou: (seatName) => `Bạn (${seatName})`,
+  diceModeLabel: 'Chế độ xúc xắc',
+  twoDiceShort: '2 Xúc xắc',
+  ctrlHuman: 'Người',
+  ctrlBot: 'Máy',
+  ctrlOff: 'Tắt',
+  needTwoTeams: 'Cần bật ít nhất 2 đội để bắt đầu ván đấu.',
+  enter3dBoard: 'Vào bàn cờ 3D',
+  turnHandoffToggleLabel: 'Màn hình chuyển lượt',
+  turnHandoffToggleDesc: 'Che bàn cờ khi đổi lượt giữa hai người chơi trên cùng máy.',
+  turnHandoffKicker: 'Chuyển thiết bị',
+  turnHandoffTitle: (name) => `Đến lượt ${name}`,
+  turnHandoffDesc: 'Chuyển máy cho người chơi tiếp theo rồi chạm nút để bắt đầu lượt.',
+  turnHandoffReadyBtn: 'Tôi đã sẵn sàng',
+
+  wakingServerDesc: 'Máy chủ miễn phí có thể cần khoảng 45–60 giây để khởi động lại sau khi ngủ. Vui lòng giữ màn hình này, yêu cầu sẽ tự động thử lại mà không tạo phòng trùng.',
+  connConnecting: 'Đang kết nối',
+  connConnected: 'Đã kết nối',
+  connReconnecting: 'Đang nối lại',
+  connDisconnected: 'Mất kết nối',
+  defaultOnlinePlayer: 'Người chơi',
+  wsConnectError: 'Không thể kết nối máy chủ phòng chơi.',
+  displayNameLabel: 'Tên hiển thị của bạn',
+  displayNamePlaceholder: 'Ví dụ: Minh Anh',
+  roomCodePlaceholder: 'Mã hoặc dán link mời...',
+  roomCodeAria: 'Nhập mã phòng hoặc dán link mời',
+  pasteRoomCode: 'Dán mã',
+  pasteFailedHint: 'Hãy chạm vào ô mã phòng rồi chọn Dán liên kết hoặc mã mời.',
+  createRoom: 'Tạo phòng mới',
+  joinRoom: 'Vào phòng',
+  resumeSavedRoomBtn: (code) => `Vào lại phòng ${code}`,
+  roomLookupMissing: 'Không tìm thấy phòng có mã này',
+  roomLookupPlaying: 'Trận đấu đang diễn ra — vào làm khán giả hoặc nối lại chỗ cũ',
+  roomLookupFound: (players, openSeats) =>
+    `Phòng đang mở · ${players} người đã vào · còn ${openSeats} chỗ`,
+  lobbyTitle: 'Phòng chờ trực tuyến',
+  inviteCodeLabel: 'Mã phòng mời bạn bè',
+  copiedCodeOnly: 'Đã chép mã',
+  copyCodeOnly: 'Chép mã',
+  copiedInvite: 'Đã chép link mời',
+  copyInvite: 'Sao chép link mời',
+  shareInviteNative: 'Chia sẻ',
+  youTag: '(Bạn)',
+  hostTag: 'Chủ phòng',
+  lobbyPlayerReady: 'Đã sẵn sàng',
+  lobbyPlayerNotReady: 'Chưa sẵn sàng',
+  statusReconnecting: 'Đang nối lại',
+  statusBot: 'Máy AI',
+  statusClosed: 'Đóng',
+  statusWaiting: 'Chờ người chơi',
+  chooseSeat: 'Chọn',
+  seatWaitShort: 'Chờ',
+  seatBotShort: 'Máy',
+  seatOffShort: 'Đóng',
+  turnTimerLabel: 'Thời gian mỗi lượt',
+  turnTimerSec: (s) => `${s} giây`,
+  startingSeatLabel: 'Ghế đi trước',
+  startingSeatRandom: 'Ngẫu nhiên',
+  deleteRoomConfirmTitle: 'Xóa phòng chơi này cho tất cả mọi người?',
+  cancelBtn: 'Hủy',
+  deleteRoomConfirmBtn: 'Xác nhận xóa',
+  deleteRoomBtn: 'Xóa phòng',
+  lobbyNotReadyBtn: 'Hủy sẵn sàng',
+  lobbyReadyBtn: 'Sẵn sàng',
+  waitingForHost: 'Đang chờ chủ phòng nhấn Bắt đầu...',
+
   turnBanner: (seatName, characterName) => `Lượt ghế ${seatName} · ${characterName}`,
   rollButton: 'Tung xúc xắc',
   rollAgainButton: 'Tung thưởng',
@@ -557,6 +699,76 @@ const en: I18nStrings = {
   back: 'Back',
   firstSeatLabel: 'First to play',
   firstSeatRandom: 'Random',
+
+  localSetupTitle: 'Pass & Play (Same Device)',
+  playerCountLabel: 'Players',
+  defaultPlayerHuman: (seatName) => `Player ${seatName}`,
+  defaultPlayerBot: (seatName) => `Bot ${seatName}`,
+  defaultPlayerYou: (seatName) => `You (${seatName})`,
+  diceModeLabel: 'Dice Mode',
+  twoDiceShort: '2 Dice',
+  ctrlHuman: 'Human',
+  ctrlBot: 'Bot',
+  ctrlOff: 'Off',
+  needTwoTeams: 'Enable at least 2 teams to start the match.',
+  enter3dBoard: 'Enter 3D Board',
+  turnHandoffToggleLabel: 'Turn handoff screen',
+  turnHandoffToggleDesc: 'Mask the board when switching between players on one device.',
+  turnHandoffKicker: 'Pass the device',
+  turnHandoffTitle: (name) => `${name}'s Turn`,
+  turnHandoffDesc: 'Hand the device to the next player, then tap when ready.',
+  turnHandoffReadyBtn: 'Start My Turn',
+
+  wakingServerDesc: 'The free backend may take 45–60 seconds to wake after inactivity. Please wait — retries run automatically without creating duplicate rooms.',
+  connConnecting: 'Connecting',
+  connConnected: 'Connected',
+  connReconnecting: 'Reconnecting',
+  connDisconnected: 'Disconnected',
+  defaultOnlinePlayer: 'Player',
+  wsConnectError: 'Unable to connect to the game server.',
+  displayNameLabel: 'Your Display Name',
+  displayNamePlaceholder: 'e.g. Alex',
+  roomCodePlaceholder: 'Room code or invite link...',
+  roomCodeAria: 'Enter room code or paste invite link',
+  pasteRoomCode: 'Paste',
+  pasteFailedHint: 'Tap the room code field and paste your invite link or code.',
+  createRoom: 'Create Room',
+  joinRoom: 'Join',
+  resumeSavedRoomBtn: (code) => `Rejoin Room ${code}`,
+  roomLookupMissing: 'No room found with this code',
+  roomLookupPlaying: 'Match in progress — join as spectator or reconnect',
+  roomLookupFound: (players, openSeats) =>
+    `Room open · ${players} joined · ${openSeats} seats available`,
+  lobbyTitle: 'Online Room Lobby',
+  inviteCodeLabel: 'Invite Code for Friends',
+  copiedCodeOnly: 'Code Copied',
+  copyCodeOnly: 'Copy Code',
+  copiedInvite: 'Invite Copied',
+  copyInvite: 'Copy Invite Link',
+  shareInviteNative: 'Share',
+  youTag: '(You)',
+  hostTag: 'Host',
+  lobbyPlayerReady: 'Ready',
+  lobbyPlayerNotReady: 'Not ready',
+  statusReconnecting: 'Reconnecting',
+  statusBot: 'AI Bot',
+  statusClosed: 'Closed',
+  statusWaiting: 'Open Seat',
+  chooseSeat: 'Claim',
+  seatWaitShort: 'Open',
+  seatBotShort: 'Bot',
+  seatOffShort: 'Off',
+  turnTimerLabel: 'Turn timer',
+  turnTimerSec: (s) => `${s}s`,
+  startingSeatLabel: 'First turn',
+  startingSeatRandom: 'Random',
+  deleteRoomConfirmTitle: 'Close and delete this room for everyone?',
+  cancelBtn: 'Cancel',
+  deleteRoomConfirmBtn: 'Delete Room',
+  deleteRoomBtn: 'Delete Room',
+  lobbyNotReadyBtn: 'Not Ready',
+  lobbyReadyBtn: 'Ready',
+  waitingForHost: 'Waiting for the room host to start...',
 
   turnBanner: (seatName, characterName) => `${seatName} seat · ${characterName}'s turn`,
   rollButton: 'Roll dice',
@@ -727,6 +939,76 @@ const ru: I18nStrings = {
   firstSeatLabel: 'Первый ход',
   firstSeatRandom: 'Случайно',
 
+  localSetupTitle: 'На одном устройстве',
+  playerCountLabel: 'Число игроков',
+  defaultPlayerHuman: (seatName) => `Игрок ${seatName}`,
+  defaultPlayerBot: (seatName) => `Бот ${seatName}`,
+  defaultPlayerYou: (seatName) => `Вы (${seatName})`,
+  diceModeLabel: 'Кубики',
+  twoDiceShort: '2 кубика',
+  ctrlHuman: 'Игрок',
+  ctrlBot: 'Бот',
+  ctrlOff: 'Выкл',
+  needTwoTeams: 'Включите минимум 2 команды для начала игры.',
+  enter3dBoard: 'На 3D-доску',
+  turnHandoffToggleLabel: 'Экран передачи хода',
+  turnHandoffToggleDesc: 'Скрывает доску при смене игрока на одном устройстве.',
+  turnHandoffKicker: 'Передайте устройство',
+  turnHandoffTitle: (name) => `Ход игрока: ${name}`,
+  turnHandoffDesc: 'Передайте устройство следующему игроку и нажмите, чтобы начать ход.',
+  turnHandoffReadyBtn: 'Я готов',
+
+  wakingServerDesc: 'Бесплатный сервер может просыпаться до 45–60 секунд после простоя. Подождите немного — запрос повторится автоматически без дублирования комнаты.',
+  connConnecting: 'Подключение',
+  connConnected: 'Подключено',
+  connReconnecting: 'Переподключение',
+  connDisconnected: 'Отключено',
+  defaultOnlinePlayer: 'Игрок',
+  wsConnectError: 'Не удалось подключиться к игровому серверу.',
+  displayNameLabel: 'Ваше имя',
+  displayNamePlaceholder: 'Например: Анна',
+  roomCodePlaceholder: 'Код или ссылка...',
+  roomCodeAria: 'Введите код или вставьте ссылку комнаты',
+  pasteRoomCode: 'Вставить',
+  pasteFailedHint: 'Нажмите на поле ввода и вставьте код или ссылку приглашения.',
+  createRoom: 'Создать комнату',
+  joinRoom: 'Войти',
+  resumeSavedRoomBtn: (code) => `Вернуться в комнату ${code}`,
+  roomLookupMissing: 'Комната с таким кодом не найдена',
+  roomLookupPlaying: 'Матч уже идёт — можно войти зрителем или переподключиться',
+  roomLookupFound: (players, openSeats) =>
+    `Комната открыта · игроков: ${players} · мест: ${openSeats}`,
+  lobbyTitle: 'Комната ожидания',
+  inviteCodeLabel: 'Код комнаты для друзей',
+  copiedCodeOnly: 'Скопирован',
+  copyCodeOnly: 'Код',
+  copiedInvite: 'Ссылка скопирована',
+  copyInvite: 'Копировать ссылку',
+  shareInviteNative: 'Поделиться',
+  youTag: '(Вы)',
+  hostTag: 'Хост',
+  lobbyPlayerReady: 'Готов',
+  lobbyPlayerNotReady: 'Не готов',
+  statusReconnecting: 'Переподключение',
+  statusBot: 'ИИ-бот',
+  statusClosed: 'Закрыто',
+  statusWaiting: 'Ожидание игрока',
+  chooseSeat: 'Выбрать',
+  seatWaitShort: 'Своб.',
+  seatBotShort: 'Бот',
+  seatOffShort: 'Выкл',
+  turnTimerLabel: 'Время на ход',
+  turnTimerSec: (s) => `${s} сек`,
+  startingSeatLabel: 'Первый ход',
+  startingSeatRandom: 'Случайно',
+  deleteRoomConfirmTitle: 'Удалить эту комнату для всех игроков?',
+  cancelBtn: 'Отмена',
+  deleteRoomConfirmBtn: 'Да, удалить',
+  deleteRoomBtn: 'Удалить комнату',
+  lobbyNotReadyBtn: 'Не готов',
+  lobbyReadyBtn: 'Готов',
+  waitingForHost: 'Ожидание старта от создателя комнаты...',
+
   turnBanner: (seatName, characterName) => `Место «${seatName}» · ход ${characterName}`,
   rollButton: 'Бросить кости',
   rollAgainButton: 'Бонусный бросок',
@@ -776,4 +1058,69 @@ export const I18N: Record<Lang, I18nStrings> = { vn, en, ru };
 export function normalizeLang(value: string | null | undefined): Lang {
   if (value === 'en' || value === 'ru' || value === 'vn') return value;
   return 'vn';
+}
+
+/**
+ * Tên mặc định theo ngôn ngữ ("Người chơi Đỏ", "Máy Đỏ", "Bạn (Đỏ)"…).
+ * Dùng để biết khi nào có thể đổi tên hiển thị khi người chơi đổi ngôn ngữ
+ * hoặc đổi kiểu điều khiển (người/máy).
+ */
+export function isDefaultPlayerName(seat: SeatIndex, name: string): boolean {
+  const trimmed = name.trim();
+  if (!trimmed) return true;
+  return Object.values(I18N).some((dict) => {
+    const seatName = dict.seatNames[seat];
+    return (
+      trimmed === dict.defaultPlayerYou(seatName) ||
+      trimmed === dict.defaultPlayerBot(seatName) ||
+      trimmed === dict.defaultPlayerHuman(seatName)
+    );
+  });
+}
+
+/**
+ * Tạo cấu hình 4 ghế mặc định theo ngôn ngữ: bạn (ghế 3) là người, ba ghế còn lại là bot.
+ * Dùng cho ván đấu với AI / chơi nhanh và làm giá trị khởi tạo của LocalSetupScreen.
+ */
+export function createLocalizedPlayers(
+  lang: Lang,
+  characters: Record<SeatIndex, CharacterId> = DEFAULT_SEAT_CHARACTERS,
+  customHumanName?: string,
+  botDifficulty: BotDifficulty = 'smart'
+): Record<SeatIndex, PlayerConfig> {
+  const t = I18N[lang];
+  const humanName =
+    customHumanName && customHumanName.trim()
+      ? customHumanName.trim()
+      : t.defaultPlayerYou(t.seatNames[3]);
+  return {
+    3: {
+      seat: 3,
+      name: humanName,
+      control: 'human' as SeatControl,
+      character: characters[3],
+      botDifficulty,
+    },
+    0: {
+      seat: 0,
+      name: t.defaultPlayerBot(t.seatNames[0]),
+      control: 'bot' as SeatControl,
+      character: characters[0],
+      botDifficulty,
+    },
+    1: {
+      seat: 1,
+      name: t.defaultPlayerBot(t.seatNames[1]),
+      control: 'bot' as SeatControl,
+      character: characters[1],
+      botDifficulty,
+    },
+    2: {
+      seat: 2,
+      name: t.defaultPlayerBot(t.seatNames[2]),
+      control: 'bot' as SeatControl,
+      character: characters[2],
+      botDifficulty,
+    },
+  };
 }

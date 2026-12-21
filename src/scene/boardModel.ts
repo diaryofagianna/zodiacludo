@@ -91,8 +91,8 @@ function createFourPointStarShape(outerR: number, innerR: number): THREE.Shape {
 }
 
 /**
- * Rotation around +Y that turns the local -Z axis onto each seat's inward direction
- * toward the board center lotus (0, 0):
+ * Rotation around +Y that turns the local -Z axis outward from the board center
+ * toward each seat's own finish arm / '6' tile:
  *   x' = -sin(rotY), z' = -cos(rotY)
  * Seat 0 (-X) -> +PI/2, Seat 1 (-Z) -> 0, Seat 2 (+X) -> -PI/2, Seat 3 (+Z) -> PI.
  */
@@ -104,7 +104,8 @@ const SEAT_OUTWARD_ROT_Y: Record<SeatIndex, number> = {
 };
 
 /**
- * Rotation around +Y pointing inward from each outer gate tile into its finish lane:
+ * Rotation around +Y pointing inward from each outer gate tile into its finish lane.
+ * Also used for the 1..6 finish-lane numerals so their top points toward the center:
  * Seat 0 gate (7,0) points +X (-PI/2), Seat 1 gate (0,7) points +Z (PI),
  * Seat 2 gate (7,14) points -X (+PI/2), Seat 3 gate (14,7) points -Z (0).
  */
@@ -636,6 +637,9 @@ export function createToyBoard(
       const pos = gridToWorld3D(coord.row, coord.col);
       const tile = new THREE.Mesh(finishTileGeo, mats.finishTileMaterials[seat][idx]);
       tile.position.set(pos.x, BOARD_3D_SURFACE_Y + 0.022, pos.z);
+      // Đỉnh chữ số hướng về tâm (cùng chiều mũi tên cổng vào), để dãy 1→6
+      // xuôi theo hướng đi của làn và đọc đúng chiều khi nhìn từ phía ngoài làn đó.
+      tile.rotation.y = SEAT_GATE_INWARD_ROT_Y[seat];
       tile.receiveShadow = true;
       group.add(tile);
     });

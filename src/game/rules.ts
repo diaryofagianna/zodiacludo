@@ -124,6 +124,15 @@ export interface SeatConfig {
   name?: string;
 }
 
+/** Cấu hình một ghế ở màn thiết lập ván chuyền tay (LocalSetupScreen). */
+export interface PlayerConfig {
+  seat: SeatIndex;
+  name: string;
+  control: SeatControl;
+  character?: CharacterId;
+  botDifficulty?: BotDifficulty;
+}
+
 export interface GameConfig {
   diceMode: DiceMode;
   seats: [SeatConfig, SeatConfig, SeatConfig, SeatConfig];

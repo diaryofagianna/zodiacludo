@@ -4,14 +4,18 @@ import { GameHud } from './components/GameHud.tsx';
 import { RecordsModal, type RecordsTab } from './components/RecordsModal.tsx';
 import { RulesModal } from './components/RulesModal.tsx';
 import { HomeScreen } from './components/screens/HomeScreen.tsx';
+import { LocalSetupScreen } from './components/screens/LocalSetupScreen.tsx';
 import { ModeScreen } from './components/screens/ModeScreen.tsx';
+import { OnlineEntryScaffold } from './components/screens/OnlineEntryScaffold.tsx';
 import { OnlineEntryScreen } from './components/screens/OnlineEntryScreen.tsx';
 import { PreGameShell } from './components/screens/PreGameShell.tsx';
 import { ONLINE_ENABLED, type PreGameScreen } from './components/screens/roomCode.ts';
 import { SetupScreen, DEFAULT_SETUP, seatsForPlayers, type SetupConfig } from './components/SetupScreen.tsx';
+import { HorsePiece } from './components/HorsePiece.tsx';
+import { SeatShapeBadge } from './components/SeatShapeBadge.tsx';
 import { VictoryOverlay } from './components/VictoryOverlay.tsx';
 import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from './game/characters.ts';
-import type { SeatIndex } from './game/boardGeometry.ts';
+import { CLOCKWISE_SEATS, SEAT_THEMES, type SeatIndex } from './game/boardGeometry.ts';
 import { chooseBotMove } from './game/bot.ts';
 import {
   PROFILE_STORAGE_KEY,
@@ -25,18 +29,29 @@ import {
   createGame,
   legalMoves,
   rollDice,
+  type DiceMode,
   type GameState,
   type MoveOption,
+  type PlayerConfig,
   type SeatConfig,
 } from './game/rules.ts';
-import { I18N, normalizeLang, type Lang } from './i18n.ts';
+import { I18N, createLocalizedPlayers, isDefaultPlayerName, normalizeLang, type Lang } from './i18n.ts';
 import { ThreeBoardCanvas, type SceneMode } from './scene/ThreeBoardCanvas.tsx';
 import { soundFx } from './utils/sound.ts';
 
-type Screen = 'boot' | 'home' | 'mode' | 'online_entry' | 'setup' | 'playing' | 'victory';
+type Screen =
+  | 'boot'
+  | 'home'
+  | 'mode'
+  | 'local_setup'
+  | 'online_entry'
+  | 'setup'
+  | 'playing'
+  | 'victory';
 
 const LANG_STORAGE_KEY = 'zodiacludo.lang';
 const SOUND_STORAGE_KEY = 'zodiacludo.sound';
+const TURN_HANDOFF_KEY = 'zodiacludo.turnHandoff';
 
 function readInitialLang(): Lang {
   try {
@@ -51,6 +66,14 @@ function readInitialSound(): boolean {
     return window.localStorage.getItem(SOUND_STORAGE_KEY) !== 'off';
   } catch {
     return true;
+  }
+}
+
+function readInitialTurnHandoff(): boolean {
+  try {
+    return window.localStorage.getItem(TURN_HANDOFF_KEY) === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -74,6 +97,18 @@ export const App: React.FC = () => {
   const [seatCharacters, setSeatCharacters] = useState<Record<SeatIndex, CharacterId>>({
     ...DEFAULT_SEAT_CHARACTERS,
   });
+  const [localPlayers, setLocalPlayers] = useState<Record<SeatIndex, PlayerConfig>>(() =>
+    createLocalizedPlayers(readInitialLang(), { ...DEFAULT_SEAT_CHARACTERS })
+  );
+  const [turnHandoffEnabled, setTurnHandoffEnabled] = useState<boolean>(readInitialTurnHandoff);
+  const [handoffPendingSeat, setHandoffPendingSeat] = useState<SeatIndex | null>(null);
+  const [matchKind, setMatchKind] = useState<'setup' | 'local'>('setup');
+  // Trạng thái màn OnlineEntry (chỉ dùng khi ONLINE_ENABLED = true; hiện chưa có lớp mạng)
+  const [playerName, setPlayerName] = useState<string>(
+    () => I18N[readInitialLang()].defaultOnlinePlayer
+  );
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [onlineError, setOnlineError] = useState<string | null>(null);
 
   const [game, setGame] = useState<GameState | null>(null);
   const [selectedHorse, setSelectedHorse] = useState<{ seat: SeatIndex; horseId: number } | null>(null);
@@ -92,6 +127,9 @@ export const App: React.FC = () => {
   // Số lần người chơi bắt quân trong ván hiện tại + chống ghi trùng một ván vào hồ sơ.
   const matchKicksRef = useRef(0);
   const recordedMatchRef = useRef<string | null>(null);
+  // Màn chuyển lượt (pass-and-play): ghế + khoá lượt của lần trước để phát hiện đổi người.
+  const lastHandoffSeatRef = useRef<SeatIndex | null>(null);
+  const lastHandoffTurnKeyRef = useRef<string>('');
   const t = I18N[lang];
 
   // Đồng bộ ngôn ngữ / âm thanh ra ngoài
@@ -145,18 +183,44 @@ export const App: React.FC = () => {
     currentPlayer !== null &&
     currentPlayer.control === 'human';
 
-  const beginMatch = useCallback(
-    (config: SetupConfig) => {
+  const launchGame = useCallback(
+    (
+      diceMode: DiceMode,
+      seats: [SeatConfig, SeatConfig, SeatConfig, SeatConfig],
+      firstSeat: SeatIndex | undefined,
+      kind: 'setup' | 'local'
+    ) => {
       matchKicksRef.current = 0;
       recordedMatchRef.current = null;
+      soundFx.unlock();
+      setMatchKind(kind);
+      setGame(createGame({ diceMode, seats, firstSeat }));
+      setSelectedHorse(null);
+      setSelectedDieFilter(null);
+      setAmbiguousMoves(null);
+      setRollSignal(0);
+      setCameraLocked(false);
+      setHandoffPendingSeat(null);
+      lastHandoffSeatRef.current = null;
+      lastHandoffTurnKeyRef.current = '';
+      setScreen('playing');
+    },
+    []
+  );
+
+  const beginMatch = useCallback(
+    (config: SetupConfig) => {
       const active = seatsForPlayers(config.players);
+      const dict = I18N[lang];
       const seats = ([0, 1, 2, 3] as SeatIndex[]).map((seat): SeatConfig => {
         if (!active.includes(seat)) return { control: 'off' };
         const isBot = config.mode === 'bot' && seat !== 0;
+        const seatName = dict.seatNames[seat];
         return {
           control: isBot ? 'bot' : 'human',
           botLevel: config.botLevel,
           character: seatCharacters[seat] ?? DEFAULT_SEAT_CHARACTERS[seat],
+          name: isBot ? dict.defaultPlayerBot(seatName) : dict.defaultPlayerHuman(seatName),
         };
       }) as [SeatConfig, SeatConfig, SeatConfig, SeatConfig];
 
@@ -165,22 +229,9 @@ export const App: React.FC = () => {
           ? active[Math.floor(Math.random() * active.length)]
           : config.firstSeat;
 
-      soundFx.unlock();
-      setGame(
-        createGame({
-          diceMode: config.diceMode,
-          seats,
-          firstSeat,
-        })
-      );
-      setSelectedHorse(null);
-      setSelectedDieFilter(null);
-      setAmbiguousMoves(null);
-      setRollSignal(0);
-      setCameraLocked(false);
-      setScreen('playing');
+      launchGame(config.diceMode, seats, firstSeat, 'setup');
     },
-    [seatCharacters]
+    [lang, launchGame, seatCharacters]
   );
 
   // Bắt đầu theo cấu hình hiện tại trong SetupScreen
@@ -192,12 +243,41 @@ export const App: React.FC = () => {
     [beginMatch, setup]
   );
 
+  // Vào bàn 3D từ LocalSetupScreen: dùng đúng tên, người/bot/tắt và linh vật từng ghế
+  const handleStartLocalCustom = useCallback(() => {
+    const activeSeats = CLOCKWISE_SEATS.filter(
+      (seat) => localPlayers[seat].control !== 'off'
+    );
+    if (activeSeats.length < 2) return;
+    const dict = I18N[lang];
+    const seats = ([0, 1, 2, 3] as SeatIndex[]).map((seat): SeatConfig => {
+      const player = localPlayers[seat];
+      if (player.control === 'off') return { control: 'off' };
+      const seatName = dict.seatNames[seat];
+      const fallbackName =
+        player.control === 'bot'
+          ? dict.defaultPlayerBot(seatName)
+          : dict.defaultPlayerHuman(seatName);
+      return {
+        control: player.control,
+        botLevel: player.botDifficulty ?? 'smart',
+        character: seatCharacters[seat] ?? player.character ?? DEFAULT_SEAT_CHARACTERS[seat],
+        name: player.name.trim() || fallbackName,
+      };
+    }) as [SeatConfig, SeatConfig, SeatConfig, SeatConfig];
+    // firstSeat = undefined → engine chọn ghế bật đầu tiên theo chiều kim đồng hồ (như cocangua)
+    launchGame(setup.diceMode, seats, undefined, 'local');
+  }, [lang, launchGame, localPlayers, seatCharacters, setup.diceMode]);
+
   const goHome = useCallback(() => {
     setGame(null);
     setSelectedHorse(null);
     setSelectedDieFilter(null);
     setAmbiguousMoves(null);
     setLeaveConfirm(false);
+    setHandoffPendingSeat(null);
+    lastHandoffSeatRef.current = null;
+    lastHandoffTurnKeyRef.current = '';
     setScreen('home');
   }, []);
 
@@ -313,6 +393,8 @@ export const App: React.FC = () => {
 
       // Hộp thoại luật/thành tích đang mở: chặn phím tắt ván đấu (R, 1–4, Enter) phía sau lớp phủ
       if (rulesOpen || recordsTab !== null) return;
+      // Màn chuyển lượt đang che bàn cờ: không nhận phím tắt ván đấu
+      if (handoffPendingSeat !== null) return;
 
       if (screen !== 'playing' || !game) return;
       if (leaveConfirm) return;
@@ -385,6 +467,7 @@ export const App: React.FC = () => {
   }, [
     ambiguousMoves,
     game,
+    handoffPendingSeat,
     handleExecuteMove,
     handleRoll,
     keyboardMoveIndex,
@@ -426,6 +509,32 @@ export const App: React.FC = () => {
 
     return () => window.clearTimeout(timer);
   }, [screen, game]);
+
+  // Màn chuyển lượt (pass-and-play): hiện khi đổi sang người chơi người thật khác trong ván tại chỗ
+  useEffect(() => {
+    if (screen !== 'playing' || matchKind !== 'local' || !turnHandoffEnabled) {
+      setHandoffPendingSeat(null);
+      return;
+    }
+    if (!game || game.phase !== 'ROLL') return;
+    const humanSeatsCount = CLOCKWISE_SEATS.filter(
+      (seat) => game.players[seat].control === 'human'
+    ).length;
+    if (humanSeatsCount < 2) return;
+    const activePlayer = game.players[game.currentSeat];
+    if (activePlayer.control !== 'human') return;
+
+    const turnKey = `${game.turnCount}-${game.currentSeat}-${game.bonusRollsUsed}`;
+    if (
+      lastHandoffSeatRef.current !== null &&
+      lastHandoffSeatRef.current !== game.currentSeat &&
+      lastHandoffTurnKeyRef.current !== turnKey
+    ) {
+      setHandoffPendingSeat(game.currentSeat);
+    }
+    lastHandoffSeatRef.current = game.currentSeat;
+    lastHandoffTurnKeyRef.current = turnKey;
+  }, [game, matchKind, screen, turnHandoffEnabled]);
 
   // Ghi ván vừa kết thúc vào hồ sơ — mỗi matchId chỉ ghi đúng một lần
   useEffect(() => {
@@ -513,25 +622,95 @@ export const App: React.FC = () => {
 
   const handleModeNavigate = useCallback((target: PreGameScreen) => {
     if (target === 'ONLINE_ENTRY') {
+      setOnlineError(null);
       setScreen('online_entry');
       return;
     }
     if (target === 'LOCAL_SETUP') {
-      setSetup((prev) => ({ ...prev, mode: 'local' }));
-      setScreen('setup');
+      setScreen('local_setup');
     }
   }, []);
 
   const handleHomeNavigate = useCallback((target: PreGameScreen) => {
-    setScreen(target === 'MODE' ? 'mode' : 'online_entry');
+    if (target === 'MODE') {
+      setScreen('mode');
+      return;
+    }
+    if (target === 'LOCAL_SETUP') {
+      setScreen('local_setup');
+      return;
+    }
+    if (target === 'ONLINE_ENTRY') {
+      setOnlineError(null);
+      setScreen('online_entry');
+      return;
+    }
+    if (target === 'HOME') setScreen('home');
+  }, []);
+
+  const handleChangeLang = useCallback((nextLang: Lang) => {
+    setLang(nextLang);
+    // Đổi tên mặc định của các ghế đang dùng tên theo ngôn ngữ; tên người chơi tự đặt giữ nguyên.
+    setLocalPlayers((prev) => {
+      const next = { ...prev };
+      const dict = I18N[nextLang];
+      for (const seat of CLOCKWISE_SEATS) {
+        const current = prev[seat];
+        if (!isDefaultPlayerName(seat, current.name)) continue;
+        const seatName = dict.seatNames[seat];
+        let name: string;
+        if (current.control === 'bot') {
+          name = dict.defaultPlayerBot(seatName);
+        } else {
+          const wasYou = Object.values(I18N).some(
+            (d) => current.name.trim() === d.defaultPlayerYou(d.seatNames[seat])
+          );
+          name = wasYou ? dict.defaultPlayerYou(seatName) : dict.defaultPlayerHuman(seatName);
+        }
+        next[seat] = { ...current, name };
+      }
+      return next;
+    });
+    setPlayerName((prev) => {
+      const defaults = new Set(Object.values(I18N).map((item) => item.defaultOnlinePlayer));
+      return defaults.has(prev) ? I18N[nextLang].defaultOnlinePlayer : prev;
+    });
+  }, []);
+
+  const updateLocalPlayer = useCallback((seat: SeatIndex, patch: Partial<PlayerConfig>) => {
+    setLocalPlayers((prev) => ({
+      ...prev,
+      [seat]: { ...prev[seat], ...patch, seat },
+    }));
+  }, []);
+
+  const handleChangeTurnHandoff = useCallback((enabled: boolean) => {
+    setTurnHandoffEnabled(enabled);
+    try {
+      window.localStorage.setItem(TURN_HANDOFF_KEY, enabled ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   const handleSeatCharacterChange = useCallback(
     (seat: SeatIndex, character: CharacterId) => {
       setSeatCharacters((prev) => ({ ...prev, [seat]: character }));
+      setLocalPlayers((prev) => ({
+        ...prev,
+        [seat]: { ...prev[seat], character, seat },
+      }));
     },
     []
   );
+
+  // Chưa có lớp mạng online (ONLINE_ENABLED = false): báo lỗi kết nối thay vì tạo phòng giả.
+  const notifyOnlineUnavailable = useCallback(() => {
+    setOnlineError(I18N[lang].wsConnectError);
+  }, [lang]);
+
+  // Chơi lại: ván tại chỗ dựng lại từ LocalSetupScreen, còn ván với AI dùng SetupScreen.
+  const restartCurrentMatch = matchKind === 'local' ? handleStartLocalCustom : startMatch;
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#321E14]">
@@ -562,7 +741,7 @@ export const App: React.FC = () => {
       {screen === 'boot' && (
         <BootScreen
           lang={lang}
-          onChangeLang={setLang}
+          onChangeLang={handleChangeLang}
           sceneReady={sceneReady}
           onComplete={() => setScreen('home')}
         />
@@ -571,7 +750,7 @@ export const App: React.FC = () => {
       {screen === 'home' && (
         <HomeScreen
           lang={lang}
-          onChangeLang={setLang}
+          onChangeLang={handleChangeLang}
           onNavigate={handleHomeNavigate}
           seatCharacters={seatCharacters}
           onChangeSeatCharacter={handleSeatCharacterChange}
@@ -608,9 +787,51 @@ export const App: React.FC = () => {
         </PreGameShell>
       )}
 
-      {screen === 'online_entry' && (
-        <OnlineEntryScreen lang={lang} onBack={() => setScreen('home')} />
+      {screen === 'local_setup' && (
+        <PreGameShell
+          lang={lang}
+          title={t.localSetupTitle}
+          onBack={() => setScreen('mode')}
+        >
+          <LocalSetupScreen
+            lang={lang}
+            seatCharacters={seatCharacters}
+            onChangeSeatCharacter={handleSeatCharacterChange}
+            localPlayers={localPlayers}
+            onUpdateLocalPlayer={updateLocalPlayer}
+            localDiceMode={setup.diceMode}
+            onChangeLocalDiceMode={(mode) => setSetup((prev) => ({ ...prev, diceMode: mode }))}
+            turnHandoffEnabled={turnHandoffEnabled}
+            onChangeTurnHandoffEnabled={handleChangeTurnHandoff}
+            onStartLocalCustom={handleStartLocalCustom}
+          />
+        </PreGameShell>
       )}
+
+      {screen === 'online_entry' &&
+        (ONLINE_ENABLED ? (
+          <PreGameShell
+            lang={lang}
+            title={t.onlineEntryTitle}
+            onBack={() => setScreen('mode')}
+          >
+            <OnlineEntryScreen
+              lang={lang}
+              playerName={playerName}
+              onChangePlayerName={setPlayerName}
+              joinCodeInput={joinCodeInput}
+              onChangeJoinCodeInput={setJoinCodeInput}
+              localDiceMode={setup.diceMode}
+              onChangeLocalDiceMode={(mode) => setSetup((prev) => ({ ...prev, diceMode: mode }))}
+              onlineError={onlineError}
+              wsConnecting={false}
+              onCreateRoom={notifyOnlineUnavailable}
+              onJoinRoom={notifyOnlineUnavailable}
+            />
+          </PreGameShell>
+        ) : (
+          <OnlineEntryScaffold lang={lang} onBack={() => setScreen('home')} />
+        ))}
 
       {screen === 'setup' && (
         <SetupScreen
@@ -647,7 +868,7 @@ export const App: React.FC = () => {
             setZoomSignal((prev) => ({ dir, seq: (prev?.seq ?? 0) + 1 }))
           }
           onToggleLock={() => setCameraLocked((value) => !value)}
-          onRestart={startMatch}
+          onRestart={restartCurrentMatch}
           onHome={() => setLeaveConfirm(true)}
         />
       )}
@@ -656,9 +877,53 @@ export const App: React.FC = () => {
         <VictoryOverlay
           lang={lang}
           game={game}
-          onPlayAgain={startMatch}
+          onPlayAgain={restartCurrentMatch}
           onHome={goHome}
         />
+      )}
+
+      {/* Màn chuyển lượt khi chơi chung một thiết bị (LocalSetupScreen bật "Màn hình chuyển lượt") */}
+      {screen === 'playing' && game && handoffPendingSeat !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="absolute inset-0 z-40 flex items-center justify-center safe-frame bg-[#321E14]/95 p-4"
+        >
+          <div className="w-full max-w-sm bg-[#FAF0DC] border-2 border-[#321E14] rounded-3xl shadow-2xl p-6 text-center text-[#321E14] space-y-4">
+            <div className="text-xs font-extrabold uppercase tracking-widest text-[#5B4435]">
+              {t.turnHandoffKicker}
+            </div>
+            <div
+              className="mx-auto w-20 h-20 rounded-2xl border-2 border-[#321E14] flex items-center justify-center"
+              style={{ backgroundColor: SEAT_THEMES[handoffPendingSeat].light }}
+            >
+              <HorsePiece
+                seat={handoffPendingSeat}
+                horseId={0}
+                character={
+                  game.players[handoffPendingSeat].character ??
+                  seatCharacters[handoffPendingSeat]
+                }
+                size={56}
+                lang={lang}
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center justify-center gap-2 font-display text-2xl font-extrabold">
+                <SeatShapeBadge seat={handoffPendingSeat} size={16} />
+                <span>{t.turnHandoffTitle(game.players[handoffPendingSeat].name)}</span>
+              </div>
+              <p className="text-xs text-[#5B4435] leading-relaxed">{t.turnHandoffDesc}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setHandoffPendingSeat(null)}
+              className="w-full h-12 px-5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-extrabold text-sm hover:bg-[#DF4E46] cursor-pointer"
+            >
+              {t.turnHandoffReadyBtn}
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Bảng luật chơi + bảng thành tích */}
