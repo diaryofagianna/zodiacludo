@@ -35,6 +35,9 @@ jobs:
       - name: Victory standings SSR tests
         run: npm run test:standings
 
+      - name: Coverage gate (rules 95/90, guestId 80/80, suite 80/80)
+        run: npm run test:coverage
+
       - name: Build production bundle
         run: npm run build
 

@@ -131,12 +131,21 @@ check('test-unit-001: guest id is UUID v4, persisted locally, and degrades safel
   assert.equal(store.get(GUEST_ID_STORAGE_KEY), created);
   assert.equal(loadOrCreateGuestId(mockStorage), created);
 
+  // Uppercase stored UUID v4 is preserved and normalized to lowercase.
+  const upperId = created.toUpperCase();
+  store.set(GUEST_ID_STORAGE_KEY, upperId);
+  assert.equal(loadOrCreateGuestId(mockStorage), created.toLowerCase());
+
   // Corrupted or non-v4 stored value is replaced with a fresh UUID v4.
   store.set(GUEST_ID_STORAGE_KEY, 'corrupted-value');
   const recovered = loadOrCreateGuestId(mockStorage);
   assert.equal(isValidUuidV4(recovered), true);
   assert.notEqual(recovered, 'corrupted-value');
   assert.equal(store.get(GUEST_ID_STORAGE_KEY), recovered);
+
+  // Null and omitted storage (Node/SSR without window) still return a valid UUID v4.
+  assert.equal(isValidUuidV4(loadOrCreateGuestId(null)), true);
+  assert.equal(isValidUuidV4(loadOrCreateGuestId()), true);
 
   // Throwing storage degrades cleanly without crashing.
   const failingStorage = {
@@ -148,6 +157,33 @@ check('test-unit-001: guest id is UUID v4, persisted locally, and degrades safel
     },
   };
   assert.equal(isValidUuidV4(loadOrCreateGuestId(failingStorage)), true);
+
+  // Fallback path when crypto.randomUUID is unavailable (uses crypto.getRandomValues).
+  const origCryptoDesc = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  try {
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: {
+        getRandomValues(arr) {
+          for (let i = 0; i < arr.length; i++) arr[i] = (i * 17 + 0xab) & 0xff;
+          return arr;
+        },
+      },
+    });
+    const fallbackId = generateGuestId();
+    assert.equal(isValidUuidV4(fallbackId), true);
+
+    // When WebCrypto is completely unavailable, fail loudly instead of using Math.random/Date.now.
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: undefined,
+    });
+    assert.throws(() => generateGuestId(), /WebCrypto/);
+  } finally {
+    if (origCryptoDesc) {
+      Object.defineProperty(globalThis, 'crypto', origCryptoDesc);
+    }
+  }
 });
 
 console.log(`\n${passed} tests passed`);
