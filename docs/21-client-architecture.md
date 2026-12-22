@@ -110,6 +110,7 @@ chiều phụ thuộc một hướng: ui và scene gọi engine, engine không g
 - cảnh chỉ vẽ vòng sáng ô đích khi quân đang chọn có từ hai đích trở lên (`destGroups.size < 2` thì bỏ qua); bàn phím `1`–`4` chọn quân, `enter` xác nhận vòng đang chọn.
 - `onAmbiguousMove` vẫn có trong hợp đồng `ThreeBoardCanvas` nhưng cảnh không còn gọi; bảng chọn cách đi theo xúc xắc không còn xuất hiện khi chạm bàn (adr-0045).
 - `rollSignal` lấy từ `useGameSession` ở ván local/bot, và từ `useOnlineRoom` ở ván online: hook online tăng một bộ đếm riêng khi `snapshot` cùng batch `rolled` tới (adr-0044), nên xúc xắc 3d lăn cả ở phòng online; `App.tsx` chọn nguồn theo `isOnlineMatch` (adr-0046).
+- tiếng lắc xúc xắc ở ván online cũng do `useOnlineRoom` phát: `onEvent('rolled')` gọi `soundFx.playDiceRoll()` cho mọi ghế (adr-0046). `handleOnlineRoll` chỉ gọi `soundFx.unlock()` rồi gửi lệnh tung; `handleRoll` không gọi `localHandleRoll` khi online nên tiếng không phát đôi. Các âm local khác (di chuyển quân, ăn quân, xuất quân, `noMoves`) chưa có ở nhánh online.
 - `exportImageSignal` dùng cho ảnh chia sẻ; không ảnh hưởng state ván.
 - linh vật nạp từ GLB qua `zodiacGlbModels`; cảnh chỉ gọi `createCharacterPiece` và không biết quân đến từ GLB hay builder thủ tục.
 
@@ -246,3 +247,4 @@ ngân sách bundle (shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình
 | 2026-12-22 | ghi `groupMovesByDestination`, đi ngay khi quân có một đích, chọn đích bằng vòng sáng khi có nhiều đích; `onAmbiguousMove` không còn được cảnh gọi (adr-0045) | diaryofagianna |
 | 2026-12-22 | cập nhật hiện trạng client v1.2.0: lịch sử local tối đa 30 ván (`MAX_HISTORY`), danh sách đầy đủ khóa `localStorage` (`zodiacludo.guestId.v1`, `zodiacludo_characters`, `zodiacludo.online.resume.v1`, `zodiacludo_muted` thay tên cũ), access token trong bộ nhớ + refresh cookie `httpOnly` | diaryofagianna |
 | 2026-12-22 | `rollSignal` của ván online lấy từ `useOnlineRoom` (tăng khi snapshot cùng batch `rolled`), `App.tsx` chọn theo `isOnlineMatch`; xúc xắc 3d lăn ở phòng online (adr-0046) | diaryofagianna |
+| 2026-12-22 | tiếng lắc xúc xắc online do `useOnlineRoom.onEvent('rolled')` phát (`soundFx.playDiceRoll()`), `handleOnlineRoll` chỉ `unlock()`; âm khác của local chưa có ở online (adr-0046) | diaryofagianna |
