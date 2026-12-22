@@ -209,6 +209,8 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 
 `npm run measure:perf` trong ci chỉ cho proxy tti/tương phản và fps software-webgl; **không** được chép số đó vào kết quả pc-002.
 
+> lần đo đầu 2026-12-22 trên iPhone 17 Pro Max (Safari, `Apple GPU`, không software WebGL): `drawCallsMax` **822** (ngưỡng 160), `fpsAvg60s` hiển thị 60 nhưng cờ `pass` = false (dùng giá trị chưa làm tròn), `glbReadyPieces` **0/16** nên cảnh chưa đủ 16 quân GLB. Vì vậy lần đo này **chưa phải kết quả pc-002 hợp lệ**, nhưng đã trượt ngân sách draw call; Android tầm trung chưa đo. Snapshot lưu ở `reports/pc-002-iphone-17-pro-max-2026-12-22.json`; ngưỡng không đổi, đã mở `risk-014` ở `61`.
+
 > quyết định khi tag `v1.1.0` (2026-12-22): `diaryofagianna` chấp nhận phát hành với `pc-002` chưa có số đo thiết bị thật. Đây là chấp nhận rủi ro có người và có hạn, **không** phải đổi ngưỡng: phải chạy đúng 5 bước ở trên trên iPhone 17 Pro Max và Android tầm trung **trước 2027-01-05**, đính kết quả vào tag release. Trượt ngưỡng thì mở risk mới ở 61 theo đúng quy định; `risk-002` vẫn giữ `open` cho đến khi có số đo.
 
 ## yêu cầu
@@ -268,3 +270,5 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | pc-002: mốc đo ghi đúng hạn 2027-01-05 (owner diaryofagianna); giữ nguyên ngưỡng ≤ 160 draw call / ≥ 60 fps, trượt thì mở risk mới ở 61 | diaryofagianna |
 | 2026-12-22 | HUD ?perf=1 có nút copy/download JSON để đo pc-002 trên iPhone/Android không cần console | diaryofagianna |
 | 2026-12-22 | sửa bộ đếm `glb ready` của HUD `?perf=1`: đếm 4 quân mỗi ghế hoạt động (trước đếm 1) và hiển thị theo `số ghế × 4` | diaryofagianna |
+| 2026-12-22 | ghi lần đo pc-002 đầu trên iPhone 17 Pro Max: 822 draw call max, GLB 0/16, fps sát ngưỡng nên chưa hợp lệ; mở risk-014, Android chưa đo | diaryofagianna |
+| 2026-12-22 | HUD `?perf=1` hiển thị fps 2 chữ số thập phân để không mâu thuẫn với cờ `pass` dùng giá trị chưa làm tròn | diaryofagianna |

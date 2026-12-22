@@ -24,6 +24,7 @@
 | risk-011 | cày điểm bằng phòng riêng giữa các tài khoản của cùng một người | trung bình | trung bình | 3 ván mỗi cặp mỗi tuần, tối thiểu 3 đối thủ, tối thiểu 10 ván đủ điều kiện, `pair_history` (33, adr-0008) | diaryofagianna | open |
 | risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được: endpoint kiểm `Authorization` + `participant_token_hash`, **fail-closed kể cả khi bật cờ** (`test-sec-016`, migration `0002`); từ v1.2.0 (2026-12-22) cờ `PUBLIC_REPLAY_ENABLED = "true"` cùng client fetch/UI replay đã bật (`test-e2e-013`), người ngoài vẫn nhận `403 replay_forbidden`, archive giữ 30 ngày | diaryofagianna | closed (v1.2.0) |
 | risk-013 | 16 quân GLB cho 80-160 draw call, vượt ngân sách 80 của 22; 5 file vượt 150 kb | cao | trung bình | đã tối ưu 5 GLB bằng `scripts/optimize-glbs.mjs` (`KHR_mesh_quantization` + bỏ UV thừa, tất cả ≤141.6 kB, tổng 1.5 MB) và thêm instancing theo ghế (`createSeatInstancer`) giảm draw call quân cờ xuống ~28–33 | diaryofagianna | closed |
+| risk-014 | lần đo pc-002 đầu trên iPhone 17 Pro Max (2026-12-22) trượt ngân sách draw call: 822 max so với 160; HUD báo `glb ready 0/16` nên chưa đủ 16 quân GLB; fps hiển thị 60 nhưng cờ pass dùng giá trị chưa làm tròn nên false | cao | cao | đo lại sau khi nạp đủ GLB và ghi deploy commit; điều tra vì sao GLB không nạp trên bản deploy; nếu vẫn > 160 thì tối ưu draw call (instancing/hợp nhất vật liệu) theo risk-013; giữ ngưỡng 160/60, không hạ | diaryofagianna | open |
 
 ## quyết định miễn trừ gate
 
@@ -31,6 +32,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | exempt-001 | mục tiêu 3 / `test-perf-001` (độ trễ event online p95 ≤ 300 ms) | chỉ v1.0 (local/bot) | backend online thuộc v1.1; `ONLINE_ENABLED = false`, không có endpoint để đo | đã deploy Worker/D1 thật và đo bằng `k6`: 100 phòng đồng thời, `p(95) = 19 ms` (avg 13,08 ms, max 334 ms), 10.410/10.410 check `ws upgraded (101)` đạt — xem `41` và evidence `zodiacludo-v1.1-k6-prod.log` | v1.1 | closed |
 | exempt-002 | mục tiêu 2 (fps ≥ 30/60 trên thiết bị tham chiếu) | chỉ pipeline CI của v1.0 | CI không có iphone 17 pro max / android tầm trung; headless software WebGL không đại diện được thiết bị thật | `npm run measure:perf` đo proxy TTI/contrast trong CI; bản release có sẵn công cụ đo bật bằng `?perf=1` (`window.__zodiacPerf.snapshot()`, hướng dẫn ở `41`), bắt buộc chạy tay theo ma trận thiết bị ở `50` trước khi tag release; `risk-002` giữ `open` | tag `v1.1.0` tạo 2026-12-22; **chưa có số đo** (2026-12-22); đo trước 2027-01-05 | accepted-with-owner-and-deadline (diaryofagianna) |
+
+> đo 2026-12-22 trên iPhone 17 Pro Max: `drawCallsMax` 822 (> 160), `glb ready` 0/16, fps sát ngưỡng → chưa hợp lệ và đã trượt ngân sách; theo dõi ở `risk-014`, Android tầm trung chưa đo. Ngưỡng giữ nguyên.
 
 > `exempt-002` được chấp nhận khi tag `v1.1.0` (2026-12-22) với người nhận `diaryofagianna` và hạn 2027-01-05; ngưỡng fps trong `41` giữ nguyên, `risk-002` vẫn `open` cho tới khi có số đo thiết bị thật. Không được chép số `measure:perf` của CI vào kết quả `pc-002`.
 
@@ -104,3 +107,4 @@
 | 2026-12-22 | risk-012: replay fail-closed theo `participant_token_hash` ngay cả khi bật cờ (`test-sec-016`); risk-011: thống nhất ngưỡng 10 ván | diaryofagianna |
 | 2026-12-22 | đóng risk-012 sau v1.2.0: cờ replay đã bật kèm client/UI, vẫn chỉ người trong ván xem được (`test-sec-016`, `test-e2e-013`) | diaryofagianna |
 | 2026-12-22 | exempt-002: ghi rõ chưa có số đo fps/draw call trên thiết bị thật; giữ ngưỡng và hạn 2027-01-05, trượt thì mở risk mới | diaryofagianna |
+| 2026-12-22 | mở risk-014 từ lần đo pc-002 đầu trên iPhone 17 Pro Max (822 draw call, GLB 0/16, fps sát ngưỡng); Android chưa đo | diaryofagianna |
