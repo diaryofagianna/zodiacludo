@@ -32,6 +32,28 @@ const TARGET_EULER_BY_VALUE: Record<number, [number, number, number]> = {
   6: [Math.PI, 0, 0],
 };
 
+/** BoxGeometry face order: +x (3), -x (4), +y (1), -y (6), +z (2), -z (5). */
+const DIE_FACE_VALUE_BY_GROUP = [3, 4, 1, 6, 2, 5];
+
+/**
+ * Dồn UV từng mặt vào ô tương ứng của atlas 6 mặt, để cả viên xúc xắc chỉ dùng
+ * một material (một draw call thay vì sáu).
+ */
+function remapDieUvToAtlas(geo: THREE.BufferGeometry): void {
+  const uv = geo.getAttribute('uv');
+  if (!uv) return;
+  // RoundedBoxGeometry đã chuyển sang non-indexed (index = null) nên group trỏ thẳng vào vertex.
+  const index = geo.getIndex();
+  geo.groups.forEach((group) => {
+    const value = DIE_FACE_VALUE_BY_GROUP[group.materialIndex ?? 0] ?? 1;
+    for (let i = group.start; i < group.start + group.count; i++) {
+      const vertex = index ? index.getX(i) : i;
+      uv.setX(vertex, (value - 1 + uv.getX(vertex)) / 6);
+    }
+  });
+  uv.needsUpdate = true;
+}
+
 export function create3DDice(
   mats: SceneMaterialLibrary,
   castShadows: boolean
@@ -39,6 +61,7 @@ export function create3DDice(
   const group = new THREE.Group();
   // Soft rounded toy-cube geometry matching the ivory dice in the Behance video
   const diceGeo = new RoundedBoxGeometry(0.62, 0.62, 0.62, 3, 0.11);
+  remapDieUvToAtlas(diceGeo);
   const shadowGeo = new THREE.PlaneGeometry(0.76, 0.76);
   const hitGeo = new THREE.CylinderGeometry(1.18, 1.18, 1.35, 16);
   const cueRingGeo = new THREE.RingGeometry(0.84, 1.04, 36);
@@ -79,7 +102,7 @@ export function create3DDice(
     group.add(shadow);
     shadowMeshes.push(shadow);
 
-    const mesh = new THREE.Mesh(diceGeo, mats.ivoryDieMaterials);
+    const mesh = new THREE.Mesh(diceGeo, mats.ivoryDieMaterial);
     mesh.position.set(x, restY, z);
     mesh.castShadow = castShadows;
     mesh.receiveShadow = true;

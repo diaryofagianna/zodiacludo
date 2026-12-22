@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   BOARD_3D_SURFACE_Y,
   CLOCKWISE_SEATS,
@@ -14,6 +15,84 @@ export interface BoardMeshHandle {
   group: THREE.Group;
   targetGroup: THREE.Group;
   dispose: () => void;
+}
+
+/**
+ * Gộp mọi mesh tĩnh cùng material (và cùng cờ shadow/renderOrder) thành một mesh.
+ * Bàn cờ là vật trang trí tĩnh nên gộp không đổi hình ảnh, nhưng giảm mạnh draw call
+ * (mỗi material còn đúng một lần vẽ thay vì hàng chục mảnh nhỏ).
+ * `skip` giữ nguyên nhánh động (vòng chọn mục tiêu).
+ */
+function mergeStaticMeshes(root: THREE.Group, skip: THREE.Object3D): THREE.BufferGeometry[] {
+  root.updateWorldMatrix(true, true);
+  const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
+
+  interface Bucket {
+    material: THREE.Material;
+    castShadow: boolean;
+    receiveShadow: boolean;
+    renderOrder: number;
+    geometries: THREE.BufferGeometry[];
+  }
+  const buckets = new Map<string, Bucket>();
+  const originals: THREE.Mesh[] = [];
+
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh) return;
+    if (Array.isArray(mesh.material)) return;
+    for (let parent: THREE.Object3D | null = mesh; parent; parent = parent.parent) {
+      if (parent === skip) return;
+    }
+    originals.push(mesh);
+    const material = mesh.material as THREE.Material;
+    const key = `${material.uuid}|${mesh.castShadow ? 1 : 0}|${mesh.receiveShadow ? 1 : 0}|${mesh.renderOrder}`;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        material,
+        castShadow: mesh.castShadow,
+        receiveShadow: mesh.receiveShadow,
+        renderOrder: mesh.renderOrder,
+        geometries: [],
+      };
+      buckets.set(key, bucket);
+    }
+
+    let geo = mesh.geometry.clone();
+    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(rootInverse, mesh.matrixWorld));
+    if (geo.index) geo = geo.toNonIndexed();
+    for (const name of Object.keys(geo.attributes)) {
+      if (name !== 'position' && name !== 'normal' && name !== 'uv') geo.deleteAttribute(name);
+    }
+    if (!geo.getAttribute('uv') && geo.getAttribute('position')) {
+      const count = geo.getAttribute('position').count;
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+    }
+    bucket.geometries.push(geo);
+  });
+
+  const mergedGeometries: THREE.BufferGeometry[] = [];
+  for (const bucket of buckets.values()) {
+    const geo =
+      bucket.geometries.length === 1
+        ? bucket.geometries[0]
+        : mergeGeometries(bucket.geometries, false);
+    if (!geo) {
+      bucket.geometries.forEach((g) => g.dispose());
+      continue;
+    }
+    const mesh = new THREE.Mesh(geo, bucket.material);
+    mesh.castShadow = bucket.castShadow;
+    mesh.receiveShadow = bucket.receiveShadow;
+    mesh.renderOrder = bucket.renderOrder;
+    root.add(mesh);
+    mergedGeometries.push(geo);
+    if (bucket.geometries.length > 1) bucket.geometries.forEach((g) => g.dispose());
+  }
+
+  originals.forEach((mesh) => mesh.removeFromParent());
+  return mergedGeometries;
 }
 
 function createRoundedSquareShape(size: number, radius: number): THREE.Shape {
@@ -115,6 +194,15 @@ const SEAT_GATE_INWARD_ROT_Y: Record<SeatIndex, number> = {
   2: Math.PI / 2,
   3: 0,
 };
+
+/** Dồn UV của geometry vào ô `col` trong atlas `cols` ô (mỗi ô trải 0..1). */
+function remapUvToAtlasCell(geo: THREE.BufferGeometry, col: number, cols: number): void {
+  const uv = geo.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    uv.setX(i, (col + uv.getX(i)) / cols);
+  }
+  uv.needsUpdate = true;
+}
 
 export function createToyBoard(
   mats: SceneMaterialLibrary,
@@ -635,7 +723,10 @@ export function createToyBoard(
     const theme = SEAT_THEMES[seat];
     theme.finishCells.forEach((coord, idx) => {
       const pos = gridToWorld3D(coord.row, coord.col);
-      const tile = new THREE.Mesh(finishTileGeo, mats.finishTileMaterials[seat][idx]);
+      // Cùng một atlas 6 số cho cả làn: mỗi ô chỉ khác UV nên gộp được thành một draw call.
+      const tileGeo = trackGeo(finishTileGeo.clone());
+      remapUvToAtlasCell(tileGeo, idx, 6);
+      const tile = new THREE.Mesh(tileGeo, mats.finishTileMaterials[seat]);
       tile.position.set(pos.x, BOARD_3D_SURFACE_Y + 0.022, pos.z);
       // Đỉnh chữ số hướng về tâm (cùng chiều mũi tên cổng vào), để dãy 1→6
       // xuôi theo hướng đi của làn và đọc đúng chiều khi nhìn từ phía ngoài làn đó.
@@ -747,12 +838,16 @@ export function createToyBoard(
   const targetGroup = new THREE.Group();
   group.add(targetGroup);
 
+  // Gộp mesh tĩnh theo material để giảm draw call; vòng chọn mục tiêu giữ riêng.
+  const mergedGeometries = mergeStaticMeshes(group, targetGroup);
+
   return {
     group,
     targetGroup,
     dispose: () => {
       instancedMeshes.forEach((im) => im.dispose());
       geometries.forEach((g) => g.dispose());
+      mergedGeometries.forEach((g) => g.dispose());
       extraMaterials.forEach((m) => m.dispose());
     },
   };

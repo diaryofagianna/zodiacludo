@@ -279,3 +279,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | ghi hai lần đo pc-002 đầu (iPhone 822 draw call, Android 818, GLB 0/16): phát hiện base asset production sai dưới `/zodiacludo/`, đã sửa `assetBase()`; cần deploy + đo lại | diaryofagianna |
 | 2026-12-22 | đo lại iPhone sau deploy: GLB 16/16, draw call max 210 (vẫn > 160), fps 59,99; ghi iOS 27.2.1, chưa có deploy commit, Android chờ đo lại | diaryofagianna |
 | 2026-12-22 | đo lại Android (Galaxy S10+, Android 12) sau deploy: GLB 16/16, draw call max 208 (vẫn > 160), fps 59,86 đạt sàn 30; cả hai máy đều trượt ngân sách draw call | diaryofagianna |
+| 2026-12-22 | tối ưu draw call: gộp mesh tĩnh bàn cờ theo material, atlas 6 mặt xúc xắc và 6 số làn đích; proxy local 4 ghế/16 GLB còn 86,3 avg / 105 max (trước 153,9/183), chờ đo lại thiết bị | diaryofagianna |
