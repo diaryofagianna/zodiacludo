@@ -651,7 +651,13 @@ async function linkGuestToAccount(
     .bind(guestHash)
     .all<{ account_id: string; unlinked_at: number | null }>();
   const row = existing.results[0];
-  if (row && row.account_id !== accountId && row.unlinked_at === null) return 'conflict';
+  if (row && row.account_id !== accountId && row.unlinked_at === null) {
+    // The guest id is already actively linked to another account. The login itself
+    // must still succeed (the user signed in with a valid provider identity); we
+    // return `conflict` so the caller can tell the client the device link was not
+    // taken over. Overwriting would silently steal the first account's guest data.
+    return 'conflict';
+  }
   await db
     .prepare(
       `INSERT INTO guest_account_links (guest_id_hash, account_id, linked_at, unlinked_at)
@@ -829,7 +835,9 @@ export async function handleAuthRequest(
     }
 
     const linkResult = await linkGuestToAccount(db, pending.guest_id_hash, account.id, nowMs);
-    if (linkResult === 'conflict') return authJson(request, env, { error: 'guest_link_conflict' }, 409);
+    // `conflict` means this browser's guest id is already linked to a different
+    // account. Sign-in still succeeds; only the device link is not transferred.
+    const linkedGuestHash = linkResult === 'linked' ? pending.guest_id_hash : null;
 
     // One-time exchange code in the redirect query (60 s TTL, single use, not a token).
     const exchangeCode = generateOpaqueToken();
@@ -838,7 +846,7 @@ export async function handleAuthRequest(
         `INSERT INTO auth_exchange_codes (code_hash, account_id, guest_id_hash, created_at, expires_at, used_at)
          VALUES (?, ?, ?, ?, ?, NULL)`,
       )
-      .bind(tokenHash(exchangeCode), account.id, pending.guest_id_hash, nowMs, nowMs + EXCHANGE_CODE_TTL_MS)
+      .bind(tokenHash(exchangeCode), account.id, linkedGuestHash, nowMs, nowMs + EXCHANGE_CODE_TTL_MS)
       .run();
     // Complete the popup flow on a tiny Worker-owned page so the static frontend
     // never receives tokens (only a 60-second single-use exchange code) and the
@@ -974,7 +982,20 @@ export async function handleAuthRequest(
     }
     if (!isGuestIdUuid(body.guestId)) return authJson(request, env, { error: 'invalid_guest_id' }, 400);
     const result = await linkGuestToAccount(db, guestIdHash(body.guestId), account.id, nowMs);
-    return authJson(request, env, { ok: result === 'linked', error: result === 'conflict' ? 'guest_link_conflict' : undefined }, result === 'linked' ? 200 : 409);
+    // The account session is still valid when the guest id belongs to another
+    // account: return 200 with `guestLinked:false` instead of a hard 409 so the
+    // client keeps the signed-in session and can tell the user their device data
+    // was not merged.
+    return authJson(
+      request,
+      env,
+      {
+        ok: result === 'linked',
+        guestLinked: result === 'linked',
+        ...(result === 'conflict' ? { error: 'guest_link_conflict' } : {}),
+      },
+      200,
+    );
   }
 
   if (route === 'ws-ticket' && method === 'POST') {

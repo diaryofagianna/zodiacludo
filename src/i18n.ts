@@ -327,6 +327,7 @@ export interface I18nStrings {
   accountDelete: string;
   accountDeleteConfirm: string;
   accountLinked: string;
+  accountGuestLinkedElsewhere: string;
   accountUnconfigured: string;
   leaderboardGlobalTitle: string;
   leaderboardMinGames: (n: number) => string;
@@ -866,6 +867,7 @@ const vn: I18nStrings = {
   accountDelete: 'Xoá tài khoản',
   accountDeleteConfirm: 'Xoá tài khoản và dữ liệu cá nhân trong 30 ngày?',
   accountLinked: 'Đã giữ cài đặt, lịch sử và thành tích của bạn.',
+  accountGuestLinkedElsewhere: 'Đã đăng nhập, nhưng dữ liệu khách trên máy này đang gắn với tài khoản khác nên không được gộp.',
   accountUnconfigured: 'Đăng nhập chưa được cấu hình trên máy chủ.',
   leaderboardGlobalTitle: 'Bảng xếp hạng chính thức',
   leaderboardMinGames: (n) => `Cần tối thiểu ${n} ván đủ điều kiện`,
@@ -1249,6 +1251,7 @@ const en: I18nStrings = {
   accountDelete: 'Delete account',
   accountDeleteConfirm: 'Delete your account and personal data within 30 days?',
   accountLinked: 'Your settings, history and achievements were kept.',
+  accountGuestLinkedElsewhere: 'Signed in, but this device is already linked to another account so its guest data was not merged.',
   accountUnconfigured: 'Sign-in is not configured on the server.',
   leaderboardGlobalTitle: 'Official leaderboard',
   leaderboardMinGames: (n) => `Requires at least ${n} rated games`,
@@ -1632,6 +1635,7 @@ const ru: I18nStrings = {
   accountDelete: 'Удалить аккаунт',
   accountDeleteConfirm: 'Удалить аккаунт и личные данные в течение 30 дней?',
   accountLinked: 'Настройки, история и достижения сохранены.',
+  accountGuestLinkedElsewhere: 'Вход выполнен, но данные гостя на этом устройстве уже привязаны к другому аккаунту и не были объединены.',
   accountUnconfigured: 'Вход не настроен на сервере.',
   leaderboardGlobalTitle: 'Официальная таблица',
   leaderboardMinGames: (n) => `Нужно минимум ${n} зачётных партий`,

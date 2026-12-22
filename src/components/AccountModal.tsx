@@ -44,7 +44,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({ open, lang, onClose,
     const next = await authClient.login(provider);
     setState(next);
     onAccountChange?.(next);
-    if (next.account) setNotice(t.accountLinked);
+    if (next.account) {
+      setNotice(next.guestLinked === false ? t.accountGuestLinkedElsewhere : t.accountLinked);
+    }
     setBusy(null);
   };
 

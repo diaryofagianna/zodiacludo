@@ -389,6 +389,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-019 | pass (CI) |
 | — | — | r-adr-0008 | `workers/room/auth.ts` | test-sec-020 | pass (CI) |
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-021 | pass (CI) |
+| req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-022 | pass (CI) |
 | req-prod-004 | ac-04 | — | `workers/room/auth.ts` | test-unit-002 | pass (CI) |
 | req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | test-unit-020 | pass (CI) |
 | req-dice-010 | ac-21 | — | `src/game/rules.ts` | test-unit-021 | pass (CI) |

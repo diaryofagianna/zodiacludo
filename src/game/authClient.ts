@@ -27,6 +27,8 @@ export interface AuthConfig {
 export interface AuthState {
   accessToken: string | null;
   account: AccountInfo | null;
+  /** False when the device's guest id was already linked to another account. */
+  guestLinked?: boolean;
 }
 
 export interface LeaderboardEntry {
@@ -104,13 +106,17 @@ class AuthClient {
         this.setState({ accessToken: null, account: null });
         return this.state;
       }
-      const data = (await res.json()) as { accessToken?: string; account?: AccountInfo };
+      const data = (await res.json()) as { accessToken?: string; account?: AccountInfo; guestLinked?: boolean };
       if (!data.accessToken || !data.account) {
         this.setState({ accessToken: null, account: null });
         return this.state;
       }
       this.setState(
-        { accessToken: data.accessToken, account: data.account },
+        {
+          accessToken: data.accessToken,
+          account: data.account,
+          guestLinked: data.guestLinked !== false,
+        },
         Date.now() + 14 * 60 * 1000,
       );
       return this.state;
@@ -219,7 +225,12 @@ class AuthClient {
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
         body: JSON.stringify({ guestId }),
       });
-      return res.ok;
+      if (!res.ok) return false;
+      const body = (await res.json()) as { guestLinked?: boolean };
+      if (body.guestLinked === false) {
+        this.state = { ...this.state, guestLinked: false };
+      }
+      return body.guestLinked !== false;
     } catch {
       return false;
     }

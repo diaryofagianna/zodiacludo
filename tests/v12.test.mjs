@@ -340,6 +340,54 @@ await check('test-unit-002 [req-prod-004][ac-04] guest merge follows ADR-0032 an
   assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM accounts').get().n, 1);
 });
 
+await check('test-sec-022 [req-sec-008] guest id linked to another account does not block sign-in or steal the link', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const guestId = '22222222-2222-4222-8222-222222222222';
+  const first = await loginFlow(env, { guestId, sub: 'sub-owner', name: 'Owner' });
+  assert.equal(first.guestLinked, true);
+  const ownerLink = db.sqlite
+    .prepare('SELECT account_id FROM guest_account_links')
+    .all()
+    .find((row) => row.account_id === first.account.id);
+  assert.ok(ownerLink);
+
+  // A second player signs in on the same browser (same guest id): login must succeed,
+  // report guestLinked=false, and keep the original link untouched.
+  const second = await loginFlow(env, { guestId, sub: 'sub-other', name: 'Other' });
+  assert.notEqual(second.account.id, first.account.id);
+  assert.equal(second.guestLinked, false);
+  assert.equal(
+    db.sqlite.prepare('SELECT COUNT(*) AS n FROM accounts').get().n,
+    2,
+    'the second sign-in creates its own account',
+  );
+  const links = db.sqlite.prepare('SELECT account_id FROM guest_account_links').all();
+  assert.equal(links.length, 1, 'no duplicate link row');
+  assert.equal(links[0].account_id, first.account.id, 'original owner keeps the guest link');
+
+  // The authenticated link-guest endpoint must also return 200 + guestLinked:false
+  // instead of 409, so the client keeps its signed-in session.
+  const tokenRes = await handleAuthRequest(
+    new Request('https://api.example/api/auth/link-guest', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${second.accessToken}` },
+      body: JSON.stringify({ guestId }),
+    }),
+    new URL('https://api.example/api/auth/link-guest'),
+    env,
+  );
+  assert.equal(tokenRes.status, 200);
+  const linkBody = await tokenRes.json();
+  assert.equal(linkBody.ok, false);
+  assert.equal(linkBody.guestLinked, false);
+  assert.equal(linkBody.error, 'guest_link_conflict');
+  assert.equal(
+    db.sqlite.prepare('SELECT account_id FROM guest_account_links').get().account_id,
+    first.account.id,
+  );
+});
+
 await check('test-sec-018 [req-sec-008] refresh token rotates on every use and reuse revokes the whole family', async () => {
   const db = createMemoryD1();
   const env = await makeAuthEnv(db);
