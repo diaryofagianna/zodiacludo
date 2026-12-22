@@ -70,7 +70,7 @@ class AuthClient {
     return () => this.listeners.delete(listener);
   }
 
-  private setState(next: AuthState, expiresAt = 0): void {
+  private setState(next: AuthState, expiresAt: number = this.expiresAt): void {
     this.state = next;
     this.expiresAt = expiresAt;
     for (const listener of this.listeners) listener(next);
@@ -101,7 +101,7 @@ class AuthClient {
 
   private failSignIn(reportError: boolean, code: AuthErrorCode): AuthState {
     const error = reportError ? code : (this.state.error ?? null);
-    this.setState({ accessToken: null, account: null, ...(error ? { error } : {}) });
+    this.setState({ accessToken: null, account: null, ...(error ? { error } : {}) }, 0);
     return this.state;
   }
 
@@ -237,7 +237,7 @@ class AuthClient {
       if (!res.ok) return false;
       const body = (await res.json()) as { guestLinked?: boolean };
       if (body.guestLinked === false) {
-        this.state = { ...this.state, guestLinked: false };
+        this.setState({ ...this.state, guestLinked: false });
       }
       return body.guestLinked !== false;
     } catch {
@@ -254,7 +254,7 @@ class AuthClient {
         credentials: 'include',
         headers: { authorization: `Bearer ${token}` },
       });
-      if (res.ok) this.setState({ accessToken: null, account: null });
+      if (res.ok) this.setState({ accessToken: null, account: null }, 0);
       return res.ok;
     } catch {
       return false;
@@ -270,7 +270,7 @@ class AuthClient {
     } catch {
       /* network down — clear in-memory state anyway */
     }
-    this.setState({ accessToken: null, account: null });
+    this.setState({ accessToken: null, account: null }, 0);
   }
 }
 

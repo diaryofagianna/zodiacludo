@@ -20,6 +20,7 @@ import {
   REFRESH_TOKEN_TTL_MS,
 } from '../workers/room/auth.ts';
 import { RoomCore } from '../workers/room/core.ts';
+import { authClient } from '../src/game/authClient.ts';
 import { flushArchiveToD1, isoWeekKey, passesAntiFarmingGate } from '../workers/room/db.ts';
 import worker from '../workers/room/index.ts';
 import { hashResumeToken } from '../workers/room/security.ts';
@@ -805,6 +806,48 @@ await check('test-sec-025 [req-sec-008] single-use exchange code, WS ticket and 
     0,
     'concurrent refresh reuse revokes the whole family, including the new successor',
   );
+});
+
+await check('test-unit-062 [req-sec-008] auth client notifies subscribers when linkGuest reports a conflict and keeps the access token', async () => {
+  const originalFetch = globalThis.fetch;
+  const tokenCalls = [];
+  authClient.configure('https://api.example', 'guest-1');
+  globalThis.fetch = async (url, init) => {
+    const href = String(url);
+    if (href.endsWith('/api/auth/token')) {
+      tokenCalls.push(href);
+      return new Response(
+        JSON.stringify({
+          accessToken: 'access-token',
+          account: { id: 'acc_1', displayName: 'Player', mascot: 'ty', createdAt: 1 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    if (href.endsWith('/api/auth/link-guest')) {
+      assert.equal(init?.method, 'POST');
+      return new Response(JSON.stringify({ guestLinked: false }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    await authClient.restore();
+    const notified = [];
+    const unsubscribe = authClient.subscribe((state) => notified.push(state));
+    const linked = await authClient.linkGuest('guest-1');
+    unsubscribe();
+    assert.equal(linked, false);
+    assert.equal(notified.length, 1, 'linkGuest conflict notifies subscribers');
+    assert.equal(notified[0].guestLinked, false);
+    assert.equal(authClient.getState().guestLinked, false);
+    assert.equal(await authClient.getAccessToken(), 'access-token');
+    assert.equal(tokenCalls.length, 1, 'notifying must not expire the cached access token');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 console.log(`\nv12.test.mjs: ${passed} passed`);
