@@ -261,7 +261,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-e2e-015 | rollback không mất ván đang chơi | req-ops-005 |
 | test-e2e-016 | tạo phòng online, WebSocket mở và vào lobby | req-be-001, req-proto-002 |
 | test-e2e-017 | tham gia phòng bằng mã từ client thứ hai | req-be-002, req-proto-004 |
-| test-e2e-027 | phòng online: chủ phòng (ghế 0) tung, xúc xắc 3d lăn rồi dừng (`data-dice-rolling` qua MutationObserver, chờ 20 s, adr-0046) | r-adr-0046 |
+| test-e2e-027 | phòng online: chủ phòng (ghế 0) tung, xúc xắc 3d lăn rồi dừng (`data-dice-rolling` qua MutationObserver, chờ 20 s) và tiếng lắc phát (oscillator Web Audio ≥ 4, adr-0046) | r-adr-0046 |
 
 ### security
 
@@ -505,3 +505,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-22 | cập nhật số test thực tế của v1.2.0: `test:v12` 14 test, `test:sec` 15 test, tổng 127 node checks (README thống nhất) | diaryofagianna |
 | 2026-12-22 | adr-0046: thêm `test-e2e-027` (phòng online, chủ phòng tung → xúc xắc 3d lăn rồi dừng, quan sát `data-dice-rolling`); `test:e2e:online` 8→9, ma trận 129→131 dòng | diaryofagianna |
 | 2026-12-22 | `test-e2e-027` chống flaky: ghi lịch sử `data-dice-rolling` bằng MutationObserver (không lọt animation 0,34 s), chờ về `null` tối đa 20 s vì ghế bot kế tiếp có thể tung tiếp — CI `main` từng fail ở `toBeNull()` sau 5 s | diaryofagianna |
+| 2026-12-22 | `test-e2e-027` thêm kiểm tiếng lắc online: đếm oscillator Web Audio sau khi bấm tung (tiếng `diceRoll` phát ở `onEvent('rolled')`, adr-0046) | diaryofagianna |

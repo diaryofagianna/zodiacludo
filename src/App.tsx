@@ -295,6 +295,7 @@ export const App: React.FC = () => {
 
   const handleOnlineRoll = useCallback(() => {
     const epoch = online.room?.seats[online.mySeat ?? 0]?.controllerEpoch ?? 0;
+    soundFx.unlock();
     online.send({ v: 2, type: 'roll', cmdId: '', controllerEpoch: epoch });
   }, [online]);
 
@@ -312,8 +313,13 @@ export const App: React.FC = () => {
   // Unified handlers: online commands go to the server; the server snapshot is the
   // only source of game state in an online match. Local/bot play keeps the engine path.
   const handleRoll = useCallback(() => {
-    if (onlineGame) handleOnlineRoll();
-    else localHandleRoll();
+    if (onlineGame) {
+      // The dice rattle is played by useOnlineRoom when the server confirms the roll
+      // (any seat); localHandleRoll would play it once more on this click.
+      handleOnlineRoll();
+      return;
+    }
+    localHandleRoll();
   }, [handleOnlineRoll, localHandleRoll, onlineGame]);
 
   const handleExecuteMove = useCallback(

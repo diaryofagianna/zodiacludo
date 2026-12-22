@@ -17,6 +17,7 @@ import type {
   ServerToClientMessage,
 } from '../game/protocol.ts';
 import { RULES_VERSION, type DiceMode } from '../game/rules.ts';
+import { soundFx } from '../utils/sound.ts';
 
 const RESUME_KEY = 'zodiacludo.online.resume.v1';
 const CLIENT_VERSION = __APP_VERSION__;
@@ -164,7 +165,13 @@ export function useOnlineRoom({
           // batch (ADR-0044). Keep one initial snapshot request as a rollback-safe
           // fallback for an older worker that only announces `matchstarted`; a
           // duplicate snapshot at the same seq is idempotent on the client.
-          if (msg.type === 'rolled') pendingRollRef.current = true;
+          if (msg.type === 'rolled') {
+            pendingRollRef.current = true;
+            // Same dice rattle as local play (useGameSession.handleRoll / bot loop), for
+            // every seat's confirmed roll. Local play calls playDiceRoll on the click
+            // itself; App skips that call online so an own roll is not heard twice.
+            soundFx.playDiceRoll();
+          }
           if (msg.type === 'matchstarted') {
             pendingRollRef.current = false;
             client.requestSnapshot();

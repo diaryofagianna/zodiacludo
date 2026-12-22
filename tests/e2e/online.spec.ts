@@ -230,6 +230,21 @@ test.describe('[r-adr-0046] online dice animation', () => {
     // (ADR-0046: the flush is frame-timed, not a fixed timeout). The assertion is
     // therefore "the attribute flipped on for the roll and then goes away on its own",
     // not a fixed 5 s wait for `null` tied to the host roll alone.
+    //
+    // Sound: online play never calls `useGameSession`, so the dice rattle was missing.
+    // It is now played by `useOnlineRoom` on every `rolled` event; count the Web Audio
+    // oscillators the rattle creates (4 clicks) to prove the cue fires online.
+    await page.addInitScript(() => {
+      const w = window as unknown as { AudioContext?: typeof AudioContext; __audioOscillators?: number };
+      const Ctor = w.AudioContext;
+      if (!Ctor) return;
+      w.__audioOscillators = 0;
+      const createOscillator = Ctor.prototype.createOscillator;
+      Ctor.prototype.createOscillator = function (this: AudioContext) {
+        w.__audioOscillators = (w.__audioOscillators ?? 0) + 1;
+        return createOscillator.call(this);
+      };
+    });
     await enterOnline(page);
     await page.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ }).click();
     await expect(
@@ -258,6 +273,10 @@ test.describe('[r-adr-0046] online dice animation', () => {
         observer;
     });
 
+    const oscillators = () =>
+      page.evaluate(
+        () => (window as unknown as { __audioOscillators?: number }).__audioOscillators ?? 0
+      );
     const rollBtn = page.getByRole('button', { name: /Tung xúc xắc|Roll dice|Бросить кости/ }).first();
     await expect(rollBtn).toBeVisible({ timeout: 20_000 });
     await rollBtn.click();
@@ -265,6 +284,12 @@ test.describe('[r-adr-0046] online dice animation', () => {
     await expect
       .poll(async () => page.evaluate(() => (window as unknown as { __diceRollingHistory: Array<string | null> }).__diceRollingHistory.includes('true')), { timeout: 5_000 })
       .toBe(true);
+
+    // The rattle (4 clicks) fired for the confirmed roll; a double cue would be 8
+    // oscillators. The count may already include bots' rolls or the victory chord by
+    // the time it is read, so the rattle is identified by the first burst reaching 4
+    // before the game ends.
+    await expect.poll(oscillators, { timeout: 2_000 }).toBeGreaterThanOrEqual(4);
 
     // The animation winds down on its own and the scene clears the observable to `null`
     // again (it may flip back on for the following bot seat's roll, so wait for the
