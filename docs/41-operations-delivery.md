@@ -213,6 +213,8 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 
 > đo lại 2026-12-22 21:53 trên iPhone 17 Pro Max (iOS 27.2.1, Safari) sau khi bản deploy nạp đủ GLB: `glb ready 16/16`, `drawCallsMax` **210** (vẫn vượt 160), `fpsAvg60s` **59,99** → cờ `pass` vẫn false ở cả hai ngưỡng. Ngưỡng không đổi; Android cần đo lại sau deploy. Snapshot ở `reports/pc-002-iphone-17-pro-max-2026-12-22-run2.json`.
 
+> đo lại Android (Samsung Galaxy S10+, Android 12, Chrome, `Adreno 640`) cùng ngày: `glb ready 16/16`, `drawCallsMax` **208** (vẫn vượt 160), `fpsAvg60s` **59,86** (đạt sàn 30). Như vậy cả hai máy đã có lần đo đủ 16 GLB nhưng đều trượt ngân sách draw call 160; ngưỡng giữ nguyên, `risk-014` mở. Snapshot ở `reports/pc-002-mid-range-android-2026-12-22-run2.json`.
+
 > quyết định khi tag `v1.1.0` (2026-12-22): `diaryofagianna` chấp nhận phát hành với `pc-002` chưa có số đo thiết bị thật. Đây là chấp nhận rủi ro có người và có hạn, **không** phải đổi ngưỡng: phải chạy đúng 5 bước ở trên trên iPhone 17 Pro Max và Android tầm trung **trước 2027-01-05**, đính kết quả vào tag release. Trượt ngưỡng thì mở risk mới ở 61 theo đúng quy định; `risk-002` vẫn giữ `open` cho đến khi có số đo.
 
 ## yêu cầu
@@ -276,3 +278,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | HUD `?perf=1` hiển thị fps 2 chữ số thập phân để không mâu thuẫn với cờ `pass` dùng giá trị chưa làm tròn | diaryofagianna |
 | 2026-12-22 | ghi hai lần đo pc-002 đầu (iPhone 822 draw call, Android 818, GLB 0/16): phát hiện base asset production sai dưới `/zodiacludo/`, đã sửa `assetBase()`; cần deploy + đo lại | diaryofagianna |
 | 2026-12-22 | đo lại iPhone sau deploy: GLB 16/16, draw call max 210 (vẫn > 160), fps 59,99; ghi iOS 27.2.1, chưa có deploy commit, Android chờ đo lại | diaryofagianna |
+| 2026-12-22 | đo lại Android (Galaxy S10+, Android 12) sau deploy: GLB 16/16, draw call max 208 (vẫn > 160), fps 59,86 đạt sàn 30; cả hai máy đều trượt ngân sách draw call | diaryofagianna |
