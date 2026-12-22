@@ -58,8 +58,10 @@ export function setZodiacAssetBase(base: string | null): void {
 
 function assetBase(): string {
   if (assetBaseOverride) return assetBaseOverride;
-  const meta = import.meta as unknown as { env?: { BASE_URL?: string } };
-  return meta.env?.BASE_URL ?? '/';
+  // Phải đọc trực tiếp `import.meta.env.BASE_URL` để Vite thay bằng base lúc build.
+  // Đọc gián tiếp (qua biến trung gian) thì bundle giữ nguyên và rơi về '/' — sai
+  // đường dẫn GLB khi deploy dưới sub-path (GitHub Pages /zodiacludo/).
+  return import.meta.env.BASE_URL;
 }
 
 const GLTF_MAG_FILTERS: Record<number, THREE.MagnificationTextureFilter> = {

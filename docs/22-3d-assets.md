@@ -297,3 +297,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-22 | tiếng lắc xúc xắc `diceRoll` ở ván online qua `onEvent('rolled')` của `useOnlineRoom` (adr-0046) | diaryofagianna |
 | 2026-12-22 | sửa thời lượng animation lăn xúc xắc theo `diceModel.ts`: 0,34 s thay vì 700 ms (lệch tài liệu có từ trước) | diaryofagianna |
 | 2026-12-22 | ảnh chụp linh vật dùng cùng tone mapping, exposure và đèn/môi trường với bàn cờ để màu ảnh không bị tối hơn quân | diaryofagianna |
+| 2026-12-22 | sửa gốc asset GLB ở bản build production: đọc trực tiếp `import.meta.env.BASE_URL` thay vì gián tiếp để không rơi về `/` khi deploy dưới `/zodiacludo/` | diaryofagianna |
