@@ -74,6 +74,8 @@ npm run test:all        # every local gate above + 22 browser e2e (playwright)
 
 Online E2E needs a local Worker: `npx wrangler dev --local --port 8787` then `npm run test:e2e:online` (9 tests: 5 online, 4 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
 
+`wrangler.toml` carries no Cloudflare ids: `account_id` and the D1 `database_id` come from the CI variables `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_D1_DATABASE_ID`. Remote commands render a config copy with `npm run wrangler:config -- --out <path>` (then `--config <path>`); local `--local` dev resolves the database by name.
+
 requirements: node 22+ (the test scripts import `.ts` files directly via node's type stripping).
 
 ## what works now
