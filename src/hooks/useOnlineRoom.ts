@@ -19,7 +19,7 @@ import type {
 import { RULES_VERSION, type DiceMode } from '../game/rules.ts';
 
 const RESUME_KEY = 'zodiacludo.online.resume.v1';
-const CLIENT_VERSION = 'v1.1.0';
+const CLIENT_VERSION = __APP_VERSION__;
 const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 interface StoredResume {

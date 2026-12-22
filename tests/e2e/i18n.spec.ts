@@ -6,7 +6,7 @@ for (const vp of VIEWPORTS) {
     test.describe(`test-i18n-002 [req-cli-012] ${vp.id} / ${lang.id}`, () => {
       test.use({ viewport: { width: vp.width, height: vp.height } });
 
-      test('five control frames x vi/en/ru render without clipping', async ({ page }) => {
+      test('[req-cli-012][req-prod-005][ac-05] five control frames x vi/en/ru render without clipping', async ({ page }) => {
         await enterHome(page, lang.button);
         await expect(page.locator('html')).toHaveAttribute('lang', lang.id === 'vn' ? 'vi' : lang.id);
         await expectNoHorizontalOverflow(page);

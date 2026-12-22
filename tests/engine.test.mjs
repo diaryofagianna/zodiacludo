@@ -80,7 +80,7 @@ function test(name, fn) {
 }
 
 // 1. deploy on 6, capture opponent on start cell
-test('deploy on 6 captures opponent sitting on start cell', () => {
+test('[req-rule-005][req-rule-006][req-rule-010][req-dice-011][ac-10][ac-12] deploy on 6 captures opponent sitting on start cell', () => {
   let s = baseGame();
   s = rollDice(s, seqRng([6]));
   assert.equal(s.phase, 'MOVE');
@@ -102,7 +102,7 @@ test('deploy on 6 captures opponent sitting on start cell', () => {
   assert.equal(after.currentSeat, 0);
 });
 
-test('deploy blocked when own piece on start cell', () => {
+test('[req-rule-006][ac-10] deploy blocked when own piece on start cell', () => {
   let s = baseGame();
   s = rollDice(s, seqRng([6]));
   const move = legalMoves(s)[0];
@@ -118,7 +118,7 @@ test('deploy blocked when own piece on start cell', () => {
 });
 
 // 2. three sixes in a row ends turn without move
-test('three consecutive sixes end the turn immediately', () => {
+test('[req-dice-011][r-adr-0040] three consecutive sixes end the turn immediately', () => {
   let s = baseGame();
   s = rollDice(s, seqRng([6]));
   s = applyMove(s, legalMoves(s)[0]);
@@ -134,7 +134,7 @@ test('three consecutive sixes end the turn immediately', () => {
 });
 
 // 3. movement path blocking & exact gate stop
-test('track move blocked by any piece in between; cannot overshoot gate', () => {
+test('[req-rule-008][req-rule-012][ac-11][ac-13] track move blocked by any piece in between; cannot overshoot gate', () => {
   let s = baseGame();
   s.phase = 'MOVE';
   s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 3 };
@@ -155,7 +155,7 @@ test('track move blocked by any piece in between; cannot overshoot gate', () => 
 });
 
 // 4. gate -> home enter requires next roll; target order 6,5,4,3; cannot exceed target
-test('home entry assigns targets 6,5,4,3 and blocks entry in same roll as reaching gate', () => {
+test('[req-rule-012][req-rule-013][req-dice-010][ac-13][ac-14][ac-21] home entry assigns targets 6,5,4,3 and blocks entry in same roll as reaching gate', () => {
   let s = baseGame();
   s.phase = 'MOVE';
   s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 48 };
@@ -201,7 +201,7 @@ test('home entry assigns targets 6,5,4,3 and blocks entry in same roll as reachi
 });
 
 // 5. two-dice: sum, split maximality, bonus on doubles / 1-6
-test('two dice: doubles allow deploy and grant bonus, capped at three rolls per turn', () => {
+test('[req-dice-004][req-dice-011][r-adr-0014][r-adr-0040] two dice: doubles allow deploy and grant bonus, capped at three rolls per turn', () => {
   let s = createGame({
     diceMode: 'two',
     seats: [
@@ -243,7 +243,7 @@ test('two dice: doubles allow deploy and grant bonus, capped at three rolls per 
   assert.equal(s.phase, 'ROLL');
 });
 
-test('two dice: 1-6 pair grants bonus, deploy consumes both dice', () => {
+test('[req-dice-004][req-dice-011] two dice: 1-6 pair grants bonus, deploy consumes both dice', () => {
   let s = createGame({
     diceMode: 'two',
     seats: [
@@ -267,7 +267,7 @@ test('two dice: 1-6 pair grants bonus, deploy consumes both dice', () => {
   assert.equal(after.currentSeat, 0);
 });
 
-test('two dice: sum move consumes both dice', () => {
+test('[req-dice-005] two dice: sum move consumes both dice', () => {
   let s = createGame({
     diceMode: 'two',
     seats: [
@@ -347,7 +347,7 @@ test('test-unit-021 [ac-21][req-dice-010] two dice: cannot enter home with secon
 });
 
 // 6. ranking & progress points
-test('progress points and ranking', () => {
+test('[req-eng-010][req-rule-018] progress points and ranking', () => {
   let s = baseGame();
   s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 4 }; // 5 pts
   s.horses[0][1] = { ...s.horses[0][1], zone: 'FINISH', progress: 2, target: 6, entryOrder: 1 }; // 54
@@ -361,7 +361,7 @@ test('progress points and ranking', () => {
   assert.equal(ranking.find((r) => r.seat === 2).rank, 2);
 });
 
-test('rankSeats returns sorted order with competitive ties and excluded bots last', () => {
+test('[req-rule-017][req-rule-018][ac-17][ac-18] rankSeats returns sorted order with competitive ties and excluded bots last', () => {
   const s = createGame({
     diceMode: 'one',
     seats: [
@@ -391,7 +391,7 @@ test('rankSeats returns sorted order with competitive ties and excluded bots las
 });
 
 // 7. random playouts with both dice modes and bot levels, invariants + termination
-test('random playouts keep invariants and terminate (one die)', () => {
+test('[req-eng-005][req-rule-022] random playouts keep invariants and terminate (one die)', () => {
   for (let g = 0; g < 60; g++) {
     const rng = mulberry32(1000 + g);
     let s = createGame({
@@ -422,7 +422,7 @@ test('random playouts keep invariants and terminate (one die)', () => {
   }
 });
 
-test('bot playouts keep invariants and terminate (two dice, smart vs casual)', () => {
+test('[req-eng-005][req-rule-022][req-eng-007][req-eng-008] bot playouts keep invariants and terminate (two dice, smart vs casual)', () => {
   for (let g = 0; g < 40; g++) {
     const rng = mulberry32(5000 + g);
     let s = createGame({
@@ -452,7 +452,7 @@ test('bot playouts keep invariants and terminate (two dice, smart vs casual)', (
   }
 });
 
-test('four-seat bot game terminates and produces ranking', () => {
+test('[req-rule-003][req-rule-017][req-rule-018][req-eng-005] four-seat bot game terminates and produces ranking', () => {
   const rng = mulberry32(42);
   let s = createGame({
     diceMode: 'two',
@@ -481,7 +481,7 @@ test('four-seat bot game terminates and produces ranking', () => {
 });
 
 // 8. turn cap: the last base turn (TURN_CAP) ends the match, no bonus roll is issued; the standings leader wins
-test('turn cap: no bonus roll after the last base turn ends (one die, roll 6)', () => {
+test('[req-rule-017][req-dice-011] turn cap: no bonus roll after the last base turn ends (one die, roll 6)', () => {
   let s = baseGame();
   s.turnCount = TURN_CAP - 1; // the last base turn is in progress
   s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
@@ -502,7 +502,7 @@ test('turn cap: no bonus roll after the last base turn ends (one die, roll 6)', 
   assertInvariants(after, { prevSeq: s.seq, events });
 });
 
-test('turn cap: no bonus roll after the last base turn ends (two dice, doubles)', () => {
+test('[req-rule-017][req-dice-011] turn cap: no bonus roll after the last base turn ends (two dice, doubles)', () => {
   let s = createGame({
     diceMode: 'two',
     seats: [
@@ -531,7 +531,7 @@ test('turn cap: no bonus roll after the last base turn ends (two dice, doubles)'
   assertInvariants(after, { prevSeq: s.seq, events });
 });
 
-test('turn cap: bonus roll still granted in the second-to-last base turn', () => {
+test('[req-rule-017][req-dice-011] turn cap: bonus roll still granted in the second-to-last base turn', () => {
   let s = baseGame();
   s.turnCount = TURN_CAP - 2; // the second-to-last base turn is in progress
   s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
@@ -547,7 +547,7 @@ function capSeats(...seats) {
   return createGame({ diceMode: 'one', seats, firstSeat: 0 });
 }
 
-test('turn cap winner: more completed pieces beats more progress points', () => {
+test('[req-rule-017][ac-17] turn cap winner: more completed pieces beats more progress points', () => {
   const s = capSeats(
     { control: 'human', character: 'ty' },
     { control: 'human', character: 'suu' },
@@ -559,7 +559,7 @@ test('turn cap winner: more completed pieces beats more progress points', () => 
   assert.equal(turnCapWinner(s), 0);
 });
 
-test('turn cap winner: bots are compared too, so a lone human cannot win by default', () => {
+test('[req-rule-017][ac-17] turn cap winner: bots are compared too, so a lone human cannot win by default', () => {
   const s = capSeats(
     { control: 'human', character: 'ty' },
     { control: 'bot', botLevel: 'casual', character: 'suu' },
@@ -572,7 +572,7 @@ test('turn cap winner: bots are compared too, so a lone human cannot win by defa
   assert.equal(turnCapWinner(s), 1, 'but the bot that is far ahead wins at the cap');
 });
 
-test('turn cap winner: tie at the top is a draw, forfeited humans cannot win', () => {
+test('[req-rule-017][req-rule-018][ac-17][ac-18] turn cap winner: tie at the top is a draw, forfeited humans cannot win', () => {
   const tied = capSeats(
     { control: 'human', character: 'ty' },
     { control: 'human', character: 'suu' },
@@ -596,7 +596,7 @@ test('turn cap winner: tie at the top is a draw, forfeited humans cannot win', (
   assert.equal(turnCapWinner(forfeit), 2, 'the forfeited seat is ahead on the board but ineligible');
 });
 
-test('split chain: second home entry gets the next free target, not 6 again', () => {
+test('[req-rule-013][req-rule-014][req-dice-006][ac-14] split chain: second home entry gets the next free target, not 6 again', () => {
   let s = createGame({
     diceMode: 'two',
     seats: [
@@ -629,7 +629,7 @@ test('split chain: second home entry gets the next free target, not 6 again', ()
 });
 
 // 9. purity, determinism, PCG32 RNG, apply() events, replay, inv-10..inv-12
-test('createGame is deterministic and JSON-serializable with PCG32 rng state', () => {
+test('[req-eng-002][r-adr-0002] createGame is deterministic and JSON-serializable with PCG32 rng state', () => {
   const cfg = {
     diceMode: 'two',
     seats: [
@@ -648,7 +648,7 @@ test('createGame is deterministic and JSON-serializable with PCG32 rng state', (
   assert.match(a.rng.state, /^[0-9a-f]{16}$/);
 });
 
-test('rollDice and chooseBotMove without injected rng are deterministic via PCG32', () => {
+test('[req-eng-001][r-adr-0002] rollDice and chooseBotMove without injected rng are deterministic via PCG32', () => {
   const cfg = {
     diceMode: 'two',
     seats: [
@@ -709,7 +709,7 @@ test('rollDice and chooseBotMove without injected rng are deterministic via PCG3
   assert.notEqual(alt.state.rng.state, run1.state.rng.state);
 });
 
-test('PCG32 nextIntFromRngState respects bounds and survives JSON round-trip', () => {
+test('[req-eng-002][r-adr-0002] PCG32 nextIntFromRngState respects bounds and survives JSON round-trip', () => {
   let rng = createRngState('seed-abc', 'match-1');
   const counts = [0, 0, 0, 0, 0, 0];
   for (let i = 0; i < 600; i++) {
@@ -723,7 +723,7 @@ test('PCG32 nextIntFromRngState respects bounds and survives JSON round-trip', (
   assert.ok(counts.every((c) => c > 50));
 });
 
-test('assertInvariants enforces inv-10, inv-11, and inv-12', () => {
+test('[req-eng-005] assertInvariants enforces inv-10, inv-11, and inv-12', () => {
   const s = baseGame({ matchId: 'inv-check', seed: 'inv-seed' });
   const r = apply(s, { type: 'roll', rng: seqRng([6]) });
   assertInvariants(r.state, { prevSeq: 0, events: r.events });
@@ -755,7 +755,7 @@ test('assertInvariants enforces inv-10, inv-11, and inv-12', () => {
   );
 });
 
-test('assertInvariants catches STABLE/TRACK stale fields, per-seat inv-01, inv-09, and inv-14 lastDice', () => {
+test('[req-eng-005] assertInvariants catches STABLE/TRACK stale fields, per-seat inv-01, inv-09, and inv-14 lastDice', () => {
   const s = baseGame({ matchId: 'inv-strict', seed: 'inv-strict-seed' });
   assertInvariants(s);
 
@@ -796,7 +796,7 @@ test('assertInvariants catches STABLE/TRACK stale fields, per-seat inv-01, inv-0
   assert.throws(() => assertInvariants(badLastDice), /inv-14/);
 });
 
-test('two dice doubles: legalChains keeps distinct tails sharing the same first move while legalMoves deduplicates', () => {
+test('[req-dice-006][req-dice-008][ac-20] two dice doubles: legalChains keeps distinct tails sharing the same first move while legalMoves deduplicates', () => {
   const s = createGame({
     diceMode: 'two',
     seats: [
@@ -830,7 +830,7 @@ test('two dice doubles: legalChains keeps distinct tails sharing the same first 
   assert.equal(h0FirstMoves.length, 1, 'legalMoves must deduplicate identical first moves');
 });
 
-test('scoreChain evaluates tail moves on the simulated intermediate state and chooseBotChain returns full chain', () => {
+test('[req-dice-008][req-eng-008] scoreChain evaluates tail moves on the simulated intermediate state and chooseBotChain returns full chain', () => {
   const s = createGame({
     diceMode: 'two',
     seats: [
@@ -876,7 +876,7 @@ test('scoreChain evaluates tail moves on the simulated intermediate state and ch
   assert.equal(cursor.phase, 'ROLL');
 });
 
-test('recordMatch keeps local pass-and-play matches in history without skewing personal stats', () => {
+test('[r-adr-0032] recordMatch keeps local pass-and-play matches in history without skewing personal stats', () => {
   let profile = EMPTY_PROFILE;
   profile = recordMatch(profile, {
     id: 'local-1',
@@ -934,7 +934,7 @@ test('recordMatch keeps local pass-and-play matches in history without skewing p
   assert.equal(profile.history.length, 3);
 });
 
-test('rankSeats places forfeited human seats in group b after group a and before excluded bots', () => {
+test('[req-rule-018][ac-18] rankSeats places forfeited human seats in group b after group a and before excluded bots', () => {
   const s = createGame({
     diceMode: 'one',
     seats: [
@@ -964,7 +964,7 @@ test('rankSeats places forfeited human seats in group b after group a and before
   );
 });
 
-test('computeCaptureProbability matches exact 1-die and 2-dice reach and deploy odds', () => {
+test('[req-eng-008] computeCaptureProbability matches exact 1-die and 2-dice reach and deploy odds', () => {
   // 1-die mode: seat 0 at opponent seat 2's start cell (global 26)
   const oneDie = createGame({
     diceMode: 'one',
@@ -1012,7 +1012,7 @@ test('computeCaptureProbability matches exact 1-die and 2-dice reach and deploy 
   assert.equal(computeCaptureProbability(twoDice, 0, 10), 0);
 });
 
-test('getStandings consumes state.ranking directly with tie, forfeited, and excluded flags', () => {
+test('[req-rule-017][req-rule-018][ac-17][ac-18] getStandings consumes state.ranking directly with tie, forfeited, and excluded flags', () => {
   const s = createGame({
     diceMode: 'one',
     seats: [
@@ -1090,7 +1090,7 @@ test('getStandings consumes state.ranking directly with tie, forfeited, and excl
   );
 });
 
-test('casual bot follows full priority order including advance-further tie-break (test-unit-033)', () => {
+test('[req-eng-007] casual bot follows full priority order including advance-further tie-break (test-unit-033)', () => {
   const makeState = (dice) => {
     const s = createGame({
       diceMode: dice.length === 1 ? 'one' : 'two',
@@ -1184,7 +1184,7 @@ test('casual bot follows full priority order including advance-further tie-break
   }
 });
 
-test('command-log replay matches replayGame and preserves legacy compatibility', () => {
+test('[req-eng-006] command-log replay matches replayGame and preserves legacy compatibility', () => {
   const config = {
     diceMode: 'two',
     firstSeat: 0,

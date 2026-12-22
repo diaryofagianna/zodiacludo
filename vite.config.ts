@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 function extractAllowedOrigin(raw: string | undefined, protocols: readonly string[]): string | null {
   if (!raw) return null;
@@ -94,6 +97,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: './',
+    define: {
+      __APP_VERSION__: JSON.stringify(`v${pkg.version}`),
+    },
     plugins: [
       injectProductionCspPlugin(productionCsp),
     react(),

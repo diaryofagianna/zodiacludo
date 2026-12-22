@@ -21,11 +21,11 @@ function check(name, fn) {
   console.log(`ok  - ${name}`);
 }
 
-check('online rooms stay disabled until a backend exists', () => {
+check('[req-prod-011] online rooms stay disabled until a backend exists', () => {
   assert.equal(ONLINE_ENABLED, false);
 });
 
-check('extractRoomCode pulls 6-char codes from text, links and phrases', () => {
+check('[req-prod-011][r-adr-0024] extractRoomCode pulls 6-char codes from text, links and phrases', () => {
   assert.equal(extractRoomCode(''), '');
   assert.equal(extractRoomCode('   '), '');
   assert.equal(extractRoomCode('k7m2qx'), 'K7M2QX');
@@ -47,7 +47,7 @@ check('extractRoomCode pulls 6-char codes from text, links and phrases', () => {
   assert.equal(isValidRoomCode('K7M-2Q'), false);
 });
 
-check('createLocalizedPlayers localizes names and keeps 1 human + 3 bots', () => {
+check('[req-prod-005][req-prod-010] createLocalizedPlayers localizes names and keeps 1 human + 3 bots', () => {
   const vn = createLocalizedPlayers('vn');
   assert.equal(vn[3].control, 'human');
   assert.equal(vn[3].name, I18N.vn.defaultPlayerYou(I18N.vn.seatNames[3]));
@@ -71,7 +71,7 @@ check('createLocalizedPlayers localizes names and keeps 1 human + 3 bots', () =>
   assert.equal(ru[3].name, I18N.ru.defaultPlayerYou(I18N.ru.seatNames[3]));
 });
 
-check('isDefaultPlayerName recognizes generated names in every language only', () => {
+check('[req-prod-005][req-cli-011] isDefaultPlayerName recognizes generated names in every language only', () => {
   for (const lang of ['vn', 'en', 'ru']) {
     const t = I18N[lang];
     assert.equal(isDefaultPlayerName(0, t.defaultPlayerBot(t.seatNames[0])), true);
@@ -85,7 +85,7 @@ check('isDefaultPlayerName recognizes generated names in every language only', (
   assert.equal(isDefaultPlayerName(0, I18N.vn.defaultPlayerBot(I18N.vn.seatNames[1])), false);
 });
 
-check('engine keeps localized names, control and bot level from local setup', () => {
+check('[req-prod-005][req-prod-010] engine keeps localized names, control and bot level from local setup', () => {
   const players = createLocalizedPlayers('en', undefined, 'Alex', 'casual');
   players[0] = { ...players[0], control: 'human', name: 'Sam' };
   players[1] = { ...players[1], control: 'off' };
@@ -110,7 +110,7 @@ check('engine keeps localized names, control and bot level from local setup', ()
   assert.equal(game.players[3].control, 'human');
 });
 
-check('test-unit-001: guest id is UUID v4, persisted locally, and degrades safely', () => {
+check('[req-prod-002][ac-02] test-unit-001: guest id is UUID v4, persisted locally, and degrades safely', () => {
   const first = generateGuestId();
   const second = generateGuestId();
   assert.equal(isValidUuidV4(first), true);

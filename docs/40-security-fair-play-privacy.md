@@ -114,7 +114,7 @@ chỉ áp dụng từ v1.2 khi có tài khoản (01 §6.2). v1.1 chơi bằng gu
 | refresh token | opaque 256-bit, xoay mỗi lần dùng, 30 ngày, cookie `httpOnly`, `secure`; `sameSite=lax` khi frontend và worker cùng site, `sameSite=none` khi khác site (GitHub Pages ↔ `*.workers.dev`, nếu không trình duyệt bỏ cookie và phiên mất sau 15 phút) |
 | phát hiện dùng lại refresh token | thu hồi cả họ token và buộc đăng nhập lại |
 | khoá ký | xoay 90 ngày, hai khoá song song theo `kid`; siêu dữ liệu `signing_keys` lưu trạng thái/public jwk, khoá riêng chỉ ở secrets store (migration `0002`) |
-| kết nối realtime | dùng resume token của ghế (30); bản cũ dùng ticket dùng một lần, đã bỏ |
+| kết nối realtime | ghế dùng resume token của ghế (30); tài khoản v1.2 dùng ticket dùng một lần ttl 60 giây qua `hello.accountTicket` để access token không vào url hay khung websocket |
 
 quyền:
 
@@ -274,7 +274,7 @@ người chơi bấm báo cáo
 
 | bản cũ | bản hiện tại | lý do |
 | --- | --- | --- |
-| ws ticket dùng một lần, ttl 60 s | resume token của ghế | 30 |
+| ws ticket dùng một lần, ttl 60 s cấp cho ghế | resume token của ghế; ticket tài khoản dùng một lần ttl 60 s chỉ để gắn tài khoản (v1.2) | 30; ticket tài khoản không thay resume token của ghế |
 | access 15 phút cộng refresh rotate | giữ, nhưng chỉ từ v1.2 | 01 §6.2: chưa có tài khoản ở v1.1 |
 | ip lưu 30 ngày dạng băm | ip xoá sau 24 giờ | 32: chỉ dùng cho rate limit |
 | event log casual 90 ngày, ranked 2 năm trong r2 | `match_events` 30 ngày trong d1 | 32 và 33 |
@@ -295,3 +295,4 @@ người chơi bấm báo cáo
 | 2026-12-22 | rate limit tạo/tham gia phòng chuyển sang shard do theo actor; ip chỉ dùng dưới dạng băm ổn định (adr-0043) | diaryofagianna |
 | 2026-12-22 | sau review: shard kiểm cả băm ip lẫn guest id, prune bucket 24 giờ trước khi ghi | diaryofagianna |
 | 2026-12-22 | thống nhất ngưỡng 10 ván/ `LIMIT 100` theo adr-0008; ghi schema auth `0002` và replay fail-closed | diaryofagianna |
+| 2026-12-22 | làm rõ ws ticket: ghế dùng resume token; ticket tài khoản v1.2 dùng một lần ttl 60 s qua `hello.accountTicket` | diaryofagianna |

@@ -74,7 +74,7 @@ async function enterOnline(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ })).toBeVisible();
 }
 
-test.describe('online room (v1.1)', () => {
+test.describe('[req-be-001][req-proto-002] online room (v1.1)', () => {
   test('test-e2e-007 [req-be-006] worker health exposes protocol v2', async ({ request }) => {
     const res = await request.get(`${WORKER}/health`);
     expect(res.ok()).toBeTruthy();

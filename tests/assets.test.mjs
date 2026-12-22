@@ -52,7 +52,7 @@ function referencedMaterials(json) {
   return referenced;
 }
 
-test('normalizeZodiacTemplate keeps distinct materials that share a name', () => {
+test('[req-cli-004][r-adr-0037] normalizeZodiacTemplate keeps distinct materials that share a name', () => {
   const root = new THREE.Group();
   for (const [index, color] of [[0, 0xd94b3d], [1, 0x3d7ad9]]) {
     const material = new THREE.MeshStandardMaterial({ name: 'material', color });
@@ -69,7 +69,7 @@ test('normalizeZodiacTemplate keeps distinct materials that share a name', () =>
   );
 });
 
-test('every zodiac GLB keeps all of its materials after normalization', async () => {
+test('[req-cli-004][r-adr-0037] every zodiac GLB keeps all of its materials after normalization', async () => {
   const files = (await fs.readdir(ASSET_DIR)).filter((name) => name.endsWith('.glb')).sort();
   assert.ok(files.length >= 12, `expected 12 zodiac GLB files, found ${files.length}`);
 
@@ -90,7 +90,7 @@ test('every zodiac GLB keeps all of its materials after normalization', async ()
   }
 });
 
-test('every zodiac GLB stays within the 150 kB per-file and 2 MB total budget', async () => {
+test('[req-ops-008][ac-28][r-adr-0037] every zodiac GLB stays within the 150 kB per-file and 2 MB total budget', async () => {
   const files = (await fs.readdir(ASSET_DIR)).filter((name) => name.endsWith('.glb')).sort();
   assert.ok(files.length >= 12);
   let total = 0;
@@ -108,7 +108,7 @@ test('every zodiac GLB stays within the 150 kB per-file and 2 MB total budget', 
   );
 });
 
-test('normalizeZodiacTemplate dequantizes normalized Int16 position and Int8 normal attributes cleanly', () => {
+test('[req-cli-004][r-adr-0037] normalizeZodiacTemplate dequantizes normalized Int16 position and Int8 normal attributes cleanly', () => {
   const g1 = new THREE.BufferGeometry();
   g1.setAttribute('position', new THREE.Int16BufferAttribute([0, 0, 0, 16384, 0, 0, 0, 16384, 0], 3, true));
   g1.setAttribute('normal', new THREE.Int8BufferAttribute([0, 0, 127, 0, 0, 127, 0, 0, 127], 3, true));

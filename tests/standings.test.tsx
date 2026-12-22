@@ -8,7 +8,7 @@ import { createGame, rankSeats, turnCapWinner, type GameState } from '../src/gam
 
 function noop() {}
 
-test('VictoryModal renders competitive ties (1, 1, 3) and excludes bots from ranking', () => {
+test('[req-rule-017][req-rule-018][ac-17][ac-18] VictoryModal renders competitive ties (1, 1, 3) and excludes bots from ranking', () => {
   const s = createGame({
     diceMode: 'one',
     seats: [
@@ -58,7 +58,7 @@ test('VictoryModal renders competitive ties (1, 1, 3) and excludes bots from ran
   assert.doesNotMatch(html, /data-seat="1" data-rank="[0-9]/);
 });
 
-test('VictoryModal explains bot win and marks bot finished first without ranking it', () => {
+test('[req-rule-016][req-rule-018][ac-16] VictoryModal explains bot win and marks bot finished first without ranking it', () => {
   const s = createGame({
     diceMode: 'one',
     seats: [
@@ -127,7 +127,7 @@ test('VictoryModal explains bot win and marks bot finished first without ranking
   assert.match(overlayHtml, /Finished first/);
 });
 
-test('VictoryModal renders forfeited human seats in group b after group a', () => {
+test('[req-rule-018][ac-18] VictoryModal renders forfeited human seats in group b after group a', () => {
   const s = createGame({
     diceMode: 'one',
     seats: [
@@ -170,7 +170,7 @@ test('VictoryModal renders forfeited human seats in group b after group a', () =
   assert.match(html, /data-seat="1" data-rank="excluded"/);
 });
 
-test('VictoryOverlay names the standings leader at the turn cap and shows a draw only on a tie', () => {
+test('[req-rule-017][ac-17] VictoryOverlay names the standings leader at the turn cap and shows a draw only on a tie', () => {
   const make = (human: number, bot: number): GameState => {
     const s = createGame({
       diceMode: 'one',

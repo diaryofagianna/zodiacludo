@@ -35,7 +35,7 @@ const makeFourSeatHumanBot = () =>
 
 const rollVal = (v) => () => (v - 1) / 6;
 
-test('sha256Hex matches node:crypto and commit-reveal verifies match seed', () => {
+test('[req-dice-001] sha256Hex matches node:crypto and commit-reveal verifies match seed', () => {
   for (const sample of ['', 'abc', 'zodiac-ludo-seed-2026', 'việt nam tiếng trung']) {
     const expected = crypto.createHash('sha256').update(sample, 'utf8').digest('hex');
     assert.equal(sha256Hex(sample), expected);
@@ -56,7 +56,7 @@ test('sha256Hex matches node:crypto and commit-reveal verifies match seed', () =
   assert.match(hashA, /^sha256:[0-9a-f]{64}$/);
 });
 
-test('start command emits matchstarted with seedCommitment and at timestamp, rejects double start', () => {
+test('[req-dice-001][req-eng-004] start command emits matchstarted with seedCommitment and at timestamp, rejects double start', () => {
   const initial = makeFourSeatHumanBot();
   const started = apply(initial, {
     type: 'start',
@@ -82,7 +82,7 @@ test('start command emits matchstarted with seedCommitment and at timestamp, rej
   );
 });
 
-test('bot seats omit humanStatus (test-unit-054)', () => {
+test('[req-seat-003] bot seats omit humanStatus (test-unit-054)', () => {
   const state = makeFourSeatHumanBot();
   assert.equal(state.players[0].humanStatus, 'connected');
   assert.equal(state.players[1].humanStatus, 'connected');
@@ -93,7 +93,7 @@ test('bot seats omit humanStatus (test-unit-054)', () => {
   assert.equal(state.players[0].controller, 'human');
 });
 
-test('controllerEpoch and rollId guards reject stale roll and move commands', () => {
+test('[req-proto-008][req-proto-009][req-seat-002][ac-22] controllerEpoch and rollId guards reject stale roll and move commands', () => {
   let state = apply(makeFourSeatHumanBot(), { type: 'start', seed: 'epoch-seed', at: 100 }).state;
   assert.throws(
     () => apply(state, { type: 'roll', rng: rollVal(6), controllerEpoch: 1, at: 101 }),
@@ -140,7 +140,7 @@ test('controllerEpoch and rollId guards reject stale roll and move commands', ()
   assertInvariants(moved.state, { prevSeq: state.seq, events: moved.events });
 });
 
-test('timeout is idempotent on stale expectedSeq and triggers bot takeover after 3 strikes (test-unit-048)', () => {
+test('[req-seat-008][req-seat-007][ac-24] timeout is idempotent on stale expectedSeq and triggers bot takeover after 3 strikes (test-unit-048)', () => {
   let state = createGame({
     diceMode: 'one',
     matchId: 'timeout-test',
@@ -225,7 +225,7 @@ test('timeout is idempotent on stale expectedSeq and triggers bot takeover after
   );
 });
 
-test('human roll resets consecutiveTimeouts before reaching 3', () => {
+test('[req-seat-008] human roll resets consecutiveTimeouts before reaching 3', () => {
   let state = createGame({
     diceMode: 'one',
     matchId: 'timeout-reset',
@@ -245,7 +245,7 @@ test('human roll resets consecutiveTimeouts before reaching 3', () => {
   assert.equal(state.players[0].controller, 'human');
 });
 
-test('leave forfeits seat, ends match with remaining_human_wins, and rankSeats reads state forfeits', () => {
+test('[req-seat-006][req-rule-018][ac-18] leave forfeits seat, ends match with remaining_human_wins, and rankSeats reads state forfeits', () => {
   const initial = makeFourSeatHumanBot();
   const res = apply(initial, { type: 'leave', seat: 0, at: 500 });
   assert.equal(res.state.phase, 'ENDED');
@@ -279,7 +279,7 @@ test('leave forfeits seat, ends match with remaining_human_wins, and rankSeats r
   );
 });
 
-test('leave with 3 humans keeps match going, skips forfeited seat, and rejects repeat leave', () => {
+test('[req-seat-006][req-rule-004] leave with 3 humans keeps match going, skips forfeited seat, and rejects repeat leave', () => {
   let state = createGame({
     diceMode: 'one',
     matchId: 'three-humans',
@@ -323,7 +323,7 @@ test('leave with 3 humans keeps match going, skips forfeited seat, and rejects r
   );
 });
 
-test('single human leaving ends match with no_human_remaining', () => {
+test('[req-seat-006][req-rule-018] single human leaving ends match with no_human_remaining', () => {
   const initial = createGame({
     diceMode: 'one',
     matchId: 'solo-leave',

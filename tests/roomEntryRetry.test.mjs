@@ -20,7 +20,7 @@ function test(name, fn) {
   console.log(`ok  - ${name}`);
 }
 
-test('constants align with ADR-0029 60s retry budget', () => {
+test('[r-adr-0029] constants align with ADR-0029 60s retry budget', () => {
   assert.equal(COLD_START_BUDGET_MS, 60_000);
   assert.ok(HTTP_ENTRY_ATTEMPT_TIMEOUT_MS <= COLD_START_BUDGET_MS);
   assert.ok(WS_CONNECT_TIMEOUT_MS <= COLD_START_BUDGET_MS);
@@ -28,7 +28,7 @@ test('constants align with ADR-0029 60s retry budget', () => {
   assert.deepEqual(RETRY_BACKOFF_SCHEDULE_MS, [1_500, 3_000, 5_000, 8_000]);
 });
 
-test('createRoomRequestId and alias return unique non-empty ids', () => {
+test('[r-adr-0029] createRoomRequestId and alias return unique non-empty ids', () => {
   assert.equal(createCreateRoomRequestId, createRoomRequestId);
   const ids = new Set();
   for (let i = 0; i < 50; i++) {
@@ -40,7 +40,7 @@ test('createRoomRequestId and alias return unique non-empty ids', () => {
   assert.equal(ids.size, 50);
 });
 
-test('getRetryBackoffMs handles negative, NaN, float, Infinity, and optional jitter', () => {
+test('[r-adr-0029] getRetryBackoffMs handles negative, NaN, float, Infinity, and optional jitter', () => {
   assert.equal(getRetryBackoffMs(-5), 1_500);
   assert.equal(getRetryBackoffMs(-Infinity), 1_500);
   assert.equal(getRetryBackoffMs(NaN), 1_500);
@@ -58,7 +58,7 @@ test('getRetryBackoffMs handles negative, NaN, float, Infinity, and optional jit
   assert.equal(getRetryBackoffMs(0, { jitterRatio: NaN, rng: () => 1 }), 1_500);
 });
 
-test('getAttemptTimeoutMs and getHttpAttemptTimeoutMs clamp budget and handle NaN/float/Infinity', () => {
+test('[r-adr-0029] getAttemptTimeoutMs and getHttpAttemptTimeoutMs clamp budget and handle NaN/float/Infinity', () => {
   assert.equal(getHttpAttemptTimeoutMs(NaN), 0);
   assert.equal(getHttpAttemptTimeoutMs(0), 0);
   assert.equal(getHttpAttemptTimeoutMs(-100), 0);
@@ -72,7 +72,7 @@ test('getAttemptTimeoutMs and getHttpAttemptTimeoutMs clamp budget and handle Na
   assert.equal(getAttemptTimeoutMs(Infinity, Infinity), 0);
 });
 
-test('isRetryableRoomEntryFailure classifies network, 429, 5xx, bare/structured 404, and invalid status', () => {
+test('[r-adr-0029] isRetryableRoomEntryFailure classifies network, 429, 5xx, bare/structured 404, and invalid status', () => {
   assert.equal(
     isRetryableRoomEntryFailure({ isNetworkOrTimeoutError: true }),
     true

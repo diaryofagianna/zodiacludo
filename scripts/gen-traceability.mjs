@@ -4,11 +4,11 @@
  * Usage: node scripts/gen-traceability.mjs [--check]
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import path from 'node:path';
 
 const root = process.cwd();
-const testsDir = join(root, 'tests');
-const docPath = join(root, 'docs', '50-test-strategy.md');
+const testsDir = path.join(root, 'tests');
+const docPath = path.join(root, 'docs', '50-test-strategy.md');
 const startMarker = '<!-- TRACE:START -->';
 const endMarker = '<!-- TRACE:END -->';
 const checkOnly = process.argv.includes('--check');
@@ -36,7 +36,7 @@ const modulesForFile = {
 function walk(dir) {
   const files = [];
   for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
+    const full = path.join(dir, entry);
     if (statSync(full).isDirectory()) files.push(...walk(full));
     else if (/\.(mjs|ts|tsx)$/.test(entry)) files.push(full);
   }
@@ -48,10 +48,11 @@ const untagged = [];
 for (const file of walk(testsDir)) {
   const text = readFileSync(file, 'utf8');
   // Normalize to POSIX separators so the matrix is identical on Windows and CI.
-  const relFile = relative(root, file).replaceAll('\\', '/');
-  const moduleName = modulesForFile[basename(file)] ?? relFile;
+  const relFile = path.relative(root, file).replaceAll('\\', '/');
+  const moduleName = modulesForFile[path.basename(file)] ?? relFile;
   // Match test(...) / check(...) titles written with single or double quotes.
-  const titleRe = /\b(?:test(?:\.describe)?|check|it)\s*\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
+  // The lookbehind avoids matching method calls such as `limiter.check(...)`.
+  const titleRe = /(?<![\w.])(?:test(?:\.describe)?|check|it)\s*\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
   for (const match of text.matchAll(titleRe)) {
     const title = match[2];
     const testId = title.match(/\btest-[a-z0-9]+-\d+\b/)?.[0] ?? '—';
@@ -80,7 +81,7 @@ const lines = [
 const doc = readFileSync(docPath, 'utf8');
 const sectionRe = new RegExp(`${startMarker}[\\s\\S]*?${endMarker}`);
 if (!sectionRe.test(doc)) {
-  console.error(`Missing trace markers in ${relative(root, docPath)}`);
+  console.error(`Missing trace markers in ${path.relative(root, docPath)}`);
   process.exit(2);
 }
 const updated = doc.replace(sectionRe, `${startMarker}\n${lines.join('\n')}\n${endMarker}`);
@@ -98,7 +99,7 @@ if (checkOnly) {
   console.log(`Traceability matrix up to date (${rows.length} tagged tests).`);
 } else {
   writeFileSync(docPath, updated);
-  console.log(`Wrote ${rows.length} traceability rows to ${relative(root, docPath)}.`);
+  console.log(`Wrote ${rows.length} traceability rows to ${path.relative(root, docPath)}.`);
   if (untagged.length) {
     console.warn(`Warning: ${untagged.length} test(s) lack req/ac/r tags:\n${untagged.join('\n')}`);
   }

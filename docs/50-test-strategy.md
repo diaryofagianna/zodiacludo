@@ -336,6 +336,65 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 <!-- TRACE:START -->
 | req | ac | luật | module | test | kết quả |
 | --- | --- | --- | --- | --- | --- |
+| — | — | r-adr-0032 | `src/game/rules.ts` | — | pass (CI) |
+| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
+| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
+| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
+| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
+| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
+| req-be-001, req-proto-002 | — | — | `src/hooks/useOnlineRoom.ts` | — | pass (CI) |
+| req-cli-004 | — | r-adr-0037 | `public/assets/zodiac` | — | pass (CI) |
+| req-cli-004 | — | r-adr-0037 | `public/assets/zodiac` | — | pass (CI) |
+| req-cli-004 | — | r-adr-0037 | `public/assets/zodiac` | — | pass (CI) |
+| req-cli-012, req-prod-005 | ac-05 | — | `src/i18n.ts` | — | pass (CI) |
+| req-dice-001 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-dice-001, req-eng-004 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-dice-004, req-dice-011 | — | r-adr-0014, r-adr-0040 | `src/game/rules.ts` | — | pass (CI) |
+| req-dice-004, req-dice-011 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-dice-005 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-dice-008, req-eng-008 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-dice-011 | — | r-adr-0040 | `src/game/rules.ts` | — | pass (CI) |
+| req-eng-001 | — | r-adr-0002 | `src/game/rules.ts` | — | pass (CI) |
+| req-eng-002 | — | r-adr-0002 | `src/game/rules.ts` | — | pass (CI) |
+| req-eng-002 | — | r-adr-0002 | `src/game/rules.ts` | — | pass (CI) |
+| req-eng-005 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-eng-005 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-eng-005, req-rule-022 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-eng-005, req-rule-022, req-eng-007, req-eng-008 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-eng-006 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-eng-008 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-eng-010, req-rule-018 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-ops-008 | ac-28 | r-adr-0037 | `public/assets/zodiac` | — | pass (CI) |
+| req-prod-005, req-cli-011 | — | — | `src/game/guestId.ts` | — | pass (CI) |
+| req-prod-005, req-prod-010 | — | — | `src/game/guestId.ts` | — | pass (CI) |
+| req-prod-005, req-prod-010 | — | — | `src/game/guestId.ts` | — | pass (CI) |
+| req-prod-011 | — | — | `src/game/guestId.ts` | — | pass (CI) |
+| req-prod-011 | — | r-adr-0024 | `src/game/guestId.ts` | — | pass (CI) |
+| req-proto-008, req-proto-009, req-seat-002 | ac-22 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-003, req-rule-017, req-rule-018, req-eng-005 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-005, req-rule-006, req-rule-010, req-dice-011 | ac-10, ac-12 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-006 | ac-10 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-008, req-rule-012 | ac-11, ac-13 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-012, req-rule-013, req-dice-010 | ac-13, ac-14, ac-21 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-013, req-rule-014, req-dice-006 | ac-14 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-016, req-rule-018 | ac-16 | — | `src/components/VictoryOverlay.tsx` | — | pass (CI) |
+| req-rule-017 | ac-17 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-017 | ac-17 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-017 | ac-17 | — | `src/components/VictoryOverlay.tsx` | — | pass (CI) |
+| req-rule-017, req-dice-011 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-017, req-dice-011 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-017, req-dice-011 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/components/VictoryOverlay.tsx` | — | pass (CI) |
+| req-rule-018 | ac-18 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-rule-018 | ac-18 | — | `src/components/VictoryOverlay.tsx` | — | pass (CI) |
+| req-seat-006, req-rule-004 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-seat-006, req-rule-018 | ac-18 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-seat-006, req-rule-018 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| req-seat-008 | — | — | `src/game/rules.ts` | — | pass (CI) |
 | req-cli-008, req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
 | req-cli-008, req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
 | req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
@@ -395,11 +454,15 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-023 | pass (CI) |
 | req-sec-002 | — | — | `workers/room/security.ts` | test-sec-024 | pass (CI) |
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-025 | pass (CI) |
+| req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
 | req-prod-004 | ac-04 | — | `workers/room/auth.ts` | test-unit-002 | pass (CI) |
 | req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | test-unit-020 | pass (CI) |
 | req-dice-010 | ac-21 | — | `src/game/rules.ts` | test-unit-021 | pass (CI) |
+| req-eng-007 | — | — | `src/game/rules.ts` | test-unit-033 | pass (CI) |
 | req-be-011 | — | — | `workers/room/auth.ts` | test-unit-046 | pass (CI) |
 | req-be-012 | — | — | `workers/room/auth.ts` | test-unit-047 | pass (CI) |
+| req-seat-008, req-seat-007 | ac-24 | — | `src/game/rules.ts` | test-unit-048 | pass (CI) |
+| req-seat-003 | — | — | `src/game/rules.ts` | test-unit-054 | pass (CI) |
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-unit-062 | pass (CI) |
 <!-- TRACE:END -->
 
