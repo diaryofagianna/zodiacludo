@@ -90,6 +90,14 @@ export function useOnlineRoom({
     () => readResume()?.roomCode ?? null
   );
   const [lastMatchEnded, setLastMatchEnded] = useState<Extract<ServerToClientMessage, { type: 'matchended' }> | null>(null);
+  // Server-authoritative matches never run the local engine, so the 3D dice would
+  // otherwise stay still. A `rolled` event (any seat, human or bot) is followed by the
+  // batch snapshot in the same broadcast; bump a counter when that snapshot lands so
+  // the board animates the dice from it, mirroring the local rollSignal. The snapshot
+  // and the new gameState are set in the same callback, so the canvas already sees
+  // the new `lastDice` when the signal effect runs.
+  const [rollSignal, setRollSignal] = useState(0);
+  const pendingRollRef = useRef(false);
   const clientRef = useRef<ZodiacNetClient | null>(null);
   const onGameStateRef = useRef(onGameState);
   const onMatchEndedRef = useRef(onMatchEnded);
@@ -145,6 +153,10 @@ export function useOnlineRoom({
         },
         onSnapshot: (snapshot) => {
           setRoom(snapshot.room);
+          if (pendingRollRef.current) {
+            pendingRollRef.current = false;
+            setRollSignal((value) => value + 1);
+          }
           onGameStateRef.current?.(snapshot);
         },
         onEvent: (msg: ServerToClientMessage) => {
@@ -152,7 +164,11 @@ export function useOnlineRoom({
           // batch (ADR-0044). Keep one initial snapshot request as a rollback-safe
           // fallback for an older worker that only announces `matchstarted`; a
           // duplicate snapshot at the same seq is idempotent on the client.
-          if (msg.type === 'matchstarted') client.requestSnapshot();
+          if (msg.type === 'rolled') pendingRollRef.current = true;
+          if (msg.type === 'matchstarted') {
+            pendingRollRef.current = false;
+            client.requestSnapshot();
+          }
           if (msg.type === 'matchended') {
             setLastMatchEnded(msg);
             onMatchEndedRef.current?.(msg);
@@ -223,6 +239,7 @@ export function useOnlineRoom({
     connecting,
     resumableRoom,
     lastMatchEnded,
+    rollSignal,
     getResumeToken: () => clientRef.current?.getResumeToken() ?? readResume()?.resumeToken ?? null,
     getMatchId: () => clientRef.current?.getMatchId() ?? null,
     isHost: room !== null && clientId !== '' && room.hostClientId === clientId,

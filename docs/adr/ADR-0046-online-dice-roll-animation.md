@@ -1,0 +1,42 @@
+# ADR-0046 · online cũng tung xúc xắc 3d khi nhận `rolled` rồi `snapshot`
+
+| trạng thái | ngày | người quyết định | thay thế |
+| --- | --- | --- | --- |
+| approved | 2026-12-22 | diaryofagianna | — |
+
+## bối cảnh
+
+`ThreeBoardCanvas` chỉ gọi `diceTriggerRef.current(lastDice)` khi `rollSignal` tăng (effect theo `[rollSignal]`). `rollSignal` do `useGameSession` giữ và chỉ tăng trong `commitRoll` — nhánh engine cục bộ (bot, tại chỗ). Ván online không chạy engine cục bộ: `handleOnlineSnapshot` chỉ `setOnlineGame(snapshot.gameState)`, nên `rollSignal` đứng ở 0 và xúc xắc 3d không lăn ở phòng chơi online dù snapshot có `lastDice` mới.
+
+`snapshot.activeRollId` không dùng làm tín hiệu thay được: `GameState.roll.id` là `(state.roll?.id ?? 0) + 1` và `roll` bị xoá ở cuối lượt (`finishSessionWithEvents`, `advanceTurnWithEvents`), nên `roll.id` gần như luôn bằng `1`.
+
+## quyết định
+
+Server đã phát `rolled` rồi mới phát `snapshot` cuối batch (adr-0044). `useOnlineRoom` ghi nhớ điều đó:
+
+- `onEvent` thấy `type === 'rolled'` (của bất kỳ ghế nào, người hay bot) thì đặt `pendingRollRef = true`.
+- `onSnapshot` thấy `pendingRollRef` thì xoá cờ và `setRollSignal(v => v + 1)` trong cùng callback với `onGameState(snapshot)` — canvas nhận `rollSignal` mới cùng lúc với `gameState.lastDice` mới.
+- `matchstarted` xoá cờ `pendingRollRef` rồi mới `requestSnapshot()` để snapshot catch-up của ván mới không kế thừa `rolled` của batch trước.
+- `App.tsx` truyền `rollSignal={isOnlineMatch ? online.rollSignal : rollSignal}` — ván local giữ nguyên `useGameSession.rollSignal`.
+- Không đổi hợp đồng mạng, không thêm message, không đổi engine hay luật.
+- `threeBoardRuntime` ghi thuộc tính `data-dice-rolling="true"` trên khung cảnh trong lúc xúc xắc lăn và xoá khi `diceHandle.update` trả về `false` — quan sát được cho e2e (`test-e2e-027`), không dùng cho logic.
+
+## phương án đã cân nhắc
+
+| phương án | ưu | nhược |
+| --- | --- | --- |
+| đếm `rolled` trong `useOnlineRoom`, tăng `rollSignal` khi snapshot cùng batch tới (chọn) | dùng đúng thứ tự server đã phát (adr-0044); `gameState` và `rollSignal` cập nhật cùng callback; không đổi giao thức; khớp `rollSignal` của ván local | thêm một `useRef` + một `useState` trong hook; phụ thuộc worker phát `snapshot` sau `rolled` (đã cam kết ở adr-0044) |
+| kích hoạt animation trong `onEvent('rolled')` | sớm hơn một frame | khi đó `gameState.lastDice` còn là giá trị cũ; cảnh sẽ lăn tới mặt xúc xắc cũ |
+| so sánh `activeRollId` giữa hai snapshot | không cần nghe event | `roll.id` bị xoá cuối lượt nên gần như luôn là 1 → không phân biệt được |
+| so sánh mảng `lastDice` giữa hai snapshot | không cần nghe event | hai lần tung liên tiếp trùng giá trị sẽ không lăn; ngược lại snapshot trùng `lastDice` khác nguồn (vd. reconnect) lại lăn oan |
+| tự dựng animation trong `ThreeBoardCanvas` từ `gameState.roll` | không đụng hook | cảnh phải hiểu nhịp server thay vì chỉ nhận tín hiệu `rollSignal` |
+
+## hệ quả
+
+- Phòng chơi online lăn xúc xắc 3d mỗi lần server xác nhận `rolled` (cả lượt của người khác và bot), giống ván local.
+- `ThreeBoardCanvas` giữ nguyên hợp đồng: vẫn chỉ nghe `rollSignal`; nguồn tín hiệu online nằm ở `useOnlineRoom`.
+- `test-e2e-027` mở phòng, cho chủ phòng (ghế 0) tung, khẳng định `data-dice-rolling` chuyển `'true'` rồi tự xoá `null`. Chạy trên CI cần WebGL (swiftshader của trình duyệt CI); máy không có WebGL hiện khối "Trình duyệt chưa hỗ trợ 3D" nên canvas không mount — khi đó test fail vì thiếu canvas chứ không phải vì lỗi lăn.
+- Âm thanh tung xúc xắc online vẫn chưa phát (`soundFx.playDiceRoll()` chỉ nằm ở `useGameSession`); xử lý riêng khi bổ sung.
+- `docs/22` ghi thời lượng animation tung xúc xắc 700 ms; thực tế `diceModel.ts` lăn 0,34 s — chênh lệch tài liệu/implementation có từ trước, không đổi trong adr này.
+
+liên kết: 21 §hợp đồng giữa ui và cảnh 3d; 22 §xúc xắc; 30 §snapshot; 50 §test-e2e-027; test-e2e-027; adr-0044.

@@ -26,7 +26,7 @@
 
 **status — v1.2.0 released 2026-12-22**: online rooms, chat/reports, resume token, reconnect and bot seat fill (v1.1), plus linked accounts, leaderboard scoring and participant-gated online replay (v1.2) are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. OIDC sign-in needs operator secrets (`OIDC_GOOGLE_*` / `OIDC_APPLE_*`); `AUTH_SIGNING_KEYS` is configured on prod (`signingReady: true`), but until provider secrets are set `/api/auth/config` returns `providers: []`, the auth endpoints fail closed and the UI shows "not configured". See [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) for the replay rollout and [docs/41](./docs/41-operations-delivery.md) for the release checklist.
 
-This repository started as a documentation-first project (19 specs + 45 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
+This repository started as a documentation-first project (19 specs + 46 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
 
 ## demo preview
 
@@ -61,7 +61,7 @@ npm run check:bundles   # verify docs/22 gzip bundle limits after build
 npm run test:all        # every local gate above + 22 browser e2e (playwright)
 ```
 
-Online E2E needs a local Worker: `npx wrangler dev --local --port 8787` then `npm run test:e2e:online` (8 tests: 4 online, 4 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
+Online E2E needs a local Worker: `npx wrangler dev --local --port 8787` then `npm run test:e2e:online` (9 tests: 5 online, 4 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
 
 requirements: node 22+ (the test scripts import `.ts` files directly via node's type stripping).
 
@@ -158,8 +158,8 @@ zodiacludo/
 ├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, v11 9,
 │                           protocol 13 + timers 6, security 15, v12 14, fixtures 12, SSR 4, sim 4
 │                           (= 127 node checks) plus 22 browser e2e (smoke 3, a11y 3, i18n 16)
-│                           and 8 online e2e (online 4, onlinev12 4)
-└── docs/                   19 specs + 45 adrs + privacy policy (source of truth)
+│                           and 9 online e2e (online 5, onlinev12 4)
+└── docs/                   19 specs + 46 adrs + privacy policy (source of truth)
 ```
 
 ## rules engine (`src/game/rules.ts`)
