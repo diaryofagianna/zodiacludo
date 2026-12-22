@@ -17,6 +17,7 @@ Server đã phát `rolled` rồi mới phát `snapshot` cuối batch (adr-0044).
 - `onEvent` thấy `type === 'rolled'` (của bất kỳ ghế nào, người hay bot) thì đặt `pendingRollRef = true`.
 - `onSnapshot` thấy `pendingRollRef` thì xoá cờ và `setRollSignal(v => v + 1)` trong cùng callback với `onGameState(snapshot)` — canvas nhận `rollSignal` mới cùng lúc với `gameState.lastDice` mới.
 - `matchstarted` xoá cờ `pendingRollRef` rồi mới `requestSnapshot()` để snapshot catch-up của ván mới không kế thừa `rolled` của batch trước.
+- `onEvent('rolled')` cũng gọi `soundFx.playDiceRoll()` — cùng tiếng xúc xắc lắc như ván local (`useGameSession.handleRoll` cho người chơi và vòng bot), cho mọi ghế đã được server xác nhận. `handleOnlineRoll` chỉ `soundFx.unlock()` rồi gửi lệnh; `handleRoll` ở `App` không gọi `localHandleRoll` khi đang online nên tiếng không bị phát đôi.
 - `App.tsx` truyền `rollSignal={isOnlineMatch ? online.rollSignal : rollSignal}` — ván local giữ nguyên `useGameSession.rollSignal`.
 - Không đổi hợp đồng mạng, không thêm message, không đổi engine hay luật.
 - `threeBoardRuntime` ghi thuộc tính `data-dice-rolling="true"` trên khung cảnh trong lúc xúc xắc lăn và xoá khi `diceHandle.update` trả về `false` — quan sát được cho e2e (`test-e2e-027`), không dùng cho logic.
@@ -36,7 +37,8 @@ Server đã phát `rolled` rồi mới phát `snapshot` cuối batch (adr-0044).
 - Phòng chơi online lăn xúc xắc 3d mỗi lần server xác nhận `rolled` (cả lượt của người khác và bot), giống ván local.
 - `ThreeBoardCanvas` giữ nguyên hợp đồng: vẫn chỉ nghe `rollSignal`; nguồn tín hiệu online nằm ở `useOnlineRoom`.
 - `test-e2e-027` mở phòng, cho chủ phòng (ghế 0) tung, ghi lịch sử `data-dice-rolling` bằng MutationObserver trước khi bấm (0,34 s có thể lọt giữa hai lần poll nếu đọc sau), khẳng định thuộc tính từng lên `'true'` rồi tự về `null` — chờ tối đa 20 s vì các ghế bot kế tiếp có thể tung tiếp và giữ thuộc tính `'true'` lâu hơn 5 s. Chạy trên CI cần WebGL (swiftshader của trình duyệt CI); máy không có WebGL hiện khối "Trình duyệt chưa hỗ trợ 3D" nên canvas không mount — khi đó test fail vì thiếu canvas chứ không phải vì lỗi lăn.
-- Âm thanh tung xúc xắc online vẫn chưa phát (`soundFx.playDiceRoll()` chỉ nằm ở `useGameSession`); xử lý riêng khi bổ sung.
+- Tiếng lắc xúc xắc phát ở ván online qua `useOnlineRoom.onEvent('rolled')`; ván local giữ nguyên `useGameSession`. Các âm khác của local (di chuyển quân `hop`/`deploy`/`kick`/`finishSlot`, `noMoves`) chưa có ở nhánh online.
+- `test-e2e-027` cũng đếm oscillator Web Audio (tiếng lắc là 4 click): bấm tung không tự phát thêm lần nữa, tiếng chỉ tới khi `rolled` của server về.
 - `docs/22` ghi thời lượng animation tung xúc xắc 700 ms; thực tế `diceModel.ts` lăn 0,34 s — chênh lệch tài liệu/implementation có từ trước, không đổi trong adr này.
 
 liên kết: 21 §hợp đồng giữa ui và cảnh 3d; 22 §xúc xắc; 30 §snapshot; 50 §test-e2e-027; test-e2e-027; adr-0044.

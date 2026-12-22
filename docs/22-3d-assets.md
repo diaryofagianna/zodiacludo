@@ -47,6 +47,7 @@ yêu cầu miền `req-cli-*` về camera và cảnh 3d phát biểu ở đây.
 - animation lăn 700 ms rồi dừng đúng mặt.
 - kết quả **must** lấy từ event `rolled`, không lấy từ animation.
 - xúc xắc lăn cả ở ván online: `useOnlineRoom` tăng `rollSignal` khi `snapshot` cùng batch `rolled` tới (adr-0046); cảnh ghi `data-dice-rolling` trên khung trong lúc lăn (chỉ để e2e quan sát).
+- tiếng lắc xúc xắc `diceRoll` phát cả ở ván online khi server xác nhận `rolled` (mọi ghế, adr-0046); bấm nút tung không tự phát tiếng (tránh phát đôi).
 - chế độ hai xúc xắc: hiện cả hai viên, đánh dấu viên đã dùng.
 
 ## camera
@@ -293,3 +294,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-22 | vòng sáng ô đích chỉ vẽ khi quân có từ hai đích trở lên (adr-0045) | diaryofagianna |
 | 2026-12-22 | đồng bộ khoá `localStorage` tắt tiếng với code hiện tại (`zodiacludo_muted`, thay `co_ca_ngua_muted`) | diaryofagianna |
 | 2026-12-22 | xúc xắc 3d lăn ở ván online qua `rollSignal` của `useOnlineRoom`; `data-dice-rolling` cho e2e (adr-0046) | diaryofagianna |
+| 2026-12-22 | tiếng lắc xúc xắc `diceRoll` ở ván online qua `onEvent('rolled')` của `useOnlineRoom` (adr-0046) | diaryofagianna |
