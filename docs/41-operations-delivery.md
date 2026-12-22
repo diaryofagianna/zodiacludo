@@ -198,7 +198,7 @@ pc-002 đo trên máy cao cấp, nên sàn là 60 fps chứ không phải 30: tr
 
 ### cách đo pc-002 trên thiết bị thật
 
-bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=1` vào url; không có tham số này thì mã đo không chạy và game giữ nguyên.
+bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=1` vào url; không có tham số này thì mã đo không chạy và game giữ nguyên. HUD hiện mã build (`__BUILD_ID__`: SHA commit khi CI build, mốc thời gian khi build tay) — đối chiếu với commit đang deploy trước khi tin số đo, vì PWA có thể còn phục vụ bản cache cũ.
 
 1. mở url đã deploy kèm `?perf=1` trên đúng thiết bị tham chiếu (safari ios 26 cho iphone 17 pro max; chrome android 13 cho máy tầm trung). không dùng trình giả lập, máy chủ hay headless browser.
 2. tắt chế độ tiết kiệm pin, cắm sạc, đóng tab khác; xác nhận góc trên bên trái hiện `renderer` là tên gpu thật, **không** có chữ `SOFTWARE`.
@@ -280,3 +280,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | đo lại iPhone sau deploy: GLB 16/16, draw call max 210 (vẫn > 160), fps 59,99; ghi iOS 27.2.1, chưa có deploy commit, Android chờ đo lại | diaryofagianna |
 | 2026-12-22 | đo lại Android (Galaxy S10+, Android 12) sau deploy: GLB 16/16, draw call max 208 (vẫn > 160), fps 59,86 đạt sàn 30; cả hai máy đều trượt ngân sách draw call | diaryofagianna |
 | 2026-12-22 | tối ưu draw call: gộp mesh tĩnh bàn cờ theo material, atlas 6 mặt xúc xắc và 6 số làn đích; proxy local 4 ghế/16 GLB còn 86,3 avg / 105 max (trước 153,9/183), chờ đo lại thiết bị | diaryofagianna |
+| 2026-12-22 | HUD/snapshot `?perf=1` thêm `buildId` (SHA khi CI, mốc thời gian khi build tay) để không đo nhầm bản PWA cache cũ | diaryofagianna |
