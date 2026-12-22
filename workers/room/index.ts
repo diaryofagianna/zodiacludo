@@ -453,8 +453,13 @@ export default {
         status: 204,
         headers: {
           'access-control-allow-origin': corsOrigin,
-          'access-control-allow-methods': 'GET, OPTIONS',
+          // Auth POST routes (/api/auth/token, link-guest, ws-ticket, logout, delete)
+          // are cross-origin from the Pages build, use JSON bodies and send
+          // credentials: 'include', so the browser preflights and requires both POST
+          // and allow-credentials on this response; without either sign-in fails silently.
+          'access-control-allow-methods': 'GET, POST, OPTIONS',
           'access-control-allow-headers': 'content-type, authorization',
+          'access-control-allow-credentials': 'true',
           vary: 'Origin',
         },
       });

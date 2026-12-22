@@ -442,4 +442,40 @@ await check('test-sec-017 [r-adr-0008]: leaderboard read query matches documente
   assert.equal(sql.some((q) => q.includes('LIMIT 100')), true, 'worker query uses documented limit 100');
 });
 
+await check('test-sec-024 [req-sec-002]: CORS preflight from the Pages origin allows auth POST requests', async () => {
+  const env = { ALLOWED_ORIGINS: 'https://diaryofagianna.github.io' };
+  const preflight = (path, origin) =>
+    worker.fetch(
+      new Request(`https://api.zodiac.example${path}`, {
+        method: 'OPTIONS',
+        headers: {
+          origin,
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'content-type',
+        },
+      }),
+      env,
+    );
+
+  // The Pages bundle POSTs JSON to /api/auth/token with credentials; a preflight that
+  // does not list POST makes the browser drop sign-in silently (popup closes, no session).
+  for (const path of ['/api/auth/token', '/api/auth/link-guest', '/api/auth/ws-ticket']) {
+    const res = await preflight(path, 'https://diaryofagianna.github.io');
+    assert.equal(res.status, 204, `${path} preflight status`);
+    assert.equal(res.headers.get('access-control-allow-origin'), 'https://diaryofagianna.github.io');
+    const methods = (res.headers.get('access-control-allow-methods') ?? '').split(',').map((m) => m.trim());
+    assert.ok(methods.includes('POST'), `${path} preflight must allow POST, got ${methods.join(',')}`);
+    assert.ok(methods.includes('OPTIONS'), `${path} preflight must allow OPTIONS`);
+    assert.equal(
+      res.headers.get('access-control-allow-credentials'),
+      'true',
+      `${path} preflight must allow credentials (fetch uses credentials: 'include')`,
+    );
+  }
+
+  const foreign = await preflight('/api/auth/token', 'https://evil.example');
+  assert.equal(foreign.status, 403, 'unknown origin preflight is rejected');
+  assert.equal(foreign.headers.get('access-control-allow-origin'), null);
+});
+
 console.log(`\nsec.test.mjs: ${passed} passed`);
