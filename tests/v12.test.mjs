@@ -154,11 +154,13 @@ async function loginFlow(env, { guestId = '11111111-1111-4111-8111-111111111111'
   const { claims, fetchImpl } = await makeOidcFetch({ sub, name });
   const envWithFetch = { ...env, OIDC_FETCH: fetchImpl };
   const origin = 'https://diaryofagianna.github.io';
+  const guestParam = guestId ? `&guestId=${guestId}` : '';
+  const startUrl = `https://api.example/api/auth/start?provider=google${guestParam}&redirect=${encodeURIComponent(origin)}`;
   const startRes = await handleAuthRequest(
-    new Request(`https://api.example/api/auth/start?provider=google&guestId=${guestId}&redirect=${encodeURIComponent(origin)}`, {
+    new Request(startUrl, {
       headers: { origin },
     }),
-    new URL(`https://api.example/api/auth/start?provider=google&guestId=${guestId}&redirect=${encodeURIComponent(origin)}`),
+    new URL(startUrl),
     envWithFetch,
   );
   assert.equal(startRes.status, 302);
@@ -385,6 +387,53 @@ await check('test-sec-022 [req-sec-008] guest id linked to another account does 
   assert.equal(
     db.sqlite.prepare('SELECT account_id FROM guest_account_links').get().account_id,
     first.account.id,
+  );
+});
+
+await check('test-sec-023 [req-sec-008] guestLinked is only reported on authorization-code grant', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const refresh = (cookie) =>
+    handleAuthRequest(
+      new Request('https://api.example/api/auth/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ grant_type: 'refresh_token' }),
+      }),
+      new URL('https://api.example/api/auth/token'),
+      env,
+    );
+
+  // Sign-in without a guest id: there is nothing to merge, so the exchange must not
+  // report guestLinked:false (which would show a false "not merged" notice in the UI).
+  const noGuest = await loginFlow(env, { guestId: null, sub: 'sub-no-guest', name: 'NoGuest' });
+  assert.equal('guestLinked' in noGuest, false, 'no guest id must omit guestLinked');
+  assert.equal(noGuest.guestLinked, undefined);
+
+  // Linked guest: the code grant reports guestLinked:true; a refresh grant must omit
+  // the field instead of asserting guestLinked:false.
+  const guestId = '33333333-3333-4333-8333-333333333333';
+  const linked = await loginFlow(env, { guestId, sub: 'sub-linked', name: 'Linked' });
+  assert.equal(linked.guestLinked, true);
+  const linkedRefresh = await refresh(linked.cookie.split(';')[0]);
+  assert.equal(linkedRefresh.status, 200);
+  const linkedBody = await linkedRefresh.json();
+  assert.ok(linkedBody.accessToken);
+  assert.equal('guestLinked' in linkedBody, false, 'refresh grant must omit guestLinked');
+
+  // Conflict guest: the code grant reports guestLinked:false; a refresh grant for the
+  // same session must still omit it, leaving the client's previous state intact.
+  const other = await loginFlow(env, { guestId, sub: 'sub-other', name: 'Other' });
+  assert.equal(other.guestLinked, false);
+  const conflictRefresh = await refresh(other.cookie.split(';')[0]);
+  assert.equal(conflictRefresh.status, 200);
+  const conflictBody = await conflictRefresh.json();
+  assert.ok(conflictBody.accessToken);
+  assert.equal('guestLinked' in conflictBody, false, 'refresh grant must not repeat guestLinked:false');
+  assert.equal(
+    db.sqlite.prepare('SELECT COUNT(*) AS n FROM guest_account_links').get().n,
+    1,
+    'refreshing must not touch guest links',
   );
 });
 

@@ -111,11 +111,15 @@ class AuthClient {
         this.setState({ accessToken: null, account: null });
         return this.state;
       }
+      // The server only reports `guestLinked` on the authorization-code grant; keep
+      // the previous value on refresh so a conflict notice state is not overwritten.
+      const guestLinked =
+        typeof data.guestLinked === 'boolean' ? data.guestLinked : (this.state.guestLinked ?? true);
       this.setState(
         {
           accessToken: data.accessToken,
           account: data.account,
-          guestLinked: data.guestLinked !== false,
+          guestLinked,
         },
         Date.now() + 14 * 60 * 1000,
       );

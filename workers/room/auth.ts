@@ -630,10 +630,13 @@ interface PendingAuthRow {
   expires_at: number;
 }
 
+type GuestLinkStatus = 'linked' | 'conflict' | 'none';
+
 interface ExchangeCodeRow {
   code_hash: string;
   account_id: string;
   guest_id_hash: string | null;
+  guest_link_status: GuestLinkStatus | null;
   created_at: number;
   expires_at: number;
   used_at: number | null;
@@ -837,16 +840,18 @@ export async function handleAuthRequest(
     const linkResult = await linkGuestToAccount(db, pending.guest_id_hash, account.id, nowMs);
     // `conflict` means this browser's guest id is already linked to a different
     // account. Sign-in still succeeds; only the device link is not transferred.
-    const linkedGuestHash = linkResult === 'linked' ? pending.guest_id_hash : null;
+    const guestLinkStatus: GuestLinkStatus =
+      pending.guest_id_hash === null ? 'none' : linkResult === 'linked' ? 'linked' : 'conflict';
+    const linkedGuestHash = guestLinkStatus === 'linked' ? pending.guest_id_hash : null;
 
     // One-time exchange code in the redirect query (60 s TTL, single use, not a token).
     const exchangeCode = generateOpaqueToken();
     await db
       .prepare(
-        `INSERT INTO auth_exchange_codes (code_hash, account_id, guest_id_hash, created_at, expires_at, used_at)
-         VALUES (?, ?, ?, ?, ?, NULL)`,
+        `INSERT INTO auth_exchange_codes (code_hash, account_id, guest_id_hash, guest_link_status, created_at, expires_at, used_at)
+         VALUES (?, ?, ?, ?, ?, ?, NULL)`,
       )
-      .bind(tokenHash(exchangeCode), account.id, linkedGuestHash, nowMs, nowMs + EXCHANGE_CODE_TTL_MS)
+      .bind(tokenHash(exchangeCode), account.id, linkedGuestHash, guestLinkStatus, nowMs, nowMs + EXCHANGE_CODE_TTL_MS)
       .run();
     // Complete the popup flow on a tiny Worker-owned page so the static frontend
     // never receives tokens (only a 60-second single-use exchange code) and the
@@ -895,7 +900,9 @@ export async function handleAuthRequest(
     }
     let accountId: string | null = null;
     let refreshRaw: string | null = null;
-    let guestHash: string | null = null;
+    // null = unknown (refresh grant or legacy row): omit the field instead of
+    // claiming the guest link failed, which would show a false notice in the UI.
+    let guestLinked: boolean | null = null;
 
     if (body.grant_type === 'authorization_code') {
       if (!body.code) return authJson(request, env, { error: 'invalid_request' }, 400);
@@ -912,7 +919,8 @@ export async function handleAuthRequest(
         .bind(nowMs, tokenHash(body.code))
         .run();
       accountId = row.account_id;
-      guestHash = row.guest_id_hash;
+      const status = row.guest_link_status ?? (row.guest_id_hash ? 'linked' : null);
+      guestLinked = status === 'linked' ? true : status === 'conflict' ? false : null;
       refreshRaw = await issueRefreshSession(db, accountId, nowMs);
     } else if (body.grant_type === 'refresh_token') {
       const rotated = await rotateRefreshSession(db, readRefreshCookie(request), nowMs);
@@ -939,7 +947,11 @@ export async function handleAuthRequest(
     return authJson(
       request,
       env,
-      { accessToken, account: accountPayload(account), guestLinked: Boolean(guestHash) },
+      {
+        accessToken,
+        account: accountPayload(account),
+        ...(guestLinked === null ? {} : { guestLinked }),
+      },
       200,
       { 'set-cookie': refreshCookie(request, refreshRaw, Math.floor(REFRESH_TOKEN_TTL_MS / 1000)) },
     );
