@@ -215,6 +215,8 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 
 > đo lại Android (Samsung Galaxy S10+, Android 12, Chrome, `Adreno 640`) cùng ngày: `glb ready 16/16`, `drawCallsMax` **208** (vẫn vượt 160), `fpsAvg60s` **59,86** (đạt sàn 30). Như vậy cả hai máy đã có lần đo đủ 16 GLB nhưng đều trượt ngân sách draw call 160; ngưỡng giữ nguyên, `risk-014` mở. Snapshot ở `reports/pc-002-mid-range-android-2026-12-22-run2.json`.
 
+> đo lại sau tối ưu 2026-12-22 (cùng build `86683ecf2951`): iPhone 17 Pro Max `drawCallsMax` **126**, Android Galaxy S10+ **145** (ngưỡng 160) — **draw call đạt trên cả hai máy**. fps: iPhone **59,99** vẫn hụt 0,01 so với 60 (`fpsAtLeast60HighEnd = false`), Android 59,3 đạt sàn 30. Ngưỡng giữ nguyên; phần fps còn hở theo dõi ở `risk-015`, `exempt-002` chưa đóng. Snapshot ở `reports/pc-002-iphone-17-pro-max-2026-12-22-run3.json` và `reports/pc-002-mid-range-android-2026-12-22-run3.json`.
+
 > quyết định khi tag `v1.1.0` (2026-12-22): `diaryofagianna` chấp nhận phát hành với `pc-002` chưa có số đo thiết bị thật. Đây là chấp nhận rủi ro có người và có hạn, **không** phải đổi ngưỡng: phải chạy đúng 5 bước ở trên trên iPhone 17 Pro Max và Android tầm trung **trước 2027-01-05**, đính kết quả vào tag release. Trượt ngưỡng thì mở risk mới ở 61 theo đúng quy định; `risk-002` vẫn giữ `open` cho đến khi có số đo.
 
 ## yêu cầu
@@ -281,3 +283,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | đo lại Android (Galaxy S10+, Android 12) sau deploy: GLB 16/16, draw call max 208 (vẫn > 160), fps 59,86 đạt sàn 30; cả hai máy đều trượt ngân sách draw call | diaryofagianna |
 | 2026-12-22 | tối ưu draw call: gộp mesh tĩnh bàn cờ theo material, atlas 6 mặt xúc xắc và 6 số làn đích; proxy local 4 ghế/16 GLB còn 86,3 avg / 105 max (trước 153,9/183), chờ đo lại thiết bị | diaryofagianna |
 | 2026-12-22 | HUD/snapshot `?perf=1` thêm `buildId` (SHA khi CI, mốc thời gian khi build tay) để không đo nhầm bản PWA cache cũ | diaryofagianna |
+| 2026-12-22 | đo lại build `86683ecf2951`: draw call đạt 126 (iPhone) / 145 (Android) ≤ 160; fps iPhone 59,99 còn hụt ngưỡng 60, mở risk-015 | diaryofagianna |
