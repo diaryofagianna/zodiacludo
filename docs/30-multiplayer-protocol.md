@@ -130,7 +130,7 @@ quy tắc:
 | `type` | nội dung chính |
 | --- | --- |
 | `welcome` | `matchId`, `seat`, `seq`, trạng thái hoặc snapshot |
-| `snapshot` | `seq`, toàn bộ trạng thái phòng, ván, ghế, phiên tung |
+| `snapshot` | `seq`, toàn bộ trạng thái phòng, ván, ghế, phiên tung; server đẩy cuối mỗi batch event trận (adr-0044) và trả khi `requestsnapshot` |
 | `settingsupdated` | thiết lập phòng, người thay đổi |
 | `playerjoined`, `playerleft` | `seat`, tên hiển thị, con giáp |
 | `matchstarted` | `firstSeat`, danh sách ghế, `diceMode` |
@@ -182,6 +182,16 @@ client **must not** áp dụng event ngoài thứ tự và **must not** tự b�
 
 sau khi áp dụng, client đặt `lastReceivedSeq = snapshot.seq` và chỉ nhận event có `seq` lớn hơn.
 
+### server đẩy snapshot theo batch event
+
+client **must not** tự dựng lại bàn chơi từ event (adr-0044): xúc xắc, seed, thưởng lượt, bắt quân và bot takeover chỉ server quyết định. vì vậy sau mỗi batch event làm đổi trạng thái ván (`startmatch`, `roll`, `move`, `timeout`/lượt bot, `take_control`, `leave` khi đang chơi, resume ghế mất kết nối), server **must** gửi thêm một message `snapshot` ở cuối batch:
+
+- đúng một snapshot cho mỗi outcome, sau các event của batch, `seq` = `seq` của event cuối;
+- snapshot nằm trong cùng phản hồi dedupe của `cmdId`;
+- client áp snapshot mới nhất; snapshot có `snapshot.seq` nhỏ hơn `lastReceivedSeq` bị bỏ qua;
+- snapshot batch trùng `seq` đã áp không xoá retry của lệnh đang chờ; snapshot catch-up (`seq` lớn hơn) thì xoá;
+- worker cũ không đẩy snapshot vẫn tương thích: client xin snapshot một lần khi nhận `matchstarted`.
+
 ### khi nào yêu cầu snapshot
 
 | sự kiện | hành động |
@@ -191,6 +201,7 @@ sau khi áp dụng, client đặt `lastReceivedSeq = snapshot.seq` và chỉ nh�
 | `stale_controller_epoch` hoặc `stale_roll` | `requestsnapshot`, không tự gửi lại nước đi |
 | tab ẩn > 60 s | `requestsnapshot` khi quay lại |
 | snapshot không khớp state dựng từ event | `requestsnapshot` một lần, nếu vẫn lệch thì báo lỗi |
+| `matchstarted` trên worker cũ không đẩy snapshot | `requestsnapshot` một lần (fallback tương thích) |
 
 ## idempotency
 
@@ -328,6 +339,7 @@ server **must** từ chối `v` không hỗ trợ và trả `supported: [2]`.
 | req-proto-011 | bảng mã lỗi đầy đủ, không lộ dữ liệu cá nhân | test-proto-010 |
 | req-proto-012 | một kết nối mỗi ghế; token mới đóng kết nối cũ | test-proto-011 |
 | req-proto-013 | gửi lại cùng `cmdId` không áp dụng hai lần | test-proto-012 |
+| req-proto-015 | server đẩy snapshot cuối mỗi batch event trận; client áp snapshot, bỏ snapshot cũ | test-proto-016, test-proto-017 |
 
 ### phần bản cũ không dùng
 
@@ -357,3 +369,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-20 | bỏ fallback query cho resume token; token chỉ đi trong `hello`, đóng q-009 | openhands |
 | 2026-12-20 | `ready` mang `characterId`; thêm mã lỗi `character_taken` theo adr-0039 | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | adr-0044: server đẩy snapshot cuối mỗi batch event trận; client không tự dựng state từ event, bỏ snapshot cũ; thêm `req-proto-015` | diaryofagianna |

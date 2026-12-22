@@ -5,10 +5,12 @@ import { buildRoomWebSocketUrl } from '../src/game/netClient.ts';
 import { MAX_CHAT_LENGTH } from '../src/game/protocol.ts';
 import { RULES_VERSION } from '../src/game/rules.ts';
 import { RoomCore } from '../workers/room/core.ts';
+import { RateLimitShardDurableObject } from '../workers/room/rateShard.ts';
 import {
   RateLimiter,
   generateResumeToken,
   hasClientSuppliedDice,
+  hashIpForRateLimit,
   hashResumeToken,
   isAllowedOrigin,
   isWorkerFlagEnabled,
@@ -22,9 +24,16 @@ import {
 
 let passed = 0;
 function check(name, fn) {
-  fn();
+  const result = fn();
+  if (result && typeof result.then === 'function') {
+    return result.then(() => {
+      passed += 1;
+      console.log(`ok  - ${name}`);
+    });
+  }
   passed += 1;
   console.log(`ok  - ${name}`);
+  return undefined;
 }
 
 check('test-sec-001 [req-sec-001][req-cli-002]: production bundle has no obvious hardcoded secret patterns when dist exists', () => {
@@ -230,6 +239,78 @@ check('test-sec-014 [r-adr-0008]: leaderboard flag is default-off and only an ex
   assert.equal(isWorkerFlagEnabled('', false), false);
   assert.equal(isWorkerFlagEnabled('false', false), false);
   assert.equal(isWorkerFlagEnabled('true', false), true);
+});
+
+await check('test-sec-015 [req-sec-005][req-sec-007]: global rate-limit shard enforces create/join per actor across rooms and survives eviction', async () => {
+  // Actor keys are hashes of the raw IP: stable across sockets/rooms, never the raw IP.
+  const a = hashIpForRateLimit('203.0.113.7');
+  assert.equal(a, hashIpForRateLimit(' 203.0.113.7 '));
+  assert.notEqual(a, hashIpForRateLimit('203.0.113.8'));
+  assert.equal(a.includes('203.0.113.7'), false);
+  assert.equal(hashIpForRateLimit(null), 'anon');
+  assert.equal(hashIpForRateLimit(''), 'anon');
+
+  // Snapshot round-trip keeps counters and penalty state.
+  const limiter = new RateLimiter();
+  const t0 = 1_700_000_000_000;
+  for (let i = 0; i < 5; i++) limiter.check('guest-x', 'create_10m', t0 + i);
+  assert.equal(limiter.check('guest-x', 'create_10m', t0 + 10).allowed, false);
+  const restored = new RateLimiter();
+  restored.restore(JSON.parse(JSON.stringify(limiter.serialize())));
+  assert.equal(restored.check('guest-x', 'create_10m', t0 + 20).allowed, false);
+  assert.equal(restored.check('guest-y', 'create_10m', t0 + 20).allowed, true);
+
+  // Shard DO: a fresh instance per request simulates eviction between attempts.
+  const stores = new Map();
+  const callShard = async (actorKey, kind) => {
+    const store = stores.get(actorKey) ?? new Map();
+    stores.set(actorKey, store);
+    const state = {
+      storage: {
+        get: async (k) => store.get(k),
+        put: async (k, v) => {
+          store.set(k, v);
+        },
+      },
+      blockConcurrencyWhile: async (fn) => fn(),
+    };
+    const shard = new RateLimitShardDurableObject(state);
+    const res = await shard.fetch(
+      new Request('https://rate-shard.internal/check', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ actorKey, kind }),
+      }),
+    );
+    return res.json();
+  };
+
+  for (let i = 0; i < 5; i++) {
+    const ok = await callShard('g-spammer', 'create');
+    assert.equal(ok.allowed, true, `create ${i + 1} allowed`);
+  }
+  const sixth = await callShard('g-spammer', 'create');
+  assert.equal(sixth.allowed, false);
+  assert.equal(sixth.rule, 'create_10m');
+  assert.ok(sixth.retryAfterSeconds > 0);
+  assert.equal((await callShard('g-other', 'create')).allowed, true, 'other actors keep their own bucket');
+
+  for (let i = 0; i < 20; i++) {
+    assert.equal((await callShard('g-joiner', 'join')).allowed, true, `join ${i + 1} allowed`);
+  }
+  const joinDenied = await callShard('g-joiner', 'join');
+  assert.equal(joinDenied.allowed, false);
+  assert.equal(joinDenied.rule, 'join_10m');
+
+  // Malformed shard input is rejected rather than silently counted.
+  const state = {
+    storage: { get: async () => undefined, put: async () => {} },
+    blockConcurrencyWhile: async (fn) => fn(),
+  };
+  const bad = await new RateLimitShardDurableObject(state).fetch(
+    new Request('https://rate-shard.internal/check', { method: 'POST', body: 'not-json' }),
+  );
+  assert.equal(bad.status, 400);
 });
 
 console.log(`\nsec.test.mjs: ${passed} passed`);

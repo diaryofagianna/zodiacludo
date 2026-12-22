@@ -158,6 +158,18 @@ export function hashResumeToken(token: string): string {
   return sha256Hex(token);
 }
 
+/**
+ * Derive the stable, non-reversible actor key used for rate limiting from the raw
+ * `cf-connecting-ip` header (docs/40: IP is stored only as a hash, never raw).
+ * The key must be stable across rooms/connections, otherwise per-actor limits
+ * reset on every new room code or socket.
+ */
+export function hashIpForRateLimit(rawIp: string | null | undefined): string {
+  const ip = (rawIp ?? '').trim();
+  if (ip === '') return 'anon';
+  return `ip_${sha256Hex(`ip:${ip}`).slice(0, 24)}`;
+}
+
 /** Constant-time SHA-256 hex digest comparison for resume tokens. */
 export function timingSafeEqualHex(a: string, b: string): boolean {
   if (!HEX_64_RE.test(a) || !HEX_64_RE.test(b)) return false;
@@ -237,7 +249,7 @@ export function urlContainsForbiddenTokenParam(rawUrl: string): boolean {
   }
 }
 
-interface RateBucketState {
+export interface RateBucketState {
   timestamps: number[];
   strikes: number;
   blockedUntil: number;
@@ -248,9 +260,42 @@ export interface RateCheckResult {
   retryAfterSeconds: number;
 }
 
+export interface RateLimiterSnapshot {
+  buckets: Record<string, RateBucketState>;
+}
+
 /** In-memory/DO-serializable sliding-window rate limiter matching docs/40 (never uses KV). */
 export class RateLimiter {
   private readonly buckets = new Map<string, RateBucketState>();
+
+  /** Plain-JSON snapshot for Durable Object storage (keeps counters across evictions). */
+  serialize(): RateLimiterSnapshot {
+    const buckets: Record<string, RateBucketState> = {};
+    for (const [key, state] of this.buckets.entries()) {
+      buckets[key] = {
+        timestamps: [...state.timestamps],
+        strikes: state.strikes,
+        blockedUntil: state.blockedUntil,
+      };
+    }
+    return { buckets };
+  }
+
+  /** Restore a snapshot produced by `serialize()`; unknown shapes are ignored. */
+  restore(snapshot: unknown): void {
+    this.buckets.clear();
+    if (!snapshot || typeof snapshot !== 'object') return;
+    const raw = (snapshot as RateLimiterSnapshot).buckets;
+    if (!raw || typeof raw !== 'object') return;
+    for (const [key, state] of Object.entries(raw)) {
+      if (!state || !Array.isArray(state.timestamps)) continue;
+      this.buckets.set(key, {
+        timestamps: state.timestamps.filter((ts) => typeof ts === 'number'),
+        strikes: typeof state.strikes === 'number' ? state.strikes : 0,
+        blockedUntil: typeof state.blockedUntil === 'number' ? state.blockedUntil : 0,
+      });
+    }
+  }
 
   check(bucketKey: string, rule: RateLimitRuleKey, nowMs: number): RateCheckResult {
     const cfg = RATE_LIMIT_RULES[rule];

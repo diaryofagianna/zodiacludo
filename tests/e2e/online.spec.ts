@@ -1,11 +1,68 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Online E2E against a locally running Worker (docs/50: test-e2e-007, 016, 017).
+ * Online E2E against a locally running Worker (docs/50: test-e2e-007, 016, 017, 021).
  * Seat-hold/take_control coverage lives in tests/roomTimers.test.mjs (008/009).
  * Requires `npx wrangler dev --local --port 8787` and `npm run test:e2e:online`.
  */
 const WORKER = 'http://127.0.0.1:8787';
+
+interface ServerFrame {
+  type?: string;
+  seq?: number;
+  seat?: number;
+  code?: string;
+  message?: string;
+  at: number;
+}
+
+interface BotTurn {
+  seat: number;
+  start: ServerFrame;
+  rolled: ServerFrame | null;
+  moved: ServerFrame | null;
+  ended: ServerFrame | null;
+  next: ServerFrame | null;
+}
+
+/**
+ * Collect every native-bot turn (seat !== 0) in arrival order, with the frames that
+ * belong to it. A complete turn has `rolled` -> `moved` (when a legal move exists) ->
+ * `turnended` -> next `turnstarted`. Regression guard for the 6.1 auto-play bug, where
+ * a native-bot seat only sat out the 30s turn timer and never rolled or moved.
+ */
+function collectBotTurns(frames: ServerFrame[]): BotTurn[] {
+  const turns: BotTurn[] = [];
+  for (let i = 0; i < frames.length; i++) {
+    const start = frames[i];
+    if (start.type !== 'turnstarted' || start.seat === undefined || start.seat === 0) continue;
+    const turn: BotTurn = { seat: start.seat, start, rolled: null, moved: null, ended: null, next: null };
+    let endedIndex = -1;
+    for (let j = i + 1; j < frames.length; j++) {
+      const f = frames[j];
+      if (f.type === 'rolled' && f.seat === turn.seat && !turn.rolled) turn.rolled = f;
+      if (f.type === 'moved' && f.seat === turn.seat && !turn.moved) turn.moved = f;
+      if (f.type === 'turnended' && f.seat === turn.seat) {
+        turn.ended = f;
+        endedIndex = j;
+        break;
+      }
+    }
+    if (endedIndex !== -1) {
+      turn.next = frames.slice(endedIndex + 1).find((f) => f.type === 'turnstarted') ?? null;
+    }
+    turns.push(turn);
+  }
+  return turns;
+}
+
+function findFullBotTurn(frames: ServerFrame[]): BotTurn | null {
+  return (
+    collectBotTurns(frames).find(
+      (t) => t.rolled !== null && t.moved !== null && t.ended !== null && t.next !== null
+    ) ?? null
+  );
+}
 
 async function enterOnline(page: Page): Promise<void> {
   await page.goto('/');
@@ -66,5 +123,95 @@ test.describe('online room (v1.1)', () => {
 
     await first.close();
     await second.close();
+  });
+
+  test('test-e2e-021 [ac-23][req-seat-004][req-be-007] native-bot plays a full turn over the online stack', async ({
+    browser,
+  }) => {
+    // Bots start with all four pieces in the yard, so a single roll may have no legal
+    // move (the engine then ends the turn with `no_moves`). Each attempt starts a fresh
+    // room with seat 1 as the first seat; retry with a new guest id until a bot turn
+    // contains an actual `moved` frame. Every attempt still asserts the bot acts
+    // promptly, so the regression is checked on each try.
+    const MAX_ATTEMPTS = 5;
+    let observed: { turn: BotTurn; attempts: number } | null = null;
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS && observed === null; attempt++) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      const frames: ServerFrame[] = [];
+      page.on('websocket', (ws) => {
+        ws.on('framereceived', (frame) => {
+          try {
+            const raw = typeof frame.payload === 'string' ? frame.payload : frame.payload.toString('utf8');
+            const msg = JSON.parse(raw) as Record<string, unknown>;
+            if (msg && typeof msg === 'object' && typeof msg.type === 'string') {
+              frames.push({ ...(msg as object), at: Date.now() } as ServerFrame);
+            }
+          } catch {
+            // Ignore binary/non-JSON frames (none expected in v2).
+          }
+        });
+      });
+
+      await enterOnline(page);
+      await page.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ }).click();
+      await expect(
+        page.getByText(/Phòng chờ trực tuyến|Online Room Lobby|Комната ожидания/)
+      ).toBeVisible({ timeout: 20_000 });
+
+      // Host alone -> seats 1..3 are native bots (docs/31 seat fill); force seat 1 to
+      // move first so the bot turn happens before the human seat blocks the match.
+      await page.getByRole('button', { name: /^(Lá|Green|Зел)$/ }).click();
+      await expect
+        .poll(() => frames.some((f) => f.type === 'settingsupdated'), { timeout: 5_000 })
+        .toBe(true);
+
+      await page.locator('[data-start="true"]').click();
+      await expect
+        .poll(() => frames.some((f) => f.type === 'matchstarted'), { timeout: 10_000 })
+        .toBe(true);
+      const started = frames.find((f) => f.type === 'matchstarted') as ServerFrame & { firstSeat?: number };
+      expect(started.firstSeat, 'starting seat was set to the seat 1 bot').toBe(1);
+
+      // Wait until a bot turn with a move is complete, the human turn starts, or 8s.
+      const deadline = Date.now() + 8_000;
+      while (
+        Date.now() < deadline &&
+        findFullBotTurn(frames) === null &&
+        !frames.some((f) => f.type === 'turnstarted' && f.seat === 0)
+      ) {
+        await page.waitForTimeout(100);
+      }
+
+      const errors = frames.filter((f) => f.type === 'error');
+      expect(errors.map((e) => `${e.code}: ${e.message}`)).toEqual([]);
+
+      const botTurns = collectBotTurns(frames);
+      // The loop may stop the moment the first moving turn lands, leaving the next
+      // bot turn mid-flight; only completed turns are checked for promptness.
+      const completed = botTurns.filter((t) => t.ended !== null);
+      expect(completed.length, 'at least one native-bot turn completed').toBeGreaterThan(0);
+      for (const turn of completed) {
+        expect(turn.rolled, `seat ${turn.seat} bot rolled on its own turn`).not.toBeNull();
+        // The alarm chain drives the bot: roll within ~1s of turnstarted, end within ~1s.
+        expect(turn.rolled!.at - turn.start.at).toBeLessThan(3_000);
+        expect(turn.ended!.at - turn.start.at).toBeLessThan(4_000);
+      }
+
+      const full = findFullBotTurn(frames);
+      if (full) {
+        expect(full.moved!.seq).toBeGreaterThan(full.rolled!.seq!);
+        expect(full.next!.seat).not.toBe(full.seat);
+        expect(full.next!.at - full.start.at).toBeLessThan(4_000);
+        observed = { turn: full, attempts: attempt };
+      }
+      await context.close();
+    }
+
+    expect(
+      observed,
+      `a native-bot completed roll -> move -> turn end within ${MAX_ATTEMPTS} fresh rooms`
+    ).not.toBeNull();
   });
 });

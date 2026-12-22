@@ -1,5 +1,6 @@
 import type { SeatIndex } from './boardGeometry.ts';
 import {
+  CMD_DEDUPE_TTL_MS,
   PING_INTERVAL_MS,
   PROTOCOL_SUBPROTOCOL,
   PROTOCOL_VERSION,
@@ -21,7 +22,11 @@ import { RULES_VERSION } from './rules.ts';
  * - Keeps `ONLINE_ENABLED = false` in `roomCode.ts` until backend deployment is complete.
  * - Subprotocol: `zodiac-ludo.v2`. Resume token travels ONLY inside `hello` (never URL/query).
  * - Strict continuous `seq` tracking: any gap/duplicate/out-of-order triggers `requestsnapshot`.
- * - Idempotency: preserves `cmdId` across up to 3 retries, then falls back to `requestsnapshot`.
+ * - Idempotency: a pending command keeps its `cmdId` so the caller can resend it up to
+ *   `MAX_CMD_RETRIES` times; after that the client drops it and asks for a snapshot.
+ *   A pending entry is retired when the server event that acknowledges its command type
+ *   arrives (see `COMMAND_ACK_EVENT`) or after `CMD_DEDUPE_TTL_MS`. There is no automatic
+ *   resend timer: the caller decides when to resend, `requestsnapshot` is the safety net.
  * - Clock sync: ping every 20s, EWMA offset (`α = 0.2`) from `pong.serverTime`.
  * - Reconnect backoff: 1s, 2s, 4s, 8s, 15s (±20% jitter), capped at 60s continuous failure.
  */
@@ -81,7 +86,26 @@ interface PendingCommand {
   cmdId: string;
   message: ClientToServerMessage;
   retries: number;
+  /** Client clock (`now()`) when the command was first sent; used for TTL pruning. */
+  sentAt: number;
 }
+
+/**
+ * Server event type that acknowledges each mutating client command. A pending entry
+ * is only retired by its own event type, so another player's chat/reaction can no
+ * longer clear an unrelated in-flight command.
+ */
+const COMMAND_ACK_EVENT: Partial<Record<ClientToServerMessage['type'], ServerToClientMessage['type']>> = {
+  roll: 'rolled',
+  move: 'moved',
+  take_control: 'seatstatechanged',
+  ready: 'playerjoined',
+  startmatch: 'matchstarted',
+  updatesettings: 'settingsupdated',
+  leave: 'playerleft',
+  chat: 'chat',
+  reaction: 'reaction',
+};
 
 export function createCommandId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -259,6 +283,7 @@ export class ZodiacNetClient {
   sendCommand(message: ClientToServerMessage): string | null {
     const cmdId = 'cmdId' in message ? message.cmdId : null;
     if (cmdId) {
+      this.prunePendingCommands();
       const existing = this.pendingCommands.get(cmdId);
       if (existing) {
         if (existing.retries >= MAX_CMD_RETRIES) {
@@ -268,11 +293,30 @@ export class ZodiacNetClient {
         }
         existing.retries += 1;
       } else {
-        this.pendingCommands.set(cmdId, { cmdId, message, retries: 0 });
+        this.pendingCommands.set(cmdId, { cmdId, message, retries: 0, sentAt: this.now() });
       }
     }
     this.sendRaw(message);
     return cmdId;
+  }
+
+  /** Drop pending commands whose command type is acknowledged by `eventType` (oldest first). */
+  private retirePendingCommandFor(eventType: ServerToClientMessage['type']): void {
+    for (const [cmdId, pending] of this.pendingCommands) {
+      if (COMMAND_ACK_EVENT[pending.message.type] === eventType) {
+        this.pendingCommands.delete(cmdId);
+        return;
+      }
+    }
+  }
+
+  /** Forget pending commands older than the server dedupe window so the map cannot grow forever. */
+  private prunePendingCommands(): void {
+    if (this.pendingCommands.size === 0) return;
+    const cutoff = this.now() - CMD_DEDUPE_TTL_MS;
+    for (const [cmdId, pending] of this.pendingCommands) {
+      if (pending.sentAt <= cutoff) this.pendingCommands.delete(cmdId);
+    }
   }
 
   handleRawFrame(rawData: unknown): void {
@@ -330,9 +374,15 @@ export class ZodiacNetClient {
     }
 
     if (msg.type === 'snapshot') {
+      // The server pushes a snapshot after each game-event batch (ADR-0044). A replayed
+      // or stale snapshot must not rewind state already advanced by newer events.
+      if (msg.snapshot.seq < this.lastReceivedSeq) return;
+      const wasCatchUp = msg.snapshot.seq > this.lastReceivedSeq;
       this.lastReceivedSeq = msg.snapshot.seq;
       this.room = msg.snapshot.room;
-      this.pendingCommands.clear();
+      // Only an authoritative catch-up (explicit resync) discards in-flight commands;
+      // a batch snapshot that trails events we already applied keeps their retry state.
+      if (wasCatchUp) this.pendingCommands.clear();
       this.opts.onSnapshot?.(msg.snapshot);
       return;
     }
@@ -346,11 +396,9 @@ export class ZodiacNetClient {
       this.lastReceivedSeq = msg.seq;
     }
 
-    // Clear oldest pending command once server acknowledges with an event.
-    if (this.pendingCommands.size > 0) {
-      const firstKey = this.pendingCommands.keys().next().value;
-      if (firstKey) this.pendingCommands.delete(firstKey);
-    }
+    // Retire only the pending command that this event actually acknowledges; an
+    // unrelated event (e.g. another player's chat) must not clear an in-flight command.
+    this.retirePendingCommandFor(msg.type);
 
     this.opts.onEvent?.(msg);
   }

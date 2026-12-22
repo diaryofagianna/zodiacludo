@@ -100,6 +100,8 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md) | một xúc xắc thưởng lần tung khi ra 6 | approved | 2026-12-21 | — |
 | [adr-0041](adr/ADR-0041-turn-cap-2000-winner-by-standings.md) | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu xếp hạng thắng | approved | 2026-12-21 | adr-0019 (thay) |
 | [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md) | dời replay online sang v1.2; v1.1 chỉ giữ lưu event ở d1 | approved | 2026-12-22 | adr-0026 (phần truy xuất v1.1) |
+| [adr-0043](adr/ADR-0043-global-rate-limit-shard.md) | rate limit tạo/tham gia phòng bằng durable object shard theo actor | approved | 2026-12-22 | — |
+| [adr-0044](adr/ADR-0044-push-snapshot-per-event-batch.md) | đẩy snapshot sau mỗi batch event trận, client không tự dựng state | approved | 2026-12-22 | — |
 
 ## đối chiếu với sổ quyết định nguồn
 
@@ -152,3 +154,5 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-21 | thêm adr-0040 (một xúc xắc thưởng lần tung khi ra 6), chuyển adr-0013 sang superseded | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | thêm adr-0042 (dời replay online sang v1.2); đánh dấu adr-0026 bị thay thế ở phần tiếp cận, giữ nguyên phần archive/retention | diaryofagianna |
+| 2026-12-22 | thêm adr-0043 (shard do theo actor cho rate limit tạo/tham gia phòng) | diaryofagianna |
+| 2026-12-22 | thêm adr-0044 (server đẩy snapshot cuối mỗi batch event trận; client không tự dựng state) | diaryofagianna |

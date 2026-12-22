@@ -99,7 +99,8 @@ theo ip và guest id:
 
 - vượt → `rate_limited` kèm `retryAfter`.
 - tái phạm nhiều lần → tạm chặn ip hoặc guest id 15 phút.
-- bộ đếm lưu trong durable object theo phòng (bảng `rate` ở 32); **must not** dùng kv.
+- bộ đếm tạo/tham gia phòng lưu ở durable object **shard theo actor** (khoá là guest id hoặc băm của ip) để giới hạn đúng trên nhiều mã phòng; các bộ đếm còn lại (chat, reaction, snapshot, reconnect) lưu trong durable object theo phòng; **must not** dùng kv ([adr-0043](adr/ADR-0043-global-rate-limit-shard.md)).
+- khoá ip **must** là băm ổn định của `cf-connecting-ip`, không phải giá trị sinh theo kết nối; ip thô không lưu ở đâu.
 
 ## xác thực và phân quyền
 
@@ -288,3 +289,4 @@ người chơi bấm báo cáo
 | 2026-12-20 | viết theo bản bảo mật mới: mối đe doạ, stride, biên giới tin cậy, csp, rate limit, xác thực v1.2, fair play, kiểm duyệt, dữ liệu cá nhân, bí mật, log, checklist, 12 yêu cầu | openhands |
 | 2026-12-20 | ghi bảng phần bản cũ bị thay thế; nêu `frame-ancestors` không có tác dụng trong thẻ meta | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | rate limit tạo/tham gia phòng chuyển sang shard do theo actor; ip chỉ dùng dưới dạng băm ổn định (adr-0043) | diaryofagianna |

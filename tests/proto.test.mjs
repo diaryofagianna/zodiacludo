@@ -25,7 +25,7 @@ import {
   parseClientEnvelope,
   parseServerEnvelope,
 } from '../src/game/protocol.ts';
-import { RULES_VERSION } from '../src/game/rules.ts';
+import { RULES_VERSION, legalMoves } from '../src/game/rules.ts';
 import { RoomCore } from '../workers/room/core.ts';
 
 let passed = 0;
@@ -565,6 +565,270 @@ check('test-proto-006 [ac-25][req-proto-007] reconnect bằng resume token nhậ
   );
   assert.equal(forged.direct[0].code, 'invalid_token');
   assert.equal(forged.direct[0].snapshot, undefined);
+});
+
+check('test-proto-014 [req-proto-013]: pending command retires only on the event that acknowledges it', () => {
+  let ws = null;
+  const client = new ZodiacNetClient({
+    wsBaseUrl: 'wss://api.zodiac.example',
+    roomCode: 'PND234',
+    intent: 'create',
+    clientVersion: '1.1.0',
+    webSocketFactory: (url, proto) => {
+      ws = new MockWebSocket(url, proto);
+      return ws;
+    },
+  });
+
+  client.connect();
+  ws.emitOpen();
+  ws.emitMessage({ v: 2, type: 'welcome', matchId: 'm_1', seat: 0, seq: 1, room: {} });
+  assert.equal(client.getLastReceivedSeq(), 1);
+
+  // Send a roll and leave it pending.
+  assert.equal(client.sendCommand({ v: 2, type: 'roll', cmdId: 'cmd-roll', controllerEpoch: 0 }), 'cmd-roll');
+
+  // An unrelated event (another player's chat) must NOT clear the pending roll.
+  ws.emitMessage({ v: 2, type: 'chat', seq: 2, seat: 1, text: 'hi', at: 1 });
+  assert.equal(client.getLastReceivedSeq(), 2);
+
+  // Resending the same cmdId still counts against MAX_CMD_RETRIES: 4th resend is
+  // dropped and falls back to requestsnapshot, proving the entry survived the chat.
+  for (let i = 0; i < 3; i++) {
+    assert.equal(client.sendCommand({ v: 2, type: 'roll', cmdId: 'cmd-roll', controllerEpoch: 0 }), 'cmd-roll');
+  }
+  assert.equal(client.sendCommand({ v: 2, type: 'roll', cmdId: 'cmd-roll', controllerEpoch: 0 }), null);
+  assert.deepEqual(ws.sent[ws.sent.length - 1], { v: 2, type: 'requestsnapshot', fromSeq: 2 });
+
+  // A move pending entry is retired by `moved`: the same cmdId can be sent again
+  // with a fresh retry budget instead of being treated as an exhausted retry.
+  assert.equal(
+    client.sendCommand({ v: 2, type: 'move', cmdId: 'cmd-move', rollId: '1', controllerEpoch: 0, pieceId: 0, die: 1 }),
+    'cmd-move',
+  );
+  ws.emitMessage({ v: 2, type: 'moved', seq: 3, seat: 0, rollId: '1', pieceId: 0, from: 0, to: 1, captured: false, diceUsed: [1], remainingDice: [] });
+  assert.equal(client.getLastReceivedSeq(), 3);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(
+      client.sendCommand({ v: 2, type: 'move', cmdId: 'cmd-move', rollId: '1', controllerEpoch: 0, pieceId: 0, die: 1 }),
+      'cmd-move',
+    );
+  }
+
+  client.disconnect();
+});
+
+
+check('test-proto-016 [req-proto-015][req-proto-006]: server pushes a full snapshot after every game-event batch', () => {
+  const code = 'SNAP24';
+  const room = new RoomCore(code);
+  const t0 = 1_700_000_000_000;
+  const send = (conn, payload, at) =>
+    room.handleRawMessage(conn, JSON.stringify({ v: 2, ...payload }), 'ip1', at);
+
+  const created = send(
+    'c1',
+    {
+      type: 'hello',
+      roomCode: code,
+      intent: 'create',
+      guestId: 'g-host',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    },
+    t0,
+  );
+  assert.equal(created.direct[0].type, 'welcome');
+  const conns = ['c1'];
+  for (let seat = 1; seat < 4; seat += 1) {
+    const conn = `c${seat + 1}`;
+    conns.push(conn);
+    const joined = send(
+      conn,
+      {
+        type: 'hello',
+        roomCode: code,
+        intent: 'join',
+        guestId: `g-${seat}`,
+        clientVersion: '1.1.0',
+        rulesVersion: RULES_VERSION,
+      },
+      t0 + seat,
+    );
+    assert.equal(joined.direct[0].seat, seat);
+  }
+  for (let seat = 0; seat < 4; seat += 1) {
+    send(conns[seat], { type: 'ready', cmdId: `rd-${seat}`, characterId: 'classic' }, t0 + 10 + seat);
+  }
+  send('c1', { type: 'updatesettings', cmdId: 'set-1', settings: { startingSeatMode: 0 } }, t0 + 20);
+
+  const assertBatchEndsWithSnapshot = (outcome, label) => {
+    assert.ok(outcome.broadcast.length >= 2, `${label}: expected at least one event plus snapshot`);
+    const snapMsg = outcome.broadcast[outcome.broadcast.length - 1];
+    assert.equal(snapMsg.type, 'snapshot', `${label}: snapshot is the last frame of the batch`);
+    const events = outcome.broadcast.slice(0, -1);
+    const lastEvent = events[events.length - 1];
+    assert.equal(snapMsg.seq, lastEvent.seq, `${label}: snapshot seq matches the last event`);
+    assert.equal(snapMsg.snapshot.seq, lastEvent.seq, `${label}: snapshot payload seq matches`);
+    assert.deepEqual(
+      snapMsg.snapshot.gameState,
+      room.buildSnapshotPayload().gameState,
+      `${label}: snapshot carries the post-batch authoritative state`,
+    );
+    assert.deepEqual(
+      snapMsg.snapshot.room.seats,
+      room.buildSnapshotPayload().room.seats,
+      `${label}: snapshot carries the post-batch seats`,
+    );
+    return snapMsg.snapshot;
+  };
+
+  const started = send('c1', { type: 'startmatch', cmdId: 'st-1' }, t0 + 30);
+  assert.equal(started.broadcast[0].type, 'matchstarted');
+  const startSnap = assertBatchEndsWithSnapshot(started, 'startmatch');
+  assert.ok(startSnap.gameState, 'startmatch snapshot includes the initial board');
+
+  // Roll through the four human seats until one roll has a legal move, then move.
+  let moved = false;
+  let rolled = false;
+  for (let i = 0; i < 40 && !moved; i += 1) {
+    const before = room.buildSnapshotPayload();
+    const seat = before.gameState.currentSeat;
+    assert.equal(before.gameState.phase, 'ROLL');
+    const rollOutcome = send(
+      conns[seat],
+      { type: 'roll', cmdId: `roll-${i}`, controllerEpoch: before.controllerEpoch[seat] },
+      t0 + 40 + i * 2,
+    );
+    assert.equal(rollOutcome.direct.length, 0, `roll ${i} accepted`);
+    const rollSnap = assertBatchEndsWithSnapshot(rollOutcome, `roll ${i}`);
+    assert.ok(rollOutcome.broadcast.some((m) => m.type === 'rolled'), `roll ${i} emits rolled`);
+    rolled = true;
+    if (!rollSnap.gameState || rollSnap.gameState.phase !== 'MOVE') continue;
+    const moves = legalMoves(rollSnap.gameState);
+    if (moves.length === 0) continue;
+    const move = moves[0];
+    const die = move.dieIndices.length === 2 ? 'sum' : move.dieIndices[0] === 0 ? 1 : 2;
+    const moveOutcome = send(
+      conns[seat],
+      {
+        type: 'move',
+        cmdId: `move-${i}`,
+        rollId: rollSnap.activeRollId,
+        controllerEpoch: before.controllerEpoch[seat],
+        pieceId: move.pieceId,
+        die,
+      },
+      t0 + 41 + i * 2,
+    );
+    assert.equal(moveOutcome.direct.length, 0, 'move accepted');
+    assert.ok(moveOutcome.broadcast.some((m) => m.type === 'moved'), 'move emits moved');
+    const moveSnap = assertBatchEndsWithSnapshot(moveOutcome, `move ${i}`);
+    assert.notDeepEqual(
+      moveSnap.gameState,
+      rollSnap.gameState,
+      'move snapshot reflects the moved piece instead of the pre-move state',
+    );
+    moved = true;
+  }
+  assert.ok(rolled, 'host rolled at least once');
+  assert.ok(moved, 'one of the 40 rolls produced a legal move and was applied');
+});
+
+check('test-proto-017 [req-proto-015]: client applies pushed snapshots and ignores stale snapshots', () => {
+  let ws = null;
+  const snapshots = [];
+  const events = [];
+  const client = new ZodiacNetClient({
+    wsBaseUrl: 'wss://api.zodiac.example',
+    roomCode: 'PUSH24',
+    intent: 'create',
+    clientVersion: '1.1.0',
+    webSocketFactory: (url, proto) => {
+      ws = new MockWebSocket(url, proto);
+      return ws;
+    },
+    onSnapshot: (snap) => snapshots.push(snap),
+    onEvent: (ev) => events.push(ev),
+  });
+
+  client.connect();
+  ws.emitOpen();
+  ws.emitMessage({ v: 2, type: 'welcome', matchId: 'm_1', seat: 0, seq: 1, room: {} });
+  assert.equal(client.getLastReceivedSeq(), 1);
+
+  const room = { roomCode: 'PUSH24' };
+  const makeSnap = (seq, phase) => ({
+    seq,
+    room,
+    gameState: { phase, seq },
+    controllerEpoch: { 0: 0, 1: 0, 2: 0, 3: 0 },
+    seatHoldDeadlineAt: { 0: null, 1: null, 2: null, 3: null },
+    activeRollId: null,
+    currentTurnDeadline: null,
+    rulesVersion: RULES_VERSION,
+  });
+
+  // Batch: rolled event (seq 2) followed by the pushed snapshot (seq 2).
+  ws.emitMessage({
+    v: 2,
+    type: 'rolled',
+    seq: 2,
+    seat: 0,
+    rollId: '1',
+    dice: [6],
+    rollIndex: 1,
+    bonusGranted: false,
+  });
+  ws.emitMessage({ v: 2, type: 'snapshot', seq: 2, snapshot: makeSnap(2, 'MOVE') });
+  assert.equal(events.length, 1);
+  assert.equal(snapshots.length, 1);
+  assert.equal(snapshots[0].gameState.phase, 'MOVE');
+  assert.equal(client.getLastReceivedSeq(), 2);
+  assert.equal(
+    ws.sent.some((m) => m.type === 'requestsnapshot'),
+    false,
+    'a pushed snapshot is not a seq gap'
+  );
+
+  // Stale snapshot (older than the last applied event) must not rewind the client.
+  ws.emitMessage({ v: 2, type: 'snapshot', seq: 1, snapshot: makeSnap(1, 'ROLL') });
+  assert.equal(snapshots.length, 1, 'stale snapshot ignored');
+  assert.equal(client.getLastReceivedSeq(), 2);
+
+  // The next event after the batch snapshot is still continuous.
+  ws.emitMessage({
+    v: 2,
+    type: 'moved',
+    seq: 3,
+    seat: 0,
+    rollId: '1',
+    pieceId: 0,
+    from: 0,
+    to: 6,
+    captured: false,
+    diceUsed: [6],
+    remainingDice: [],
+  });
+  ws.emitMessage({ v: 2, type: 'snapshot', seq: 3, snapshot: makeSnap(3, 'ROLL') });
+  assert.equal(events.length, 2);
+  assert.equal(snapshots.length, 2);
+  assert.equal(snapshots[1].gameState.phase, 'ROLL');
+  assert.equal(client.getLastReceivedSeq(), 3);
+
+  // A batch snapshot at the same seq (already applied events) keeps pending retry state.
+  assert.equal(client.sendCommand({ v: 2, type: 'chat', cmdId: 'cmd-chat', text: 'hi' }), 'cmd-chat');
+  ws.emitMessage({ v: 2, type: 'snapshot', seq: 3, snapshot: makeSnap(3, 'ROLL') });
+  for (let i = 0; i < 3; i += 1) {
+    assert.equal(client.sendCommand({ v: 2, type: 'chat', cmdId: 'cmd-chat', text: 'hi' }), 'cmd-chat');
+  }
+  assert.equal(
+    client.sendCommand({ v: 2, type: 'chat', cmdId: 'cmd-chat', text: 'hi' }),
+    null,
+    'batch snapshot did not discard the pending command retry budget'
+  );
+
+  client.disconnect();
 });
 
 console.log(`\nproto.test.mjs: ${passed} passed`);

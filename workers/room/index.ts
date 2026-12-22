@@ -1,6 +1,12 @@
 import { PROTOCOL_SUBPROTOCOL, PROTOCOL_VERSION, type ServerToClientMessage } from '../../src/game/protocol.ts';
 import { RoomCore, type MatchArchivePayload, type PersistedRoomState } from './core.ts';
 import {
+  checkGlobalRateLimit,
+  type GlobalRateLimitKind,
+  type RateShardNamespaceLike,
+} from './rateShard.ts';
+import {
+  hashIpForRateLimit,
   isAllowedOrigin,
   isWorkerFlagEnabled,
   normalizeRoomCode,
@@ -66,6 +72,8 @@ interface DurableObjectStateLike {
 
 export interface Env {
   ROOM: DurableObjectNamespaceLike;
+  /** Global rate-limit shard keyed by actor (ADR-0043). Optional so older deploys still boot. */
+  RATE_SHARD?: RateShardNamespaceLike;
   DB: D1DatabaseLike;
   ALLOWED_ORIGINS?: string;
   PUBLIC_REPLAY_ENABLED?: string;
@@ -300,7 +308,10 @@ export class RoomDurableObject {
     const client = pair[0];
     const server = pair[1];
     const connectionId = crypto.randomUUID();
-    const ipHash = request.headers.get('cf-connecting-ip') ? `ip_${connectionId.slice(0, 8)}` : 'anon';
+    // Stable per-IP hash (docs/40: IP only ever stored as a hash). It must not depend
+    // on `connectionId`, otherwise every socket gets a fresh bucket and per-actor
+    // limits never trigger.
+    const ipHash = hashIpForRateLimit(request.headers.get('cf-connecting-ip'));
 
     this.sockets.set(connectionId, server);
     if (this.state.acceptWebSocket) {
@@ -336,11 +347,66 @@ export class RoomDurableObject {
         ? rawMessage
         : new TextDecoder().decode(new Uint8Array(rawMessage));
 
+    const globalLimitError = await this.enforceGlobalRateLimit(text, clientIpKey);
+    if (globalLimitError) {
+      try {
+        ws.send(JSON.stringify(globalLimitError));
+      } catch {
+        // Socket already gone; nothing to do.
+      }
+      return;
+    }
+
     await this.state.blockConcurrencyWhile(async () => {
       const core = await this.ensureCore(roomCode);
+      // A DO that hibernated (or was evicted) wakes with an empty in-memory connection
+      // registry while the client's socket is still open; rebuild the link from the
+      // persisted seat <-> connectionId pair so commands keep working.
+      core.rehydrateConnection(connectionId, clientIpKey);
       const outcome = core.handleRawMessage(connectionId, text, clientIpKey, Date.now());
       await this.commitAndDispatch(core, ws, outcome);
     });
+  }
+
+  /**
+   * Apply the cross-room create/join limits before the room DO touches state
+   * (ADR-0043). Room-scoped counters cannot see a new room code, so a caller who
+   * picks a fresh code every time would never hit `create_10m` / `create_day`.
+   * Resume handshakes are exempt: they are guarded by `reconnect_1m` in the room.
+   */
+  private async enforceGlobalRateLimit(
+    rawText: string,
+    clientIpKey: string,
+  ): Promise<ServerToClientMessage | null> {
+    if (!this.env.RATE_SHARD) return null;
+    let parsed: { type?: unknown; intent?: unknown; guestId?: unknown; resumeToken?: unknown };
+    try {
+      parsed = JSON.parse(rawText) as typeof parsed;
+    } catch {
+      return null; // Malformed payloads are rejected by RoomCore with the normal error.
+    }
+    if (!parsed || parsed.type !== 'hello' || parsed.resumeToken) return null;
+    const kind: GlobalRateLimitKind | null =
+      parsed.intent === 'create' ? 'create' : parsed.intent === 'join' ? 'join' : null;
+    if (!kind) return null;
+
+    const guestId = typeof parsed.guestId === 'string' && parsed.guestId.trim() !== '' ? parsed.guestId.trim() : null;
+    const decision = await checkGlobalRateLimit(this.env, guestId ?? clientIpKey, kind);
+    if (decision.allowed) return null;
+
+    const message =
+      decision.rule === 'create_day'
+        ? 'Daily room creation limit reached'
+        : decision.rule === 'join_10m'
+          ? 'Join rate limit reached'
+          : 'Room creation limit reached';
+    return {
+      v: PROTOCOL_VERSION,
+      type: 'error',
+      code: 'rate_limited',
+      message,
+      retryAfter: decision.retryAfterSeconds,
+    };
   }
 
   async webSocketClose(ws: WebSocketLike): Promise<void> {
@@ -352,17 +418,24 @@ export class RoomDurableObject {
 
   async alarm(): Promise<void> {
     await this.state.blockConcurrencyWhile(async () => {
-      const saved = await this.state.storage.get<PersistedRoomState>(STORAGE_KEY_ROOM);
-      if (!saved) return;
-      const core = new RoomCore(saved.roomCode, saved, {
-        chatEnabled: isWorkerFlagEnabled(this.env.CHAT_ENABLED),
-      });
-      this.core = core;
-      const outcome = core.processTimers(Date.now());
-      await this.commitAndDispatch(core, null, outcome);
+      // Reuse the live core when this instance already holds it: rebuilding from
+      // storage would drop the in-memory connection registry (`connections`) and
+      // every still-open socket would start failing with `invalid_token`.
+      if (!this.core) {
+        const saved = await this.state.storage.get<PersistedRoomState>(STORAGE_KEY_ROOM);
+        if (!saved) return;
+        this.core = new RoomCore(saved.roomCode, saved, {
+          chatEnabled: isWorkerFlagEnabled(this.env.CHAT_ENABLED),
+        });
+      }
+      const outcome = this.core.processTimers(Date.now());
+      await this.commitAndDispatch(this.core, null, outcome);
     });
   }
 }
+
+// Re-exported so wrangler can bind the class as a Durable Object (ADR-0043).
+export { RateLimitShardDurableObject } from './rateShard.ts';
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {

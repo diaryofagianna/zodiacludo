@@ -48,6 +48,7 @@ import {
   hasClientSuppliedDice,
   hashResumeToken,
   normalizeRoomCode,
+  redactForLog,
   sanitizeChatText,
   sanitizeDisplayName,
   timingSafeEqualHex,
@@ -393,7 +394,7 @@ export class RoomCore {
     };
   }
 
-  getNextAlarmAt(): number | null {
+  getNextAlarmAt(nowMs: number = Date.now()): number | null {
     if (this.lifecycle === 'empty' || this.lifecycle === 'expired') return null;
     const candidates: number[] = [];
     if ((this.lifecycle === 'waiting' || this.lifecycle === 'ready') && this.createdAt !== null) {
@@ -402,9 +403,15 @@ export class RoomCore {
     if (this.lifecycle === 'finished' && this.retentionUntil !== null) {
       candidates.push(this.retentionUntil);
     }
-    if (this.lifecycle === 'playing') {
+    if (this.lifecycle === 'playing' && this.gameState) {
       if (this.currentTurnDeadline !== null) {
         candidates.push(this.currentTurnDeadline);
+      }
+      // A bot-driven seat (native-bot seat fill or a human seat taken over after
+      // disconnect/timeout) has no client that will send the next command, so the
+      // alarm must fire immediately to keep its turn moving (docs/31).
+      if (this.isBotDriven(this.seats[this.gameState.currentSeat])) {
+        candidates.push(nowMs);
       }
       for (const s of SEATS) {
         const seat = this.seats[s];
@@ -417,6 +424,20 @@ export class RoomCore {
       }
     }
     return candidates.length > 0 ? Math.min(...candidates) : null;
+  }
+
+  /**
+   * True when `seat` is controlled by a bot that still has an action to take in the
+   * current phase: a native-bot seat fill, or a human seat taken over by a bot after
+   * a disconnect hold or three consecutive timeouts (docs/31). A forfeited seat is
+   * skipped by the engine itself, so it never needs an immediate alarm.
+   */
+  private isBotDriven(seat: StoredSeatRecord): boolean {
+    if (seat.controller !== 'bot' || seat.humanStatus === 'forfeited') return false;
+    const state = this.gameState;
+    if (!state || state.phase === 'ENDED') return false;
+    if (state.phase === 'ROLL') return true;
+    return legalMoves(state).length > 0;
   }
 
   private emptyOutcome(mutated = false): RoomActionOutcome {
@@ -537,6 +558,22 @@ export class RoomCore {
       currentTurnDeadline: this.currentTurnDeadline,
       rulesVersion: RULES_VERSION,
     };
+  }
+
+  /**
+   * Append the authoritative snapshot at the end of a batch of game events (ADR-0044).
+   * Clients use events for notifications and seq tracking, but never rebuild board state
+   * from them; the snapshot is the single source of truth for `gameState`.
+   */
+  private pushGameSnapshot(broadcast: ServerToClientMessage[]): void {
+    if (!this.gameState) return;
+    if (this.lifecycle !== 'playing' && this.lifecycle !== 'finished') return;
+    broadcast.push({
+      v: PROTOCOL_VERSION,
+      type: 'snapshot',
+      seq: this.seq,
+      snapshot: this.buildSnapshotPayload(),
+    });
   }
 
   private getAvailableCharacters(): (CharacterId | 'classic')[] {
@@ -670,6 +707,31 @@ export class RoomCore {
     }
 
     return this.handleMessage(connectionId, message, clientIpKey, nowMs);
+  }
+
+  /**
+   * Re-register a socket that outlived a Durable Object hibernation/eviction.
+   *
+   * `connections` is in-memory only, while the websocket attachment (server-issued
+   * `connectionId`) and `seats[].connectionId` are persisted. When the DO wakes up
+   * with open sockets, the link is rebuilt from those two facts instead of forcing
+   * every client to re-handshake with its resume token.
+   */
+  rehydrateConnection(connectionId: string, clientIpKey: string): boolean {
+    if (this.connections.has(connectionId)) return true;
+    for (const s of SEATS) {
+      const seat = this.seats[s];
+      if (seat.seatType !== 'human' || seat.humanStatus === 'forfeited') continue;
+      if (seat.connectionId !== connectionId) continue;
+      this.connections.set(connectionId, {
+        connectionId,
+        seat: seat.seat,
+        guestId: seat.guestId,
+        clientIpKey,
+      });
+      return true;
+    }
+    return false;
   }
 
   handleMessage(
@@ -823,6 +885,7 @@ export class RoomCore {
           controllerEpoch: seat.controllerEpoch,
         });
         broadcast.push(this.makeSeatStateEvent(seat, seq, nowMs));
+        this.pushGameSnapshot(broadcast);
       }
 
       return {
@@ -841,7 +904,7 @@ export class RoomCore {
         broadcast,
         replaceConnectionId,
         mutated: wasDisconnected,
-        nextAlarmAt: this.getNextAlarmAt(),
+        nextAlarmAt: this.getNextAlarmAt(nowMs),
       };
     }
 
@@ -925,7 +988,7 @@ export class RoomCore {
         ],
         broadcast: [],
         mutated: true,
-        nextAlarmAt: this.getNextAlarmAt(),
+        nextAlarmAt: this.getNextAlarmAt(nowMs),
       };
     }
 
@@ -1015,7 +1078,7 @@ export class RoomCore {
       ],
       broadcast: [joinedEvent],
       mutated: true,
-      nextAlarmAt: this.getNextAlarmAt(),
+      nextAlarmAt: this.getNextAlarmAt(nowMs),
     };
   }
 
@@ -1068,7 +1131,7 @@ export class RoomCore {
       },
     ];
     this.storeDedupe(msg.cmdId, broadcast, nowMs);
-    return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt() };
+    return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
   }
 
   private handleUpdateSettings(
@@ -1131,7 +1194,7 @@ export class RoomCore {
       },
     ];
     this.storeDedupe(msg.cmdId, broadcast, nowMs);
-    return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt() };
+    return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
   }
 
   private handleStartMatch(
@@ -1223,9 +1286,10 @@ export class RoomCore {
         turnCount: applied.state.turnCount,
       },
     ];
+    this.pushGameSnapshot(broadcast);
 
     this.storeDedupe(msg.cmdId, broadcast, nowMs);
-    return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt() };
+    return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
   }
 
   private toSeatConfig(seatIndex: SeatIndex) {
@@ -1291,13 +1355,14 @@ export class RoomCore {
       ctx.guestId ?? `seat:${ctx.seat}`,
       nowMs,
     );
+    this.pushGameSnapshot(broadcast);
     this.storeDedupe(msg.cmdId, broadcast, nowMs);
     return {
       direct: [],
       broadcast,
       mutated: true,
       archiveReady: this.isFinished() ? this.buildMatchArchive() : null,
-      nextAlarmAt: this.getNextAlarmAt(),
+      nextAlarmAt: this.getNextAlarmAt(nowMs),
     };
   }
 
@@ -1370,13 +1435,14 @@ export class RoomCore {
       ctx.guestId ?? `seat:${ctx.seat}`,
       nowMs,
     );
+    this.pushGameSnapshot(broadcast);
     this.storeDedupe(msg.cmdId, broadcast, nowMs);
     return {
       direct: [],
       broadcast,
       mutated: true,
       archiveReady: this.isFinished() ? this.buildMatchArchive() : null,
-      nextAlarmAt: this.getNextAlarmAt(),
+      nextAlarmAt: this.getNextAlarmAt(nowMs),
     };
   }
 
@@ -1448,8 +1514,9 @@ export class RoomCore {
       controllerEpoch: seat.controllerEpoch,
     });
     const broadcast: ServerToClientMessage[] = [this.makeSeatStateEvent(seat, seq, nowMs)];
+    this.pushGameSnapshot(broadcast);
     this.storeDedupe(msg.cmdId, broadcast, nowMs);
-    return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt() };
+    return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
   }
 
   private handleLeave(
@@ -1482,7 +1549,7 @@ export class RoomCore {
       this.transferHostIfNeeded(nowMs, broadcast);
       this.updateLobbyLifecycle();
       this.storeDedupe(msg.cmdId, broadcast, nowMs);
-      return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt() };
+      return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
     }
 
     if (this.lifecycle === 'playing' && this.gameState) {
@@ -1521,6 +1588,7 @@ export class RoomCore {
           ),
         );
         this.transferHostIfNeeded(nowMs, broadcast);
+        this.pushGameSnapshot(broadcast);
       } catch (err) {
         return { ...this.emptyOutcome(false), direct: [this.mapEngineError(err)] };
       }
@@ -1532,7 +1600,7 @@ export class RoomCore {
       broadcast,
       mutated: true,
       archiveReady: this.isFinished() ? this.buildMatchArchive() : null,
-      nextAlarmAt: this.getNextAlarmAt(),
+      nextAlarmAt: this.getNextAlarmAt(nowMs),
     };
   }
 
@@ -1594,7 +1662,7 @@ export class RoomCore {
       at: nowMs,
     });
     this.storeDedupe(msg.cmdId, [event], nowMs);
-    return { direct: [], broadcast: [event], mutated: true, nextAlarmAt: this.getNextAlarmAt() };
+    return { direct: [], broadcast: [event], mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
   }
 
   private handleReaction(
@@ -1633,7 +1701,7 @@ export class RoomCore {
       emoji: msg.emoji,
     });
     this.storeDedupe(msg.cmdId, [event], nowMs);
-    return { direct: [], broadcast: [event], mutated: true, nextAlarmAt: this.getNextAlarmAt() };
+    return { direct: [], broadcast: [event], mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
   }
 
   private handleReport(
@@ -1649,7 +1717,7 @@ export class RoomCore {
       reason: sanitizeDisplayName(msg.reason, 'report'),
     });
     this.storeDedupe(msg.cmdId, [], nowMs);
-    return { direct: [], broadcast: [], mutated: true, nextAlarmAt: this.getNextAlarmAt() };
+    return { direct: [], broadcast: [], mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
   }
 
   /** Alarm tick handler: 45s disconnect detect, 60s seat hold → bot, turn timeout → casual bot, lobby/retention expiry. */
@@ -1782,13 +1850,16 @@ export class RoomCore {
       }
     }
 
-    // If the active seat is controlled by a bot, execute one safe step via casual/configured bot.
+    // If the active seat is bot-driven (native-bot seat fill, or a human seat taken
+    // over after disconnect/timeout), execute one safe step with that bot.
     if (this.lifecycle === 'playing' && this.gameState) {
       const active = this.seats[this.gameState.currentSeat];
-      if (active.controller === 'bot' && active.seatType === 'human' && active.humanStatus !== 'forfeited') {
+      if (active.controller === 'bot' && active.humanStatus !== 'forfeited') {
         const prevTurn = this.gameState.turnCount;
         const prevSeat = this.gameState.currentSeat;
-        const botLevel = active.botReason ? 'casual' : active.botDifficulty;
+        // Native bots keep the host-configured difficulty; a human seat taken over
+        // by a bot always plays `casual` (docs/31).
+        const botLevel = active.seatType === 'native-bot' ? active.botDifficulty : active.botReason ? 'casual' : active.botDifficulty;
         const cmd: GameCommand | null =
           this.gameState.phase === 'ROLL'
             ? { type: 'roll', at: nowMs }
@@ -1801,29 +1872,46 @@ export class RoomCore {
                 })()
               : null;
         if (cmd) {
-          const applied = apply(this.gameState, cmd);
-          this.gameState = applied.state;
-          mutated = true;
-          broadcast.push(
-            ...this.translateEngineEvents(
-              applied.events,
-              prevSeat,
-              prevTurn,
-              `bot:${active.seat}`,
-              nowMs,
-              active.botReason,
-            ),
-          );
+          try {
+            const applied = apply(this.gameState, cmd);
+            this.gameState = applied.state;
+            mutated = true;
+            broadcast.push(
+              ...this.translateEngineEvents(
+                applied.events,
+                prevSeat,
+                prevTurn,
+                `bot:${active.seat}`,
+                nowMs,
+                active.botReason,
+              ),
+            );
+          } catch (err) {
+            // Never crash the Durable Object on a bot step; log and let the turn
+            // timer drive the seat instead of hot-looping the alarm.
+            console.error(
+              JSON.stringify(
+                redactForLog({
+                  event: 'bot_step_failed',
+                  roomCode: this.roomCode,
+                  seat: active.seat,
+                  error: err instanceof Error ? err.message : 'unknown',
+                }),
+              ),
+            );
+          }
         }
       }
     }
+
+    if (broadcast.length > 0) this.pushGameSnapshot(broadcast);
 
     return {
       direct: [],
       broadcast,
       mutated,
       archiveReady: this.isFinished() ? this.buildMatchArchive() : null,
-      nextAlarmAt: this.getNextAlarmAt(),
+      nextAlarmAt: this.getNextAlarmAt(nowMs),
     };
   }
 

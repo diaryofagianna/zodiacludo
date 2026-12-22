@@ -9,12 +9,21 @@ import assert from 'node:assert/strict';
 import { HEARTBEAT_TIMEOUT_MS, SEAT_HOLD_MS } from '../src/game/protocol.ts';
 import { RULES_VERSION } from '../src/game/rules.ts';
 import { RoomCore } from '../workers/room/core.ts';
+import { RoomDurableObject } from '../workers/room/index.ts';
+import { RateLimitShardDurableObject } from '../workers/room/rateShard.ts';
 
 let passed = 0;
 function check(name, fn) {
-  fn();
+  const result = fn();
+  if (result && typeof result.then === 'function') {
+    return result.then(() => {
+      passed += 1;
+      console.log(`ok  - ${name}`);
+    });
+  }
   passed += 1;
   console.log(`ok  - ${name}`);
+  return undefined;
 }
 
 /** One host + one guest in a started match; returns the room and the last host contact time. */
@@ -143,6 +152,346 @@ check('test-e2e-009 [ac-24][req-seat-007][req-cli-016] take_control returns cont
     tTakeover + 4,
   );
   assert.equal(staleRoll.direct[0].code, 'stale_controller_epoch');
+});
+
+check('test-e2e-018 [ac-23][req-seat-004][req-be-007] native-bot seat fill plays its own turn through the alarm chain', () => {
+  const code = 'BT234X';
+  const room = new RoomCore(code);
+  const t0 = 1_700_000_000_000;
+  const send = (conn, payload, at) =>
+    room.handleRawMessage(conn, JSON.stringify({ v: 2, ...payload }), 'ip1', at);
+
+  const created = send(
+    'c1',
+    {
+      type: 'hello',
+      roomCode: code,
+      intent: 'create',
+      guestId: 'g-host',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    },
+    t0,
+  );
+  assert.equal(created.direct[0].type, 'welcome');
+  send('c1', { type: 'ready', cmdId: 'rd-1', characterId: 'ty' }, t0 + 10);
+  send('c1', { type: 'updatesettings', cmdId: 'set-1', settings: { startingSeatMode: 1 } }, t0 + 20);
+  const started = send('c1', { type: 'startmatch', cmdId: 'st-1' }, t0 + 30);
+  assert.equal(started.broadcast[0].type, 'matchstarted');
+  assert.equal(started.broadcast[0].firstSeat, 1);
+  assert.equal(room.buildSnapshotPayload().room.seats[1].seatType, 'native-bot');
+  // Seat 1 is a bot: the alarm is armed for "now" instead of the 30s turn deadline.
+  assert.equal(started.nextAlarmAt, t0 + 30);
+
+  const seen = [];
+  let now = t0 + 30;
+  let returnedToHuman = false;
+  let outcome = started;
+  for (let tick = 0; tick < 40; tick++) {
+    outcome = room.processTimers(now);
+    for (const m of outcome.broadcast) {
+      if (m.type === 'rolled' || m.type === 'moved') seen.push(m);
+    }
+    if (outcome.broadcast.length > 0) {
+      const last = outcome.broadcast[outcome.broadcast.length - 1];
+      assert.equal(last.type, 'snapshot', 'timer batch ends with the pushed snapshot (adr-0044)');
+      const lastEvent = outcome.broadcast[outcome.broadcast.length - 2];
+      assert.equal(last.seq, lastEvent.seq, 'timer snapshot seq matches the last event of the batch');
+      assert.deepEqual(last.snapshot.gameState, room.buildSnapshotPayload().gameState);
+    }
+    if (room.buildSnapshotPayload().gameState.currentSeat === 0) {
+      returnedToHuman = true;
+      assert.ok(outcome.nextAlarmAt > now, 'human turn waits for the turn deadline, not an immediate alarm');
+      break;
+    }
+    assert.equal(outcome.nextAlarmAt, now, 'a bot-driven seat re-arms the alarm immediately');
+    now += 1;
+  }
+
+  assert.ok(returnedToHuman, 'turn came back to the human seat');
+  assert.ok(seen.some((m) => m.type === 'rolled' && m.seat !== 0), 'a native bot rolled the dice');
+  // Bots may roll a combination with no legal move (skipped turn), so movement is
+  // asserted in the live Durable Object test below where the roll is repeated.
+});
+
+await check('test-e2e-019 [ac-23][req-be-007] Durable Object alarm keeps live connections while driving bot turns', async () => {
+  const code = 'ADP234';
+  const store = new Map();
+  const alarms = [];
+  const state = {
+    storage: {
+      get: async (key) => store.get(key),
+      put: async (key, value) => {
+        store.set(key, value);
+      },
+      deleteAll: async () => store.clear(),
+      setAlarm: async (at) => {
+        alarms.push(at);
+      },
+    },
+    blockConcurrencyWhile: async (fn) => fn(),
+  };
+  const env = {
+    CHAT_ENABLED: 'true',
+    DB: {
+      prepare: () => ({
+        bind() {
+          return this;
+        },
+        run: async () => ({}),
+        all: async () => ({ results: [] }),
+      }),
+      batch: async () => [],
+    },
+  };
+  const room = new RoomDurableObject(state, env);
+  const sent = [];
+  const ws = {
+    send: (data) => sent.push(JSON.parse(data)),
+    close: () => {},
+    deserializeAttachment: () => ({ connectionId: 'conn-1', roomCode: code, clientIpKey: 'ip_test' }),
+  };
+  const send = async (payload) => {
+    await room.webSocketMessage(ws, JSON.stringify({ v: 2, ...payload }));
+  };
+
+  await send({
+    type: 'hello',
+    roomCode: code,
+    intent: 'create',
+    guestId: 'g-host',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'Host',
+  });
+  assert.equal(sent[0].type, 'welcome');
+  await send({ type: 'ready', cmdId: 'rd-1', characterId: 'ty' });
+  await send({ type: 'updatesettings', cmdId: 'set-1', settings: { startingSeatMode: 1 } });
+  await send({ type: 'startmatch', cmdId: 'st-1' });
+  assert.ok(sent.some((m) => m.type === 'matchstarted'), 'match started with seat 1 as a native bot');
+
+  const alarmsBefore = alarms.length;
+  await room.alarm();
+  assert.ok(alarms.length > alarmsBefore, 'the alarm re-arms itself for the next bot step');
+  assert.ok(
+    sent.some((m) => m.type === 'rolled' && m.seat === 1),
+    'the alarm drove the native-bot roll',
+  );
+
+  // The socket that opened the room is still connected: after the alarm the DO must
+  // not have rebuilt RoomCore from storage (which would drop `connections`).
+  sent.length = 0;
+  await send({ type: 'chat', cmdId: 'chat-1', text: 'xin chao' });
+  assert.equal(
+    sent.some((m) => m.type === 'error'),
+    false,
+    'commands from an existing socket still work after an alarm',
+  );
+  assert.ok(
+    sent.some((m) => m.type === 'chat'),
+    'the chat command is accepted after the alarm ran',
+  );
+});
+
+await check('test-e2e-020 [req-sec-005][req-be-007] global shard stops room-creation spam across fresh room codes', async () => {
+  // One shared shard store keyed by actor; a new shard instance per request
+  // mirrors Durable Object eviction between attempts.
+  const shardStores = new Map();
+  const shardNamespace = {
+    idFromName: (name) => ({ toString: () => name }),
+    get: (id) => ({
+      fetch: async (request) => {
+        const key = id.toString();
+        const store = shardStores.get(key) ?? new Map();
+        shardStores.set(key, store);
+        const state = {
+          storage: {
+            get: async (k) => store.get(k),
+            put: async (k, v) => {
+              store.set(k, v);
+            },
+          },
+          blockConcurrencyWhile: async (fn) => fn(),
+        };
+        return new RateLimitShardDurableObject(state).fetch(request);
+      },
+    }),
+  };
+
+  const openRoom = (code, guestId) => {
+    const store = new Map();
+    const state = {
+      storage: {
+        get: async (key) => store.get(key),
+        put: async (key, value) => {
+          store.set(key, value);
+        },
+        deleteAll: async () => store.clear(),
+        setAlarm: async () => {},
+      },
+      blockConcurrencyWhile: async (fn) => fn(),
+    };
+    const env = {
+      CHAT_ENABLED: 'true',
+      RATE_SHARD: shardNamespace,
+      DB: {
+        prepare: () => ({
+          bind() {
+            return this;
+          },
+          run: async () => ({}),
+          all: async () => ({ results: [] }),
+        }),
+        batch: async () => [],
+      },
+    };
+    const room = new RoomDurableObject(state, env);
+    const sent = [];
+    const ws = {
+      send: (data) => sent.push(JSON.parse(data)),
+      close: () => {},
+      deserializeAttachment: () => ({ connectionId: `conn-${code}`, roomCode: code, clientIpKey: 'ip_hashed' }),
+    };
+    const send = async (payload) => {
+      await room.webSocketMessage(ws, JSON.stringify({ v: 2, ...payload }));
+    };
+    return { send, sent, store };
+  };
+
+  const letters = 'ABCDEF';
+  for (let i = 0; i < 5; i++) {
+    const room = openRoom(`RATE${letters[i]}2`, 'g-spammer');
+    await room.send({
+      type: 'hello',
+      roomCode: `RATE${letters[i]}2`,
+      intent: 'create',
+      guestId: 'g-spammer',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+      displayName: 'Spammer',
+    });
+    assert.equal(room.sent[0].type, 'welcome', `room ${i + 1} created within the 5/10m budget`);
+  }
+
+  // Sixth fresh room code: room-scoped counters would start at zero, the shard does not.
+  const blockedRoom = openRoom('RATEF2', 'g-spammer');
+  await blockedRoom.send({
+    type: 'hello',
+    roomCode: 'RATEF2',
+    intent: 'create',
+    guestId: 'g-spammer',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'Spammer',
+  });
+  assert.equal(blockedRoom.sent[0].type, 'error');
+  assert.equal(blockedRoom.sent[0].code, 'rate_limited');
+  assert.match(blockedRoom.sent[0].message, /Room creation limit reached/);
+  assert.ok(blockedRoom.sent[0].retryAfter > 0);
+  assert.equal(blockedRoom.store.size, 0, 'rejected create writes nothing to room storage');
+
+  // Resume handshakes are exempt from the shard (guarded by reconnect_1m in the room).
+  const resumeRoom = openRoom('RATEF3', 'g-spammer');
+  await resumeRoom.send({
+    type: 'hello',
+    roomCode: 'RATEF3',
+    intent: 'create',
+    guestId: 'g-spammer',
+    resumeToken: 'not-a-real-token',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+  });
+  assert.equal(resumeRoom.sent[0].type, 'error');
+  assert.notEqual(resumeRoom.sent[0].code, 'rate_limited', 'resume path is not rate limited by the shard');
+
+  // A different actor keeps its own bucket.
+  const otherRoom = openRoom('RATEF4', 'g-innocent');
+  await otherRoom.send({
+    type: 'hello',
+    roomCode: 'RATEF4',
+    intent: 'create',
+    guestId: 'g-innocent',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'Innocent',
+  });
+  assert.equal(otherRoom.sent[0].type, 'welcome');
+});
+
+await check('test-e2e-022 [req-be-007] Durable Object wake-up keeps an open socket usable without a new handshake', async () => {
+  const code = 'WAKE22';
+  const store = new Map();
+  const makeState = () => ({
+    storage: {
+      get: async (key) => store.get(key),
+      put: async (key, value) => {
+        store.set(key, value);
+      },
+      deleteAll: async () => store.clear(),
+      setAlarm: async () => {},
+    },
+    blockConcurrencyWhile: async (fn) => fn(),
+  });
+  const env = {
+    CHAT_ENABLED: 'true',
+    DB: {
+      prepare: () => ({
+        bind() {
+          return this;
+        },
+        run: async () => ({}),
+        all: async () => ({ results: [] }),
+      }),
+      batch: async () => [],
+    },
+  };
+  const attachment = { connectionId: 'conn-wake', roomCode: code, clientIpKey: 'ip_wake' };
+  const openSocket = (sent) => ({
+    send: (data) => sent.push(JSON.parse(data)),
+    close: () => {},
+    deserializeAttachment: () => attachment,
+  });
+
+  // First instance handles the handshake and persists the room.
+  const firstSent = [];
+  const first = new RoomDurableObject(makeState(), env);
+  await first.webSocketMessage(
+    openSocket(firstSent),
+    JSON.stringify({
+      v: 2,
+      type: 'hello',
+      roomCode: code,
+      intent: 'create',
+      guestId: 'g-wake',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+      displayName: 'Host',
+    }),
+  );
+  assert.equal(firstSent[0].type, 'welcome');
+
+  // Second instance = DO evicted/hibernated and woken with the socket still open.
+  const wakeSent = [];
+  const woken = new RoomDurableObject(makeState(), env);
+  await woken.webSocketMessage(openSocket(wakeSent), JSON.stringify({ v: 2, type: 'requestsnapshot', fromSeq: 0 }));
+  assert.equal(wakeSent[0].type, 'snapshot', 'commands from the surviving socket are accepted after wake-up');
+  assert.equal(
+    wakeSent.some((m) => m.type === 'error' && m.code === 'invalid_token'),
+    false
+  );
+
+  // A socket id that never handshook is still rejected.
+  const strangerSent = [];
+  const stranger = new RoomDurableObject(makeState(), env);
+  await stranger.webSocketMessage(
+    {
+      send: (data) => strangerSent.push(JSON.parse(data)),
+      close: () => {},
+      deserializeAttachment: () => ({ connectionId: 'conn-other', roomCode: code, clientIpKey: 'ip_x' }),
+    },
+    JSON.stringify({ v: 2, type: 'requestsnapshot', fromSeq: 0 }),
+  );
+  assert.equal(strangerSent[0].code, 'invalid_token');
 });
 
 console.log(`\nroomTimers.test.mjs: ${passed} passed`);

@@ -34,6 +34,7 @@ import {
 } from './game/playerProfile.ts';
 import {
   createGame,
+  legalMoves,
   type BotDifficulty,
   type PlayerConfig,
   type SeatConfig,
@@ -163,6 +164,9 @@ export const App: React.FC = () => {
 
   // --- online (v1.1) -------------------------------------------------------
   const [onlineGame, setOnlineGame] = useState<GameState | null>(null);
+  // Legal moves for the online match (the 3D board and keyboard shortcuts read this
+  // instead of the local session's moves while a server-authoritative match is live).
+  const onlineMoves = useMemo(() => (onlineGame ? legalMoves(onlineGame) : []), [onlineGame]);
   const [onlineRollId, setOnlineRollId] = useState('');
   const [onlineChat, setOnlineChat] = useState<string[]>([]);
   const [onlineChatInput, setOnlineChatInput] = useState('');
@@ -234,10 +238,27 @@ export const App: React.FC = () => {
     },
     [online]
   );
-  const handleStartOnline = useCallback(
-    () => online.send({ v: 2, type: 'startmatch', cmdId: '' }),
+  const handleSetRoomSettings = useCallback(
+    (settings: import('./game/protocol.ts').RoomSettingsPatch) => {
+      online.send({ v: 2, type: 'updatesettings', cmdId: '', settings });
+    },
     [online]
   );
+  const handleSetRoomDiceMode = useCallback(
+    (mode: import('./game/rules.ts').DiceMode) => {
+      online.send({ v: 2, type: 'updatesettings', cmdId: '', settings: { diceMode: mode } });
+    },
+    [online]
+  );
+  const handleStartOnline = useCallback(() => {
+    // Host has no ready toggle in the lobby (docs/31: every human seat must be ready
+    // before `startmatch`), so the host is marked ready here with its current mascot
+    // before sending the start command on the same socket.
+    const hostSeat = online.mySeat ?? 0;
+    const character = online.room?.seats[hostSeat]?.character ?? 'classic';
+    online.send({ v: 2, type: 'ready', cmdId: '', characterId: character });
+    online.send({ v: 2, type: 'startmatch', cmdId: '' });
+  }, [online]);
   const handleLeaveRoom = useCallback(() => {
     online.send({ v: 2, type: 'leave', cmdId: '' });
     online.disconnect();
@@ -465,7 +486,9 @@ export const App: React.FC = () => {
 
       if (rulesOpen || recordsTab !== null || replayMatch !== null) return;
       if (handoffPendingSeat !== null) return;
-      if (screen !== 'playing' || !game || pauseOpen) return;
+      const kGame = onlineGame ?? game;
+      const kMoves = onlineGame ? onlineMoves : moves;
+      if (screen !== 'playing' || !kGame || pauseOpen) return;
 
       if (ambiguousMoves) {
         const pick = Number(key);
@@ -476,10 +499,10 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (game.players[game.currentSeat].control !== 'human') return;
+      if (kGame.players[kGame.currentSeat].control !== 'human') return;
 
       if (key === 'r') {
-        if (game.phase === 'ROLL') {
+        if (kGame.phase === 'ROLL') {
           event.preventDefault();
           handleRoll();
         }
@@ -492,8 +515,8 @@ export const App: React.FC = () => {
       if (key === 'enter') {
         const active = document.activeElement as HTMLElement | null;
         if (active && active.tagName === 'BUTTON') return;
-        if (game.phase !== 'MOVE' || !selectedHorse) return;
-        const options = moves.filter((move) => {
+        if (kGame.phase !== 'MOVE' || !selectedHorse) return;
+        const options = kMoves.filter((move) => {
           if (move.seat !== selectedHorse.seat || move.horseId !== selectedHorse.horseId) return false;
           if (selectedDieFilter !== null) {
             if (move.dieIndices.length !== 1 || move.dieIndices[0] !== selectedDieFilter) return false;
@@ -506,11 +529,11 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (!isDigit || game.phase !== 'MOVE') return;
+      if (!isDigit || kGame.phase !== 'MOVE') return;
 
-      const seat = game.currentSeat;
+      const seat = kGame.currentSeat;
       const horseId = digit - 1;
-      const horseMoves = moves.filter((move) => move.seat === seat && move.horseId === horseId);
+      const horseMoves = kMoves.filter((move) => move.seat === seat && move.horseId === horseId);
       if (horseMoves.length === 0) return;
       event.preventDefault();
 
@@ -532,6 +555,8 @@ export const App: React.FC = () => {
   }, [
     ambiguousMoves,
     game,
+    onlineGame,
+    onlineMoves,
     handoffPendingSeat,
     handleExecuteMove,
     handleRoll,
@@ -712,10 +737,10 @@ export const App: React.FC = () => {
             <LazyThreeBoardCanvas
               lang={lang}
               sceneMode={sceneMode}
-              gameState={activeGame}
+              gameState={onlineGame ?? activeGame}
               seatCharacters={seatCharacters}
-              legalMoves={moves}
-              canHumanAct={canHumanAct}
+              legalMoves={isOnlineMatch ? onlineMoves : moves}
+              canHumanAct={isOnlineMatch ? onlineCanAct : canHumanAct}
               selectedHorse={selectedHorse}
               selectedDieFilter={selectedDieFilter}
               rollSignal={rollSignal}
@@ -787,7 +812,8 @@ export const App: React.FC = () => {
           onClaimSeat={handleClaimSeat}
           onConfigureRoomSeat={noop}
           onSetRoomSeatCharacter={noop}
-          onSetRoomDiceMode={noop}
+          onSetRoomDiceMode={handleSetRoomDiceMode}
+          onSetRoomSettings={handleSetRoomSettings}
           onSetRoomReady={handleSetReady}
           onStartOnline={handleStartOnline}
         />

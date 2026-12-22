@@ -66,7 +66,7 @@ nguyên tắc:
 | nhận command | parse, rate limit, kiểm tra `controllerEpoch` và `rollId` |
 | áp dụng luật | gọi `apply()` của `@zodiac/rules` |
 | persist | ghi event và snapshot atomically trước khi broadcast |
-| phát sóng | gửi event cho mọi kết nối |
+| phát sóng | gửi event cho mọi kết nối; đẩy thêm `snapshot` cuối mỗi batch event làm đổi ván (adr-0044) |
 | đồng hồ | deadline lượt, phát hiện mất kết nối, giữ chỗ, đóng phòng |
 | bot | tự chơi khi timeout, mất kết nối hoặc rời trận |
 | kết thúc | phát `matchended`, chép event log sang d1 |
@@ -132,6 +132,7 @@ create table rate (
 ```
 
 - `state.json` là snapshot mới nhất, ghi sau **mỗi nước đi** và mỗi chuyển trạng thái quan trọng.
+- bản `state` đó cũng được đẩy cho client dưới dạng message `snapshot` ở cuối mỗi batch event làm đổi `gameState` (`pushGameSnapshot`, adr-0044); client không tự dựng state từ event.
 - `events` là log đầy đủ để replay và khôi phục; `actor` và `reason` cần cho kiểm toán quyết định của bot.
 - `resume_hash` thay vì token thô: lộ storage không lộ token.
 - `dedupe` giữ 256 command gần nhất để gửi lại không áp dụng hai lần (`req-proto-013`).
@@ -191,7 +192,28 @@ alarm handler **must** idempotent: kiểm tra `expectedSeq` và `controllerEpoch
 - độ trễ 600–900 ms mô phỏng bằng alarm nhỏ; trong mô phỏng tắt.
 - bot **must** dùng `casual` khi tiếp quản ghế người.
 
+## rate-limit shard durable object
+
+`40` đặt giới hạn theo **actor** (guest id hoặc ip), nhưng bộ đếm trong room do chỉ thấy một mã phòng. Một do thứ hai, `RateLimitShardDurableObject`, giữ phần giới hạn liên phòng ([adr-0043](adr/ADR-0043-global-rate-limit-shard.md)):
+
+```
+const actorKey = guestId ?? hashIpForRateLimit(cfConnectingIp);   // ip chỉ dạng băm
+const id = env.RATE_SHARD.idFromName(actorKey);
+```
+
+| việc | ở đâu | ghi chú |
+| --- | --- | --- |
+| tạo phòng 5/10 phút, 20/ngày | shard theo actor | kiểm trước khi phòng ghi gì; từ chối → `rate_limited` + `retryAfter` |
+| tham gia phòng 20/10 phút | shard theo actor | chặn dò mã phòng bằng nhiều mã khác nhau |
+| chat, reaction, snapshot, reconnect | room do (theo phòng) | như cũ, `rate` trong state phòng |
+| resume (`hello` có `resumeToken`) | không qua shard | đã có `reconnect_1m` trong phòng |
+
+- shard ghi snapshot bộ đếm vào storage sau mỗi lần kiểm (kể cả lần bị từ chối) để evict không reset cửa sổ và strike.
+- thiếu binding `RATE_SHARD` hoặc shard lỗi → fail open, log đã redact; bộ đếm theo phòng vẫn còn.
+- **must not** dùng kv cho bộ đếm (`req-be-009`).
+
 ## định tuyến mã phòng
+
 
 ```
 const id = env.room.idFromName(roomCode);   // roomCode đã chuẩn hoá
@@ -335,3 +357,4 @@ bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. nh�
 | 2026-12-20 | viết theo bản backend mới: ràng buộc gói miễn phí, topology, room do, sqlite, khôi phục, ghi bền, bốn alarm, hibernation, bot, d1 là read model, replay, chế độ lỗi, chi phí, ngân sách 300 ms, 12 yêu cầu | openhands |
 | 2026-12-20 | tách schema d1 sang 33; thêm cột `actor`, `reason`, `last_contact_at` và bảng `dedupe`; ghi bảng phần bản cũ bị thay thế | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | ghi nhịp phát `snapshot` cuối mỗi batch event trận theo adr-0044 | diaryofagianna |

@@ -139,6 +139,11 @@ export function useOnlineRoom({
           onGameStateRef.current?.(snapshot);
         },
         onEvent: (msg: ServerToClientMessage) => {
+          // Board state arrives in the snapshot pushed at the end of every game-event
+          // batch (ADR-0044). Keep one initial snapshot request as a rollback-safe
+          // fallback for an older worker that only announces `matchstarted`; a
+          // duplicate snapshot at the same seq is idempotent on the client.
+          if (msg.type === 'matchstarted') client.requestSnapshot();
           if (msg.type === 'matchended') onMatchEndedRef.current?.(msg);
         },
         onError: (msg) => setError(msg.message),

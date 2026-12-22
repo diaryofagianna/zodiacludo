@@ -1,0 +1,160 @@
+import {
+  RateLimiter,
+  type RateLimitRuleKey,
+  redactForLog,
+} from './security.ts';
+
+/**
+ * Global rate-limit shard Durable Object (ADR-0043, docs/32, docs/40).
+ *
+ * `RoomCore` keeps its per-room limiter (chat, snapshot, reconnect, and the cheap
+ * per-room create/join guard), but those counters live inside the room DO — a new
+ * room code is a new DO with empty buckets, so `create_10m` / `create_day` /
+ * `join_10m` never add up globally. This shard is addressed by the **actor** key
+ * (guest id or hashed IP), not by room code, so every room creation/join from the
+ * same actor hits the same counters.
+ *
+ * Counters are persisted to DO storage so an eviction between attempts does not
+ * reset the window. No raw IP is stored: keys are hashed by the caller.
+ */
+
+const STORAGE_KEY_RATE_SHARD = 'rate_shard_v1';
+
+export type GlobalRateLimitKind = 'create' | 'join';
+
+export const GLOBAL_RATE_LIMIT_RULES: Record<GlobalRateLimitKind, readonly RateLimitRuleKey[]> = {
+  create: ['create_10m', 'create_day'],
+  join: ['join_10m'],
+};
+
+export interface RateShardStorageLike {
+  get<T = unknown>(key: string): Promise<T | undefined>;
+  put<T = unknown>(key: string, value: T): Promise<void>;
+}
+
+export interface RateShardStateLike {
+  storage: RateShardStorageLike;
+  blockConcurrencyWhile<T>(fn: () => Promise<T>): Promise<T>;
+}
+
+export interface RateShardDecision {
+  allowed: boolean;
+  retryAfterSeconds: number;
+  rule?: RateLimitRuleKey;
+}
+
+export interface RateShardDurableObjectStubLike {
+  fetch(request: Request): Promise<Response>;
+}
+
+export interface RateShardNamespaceLike {
+  idFromName(name: string): { toString(): string };
+  get(id: { toString(): string }): RateShardDurableObjectStubLike;
+}
+
+export class RateLimitShardDurableObject {
+  private readonly state: RateShardStateLike;
+  private limiter: RateLimiter | null = null;
+
+  constructor(state: RateShardStateLike) {
+    this.state = state;
+  }
+
+  private async ensureLimiter(): Promise<RateLimiter> {
+    if (this.limiter) return this.limiter;
+    const limiter = new RateLimiter();
+    const saved = await this.state.storage.get(STORAGE_KEY_RATE_SHARD);
+    limiter.restore(saved);
+    this.limiter = limiter;
+    return limiter;
+  }
+
+  private evaluate(limiter: RateLimiter, actorKey: string, kind: GlobalRateLimitKind, nowMs: number): RateShardDecision {
+    for (const rule of GLOBAL_RATE_LIMIT_RULES[kind]) {
+      const res = limiter.check(actorKey, rule, nowMs);
+      if (!res.allowed) {
+        return { allowed: false, retryAfterSeconds: res.retryAfterSeconds, rule };
+      }
+    }
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    let body: { actorKey?: unknown; kind?: unknown };
+    try {
+      body = (await request.json()) as { actorKey?: unknown; kind?: unknown };
+    } catch {
+      return json({ allowed: false, retryAfterSeconds: 1 }, 400);
+    }
+    const actorKey = typeof body.actorKey === 'string' ? body.actorKey.trim() : '';
+    const kind = body.kind === 'create' || body.kind === 'join' ? body.kind : null;
+    if (actorKey === '' || !kind) {
+      return json({ allowed: false, retryAfterSeconds: 1 }, 400);
+    }
+
+    const decision = await this.state.blockConcurrencyWhile(async () => {
+      const limiter = await this.ensureLimiter();
+      const nowMs = Date.now();
+      const result = this.evaluate(limiter, actorKey, kind, nowMs);
+      // Persist on every attempt: both allowed (new timestamp) and denied (strike
+      // counter) attempts mutate the bucket.
+      await this.state.storage.put(STORAGE_KEY_RATE_SHARD, limiter.serialize());
+      return result;
+    });
+
+    return json(decision, 200);
+  }
+}
+
+function json(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+  });
+}
+
+/**
+ * Ask the global shard whether this actor may create/join. Fails open when the
+ * binding is absent (older deploy) or the shard errors: the per-room limiter is
+ * still enforced by `RoomCore`, and availability beats a hard outage on abuse
+ * control (logged and redacted for follow-up).
+ */
+export async function checkGlobalRateLimit(
+  env: { RATE_SHARD?: RateShardNamespaceLike },
+  actorKey: string,
+  kind: GlobalRateLimitKind,
+): Promise<RateShardDecision> {
+  const namespace = env.RATE_SHARD;
+  if (!namespace) return { allowed: true, retryAfterSeconds: 0 };
+  try {
+    const stub = namespace.get(namespace.idFromName(actorKey));
+    const res = await stub.fetch(
+      new Request('https://rate-shard.internal/check', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ actorKey, kind }),
+      }),
+    );
+    if (!res.ok) return { allowed: true, retryAfterSeconds: 0 };
+    const data = (await res.json()) as Partial<RateShardDecision>;
+    if (data.allowed === false) {
+      return {
+        allowed: false,
+        retryAfterSeconds: typeof data.retryAfterSeconds === 'number' ? data.retryAfterSeconds : 1,
+        rule: data.rule,
+      };
+    }
+    return { allowed: true, retryAfterSeconds: 0 };
+  } catch (err) {
+    console.error(
+      JSON.stringify(
+        redactForLog({
+          event: 'rate_shard_unavailable',
+          kind,
+          error: err instanceof Error ? err.message : 'unknown',
+        }),
+      ),
+    );
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+}

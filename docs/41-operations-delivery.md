@@ -153,6 +153,7 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng. ngư
 ## checklist trước phát hành
 
 - [x] cổng ci xanh trên đúng commit sẽ deploy (`v1.1.0`; ID lần chạy và kết quả ghi trong release note GitHub). `test:proto` giờ gồm cả `tests/roomTimers.test.mjs`.
+- [ ] **chưa deploy** migration do `v2` + binding `RATE_SHARD` (adr-0043): `wrangler deploy` phải chạy sau khi bản vá rate limit được duyệt; thiếu binding thì worker vẫn boot (fail open) nhưng giới hạn tạo/tham gia phòng chỉ còn tác dụng trong một phòng. Kiểm sau deploy: 6 mã phòng khác nhau cùng guest id → lần 6 `rate_limited`.
 - [x] ngân sách bundle và draw call trong giới hạn (21, 22): `npm run check:bundles` shell 127,62/300 kB, 3D 201,17/400 kB; 12 GLB ≤141,6 kB/file; instancing cho ~28–33 draw call (risk-013 đóng). FPS thiết bị thật vẫn là `exempt-002`, có chủ sở hữu và hạn ở dưới.
 - [x] migration đã chạy thử trên bản sao d1 đã ẩn danh (2026-12-22): `reports/anonymized-migration-rehearsal.json` — dump D1 production được nạp vào bản sao local, chèn dòng giả định đã ẩn danh, apply `0001` không đổi số dòng, không có mẫu PII; migration cũng apply sạch vào D1 local trống. Prod business tables vốn 0 dòng tại thời điểm export.
 - [x] cờ tính năng đúng trạng thái mong muốn cho release: `ONLINE_ENABLED=true`, `CHAT_ENABLED=true`, `LEADERBOARD_ENABLED=false`, `PUBLIC_REPLAY_ENABLED=false` (off theo adr-0042; archive `match_events` vẫn chạy).
@@ -234,3 +235,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | thêm repo secret `CLOUDFLARE_API_TOKEN` (D1 Edit — D1 Read bị 10000); chạy thử backup run `50891400165` success, SQL lên `backups/d1` `4852e20`; workflow giờ chạy tự động 03:30 UTC | diaryofagianna |
 | 2026-12-22 | ghi cờ `replay` = off theo adr-0042; SLO replay truy xuất dời v1.2 | diaryofagianna |
 | 2026-12-22 | tick checklist trước phát hành: migration thử trên bản sao ẩn danh, bundle/draw call, cờ, runbook p1 có người nhận, chính sách dữ liệu; tag v1.1.0 với pc-002 có chủ sở hữu và hạn 2027-01-05 | diaryofagianna |
+| 2026-12-22 | thêm việc deploy migration `v2` + binding `RATE_SHARD` theo adr-0043 vào checklist | diaryofagianna |
