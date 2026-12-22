@@ -159,6 +159,19 @@ export function tokenHash(raw: string): string {
   return sha256Hex(raw);
 }
 
+/**
+ * Rows changed by a write statement. D1 returns `{ meta: { changes } }`; the
+ * node:sqlite test adapter returns `{ changes }` directly. Single-use consumers
+ * rely on this to detect losing a concurrent claim.
+ */
+function statementChanges(result: unknown): number {
+  if (!result || typeof result !== 'object') return 0;
+  const meta = (result as { meta?: { changes?: unknown } }).meta;
+  if (meta && typeof meta.changes === 'number') return meta.changes;
+  const direct = (result as { changes?: unknown }).changes;
+  return typeof direct === 'number' ? direct : 0;
+}
+
 export function isGuestIdUuid(value: unknown): value is string {
   return (
     typeof value === 'string' &&
@@ -428,19 +441,36 @@ export async function rotateRefreshSession(
     .all<AuthSessionRow>();
   const row = res.results[0];
   if (!row) return { ok: false, reason: 'invalid' };
-  if (row.rotated_at !== null || row.revoked_at !== null) {
-    await db
-      .prepare(`UPDATE auth_sessions SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL`)
-      .bind(nowMs, row.family_id)
-      .run();
-    return { ok: false, reason: 'reuse' };
-  }
-  if (row.expires_at <= nowMs) {
-    await db
-      .prepare(`UPDATE auth_sessions SET revoked_at = ? WHERE id = ?`)
-      .bind(nowMs, row.id)
-      .run();
-    return { ok: false, reason: 'expired' };
+  // Atomically claim the token for rotation: only one concurrent request can flip
+  // rotated_at from NULL, so a replay cannot mint two successors.
+  const claimed = await db
+    .prepare(
+      `UPDATE auth_sessions SET rotated_at = ?, last_seen_at = ?
+       WHERE id = ? AND rotated_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
+    )
+    .bind(nowMs, nowMs, row.id, nowMs)
+    .run();
+  if (statementChanges(claimed) !== 1) {
+    const freshRes = await db
+      .prepare(`SELECT * FROM auth_sessions WHERE id = ?`)
+      .bind(row.id)
+      .all<AuthSessionRow>();
+    const fresh = freshRes.results[0] ?? row;
+    if (fresh.rotated_at !== null || fresh.revoked_at !== null) {
+      await db
+        .prepare(`UPDATE auth_sessions SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL`)
+        .bind(nowMs, fresh.family_id)
+        .run();
+      return { ok: false, reason: 'reuse' };
+    }
+    if (fresh.expires_at <= nowMs) {
+      await db
+        .prepare(`UPDATE auth_sessions SET revoked_at = ? WHERE id = ?`)
+        .bind(nowMs, fresh.id)
+        .run();
+      return { ok: false, reason: 'expired' };
+    }
+    return { ok: false, reason: 'invalid' };
   }
   const nextToken = await issueRefreshSession(db, row.account_id, nowMs, row.family_id);
   const nextHash = tokenHash(nextToken);
@@ -448,12 +478,22 @@ export async function rotateRefreshSession(
     .prepare(`SELECT id FROM auth_sessions WHERE token_hash = ?`)
     .bind(nextHash)
     .all<{ id: string }>();
-  await db
+  // Claim with revoked_at still NULL so a concurrent reuse revocation that lands
+  // while the successor is being issued is observable here and also kills it.
+  const linked = await db
     .prepare(
-      `UPDATE auth_sessions SET rotated_at = ?, revoked_at = ?, replaced_by = ?, last_seen_at = ? WHERE id = ?`,
+      `UPDATE auth_sessions SET revoked_at = ?, replaced_by = ?, last_seen_at = ?
+       WHERE id = ? AND revoked_at IS NULL`,
     )
-    .bind(nowMs, nowMs, nextRow.results[0]?.id ?? null, nowMs, row.id)
+    .bind(nowMs, nextRow.results[0]?.id ?? null, nowMs, row.id)
     .run();
+  if (statementChanges(linked) !== 1) {
+    await db
+      .prepare(`UPDATE auth_sessions SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL`)
+      .bind(nowMs, row.family_id)
+      .run();
+    return { ok: false, reason: 'reuse' };
+  }
   return { ok: true, accountId: row.account_id, token: nextToken, familyId: row.family_id };
 }
 
@@ -914,10 +954,17 @@ export async function handleAuthRequest(
       if (!row || row.used_at !== null || row.expires_at <= nowMs) {
         return authJson(request, env, { error: 'invalid_code' }, 401);
       }
-      await db
-        .prepare(`UPDATE auth_exchange_codes SET used_at = ? WHERE code_hash = ?`)
-        .bind(nowMs, tokenHash(body.code))
+      // Atomic single-use: a concurrent exchange of the same code loses on changes = 0.
+      const consumed = await db
+        .prepare(
+          `UPDATE auth_exchange_codes SET used_at = ?
+           WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?`,
+        )
+        .bind(nowMs, tokenHash(body.code), nowMs)
         .run();
+      if (statementChanges(consumed) !== 1) {
+        return authJson(request, env, { error: 'invalid_code' }, 401);
+      }
       accountId = row.account_id;
       const status = row.guest_link_status ?? (row.guest_id_hash ? 'linked' : null);
       guestLinked = status === 'linked' ? true : status === 'conflict' ? false : null;
@@ -1057,7 +1104,14 @@ export async function consumeWsTicket(
     .all<{ account_id: string; expires_at: number; used_at: number | null }>();
   const row = res.results[0];
   if (!row || row.used_at !== null || row.expires_at <= nowMs) return null;
-  await db.prepare(`UPDATE auth_ws_tickets SET used_at = ? WHERE ticket_hash = ?`).bind(nowMs, hash).run();
+  const consumed = await db
+    .prepare(
+      `UPDATE auth_ws_tickets SET used_at = ?
+       WHERE ticket_hash = ? AND used_at IS NULL AND expires_at > ?`,
+    )
+    .bind(nowMs, hash, nowMs)
+    .run();
+  if (statementChanges(consumed) !== 1) return null;
   return row.account_id;
 }
 

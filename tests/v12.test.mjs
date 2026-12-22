@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
+  consumeWsTicket,
   ensureActiveSigningKey,
   generateSigningKeyPair,
   handleAuthRequest,
@@ -709,6 +710,101 @@ await check('test-e2e-013 [req-eng-006][req-be-004][ac-27] online replay rebuild
   }
   // Wrong rulesVersion -> replay_unavailable at the client reconstruction layer.
   assert.equal(buildOnlineReplay({ ...body.match, rules_version: '0.0.1' }, body.events), null);
+});
+
+await check('test-sec-025 [req-sec-008] single-use exchange code, WS ticket and refresh rotation are consumed atomically under concurrency', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const origin = 'https://diaryofagianna.github.io';
+
+  // --- exchange code: two concurrent POST /token with the same code ---
+  {
+    const { claims, fetchImpl } = await makeOidcFetch({ sub: 'sub-race', name: 'Race' });
+    const envF = { ...env, OIDC_FETCH: fetchImpl };
+    const startUrl = `https://api.example/api/auth/start?provider=google&guestId=44444444-4444-4444-8444-444444444444&redirect=${encodeURIComponent(origin)}`;
+    const startRes = await handleAuthRequest(
+      new Request(startUrl, { headers: { origin } }),
+      new URL(startUrl),
+      envF,
+    );
+    assert.equal(startRes.status, 302);
+    const authUrl = new URL(startRes.headers.get('location'));
+    claims.nonce = authUrl.searchParams.get('nonce');
+    const callbackUrl = `https://api.example/api/auth/callback?code=mock-auth-code&state=${authUrl.searchParams.get('state')}`;
+    const callbackRes = await handleAuthRequest(new Request(callbackUrl), new URL(callbackUrl), envF);
+    assert.equal(callbackRes.status, 302);
+    const exchangeCode = new URL(callbackRes.headers.get('location')).searchParams.get('code');
+    assert.ok(exchangeCode);
+
+    const exchange = () =>
+      handleAuthRequest(
+        new Request('https://api.example/api/auth/token', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin },
+          body: JSON.stringify({ grant_type: 'authorization_code', code: exchangeCode }),
+        }),
+        new URL('https://api.example/api/auth/token'),
+        env,
+      );
+    const [a, b] = await Promise.all([exchange(), exchange()]);
+    assert.deepEqual([a.status, b.status].sort(), [200, 401], 'exactly one concurrent exchange wins');
+    const loser = a.status === 401 ? a : b;
+    assert.equal((await loser.json()).error, 'invalid_code');
+    assert.equal(
+      db.sqlite.prepare('SELECT COUNT(*) AS n FROM auth_sessions').get().n,
+      1,
+      'only the winning exchange mints a refresh session',
+    );
+  }
+
+  // --- WS ticket: two concurrent consumes of the same ticket ---
+  const login = await loginFlow(env, {
+    guestId: '55555555-5555-4555-8555-555555555555',
+    sub: 'sub-ticket',
+    name: 'Ticket',
+  });
+  const ticketRes = await handleAuthRequest(
+    new Request('https://api.example/api/auth/ws-ticket', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${login.accessToken}` },
+    }),
+    new URL('https://api.example/api/auth/ws-ticket'),
+    env,
+  );
+  assert.equal(ticketRes.status, 200);
+  const { ticket } = await ticketRes.json();
+  const nowMs = Date.now();
+  const consumed = await Promise.all([
+    consumeWsTicket(db, ticket, nowMs),
+    consumeWsTicket(db, ticket, nowMs),
+  ]);
+  assert.equal(consumed.filter((id) => id === login.account.id).length, 1, 'one consumer gets the account');
+  assert.equal(consumed.filter((id) => id === null).length, 1, 'the other consumer is rejected');
+
+  // --- refresh rotation: two concurrent refreshes with the same cookie ---
+  const refresh = () =>
+    handleAuthRequest(
+      new Request('https://api.example/api/auth/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: login.cookie.split(';')[0] },
+        body: JSON.stringify({ grant_type: 'refresh_token' }),
+      }),
+      new URL('https://api.example/api/auth/token'),
+      env,
+    );
+  const [r1, r2] = await Promise.all([refresh(), refresh()]);
+  assert.ok(
+    [r1, r2].filter((r) => r.status === 200).length <= 1,
+    `at most one concurrent refresh wins, got ${r1.status} and ${r2.status}`,
+  );
+  assert.ok([r1, r2].some((r) => r.status === 401), 'the replaying refresh is rejected');
+  assert.equal(
+    db.sqlite
+      .prepare('SELECT COUNT(*) AS n FROM auth_sessions WHERE account_id = ? AND revoked_at IS NULL')
+      .get(login.account.id).n,
+    0,
+    'concurrent refresh reuse revokes the whole family, including the new successor',
+  );
 });
 
 console.log(`\nv12.test.mjs: ${passed} passed`);
