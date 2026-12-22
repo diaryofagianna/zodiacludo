@@ -9,8 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://diaryofagianna.github.io/zodiacludo/"><strong>play live demo</strong></a>
-  ·
+  <a href="https://diaryofagianna.github.io/zodiacludo/"><img src="./docs/assets/badge-official-demo.svg" alt="official live demo — play now" height="42" /></a>
+  <a href="https://zodiac-ludo-worker.diaryofagianna.workers.dev/health"><img src="./docs/assets/badge-multiplayer-server.svg" alt="multiplayer server — online" height="42" /></a>
+</p>
+
+<p align="center">
   <a href="#quick-start">quick start</a>
   ·
   <a href="#what-works-now">features</a>
@@ -213,7 +216,7 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 
 ## assets & docs
 
-- cover & gifs: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450, `finish-slot.gif` 800×450) — frames captured from the live 3d app; social preview: `public/social-preview.jpg` (1200×630) for opengraph/twitter cards.
+- cover, gifs & badges: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450, `finish-slot.gif` 800×450, `badge-official-demo.svg`, `badge-multiplayer-server.svg`) — frames captured from the live 3d app; social preview: `public/social-preview.jpg` (1200×630) for opengraph/twitter cards.
 - glb mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). see `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
 - the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations, traceability matrix (129 rows), bundle budget checks, and both CI workflows.
 - still pending (manual): OIDC provider registration/secrets for Google + Apple and `pc-002` — FPS/draw-call measurement on iPhone 17 Pro Max and a mid-range Android via `?perf=1` (owner `diaryofagianna`, due 2027-01-05). Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.guestId.v1`, `zodiacludo_characters`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.online.resume.v1`); access JWTs are memory-only and refresh tokens are httpOnly cookies.
