@@ -16,3 +16,7 @@ reports/*
 test-results/
 playwright-report/
 .wrangler/
+# Off-site D1 backup: private key and decrypted dumps must never be committed.
+d1-backup.key
+d1.sql
+d1.sql.age
