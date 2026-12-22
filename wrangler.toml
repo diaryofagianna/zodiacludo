@@ -5,8 +5,10 @@
 name = "zodiac-ludo-worker"
 main = "workers/room/index.ts"
 compatibility_date = "2026-12-01"
-# Cloudflare account that owns the D1 database and this Worker.
-account_id = "6e156d947f68ebbd8448703ac21d68dc"
+# Account id comes from the CI variable CLOUDFLARE_ACCOUNT_ID (or, locally,
+# CLOUDFLARE_ACCOUNT_ID in the shell / `wrangler whoami` login). Remote CI
+# commands render a config copy with scripts/render-wrangler-config.mjs.
+# account_id = "<CLOUDFLARE_ACCOUNT_ID>"
 
 [vars]
 # Comma-separated origin allowlist for WebSocket + API requests (req-sec-002).
@@ -47,8 +49,11 @@ new_sqlite_classes = ["RateLimitShardDurableObject"]
 [[d1_databases]]
 binding = "DB"
 database_name = "zodiac-ludo"
-# Real D1 database provisioned in the Cloudflare dashboard.
-database_id = "c5da8cc0-3582-4ee8-8340-10664fa471fa"
+# Real D1 database provisioned in the Cloudflare dashboard; the id comes from
+# the CI variable CLOUDFLARE_D1_DATABASE_ID (see docs/33). Wrangler resolves
+# the database by `database_name` when no id is present, which is enough for
+# `--local` dev and the online E2E suite.
+# database_id = "<CLOUDFLARE_D1_DATABASE_ID>"
 migrations_dir = "workers/migrations"
 
 [triggers]
