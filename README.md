@@ -94,7 +94,7 @@ The client build keeps online code compiled in but inactive unless `VITE_ONLINE_
 | worker + D1 | `wrangler.toml`, `workers/room/index.ts`, D1 `zodiac-ludo` |
 | flags | `ONLINE_ENABLED=true`, `CHAT_ENABLED=true`, `LEADERBOARD_ENABLED=false`, `PUBLIC_REPLAY_ENABLED=false` |
 | retention cron | `0 3 * * *` — replay 30 d, reports 90 d, pair history 8 w, matches 2 y |
-| backups | daily 03:30 UTC export to branch `backups/d1` via `.github/workflows/d1-backup.yml` |
+| backups | daily 03:30 UTC D1 export, age-encrypted on the runner and kept as a GitHub Actions artifact for 30 days via `.github/workflows/d1-backup.yml` |
 | rollback | worker 4.4 s, `online` flag off/on 24.4 s, D1 time-travel 3.1 s (drilled on prod) |
 | runbooks | [`docs/41`](./docs/41-operations-delivery.md) — P1 availability and data-loss procedures with a named owner |
 
@@ -153,7 +153,7 @@ zodiacludo/
 ├── scripts/                optimize-glbs.mjs, generate-fixtures.mjs, check-bundles.mjs,
 │                           gen-traceability.mjs, rehearse-rollback.mjs, measure-perf.mjs, load/
 ├── .github/workflows/      ci.yml (lint, node gates, trace, browser e2e, local worker + D1, build,
-│                           bundles, sim, pages deploy) and d1-backup.yml (daily export)
+│                           bundles, sim, pages deploy) and d1-backup.yml (daily age-encrypted export as artifact)
 ├── reports/                durable release evidence (rollback drills, flag continuity, anonymized migration)
 ├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, v11 9,
 │                           protocol 13 + timers 6, security 15, v12 14, fixtures 12, SSR 4, sim 4
@@ -209,7 +209,7 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 - glb mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). see `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
 - the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations, traceability matrix (56 rows), bundle budget checks, and both CI workflows.
 - still pending (manual): OIDC provider registration/secrets for Google + Apple and `pc-002` — FPS/draw-call measurement on iPhone 17 Pro Max and a mid-range Android via `?perf=1` (owner `diaryofagianna`, due 2027-01-05). Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.online.resume.v1`); access JWTs are memory-only and refresh tokens are httpOnly cookies.
-- data handling: see the [privacy policy](./docs/privacy-policy.md) for guest ids, resume tokens, the 30-day event log and how to request deletion.
+- data handling: see the [privacy policy](./docs/privacy-policy.md) for guest ids, resume tokens, the 30-day event log, age-encrypted 30-day backups and how to request deletion.
 
 ---
 

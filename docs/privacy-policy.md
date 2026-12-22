@@ -25,15 +25,16 @@ Dữ liệu ở bảng này **không** được gửi lên máy chủ ở chế 
 | nội dung tin bị báo cáo, người báo cáo, mã ván | D1 `reports` | 90 ngày sau khi đóng báo cáo |
 | IP dùng cho giới hạn tần suất | bộ nhớ tạm của Worker/Durable Object | tối đa 24 giờ, không ghi vào D1 |
 | log vận hành (đã khử token, email, IP thô và nội dung chat) | log Cloudflare | theo cấu hình lưu log của Cloudflare |
+| bản sao lưu D1 (export toàn bộ schema và dữ liệu, đã mã hoá age) | artifact GitHub Actions | 30 ngày kể từ lúc upload, sau đó GitHub tự xoá |
 
-Máy chủ là Cloudflare Workers, Durable Objects và D1. Mã nguồn công khai; bản export D1 dùng để sao lưu được đẩy vào nhánh git riêng `backups/d1` trong cùng repository, không chứa dữ liệu thật đã nhận dạng được ngoài nội dung ván.
+Máy chủ là Cloudflare Workers, Durable Objects và D1. Mã nguồn công khai. Từ 2026-12-22, bản export D1 dùng để sao lưu được mã hoá bằng age ngay trên máy chạy CI trước khi rời runner rồi lưu thành artifact của GitHub Actions trong 30 ngày; khoá riêng tư để giải mã không nằm trên GitHub. Vì repo công khai, bất kỳ ai cũng có thể tải bản mã hoá, nhưng không đọc được nội dung khi không có khoá.
 
 **Replay online:** v1.1 chỉ lưu event log 30 ngày; giao diện và endpoint xem lại chưa mở (`PUBLIC_REPLAY_ENABLED = false`, trả `403 replay_forbidden`). Việc truy xuất replay chuyển sang v1.2 theo [ADR-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md), kèm yêu cầu xác thực người trong ván trước khi bật. Dữ liệu vẫn được tính là dữ liệu cá nhân trong thời gian lưu.
 
 ## 3. Quyền của bạn
 
 - **Xoá dữ liệu cục bộ:** xoá dữ liệu trang web trong trình duyệt. Lịch sử, cài đặt, guest id và resume token sẽ biến mất; ván đang chơi không thể resume.
-- **Yêu cầu xoá dữ liệu máy chủ:** gửi email tới `diaryofagianna@gmail.com` với nội dung "yêu cầu xoá dữ liệu" kèm mã ván hoặc guest id. Chúng tôi xoá các dòng liên quan trong vòng 30 ngày (`req-sec-008`). Không gửi resume token qua email.
+- **Yêu cầu xoá dữ liệu máy chủ:** gửi email tới `diaryofagianna@gmail.com` với nội dung "yêu cầu xoá dữ liệu" kèm mã ván hoặc guest id. Chúng tôi xoá các dòng liên quan trong vòng 30 ngày (`req-sec-008`). Dữ liệu đã xoá khỏi D1 có thể còn trong bản sao lưu mã hoá tối đa 30 ngày cho đến khi artifact hết hạn. Không gửi resume token qua email.
 - **Báo cáo nội dung chat:** dùng nút báo cáo trong game; nội dung bị báo cáo được giữ 90 ngày để xử lý rồi xoá.
 - **Không có tài khoản ở v1.1:** liên kết tài khoản, đồng bộ thiết bị và cơ chế xoá tài khoản tự phục vụ là phạm vi v1.2.
 
@@ -44,3 +45,4 @@ Chính sách này bổ sung cho [40 · security, fair play & privacy](40-securit
 | ngày | thay đổi |
 | --- | --- |
 | 2026-12-22 | tạo trang cho v1.1: guest id cục bộ, resume token, event log 30 ngày, báo cáo 90 ngày, replay dời v1.2 theo adr-0042 |
+| 2026-12-22 | bản sao lưu D1 chuyển từ nhánh git `backups/d1` sang artifact GitHub Actions mã hoá age, giữ 30 ngày; nêu rõ dữ liệu đã xoá có thể còn trong bản sao lưu mã hoá tối đa 30 ngày |
