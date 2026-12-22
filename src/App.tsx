@@ -818,7 +818,7 @@ export const App: React.FC = () => {
               canHumanAct={isOnlineMatch ? onlineCanAct : canHumanAct}
               selectedHorse={selectedHorse}
               selectedDieFilter={selectedDieFilter}
-              rollSignal={rollSignal}
+              rollSignal={isOnlineMatch ? online.rollSignal : rollSignal}
               cameraResetSignal={cameraResetSignal}
               cameraLocked={cameraLocked}
               zoomSignal={zoomSignal}

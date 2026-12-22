@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 01, 03 | adr-0045 | 2026-12-22 |
+| diaryofagianna | approved | v1.0 | 01, 03 | adr-0045, adr-0046 | 2026-12-22 |
 
 > mục đích: mô tả người chơi đi qua sản phẩm thế nào, trên điện thoại trước tiên.
 > ngoài phạm vi: cấu trúc code (xem 21) và cảnh 3d (xem 22).
@@ -27,7 +27,7 @@ ba chế độ và phạm vi từng chế độ ở 01 §4. ván tại chỗ chu
 | bước | người chơi thấy | người chơi bấm |
 | --- | --- | --- |
 | 1 | hud sáng lên, đồng hồ chạy (chỉ online), nút xúc xắc bật | nút xúc xắc, hoặc phím `r` |
-| 2 | xúc xắc lăn 700 ms, mặt kết quả hiện | — |
+| 2 | xúc xắc lăn 700 ms (cả ván online, adr-0046), mặt kết quả hiện | — |
 | 3 | quân hợp lệ là đích chạm (trên bàn không vẽ vòng đích nào khi quân chỉ có một đích) | chạm quân: nếu quân có đúng một đích thì đi ngay, không xác nhận |
 | 3b | quân có từ hai đích trở lên (chế độ hai xúc xắc, ví dụ tổng hoặc một viên): thanh xúc xắc đổi lời nhắc "chạm ô đích để đi", các vòng sáng dưới ô đích hiện ra | chạm ô đích (vòng sáng) để đi; chạm lại quân hoặc `esc` để bỏ chọn |
 | 4 | quân đi 220 ms mỗi ô; bắt quân và hoàn tất có hiệu ứng riêng | — |
@@ -116,3 +116,4 @@ mã lỗi và cách client phản ứng ở 30.
 | 2026-12-21 | bỏ hàng nút gợi ý nước đi (`Xuất quân` / `Đi N bước`) phía trên thanh xúc xắc; chỉ dẫn nước hợp lệ hiển thị trực tiếp trên bàn 3d | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | chạm quân có một đích đi ngay, không vẽ vòng đích; quân nhiều đích chọn bằng vòng sáng ô đích thay bảng chọn cách đi (adr-0045) | diaryofagianna |
+| 2026-12-22 | bước 2 ghi rõ xúc xắc lăn cả ở ván online (adr-0046) | diaryofagianna |

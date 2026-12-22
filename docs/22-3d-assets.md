@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 20, 21 | adr-0001, adr-0045 | 2026-12-22 |
+| diaryofagianna | approved | v1.0 | 20, 21 | adr-0001, adr-0045, adr-0046 | 2026-12-22 |
 
 > mục đích: định nghĩa cảnh 3d, camera, linh vật, asset và ngân sách hiệu năng.
 > ngoài phạm vi: luật (xem 10), logic giao diện (xem 21), kiểm thử hiệu năng (xem 50).
@@ -46,6 +46,7 @@ yêu cầu miền `req-cli-*` về camera và cảnh 3d phát biểu ở đây.
 - 1 hoặc 2 mesh; 6 mặt dùng material atlas.
 - animation lăn 700 ms rồi dừng đúng mặt.
 - kết quả **must** lấy từ event `rolled`, không lấy từ animation.
+- xúc xắc lăn cả ở ván online: `useOnlineRoom` tăng `rollSignal` khi `snapshot` cùng batch `rolled` tới (adr-0046); cảnh ghi `data-dice-rolling` trên khung trong lúc lăn (chỉ để e2e quan sát).
 - chế độ hai xúc xắc: hiện cả hai viên, đánh dấu viên đã dùng.
 
 ## camera
@@ -291,3 +292,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | vòng sáng ô đích chỉ vẽ khi quân có từ hai đích trở lên (adr-0045) | diaryofagianna |
 | 2026-12-22 | đồng bộ khoá `localStorage` tắt tiếng với code hiện tại (`zodiacludo_muted`, thay `co_ca_ngua_muted`) | diaryofagianna |
+| 2026-12-22 | xúc xắc 3d lăn ở ván online qua `rollSignal` của `useOnlineRoom`; `data-dice-rolling` cho e2e (adr-0046) | diaryofagianna |

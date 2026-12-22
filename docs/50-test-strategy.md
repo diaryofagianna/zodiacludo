@@ -18,8 +18,8 @@
 > - **đã diễn tập prod (2026-12-21, lần đầu):** rollback worker 4,4 s, tắt/bật cờ `online` 24,4 s, khôi phục d1 từ time travel 3,1 s (canary bị đảo ngược) — cả ba đều dưới ngưỡng ở `41`; sau diễn tập `/health`, WS 101/403, 10 bảng d1 và migration đều nguyên vẹn. Evidence `reports/prod-rollback-drill.json`.
 > - **diễn tập bổ sung 2026-12-21:** cờ `chat` tắt/bật trên prod (chat bị từ chối `unsupported_type` rồi chấp nhận lại), leaderboard đóng/mở (`403 leaderboard_disabled` → `200 {"entries":[]}` → đóng lại). Rollback sang **mã khác** (build `continuity-canary` → bản không có build tag) khi một ván đang ở pha `MOVE` với roll hoạt động: `matchId`, `seq`, `activeRollId`, `controllerEpoch`, `gamePhase` đều giữ nguyên và lệnh `ping`/`requestsnapshot` vẫn chạy. Evidence `reports/prod-flags-continuity.json`.
 > - **đo trên prod v1.1 (2026-12-21):** Worker/D1 thật đã deploy (`zodiac-ludo-worker.diaryofagianna.workers.dev`), migration chạy 13 lệnh thành công. `k6` 100 phòng đồng thời: `zodiac_cmd_latency_ms` p95 **19 ms** (avg 13,08 ms, max 334 ms) ≤ 300 ms, 10.410/10.410 check `ws upgraded (101)` đạt; `exempt-001` đã đóng ở `61`. Origin sai bị từ chối 403, origin hợp lệ nâng cấp 101 — khớp `req-sec-002`. Evidence: `zodiacludo-v1.1-k6-prod.log`.
-> - **đã nối vào CI/`test:all` (2026-12-22, v1.2):** `npm run test:v12` dùng SQLite trong bộ nhớ nạp toàn bộ migration `0001`–`0004` để kiểm OIDC + PKCE, refresh rotation/reuse detection (`test-sec-018`), ES256/khoá ký 90 ngày (`test-sec-019`), xoá tài khoản 30 ngày (`test-sec-008`), đủ 7 điều kiện tính điểm (`test-unit-046`), chống cày `pair_history` (`test-unit-047`), ngưỡng 10 ván (`test-sec-020`), replay đầu-cuối (`test-e2e-013`, so khớp `reason`/`humanwinnerseat`/`rankingeligible`/`placement`/`progresspoints` với `matchended`) và chạm quân một đích đi ngay (`test-unit-063`, adr-0045). `test:e2e:online` có thêm `tests/e2e/onlinev12.spec.ts` (`test-e2e-023..026`: bảng tài khoản/leaderboard và các ca đăng nhập/refresh popup với API được stub). `tests/v12.test.mjs` hiện có 14 test (bổ sung `test-sec-021/022/023/025`, `test-unit-062/063`). Ma trận truy vết sinh lại có 129 dòng.
-> - **đã nối vào CI/`test:all` (2026-12-22):** `npm run test:proto` (13 check protocol + 6 check vòng đời ghế/rate limit trong `tests/roomTimers.test.mjs` = 19), `npm run test:sec` (15 test, gồm `test-sec-012` kill switch `online`, `test-sec-013` kill switch `chat`, `test-sec-014` cờ leaderboard mặc định tắt, `test-sec-016` replay fail-closed theo người trong ván, `test-sec-017` leaderboard `LIMIT 100`) và `npm run test:e2e:online` (8 test: 4 v1.1 `test-e2e-007/016/017/021` + 4 v1.2 `test-e2e-023..026`, chạy với Worker local sau khi apply migration D1 local). `test:browser` dùng `testIgnore` để tách riêng online E2E khỏi 22 gate v1.0. Ma trận truy vết có 129 dòng; các id `test-unit-020/021`, `test-proto-006`, `test-e2e-008/009`, `test-e2e-018..022`, `test-sec-015/016/017` và `test-proto-014/016/017/018/019` đã trỏ tới test có thật và đúng hành vi (xem lịch sử thay đổi).
+> - **đã nối vào CI/`test:all` (2026-12-22, v1.2):** `npm run test:v12` dùng SQLite trong bộ nhớ nạp toàn bộ migration `0001`–`0004` để kiểm OIDC + PKCE, refresh rotation/reuse detection (`test-sec-018`), ES256/khoá ký 90 ngày (`test-sec-019`), xoá tài khoản 30 ngày (`test-sec-008`), đủ 7 điều kiện tính điểm (`test-unit-046`), chống cày `pair_history` (`test-unit-047`), ngưỡng 10 ván (`test-sec-020`), replay đầu-cuối (`test-e2e-013`, so khớp `reason`/`humanwinnerseat`/`rankingeligible`/`placement`/`progresspoints` với `matchended`) và chạm quân một đích đi ngay (`test-unit-063`, adr-0045). `test:e2e:online` có thêm `tests/e2e/onlinev12.spec.ts` (`test-e2e-023..026`: bảng tài khoản/leaderboard và các ca đăng nhập/refresh popup với API được stub). `tests/v12.test.mjs` hiện có 14 test (bổ sung `test-sec-021/022/023/025`, `test-unit-062/063`). Ma trận truy vết sinh lại có 131 dòng.
+> - **đã nối vào CI/`test:all` (2026-12-22):** `npm run test:proto` (13 check protocol + 6 check vòng đời ghế/rate limit trong `tests/roomTimers.test.mjs` = 19), `npm run test:sec` (15 test, gồm `test-sec-012` kill switch `online`, `test-sec-013` kill switch `chat`, `test-sec-014` cờ leaderboard mặc định tắt, `test-sec-016` replay fail-closed theo người trong ván, `test-sec-017` leaderboard `LIMIT 100`) và `npm run test:e2e:online` (9 test: 5 v1.1 `test-e2e-007/016/017/021/027` + 4 v1.2 `test-e2e-023..026`, chạy với Worker local sau khi apply migration D1 local). `test:browser` dùng `testIgnore` để tách riêng online E2E khỏi 22 gate v1.0. Ma trận truy vết có 131 dòng; các id `test-unit-020/021`, `test-proto-006`, `test-e2e-008/009`, `test-e2e-018..022`, `test-sec-015/016/017` và `test-proto-014/016/017/018/019` đã trỏ tới test có thật và đúng hành vi (xem lịch sử thay đổi).
 > - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn), đo FPS/draw call trên thiết bị thật (`risk-002`, `exempt-002`; bản release có công cụ `?perf=1`, hướng dẫn ở `41`), và coverage toàn repo UI. `k6` load test, p95 online (`exempt-001`) và diễn tập rollback worker/d1/cờ trên prod **không còn** nằm ở đây — đã đo/diễn tập xong trên prod.
 
 ## chiến lược theo tầng
@@ -261,6 +261,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-e2e-015 | rollback không mất ván đang chơi | req-ops-005 |
 | test-e2e-016 | tạo phòng online, WebSocket mở và vào lobby | req-be-001, req-proto-002 |
 | test-e2e-017 | tham gia phòng bằng mã từ client thứ hai | req-be-002, req-proto-004 |
+| test-e2e-027 | phòng online: chủ phòng (ghế 0) tung, xúc xắc 3d lăn rồi dừng (`data-dice-rolling`, adr-0046) | r-adr-0046 |
 
 ### security
 
@@ -337,6 +338,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 <!-- TRACE:START -->
 | req | ac | luật | module | test | kết quả |
 | --- | --- | --- | --- | --- | --- |
+| — | — | r-adr-0046 | `src/hooks/useOnlineRoom.ts` | — | pass (CI) |
 | — | — | r-adr-0032 | `src/game/rules.ts` | — | pass (CI) |
 | — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
 | — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
@@ -417,6 +419,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-024 | pass (CI) |
 | req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-025 | pass (CI) |
 | req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-026 | pass (CI) |
+| — | — | r-adr-0046 | `src/hooks/useOnlineRoom.ts` | test-e2e-027 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-000 | pass (CI) |
@@ -500,3 +503,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-22 | adr-0045: thêm `test-unit-063` (chạm quân một đích đi ngay, nhiều đích chọn bằng vòng sáng ô đích); `gen-traceability` đọc module từ tiêu đề test khi có nhắc `src/…`/`workers/…` nên dòng `test-unit-063` trỏ `src/hooks/useGameSession.ts` thay vì module đoán theo file; ma trận 129 dòng | diaryofagianna |
 | 2026-12-22 | đồng bộ trạng thái v1.2.0: `test:v12` nạp migration `0001`–`0004`; `test:e2e:online` có 8 test (4 v1.1 + 4 v1.2 `test-e2e-023..026`); checklist release gate cập nhật replay đã bật participant-gated | diaryofagianna |
 | 2026-12-22 | cập nhật số test thực tế của v1.2.0: `test:v12` 14 test, `test:sec` 15 test, tổng 127 node checks (README thống nhất) | diaryofagianna |
+| 2026-12-22 | adr-0046: thêm `test-e2e-027` (phòng online, chủ phòng tung → xúc xắc 3d lăn rồi dừng, quan sát `data-dice-rolling`); `test:e2e:online` 8→9, ma trận 129→131 dòng | diaryofagianna |

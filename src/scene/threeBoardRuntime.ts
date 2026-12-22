@@ -771,6 +771,8 @@ export function mountThreeBoardScene(
 
     diceTriggerRef.current = (vals: number[]) => {
       diceHandle.triggerRoll(vals);
+      // Observable for the e2e gates: flips while the 3D dice tumble (~0.34 s).
+      container.dataset.diceRolling = 'true';
     };
 
     // Raycasting for 3D dice roll, horse hover/selection, & target disc clicks
@@ -1362,7 +1364,7 @@ export function mountThreeBoardScene(
 
         // Update 3D dice animation + inviting click-to-roll pulse
         const canRollNow = mode === 'PLAYING' && canAct && gs.phase === 'ROLL';
-        diceHandle.update(
+        const rollingNow = diceHandle.update(
           dt,
           gs.diceMode === 'one' ? 1 : 2,
           canRollNow,
@@ -1370,6 +1372,9 @@ export function mountThreeBoardScene(
           elapsed,
           () => soundFx.playDiceLand()
         );
+        if (!rollingNow && container.dataset.diceRolling === 'true') {
+          delete container.dataset.diceRolling;
+        }
       }
 
       controls.update();

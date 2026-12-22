@@ -215,3 +215,35 @@ test.describe('[req-be-001][req-proto-002] online room (v1.1)', () => {
     ).not.toBeNull();
   });
 });
+
+test.describe('[r-adr-0046] online dice animation', () => {
+  test('test-e2e-027 [r-adr-0046] online roll animates the 3D dice on the board', async ({
+    page,
+  }) => {
+    // Regression: online matches never run the local engine, so `rollSignal` stayed 0
+    // and the 3D dice never tumbled. Host alone (seats 1-3 are bots), make the host
+    // seat 0 the first seat so the human can roll right away.
+    await enterOnline(page);
+    await page.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ }).click();
+    await expect(
+      page.getByText(/Phòng chờ trực tuyến|Online Room Lobby|Комната ожидания/)
+    ).toBeVisible({ timeout: 20_000 });
+
+    await page.getByRole('button', { name: /^(Đỏ|Red|Красн)$/ }).click();
+    await page.locator('[data-start="true"]').click();
+    await expect(page.locator('[data-testid="three-board-canvas"]')).toBeVisible({ timeout: 20_000 });
+
+    const rollBtn = page.getByRole('button', { name: /Tung xúc xắc|Roll dice|Бросить кости/ }).first();
+    await expect(rollBtn).toBeVisible({ timeout: 20_000 });
+    await rollBtn.click();
+
+    const canvas = page.locator('[data-testid="three-board-canvas"]');
+    await expect
+      .poll(async () => canvas.getAttribute('data-dice-rolling'), { timeout: 5_000 })
+      .toBe('true');
+    // The animation ends by itself and clears the observable.
+    await expect
+      .poll(async () => canvas.getAttribute('data-dice-rolling'), { timeout: 5_000 })
+      .toBeNull();
+  });
+});
