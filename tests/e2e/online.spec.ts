@@ -223,6 +223,13 @@ test.describe('[r-adr-0046] online dice animation', () => {
     // Regression: online matches never run the local engine, so `rollSignal` stayed 0
     // and the 3D dice never tumbled. Host alone (seats 1-3 are bots), make the host
     // seat 0 the first seat so the human can roll right away.
+    //
+    // The native bots act within ~1 s each after the host seat, so other seats keep
+    // rolling after the host does: `data-dice-rolling` stays `'true'` across those
+    // rolls and the scene stops on a frame where the dice animation has wound down
+    // (ADR-0046: the flush is frame-timed, not a fixed timeout). The assertion is
+    // therefore "the attribute flipped on for the roll and then goes away on its own",
+    // not a fixed 5 s wait for `null` tied to the host roll alone.
     await enterOnline(page);
     await page.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ }).click();
     await expect(
@@ -231,19 +238,47 @@ test.describe('[r-adr-0046] online dice animation', () => {
 
     await page.getByRole('button', { name: /^(Đỏ|Red|Красн)$/ }).click();
     await page.locator('[data-start="true"]').click();
-    await expect(page.locator('[data-testid="three-board-canvas"]')).toBeVisible({ timeout: 20_000 });
+    const canvas = page.locator('[data-testid="three-board-canvas"]');
+    await expect(canvas).toBeVisible({ timeout: 20_000 });
+
+    // Record the observable's history *before* the roll is requested so a short
+    // tumble (0.34 s) can never be missed between two polls.
+    await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="three-board-canvas"]');
+      const history: Array<string | null> = [];
+      (window as unknown as { __diceRollingHistory: Array<string | null> }).__diceRollingHistory =
+        history;
+      if (!el) return;
+      history.push(el.getAttribute('data-dice-rolling'));
+      const observer = new MutationObserver(() => {
+        history.push(el.getAttribute('data-dice-rolling'));
+      });
+      observer.observe(el, { attributes: true, attributeFilter: ['data-dice-rolling'] });
+      (window as unknown as { __diceRollingObserver: MutationObserver }).__diceRollingObserver =
+        observer;
+    });
 
     const rollBtn = page.getByRole('button', { name: /Tung xúc xắc|Roll dice|Бросить кости/ }).first();
     await expect(rollBtn).toBeVisible({ timeout: 20_000 });
     await rollBtn.click();
 
-    const canvas = page.locator('[data-testid="three-board-canvas"]');
     await expect
-      .poll(async () => canvas.getAttribute('data-dice-rolling'), { timeout: 5_000 })
-      .toBe('true');
-    // The animation ends by itself and clears the observable.
+      .poll(async () => page.evaluate(() => (window as unknown as { __diceRollingHistory: Array<string | null> }).__diceRollingHistory.includes('true')), { timeout: 5_000 })
+      .toBe(true);
+
+    // The animation winds down on its own and the scene clears the observable to `null`
+    // again (it may flip back on for the following bot seat's roll, so wait for the
+    // history's latest value rather than checking a single read).
     await expect
-      .poll(async () => canvas.getAttribute('data-dice-rolling'), { timeout: 5_000 })
+      .poll(
+        async () =>
+          page.evaluate(
+            () =>
+              (window as unknown as { __diceRollingHistory: Array<string | null> }).__diceRollingHistory.at(-1) ??
+              null
+          ),
+        { timeout: 20_000 }
+      )
       .toBeNull();
   });
 });
