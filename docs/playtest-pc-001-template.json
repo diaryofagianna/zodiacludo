@@ -1,0 +1,41 @@
+{
+  "_instruction": "Copy this file to reports/pc-001-results.json, fill every null with ratings from docs/playtest-pc-001.md, and attach it to the v1.0 tag record. Ratings are one of 'de', 'vua', 'kho' (de = easy, vua = medium, kho = hard). Do not invent ratings or copy win-rate numbers from test-sim-002.",
+  "checkId": "pc-001",
+  "deployedUrl": "https://diaryofagianna.github.io/zodiacludo/",
+  "deployCommit": null,
+  "startedAt": null,
+  "finishedAt": null,
+  "setup": {
+    "seats": 2,
+    "humanSeat": 0,
+    "botLevel": "smart",
+    "diceMode": "two",
+    "gamesPerParticipant": 5,
+    "participants": 10,
+    "ratingScale": ["de", "vua", "kho"]
+  },
+  "threshold": {
+    "minShareVuaOrKho": 0.6,
+    "minVotesVuaOrKho": 30,
+    "totalVotes": 50
+  },
+  "participants": [
+    { "id": "P01", "games": [null, null, null, null, null], "overallRating": null, "note": null },
+    { "id": "P02", "games": [null, null, null, null, null], "overallRating": null, "note": null },
+    { "id": "P03", "games": [null, null, null, null, null], "overallRating": null, "note": null },
+    { "id": "P04", "games": [null, null, null, null, null], "overallRating": null, "note": null },
+    { "id": "P05", "games": [null, null, null, null, null], "overallRating": null, "note": null },
+    { "id": "P06", "games": [null, null, null, null, null], "overallRating": null, "note": null },
+    { "id": "P07", "games": [null, null, null, null, null], "overallRating": null, "note": null },
+    { "id": "P08", "games": [null, null, null, null, null], "overallRating": null, "note": null },
+    { "id": "P09", "games": [null, null, null, null, null], "overallRating": null, "note": null },
+    { "id": "P10", "games": [null, null, null, null, null], "overallRating": null, "note": null }
+  ],
+  "summary": {
+    "counts": { "de": null, "vua": null, "kho": null },
+    "shareVuaOrKho": null,
+    "overallVuaOrKho": null,
+    "passed": null
+  },
+  "runBy": "diaryofagianna"
+}

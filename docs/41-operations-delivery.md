@@ -194,6 +194,10 @@ những điều không kiểm được trong ci vì cần người thật hoặc
 
 pc-001 xuất phát từ chỗ dải 35-55% ở adr-0038 đo bằng bot đấu bot, nên nó không chứng minh được cảm nhận của người chơi; việc kiểm ấy thuộc về sau phát hành chứ không phải một câu hỏi mở trong 61.
 
+### cách chạy pc-001
+
+quy trình, bảng thu thập và biểu mẫu json nằm ở [playtest-pc-001.md](playtest-pc-001.md) và [playtest-pc-001-template.json](playtest-pc-001-template.json). tóm tắt: 10 người ngoài nhóm, mỗi người 5 ván 2 ghế (1 người + 1 bot `smart`, 2 xúc xắc) trên demo đã deploy; sau mỗi ván chấm `dễ`/`vừa`/`khó`, cộng thêm một đánh giá chung sau 5 ván. đạt khi ≥ 30/50 phiếu (≥ 60%) chọn `vừa` hoặc `khó`; đồng thời báo cáo tỷ lệ đánh giá chung (≥ 6/10) để phát hiện lệch mẫu. kết quả ghi thành một khối `> pc-001 ...` ngay dưới mục này kèm file json và commit deploy; trượt ngưỡng thì mở risk mới ở 61, không sửa ngưỡng tại chỗ.
+
 pc-002 đo trên máy cao cấp, nên sàn là 60 fps chứ không phải 30: trên iphone 17 pro max, 30 fps nghĩa là đã có hồi quy, không phải "máy yếu". đo bằng safari là đủ cho mọi trình duyệt trên ios vì tất cả đều chạy webkit. việc kiểm này **không** thay cho sàn 30 fps trên android tầm trung ở ma trận thiết bị của 50, và không đóng risk-002.
 
 ### cách đo pc-002 trên thiết bị thật
@@ -279,3 +283,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | ghi hai lần đo pc-002 đầu (iPhone 822 draw call, Android 818, GLB 0/16): phát hiện base asset production sai dưới `/zodiacludo/`, đã sửa `assetBase()`; cần deploy + đo lại | diaryofagianna |
 | 2026-12-22 | đo lại iPhone sau deploy: GLB 16/16, draw call max 210 (vẫn > 160), fps 59,99; ghi iOS 27.2.1, chưa có deploy commit, Android chờ đo lại | diaryofagianna |
 | 2026-12-22 | đo lại Android (Galaxy S10+, Android 12) sau deploy: GLB 16/16, draw call max 208 (vẫn > 160), fps 59,86 đạt sàn 30; cả hai máy đều trượt ngân sách draw call | diaryofagianna |
+| 2026-12-22 | thêm bộ chạy pc-001 (`playtest-pc-001.md`, `playtest-pc-001-template.json`) và mục cách chạy ở 41: 10 người × 5 ván 2 ghế với `smart`, ngưỡng ≥ 30/50 phiếu "vừa"/"khó" | diaryofagianna |
