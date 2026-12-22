@@ -35,7 +35,7 @@ Server đã phát `rolled` rồi mới phát `snapshot` cuối batch (adr-0044).
 
 - Phòng chơi online lăn xúc xắc 3d mỗi lần server xác nhận `rolled` (cả lượt của người khác và bot), giống ván local.
 - `ThreeBoardCanvas` giữ nguyên hợp đồng: vẫn chỉ nghe `rollSignal`; nguồn tín hiệu online nằm ở `useOnlineRoom`.
-- `test-e2e-027` mở phòng, cho chủ phòng (ghế 0) tung, khẳng định `data-dice-rolling` chuyển `'true'` rồi tự xoá `null`. Chạy trên CI cần WebGL (swiftshader của trình duyệt CI); máy không có WebGL hiện khối "Trình duyệt chưa hỗ trợ 3D" nên canvas không mount — khi đó test fail vì thiếu canvas chứ không phải vì lỗi lăn.
+- `test-e2e-027` mở phòng, cho chủ phòng (ghế 0) tung, ghi lịch sử `data-dice-rolling` bằng MutationObserver trước khi bấm (0,34 s có thể lọt giữa hai lần poll nếu đọc sau), khẳng định thuộc tính từng lên `'true'` rồi tự về `null` — chờ tối đa 20 s vì các ghế bot kế tiếp có thể tung tiếp và giữ thuộc tính `'true'` lâu hơn 5 s. Chạy trên CI cần WebGL (swiftshader của trình duyệt CI); máy không có WebGL hiện khối "Trình duyệt chưa hỗ trợ 3D" nên canvas không mount — khi đó test fail vì thiếu canvas chứ không phải vì lỗi lăn.
 - Âm thanh tung xúc xắc online vẫn chưa phát (`soundFx.playDiceRoll()` chỉ nằm ở `useGameSession`); xử lý riêng khi bổ sung.
 - `docs/22` ghi thời lượng animation tung xúc xắc 700 ms; thực tế `diceModel.ts` lăn 0,34 s — chênh lệch tài liệu/implementation có từ trước, không đổi trong adr này.
 
