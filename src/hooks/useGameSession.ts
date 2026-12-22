@@ -33,7 +33,23 @@ function createLocalMatchIdentity(): { matchId: string; seed: string } {
   };
 }
 
-function playMoveFeedback(move: MoveOption): void {
+/**
+ * Distinct destination pads for one horse. Two dice can land a horse on the same
+ * cell with different die usage (sum vs split); the player only picks a destination,
+ * so such moves collapse into one pad and the first option is applied.
+ */
+export function groupMovesByDestination(moves: readonly MoveOption[]): MoveOption[][] {
+  const groups = new Map<string, MoveOption[]>();
+  for (const move of moves) {
+    const key = `${move.toZone}:${move.toProgress}`;
+    const existing = groups.get(key);
+    if (existing) existing.push(move);
+    else groups.set(key, [move]);
+  }
+  return [...groups.values()];
+}
+
+export function playMoveFeedback(move: MoveOption): void {
   if (move.kicks.length > 0) {
     soundFx.playKick();
   } else if (move.finishes) {
@@ -212,20 +228,6 @@ export function useGameSession({
     setSelectedDieFilter(null);
   }, [game, commitRoll]);
 
-  const handleSelectHorse = useCallback(
-    (seat: SeatIndex, horseId: number) => {
-      if (!game || game.phase !== 'MOVE') return;
-      if (game.players[game.currentSeat].control !== 'human') return;
-      if (seat !== game.currentSeat) return;
-      soundFx.playSelect();
-      setSelectedDieFilter(null);
-      setSelectedHorse((prev) =>
-        prev && prev.seat === seat && prev.horseId === horseId ? null : { seat, horseId }
-      );
-    },
-    [game]
-  );
-
   const handleExecuteMove = useCallback(
     (move: MoveOption) => {
       if (!game || game.phase !== 'MOVE') return;
@@ -245,17 +247,41 @@ export function useGameSession({
     [game, commitMove]
   );
 
+  /**
+   * Tap on a horse: move it immediately when it has a single destination pad;
+   * when it has two or more possible destinations, arm the tap-a-destination
+   * selection instead. Tapping the armed horse again (or Escape) clears it.
+   */
+  const handleSelectHorse = useCallback(
+    (seat: SeatIndex, horseId: number) => {
+      if (!game || game.phase !== 'MOVE') return;
+      if (game.players[game.currentSeat].control !== 'human') return;
+      if (seat !== game.currentSeat) return;
+      const horseMoves = moves.filter((m) => m.seat === seat && m.horseId === horseId);
+      if (horseMoves.length === 0) return;
+      const destinations = groupMovesByDestination(horseMoves);
+      if (destinations.length === 1) {
+        setSelectedHorse(null);
+        setSelectedDieFilter(null);
+        handleExecuteMove(destinations[0][0]);
+        return;
+      }
+      soundFx.playSelect();
+      setSelectedDieFilter(null);
+      setSelectedHorse((prev) =>
+        prev && prev.seat === seat && prev.horseId === horseId ? null : { seat, horseId }
+      );
+    },
+    [game, moves, handleExecuteMove]
+  );
+
+  /** Handles a tap on a destination pad: each pad is one distinct destination. */
   const handleAmbiguousMove = useCallback(
     (options: MoveOption[]) => {
       if (options.length === 0) return;
-      const allSameDieValue = options.every(
-        (move) => move.diceValues.join(',') === options[0].diceValues.join(',')
-      );
-      if (allSameDieValue) {
-        handleExecuteMove(options[0]);
-        return;
-      }
-      setAmbiguousMoves(options);
+      // A pad groups moves with the same destination; keep the first option and let
+      // the engine use the die combination it represents (sum or split).
+      handleExecuteMove(options[0]);
     },
     [handleExecuteMove]
   );

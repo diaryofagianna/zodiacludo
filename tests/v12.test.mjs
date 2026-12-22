@@ -850,4 +850,65 @@ await check('test-unit-062 [req-sec-008] auth client notifies subscribers when l
   }
 });
 
+await check('test-unit-063 [req-cli-013] a tapped horse with one destination moves in one tap; only two or more destinations need a target pick', async () => {
+  const { groupMovesByDestination } = await import('../src/hooks/useGameSession.ts');
+  const { createGame: makeGame, rollDice: roll, legalMoves: movesOf } = await import('../src/game/rules.ts');
+  const base = makeGame({
+    diceMode: 'one',
+    seats: [
+      { control: 'human', name: 'H0' },
+      { control: 'human', name: 'H1' },
+      { control: 'bot', name: 'B2' },
+      { control: 'bot', name: 'B3' },
+    ],
+    firstSeat: 0,
+    matchId: 'auto-move-unit',
+    seed: 'auto-move-unit',
+  });
+
+  // Single die: four stable horses each have exactly one destination pad.
+  const rolled = roll(base, () => 5 / 6 + 0.001);
+  assert.equal(rolled.phase, 'MOVE');
+  const single = movesOf(rolled);
+  assert.equal(single.length, 4);
+  for (const horseId of [0, 1, 2, 3]) {
+    const horseMoves = single.filter((m) => m.seat === 0 && m.horseId === horseId);
+    const pads = groupMovesByDestination(horseMoves);
+    assert.equal(pads.length, 1, `horse ${horseId} has one destination pad -> tap moves it immediately`);
+  }
+
+  // Two dice [4,4]: one horse on the track can land on two different cells (sum 8 vs single 4),
+  // so it must be armed and only the destination cell tap decides.
+  const two = roll(
+    makeGame({
+      diceMode: 'two',
+      seats: [
+        { control: 'human', name: 'H0' },
+        { control: 'bot', name: 'B1' },
+        { control: 'bot', name: 'B2' },
+        { control: 'bot', name: 'B3' },
+      ],
+      firstSeat: 0,
+      matchId: 'auto-move-two',
+      seed: 'auto-move-two',
+    }),
+    () => 0.5
+  );
+  const tracked = structuredClone(two);
+  tracked.horses[0][0] = { ...tracked.horses[0][0], zone: 'TRACK', progress: 4 };
+  const withTrack = movesOf(tracked);
+  const horseZero = withTrack.filter((m) => m.seat === 0 && m.horseId === 0);
+  const pads = groupMovesByDestination(horseZero);
+  assert.equal(pads.length, 2, 'horse 0 has two destination pads (12 with sum, 8 with one die)');
+  const progressValues = pads.map((group) => group[0].toProgress).sort((a, b) => a - b);
+  assert.deepEqual(progressValues, [8, 12]);
+
+  // Two die options sharing one destination still collapse to a single pad (no die dialog).
+  const sameDest = [
+    { ...single[0], dieIndices: [0, 1], diceValues: [4, 4], toZone: 'TRACK', toProgress: 12 },
+    { ...single[0], dieIndices: [0], diceValues: [8], toZone: 'TRACK', toProgress: 12 },
+  ];
+  assert.equal(groupMovesByDestination(sameDest).length, 1);
+});
+
 console.log(`\nv12.test.mjs: ${passed} passed`);

@@ -360,7 +360,7 @@ export const vn: I18nStrings = {
   rollDiceBtn: 'Tung xúc xắc',
   takeControlBtn: 'Giành lại quyền',
   promptChooseCell: 'Chạm ô đích để đi',
-  promptPickHorse: (diceText) => `Chọn ngựa (${diceText})`,
+  promptPickHorse: (diceText) => `Chạm ngựa để đi (${diceText})`,
   promptNoMoves: 'Không có nước đi',
   promptBotThinking: (name) => `${name} đang nghĩ...`,
   promptWaitingPlayer: (name) => `Đợi ${name}...`,

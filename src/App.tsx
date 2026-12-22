@@ -43,7 +43,7 @@ import {
   type PlayerConfig,
   type SeatConfig,
 } from './game/rules.ts';
-import { useGameSession } from './hooks/useGameSession.ts';
+import { groupMovesByDestination, useGameSession } from './hooks/useGameSession.ts';
 import {
   HTML_LANG,
   I18N,
@@ -341,6 +341,55 @@ export const App: React.FC = () => {
     [handleExecuteMove, localHandleAmbiguousMove, onlineGame]
   );
 
+  /**
+   * Unified horse tap handler (local/bot and online):
+   * - one destination pad for that horse -> move immediately (no extra tap);
+   * - two or more destination pads -> keep the horse selected so the player taps
+   *   the destination cell on the board (or picks the die when it changes the pad).
+   * The board also has no destination discs in the single-pad case, so a stray tap
+   * can never swallow the move.
+   */
+  const handleBoardSelectHorse = useCallback(
+    (seat: SeatIndex, horseId: number) => {
+      if (!onlineGame) {
+        handleSelectHorse(seat, horseId);
+        return;
+      }
+      const current = onlineGame;
+      if (current.phase !== 'MOVE') return;
+      if (online.mySeat === null || seat !== online.mySeat) return;
+      const seatPlayer = current.players[current.currentSeat];
+      if (seatPlayer.control !== 'human') return;
+      const horseMoves = onlineMoves.filter(
+        (move) => move.seat === seat && move.horseId === horseId
+      );
+      if (horseMoves.length === 0) return;
+      const destinations = groupMovesByDestination(horseMoves);
+      if (destinations.length === 1) {
+        setSelectedHorse(null);
+        setSelectedDieFilter(null);
+        setAmbiguousMoves(null);
+        handleExecuteMove(destinations[0][0]);
+        return;
+      }
+      soundFx.playSelect();
+      setSelectedDieFilter(null);
+      setSelectedHorse((prev) =>
+        prev && prev.seat === seat && prev.horseId === horseId ? null : { seat, horseId }
+      );
+    },
+    [
+      handleExecuteMove,
+      handleSelectHorse,
+      online.mySeat,
+      onlineGame,
+      onlineMoves,
+      setAmbiguousMoves,
+      setSelectedDieFilter,
+      setSelectedHorse,
+    ]
+  );
+
   // Sync language & profile persistence
   useEffect(() => {
     document.documentElement.lang = HTML_LANG[lang];
@@ -545,7 +594,10 @@ export const App: React.FC = () => {
         });
         if (options.length === 0) return;
         event.preventDefault();
-        handleExecuteMove(options[(keyboardMoveIndex ?? 0) % options.length]);
+        // Enter confirms the selected destination pads; a single destination is always
+        // taken directly (the horse is only armed when it has two or more pads).
+        const destinations = groupMovesByDestination(options);
+        handleExecuteMove(destinations[(keyboardMoveIndex ?? 0) % destinations.length][0]);
         return;
       }
 
@@ -557,12 +609,14 @@ export const App: React.FC = () => {
       if (horseMoves.length === 0) return;
       event.preventDefault();
 
-      if (horseMoves.length === 1) {
-        handleExecuteMove(horseMoves[0]);
+      // One destination -> the horse goes immediately (same rule as tapping it).
+      const destinations = groupMovesByDestination(horseMoves);
+      if (destinations.length === 1) {
+        handleExecuteMove(destinations[0][0]);
         return;
       }
       if (selectedHorse && selectedHorse.seat === seat && selectedHorse.horseId === horseId) {
-        setKeyboardMoveIndex((prev) => ((prev ?? 0) + 1) % horseMoves.length);
+        setKeyboardMoveIndex((prev) => ((prev ?? 0) + 1) % destinations.length);
         return;
       }
       setSelectedDieFilter(null);
@@ -770,7 +824,7 @@ export const App: React.FC = () => {
               zoomSignal={zoomSignal}
               exportImageSignal={exportImageSignal}
               onRollDice={handleRoll}
-              onSelectHorse={handleSelectHorse}
+              onSelectHorse={handleBoardSelectHorse}
               onExecuteMove={handleExecuteMove}
               onAmbiguousMove={handleAmbiguousMove}
             />

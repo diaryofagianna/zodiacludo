@@ -4,7 +4,7 @@ import { enterHome, startBotMatch } from './helpers.ts';
 const ROLL = /Tung xúc xắc|Roll dice|Бросить кости|Tung lại|Roll again|Бросить ещё/;
 const DIE = /Xúc xắc \d|Die \d|Кость \d/;
 const NO_MOVES = /Không có nước đi|No legal moves|Нет ходов/;
-const SELECT_HORSE = /Chọn ngựa|Choose (a )?horse|Выберите коня/;
+const SELECT_HORSE = /Chọn ngựa|Chạm ngựa để đi|Choose (a )?horse|Tap a piece to move|Выберите коня|Нажмите на фишку/;
 
 const errorsByPage = new WeakMap<Page, string[]>();
 

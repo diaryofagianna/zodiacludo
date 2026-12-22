@@ -360,7 +360,7 @@ export const ru: I18nStrings = {
   rollDiceBtn: 'Бросить',
   takeControlBtn: 'Взять управление',
   promptChooseCell: 'Нажмите клетку назначения',
-  promptPickHorse: (diceText) => `Выберите фишку (${diceText})`,
+  promptPickHorse: (diceText) => `Нажмите на фишку (${diceText})`,
   promptNoMoves: 'Нет ходов',
   promptBotThinking: (name) => `${name} думает...`,
   promptWaitingPlayer: (name) => `Ждём ${name}...`,

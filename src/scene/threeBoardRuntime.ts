@@ -667,6 +667,9 @@ export function mountThreeBoardScene(
         }
       });
 
+      // Single destination: tapping the horse already moves it, so no pad is drawn.
+      if (destGroups.size < 2) return;
+
       destGroups.forEach((groupMoves) => {
         const primaryMove = groupMoves[0];
         const hasKick = groupMoves.some((m) => m.kicks);
@@ -804,7 +807,6 @@ export function mountThreeBoardScene(
         onRollDice: rollCb,
         onSelectHorse: selectCb,
         onExecuteMove: moveCb,
-        onAmbiguousMove: ambiguousCb,
       } = latestRef.current;
 
       updatePointerNdc(e.clientX, e.clientY);
@@ -855,10 +857,8 @@ export function mountThreeBoardScene(
               : fallbackMove
                 ? [fallbackMove]
                 : [];
-          if (hitMoves.length > 1 && ambiguousCb) {
-            ambiguousCb(hitMoves);
-            return;
-          }
+          // Runs here only for 2+ destination pads; several die options sharing a pad
+          // still resolve to one destination (the caller picks the option).
           if (hitMoves.length > 0) {
             moveCb(hitMoves[0]);
             return;

@@ -360,7 +360,7 @@ export const en: I18nStrings = {
   rollDiceBtn: 'Roll dice',
   takeControlBtn: 'Take control',
   promptChooseCell: 'Tap a target cell to move',
-  promptPickHorse: (diceText) => `Pick a piece (${diceText})`,
+  promptPickHorse: (diceText) => `Tap a piece to move (${diceText})`,
   promptNoMoves: 'No legal moves',
   promptBotThinking: (name) => `${name} thinking...`,
   promptWaitingPlayer: (name) => `Waiting for ${name}...`,

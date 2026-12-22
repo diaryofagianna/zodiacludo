@@ -464,6 +464,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-seat-008, req-seat-007 | ac-24 | — | `src/game/rules.ts` | test-unit-048 | pass (CI) |
 | req-seat-003 | — | — | `src/game/rules.ts` | test-unit-054 | pass (CI) |
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-unit-062 | pass (CI) |
+| req-cli-013 | — | — | `workers/room/auth.ts` | test-unit-063 | pass (CI) |
 <!-- TRACE:END -->
 
 script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. test không có tag `req`/`ac`/`r` không xuất hiện trong ma trận và được báo cáo là thiếu truy vết. `npm run check:trace` chặn CI nếu bảng lỗi thời; số test chưa gắn tag được cảnh báo và bổ sung dần.
