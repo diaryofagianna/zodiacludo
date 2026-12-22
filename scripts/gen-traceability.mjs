@@ -4,7 +4,7 @@
  * Usage: node scripts/gen-traceability.mjs [--check]
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 
 const root = process.cwd();
 const testsDir = join(root, 'tests');
@@ -47,7 +47,9 @@ const rows = [];
 const untagged = [];
 for (const file of walk(testsDir)) {
   const text = readFileSync(file, 'utf8');
-  const moduleName = modulesForFile[file.split('/').pop()] ?? relative(root, file);
+  // Normalize to POSIX separators so the matrix is identical on Windows and CI.
+  const relFile = relative(root, file).replaceAll('\\', '/');
+  const moduleName = modulesForFile[basename(file)] ?? relFile;
   // Match test(...) / check(...) titles written with single or double quotes.
   const titleRe = /\b(?:test(?:\.describe)?|check|it)\s*\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
   for (const match of text.matchAll(titleRe)) {
@@ -58,7 +60,7 @@ for (const file of walk(testsDir)) {
     const ac = tags.filter((t) => t.startsWith('ac-')).join(', ') || '—';
     const rule = tags.filter((t) => !t.startsWith('req-') && !t.startsWith('ac-')).join(', ') || '—';
     if (tags.length === 0) {
-      untagged.push(`${relative(root, file)} :: ${title}`);
+      untagged.push(`${relFile} :: ${title}`);
       continue;
     }
     rows.push({ req, ac, rule, moduleName, testId });
