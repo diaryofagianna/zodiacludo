@@ -76,6 +76,14 @@ jobs:
         run: npm run test:e2e:online
 
       - name: Build production bundle
+        # Published GitHub Pages build must enable online + point at the deployed Worker;
+        # otherwise ONLINE_ENABLED compiles to false and the account/OIDC UI is unreachable.
+        env:
+          VITE_ONLINE_ENABLED: '1'
+          VITE_ONLINE_WS_BASE: https://zodiac-ludo-worker.diaryofagianna.workers.dev
+          VITE_ONLINE_API_BASE: https://zodiac-ludo-worker.diaryofagianna.workers.dev
+          VITE_API_BASE: https://zodiac-ludo-worker.diaryofagianna.workers.dev
+          VITE_WS_BASE: wss://zodiac-ludo-worker.diaryofagianna.workers.dev
         run: npm run build
 
       - name: Verify bundle budgets (docs/22)
