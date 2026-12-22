@@ -11,17 +11,17 @@ account_id = "6e156d947f68ebbd8448703ac21d68dc"
 [vars]
 # Comma-separated origin allowlist for WebSocket + API requests (req-sec-002).
 ALLOWED_ORIGINS = "https://diaryofagianna.github.io"
-# Public replay access toggle. Off in v1.1 (adr-0042): the endpoint has no
-# participant authorization yet, so false means "nobody", not "participants only".
-# The D1 archive (match_events, 30d) still runs; API/UI access is a v1.2 gate.
-PUBLIC_REPLAY_ENABLED = "false"
+# Public replay access toggle (adr-0042). Enabled for v1.2; the endpoint still
+# requires an Authorization resume token matching match_players.participant_token_hash
+# and returns 403 replay_forbidden for non-participants. Set to "false" to close it.
+PUBLIC_REPLAY_ENABLED = "true"
 # Kill switch for online rooms (docs/41). Set to "false" via `wrangler deploy --var ONLINE_ENABLED:false`
 # to disable room routes in an incident; redeploy with "true" to restore. /health stays available.
 ONLINE_ENABLED = "true"
 # Chat kill switch (docs/41): disable chat when the report queue is overloaded.
 CHAT_ENABLED = "true"
-# v1.2 leaderboard read endpoint; scoring pipeline is deployed, flag is the release gate.
-LEADERBOARD_ENABLED = "false"
+# v1.2 leaderboard read endpoint; enabled at release. Set to "false" (deploy --var) to close it.
+LEADERBOARD_ENABLED = "true"
 # Stable JWT issuer for ES256 access tokens (`/api/auth/*`). Provider credentials and
 # AUTH_SIGNING_KEYS are Cloudflare secrets, never committed here.
 AUTH_ISSUER = "https://zodiac-ludo-worker.diaryofagianna.workers.dev"
