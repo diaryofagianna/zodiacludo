@@ -150,6 +150,8 @@ export interface MatchArchivePayload {
     rank: number | null;
     tiedRank: number | null;
     pointsEarned: number;
+    /** Hash of the seat's resume token, for participant-only replay auth (ADR-0042). */
+    participantTokenHash: string | null;
   }>;
   events: Array<{
     matchId: string;
@@ -2123,6 +2125,7 @@ export class RoomCore {
           rank: row.rank,
           tiedRank: row.tiedRank,
           pointsEarned,
+          participantTokenHash: seat.seatType === 'human' ? seat.resumeHash : null,
         };
       }),
       events: this.events.map((ev) => ({

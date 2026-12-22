@@ -5,6 +5,7 @@ import { buildRoomWebSocketUrl } from '../src/game/netClient.ts';
 import { MAX_CHAT_LENGTH } from '../src/game/protocol.ts';
 import { RULES_VERSION } from '../src/game/rules.ts';
 import { RoomCore } from '../workers/room/core.ts';
+import worker from '../workers/room/index.ts';
 import { RateLimitShardDurableObject } from '../workers/room/rateShard.ts';
 import {
   RateLimiter,
@@ -352,6 +353,93 @@ await check('test-sec-015 [req-sec-005][req-sec-007]: global rate-limit shard en
     Object.keys(saved.buckets).some((key) => key.includes('fresh-actor')),
     true
   );
+});
+
+
+await check('test-sec-016 [req-sec-011][req-be-004][r-adr-0042]: replay endpoint is fail-closed and participant-gated even if the flag is enabled', async () => {
+  const token = 'A'.repeat(43);
+  const tokenHash = hashResumeToken(token);
+  const matchId = 'm_failclosed';
+  const sql = [];
+  const db = {
+    prepare(query) {
+      sql.push(query);
+      return {
+        bind(...values) {
+          return {
+            async all() {
+              if (query.includes('FROM match_players')) {
+                return { results: values[0] === matchId && values[1] === tokenHash ? [{ 1: 1 }] : [] };
+              }
+              if (query.includes('FROM matches')) return { results: [{ id: matchId, rules_version: '1.0.0', replay_expires_at: null }] };
+              if (query.includes('FROM match_events')) return { results: [{ seq: 1, type: 'matchended' }] };
+              return { results: [] };
+            },
+            async run() {
+              return {};
+            },
+          };
+        },
+      };
+    },
+    async batch(stmts) {
+      return stmts.map(() => ({}));
+    },
+  };
+  const env = { DB: db, PUBLIC_REPLAY_ENABLED: 'true', ALLOWED_ORIGINS: 'https://diaryofagianna.github.io' };
+  const url = `https://api.zodiac.example/api/matches/${matchId}/replay`;
+
+  // Flag off: nobody.
+  const off = await worker.fetch(new Request(url), { ...env, PUBLIC_REPLAY_ENABLED: 'false' });
+  assert.equal(off.status, 403);
+  assert.equal((await off.json()).error, 'replay_forbidden');
+
+  // Flag on, but no token / wrong token: nobody (risk-012 / ADR-0042).
+  const anonymous = await worker.fetch(new Request(url), env);
+  assert.equal(anonymous.status, 403);
+  assert.equal((await anonymous.json()).error, 'replay_forbidden');
+  const wrong = await worker.fetch(new Request(url, { headers: { authorization: `Bearer ${'B'.repeat(43)}` } }), env);
+  assert.equal(wrong.status, 403);
+  assert.equal((await wrong.json()).error, 'replay_forbidden');
+  const inUrl = await worker.fetch(new Request(`${url}?token=${token}`), env);
+  assert.equal(inUrl.status, 403, 'token in URL is never accepted');
+
+  // Flag on + participant token in Authorization header: served, token never in SQL params as raw.
+  const ok = await worker.fetch(new Request(url, { headers: { authorization: `Bearer ${token}` } }), env);
+  assert.equal(ok.status, 200);
+  const body = await ok.json();
+  assert.equal(body.match.id, matchId);
+  assert.equal(body.events.length, 1);
+  assert.equal(sql.some((q) => q.includes('participant_token_hash')), true);
+  assert.equal(sql.join(' ').includes(token), false, 'raw token never reaches D1');
+});
+
+await check('test-sec-017 [r-adr-0008]: leaderboard read query matches documented limit 100', async () => {
+  const sql = [];
+  const db = {
+    prepare(query) {
+      sql.push(query);
+      return {
+        bind() {
+          return { async all() { return { results: [] }; } };
+        },
+        async all() {
+          return { results: [] };
+        },
+      };
+    },
+    async batch(stmts) {
+      return stmts.map(() => ({}));
+    },
+  };
+  const url = 'https://api.zodiac.example/api/leaderboard';
+  const off = await worker.fetch(new Request(url), { DB: db });
+  assert.equal(off.status, 403);
+  assert.equal((await off.json()).error, 'leaderboard_disabled');
+  const ok = await worker.fetch(new Request(url), { DB: db, LEADERBOARD_ENABLED: 'true' });
+  assert.equal(ok.status, 200);
+  assert.deepEqual((await ok.json()).entries, []);
+  assert.equal(sql.some((q) => q.includes('LIMIT 100')), true, 'worker query uses documented limit 100');
 });
 
 console.log(`\nsec.test.mjs: ${passed} passed`);

@@ -284,7 +284,7 @@ remaining = deadlineAt - (clientNow + offset)
 
 - chỉ ván online có replay.
 - khi ván kết thúc, event log được chép sang d1, giữ **30 ngày** (retention ở 33).
-- endpoint: `GET /api/matches/{matchId}/replay` trả danh sách event đã xác thực, không có resume token.
+- endpoint: `GET /api/matches/{matchId}/replay` trả danh sách event đã xác thực, không có resume token; xác thực người trong ván bằng header `Authorization: Bearer <resumeToken>` so với `match_players.participant_token_hash` (không đưa token vào url, `q-009`/`req-sec-011`), bật cờ cũng không mở quyền cho người ngoài ván.
 - client dựng lại bằng cùng `@zodiac/rules`, không dùng video.
 - replay **must** cho cùng `reason`, `humanwinnerseat`, `rank`, `tiedrank`, `progressPoints` với kết quả trực tiếp.
 - *phân bổ release (2026-12-22, [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md)):* v1.1 chỉ chép event sang D1; endpoint vẫn trả `403 replay_forbidden` vì chưa có xác thực "người trong ván". Quyền truy xuất, client fetch và `test-e2e-013` là việc của v1.2. Không bật cờ công khai khi chưa có kiểm quyền (`risk-012`).
@@ -375,3 +375,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | adr-0044: server đẩy snapshot cuối mỗi batch event trận; client không tự dựng state từ event, bỏ snapshot cũ; thêm `req-proto-015` | diaryofagianna |
 | 2026-12-22 | sau review: mở rộng snapshot sang batch event lobby (`ready`/`updatesettings`/join/leave); ghi rõ lệnh chờ chỉ gỡ theo loại event + đúng ghế; `move` dùng `pieceId` | diaryofagianna |
+| 2026-12-22 | ghi rõ replay xác thực qua `Authorization` + `participant_token_hash` (migration `0002`), fail-closed kể cả khi bật cờ | diaryofagianna |

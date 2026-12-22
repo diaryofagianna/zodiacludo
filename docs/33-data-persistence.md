@@ -18,6 +18,9 @@
 | `leaderboard` | điểm cộng dồn theo tài khoản | `account_id` | v1.2 |
 | `pair_history` | số ván tính điểm mỗi cặp trong tuần, chống cày điểm | `(season_week, account_a, account_b)` | v1.2 |
 | `reports` | báo cáo tin nhắn và hành vi | `id` | v1.2 |
+| `auth_sessions` | họ refresh token xoay vòng và phát hiện dùng lại | `id` (`token_hash` unique) | v1.2 |
+| `guest_account_links` | liên kết guest id (dạng băm) với tài khoản | `guest_id_hash` | v1.2 |
+| `signing_keys` | siêu dữ liệu khoá ký ES256 xoay 90 ngày theo `kid` | `kid` | v1.2 |
 
 d1 là read model (32): không bảng nào ở đây nằm trên đường tới hạn của command. state đang chơi nằm trong durable object.
 
@@ -49,7 +52,8 @@ create table match_players (
   progress_points integer not null,
   rank            integer,                     -- null với native-bot
   tied_rank       integer,
-  points_earned   integer,                     -- điểm xếp hạng của ván này
+  points_earned          integer,                     -- điểm xếp hạng của ván này
+  participant_token_hash text,                        -- sha256 resume token của ghế (migration 0002)
   primary key (match_id, seat)
 );
 create index idx_mp_account on match_players(account_id);
@@ -71,10 +75,45 @@ create table accounts (
   provider_sub text not null,
   display_name text not null,
   mascot       text not null,                  -- một trong 12 mascot id ở 03
-  created_at   integer not null,
-  deleted_at   integer
+  created_at          integer not null,
+  deleted_at          integer,
+  delete_requested_at integer                   -- migration 0002; xoá cứng dữ liệu cá nhân trong 30 ngày
 );
 create unique index idx_accounts_provider on accounts(provider, provider_sub);
+
+create table auth_sessions (
+  id           text primary key,
+  account_id   text not null,
+  family_id    text not null,
+  token_hash   text not null unique,            -- sha256 của refresh token opaque 256-bit
+  created_at   integer not null,
+  expires_at   integer not null,                -- created_at + 30 ngày
+  rotated_at   integer,                         -- được đổi lấy token mới
+  revoked_at   integer,                         -- bị thu hồi khi xoay hoặc phát hiện dùng lại
+  replaced_by  text,                            -- id của session kế tiếp
+  last_seen_at integer
+);
+create index idx_auth_sessions_family on auth_sessions(family_id);
+create index idx_auth_sessions_account on auth_sessions(account_id);
+create index idx_auth_sessions_expires on auth_sessions(expires_at);
+
+create table guest_account_links (
+  guest_id_hash text primary key,               -- sha256 của guest id (uuid v4) trên thiết bị
+  account_id    text not null,
+  linked_at     integer not null,
+  unlinked_at   integer
+);
+create index idx_gal_account on guest_account_links(account_id);
+
+create table signing_keys (
+  kid         text primary key,
+  status      text not null default 'active',   -- active | retiring | retired
+  public_jwk  text not null,                    -- chỉ phần công khai; khoá riêng ở secrets store
+  created_at  integer not null,
+  rotate_at   integer not null,                 -- created_at + 90 ngày
+  retired_at  integer
+);
+create index idx_signing_keys_status on signing_keys(status);
 
 create table leaderboard (
   account_id text primary key,
@@ -109,6 +148,7 @@ create index idx_reports_status on reports(status, created_at);
 ```
 
 - không có cột `rating` hay `rating_delta`: điểm theo thứ hạng, không elo ([adr-0008](adr/ADR-0008-leaderboard-scoring.md)).
+- `match_players.participant_token_hash` và `auth_sessions`/`guest_account_links`/`signing_keys` thêm bởi migration `0002` (additive, cột cũ vẫn NULL); không lưu refresh token hay resume token thô.
 - `pair_history` luôn lưu cặp theo thứ tự chuỗi để một cặp chỉ có một dòng mỗi tuần.
 
 ## migration
@@ -130,13 +170,16 @@ create index idx_reports_status on reports(status, created_at);
 | `pair_history` | 8 tuần | cron xoá tuần cũ hơn 8 tuần |
 | log kỹ thuật của worker | 7 ngày | retention của cloudflare |
 | ip dùng cho rate limit | 24 giờ | xoá theo cửa sổ rate limit, không ghi vào d1 |
+| `auth_sessions` | 30 ngày kể từ `expires_at` | cron xoá theo `expires_at` |
+| `guest_account_links` | 90 ngày sau `unlinked_at` | cron xoá liên kết đã gỡ |
+| `signing_keys` | 90 ngày sau `retired_at` | cron xoá khoá đã nghỉ hưu (access token ttl 15 phút nên hết hạn từ lâu) |
 | nội dung chat | không lưu | chỉ lưu bản sao tin bị báo cáo, trong `reports` |
 
 ## archive và replay
 
 - nguồn: bảng `events` trong durable object (32), chép sang `match_events` khi `matchended`, batch ≤ 100 dòng mỗi transaction.
 - định dạng: một dòng mỗi event, `{ seq, type, at, v, actor, payload }`; danh sách này cộng `seed` và `rulesVersion` là đủ để dựng lại ván (11).
-- truy xuất: `GET /api/matches/{matchId}/replay` (30) đọc `match_events` và kiểm `replay_expires_at`.
+- truy xuất: `GET /api/matches/{matchId}/replay` (30) đọc `match_events`, kiểm `replay_expires_at` và **bắt buộc** xác thực người trong ván qua `Authorization: Bearer <resumeToken>` so với `match_players.participant_token_hash` (migration `0002`, `adr-0042`, `risk-012`); ván archive trước `0002` có cột `NULL` nên không truy xuất được. Cờ `PUBLIC_REPLAY_ENABLED` chỉ là cổng bật tính năng, không mở quyền cho người ngoài ván.
 - replay **must** dựng lại bằng cùng `rulesVersion`; thiếu version → `replay_unavailable`.
 - idempotent theo `matchId`: chép lại không tạo dòng trùng.
 
@@ -165,7 +208,7 @@ replay: event log của ván online được chép sang d1 khi ván kết thúc 
 - idempotent theo `matchId`: ghi lại không cộng điểm hai lần.
 - điểm mỗi ván theo thứ hạng (`1 → 3`, `2 → 2`, `3 → 1`, `4 → 0`); ghế nhóm b luôn 0; `native-bot` không nhận điểm.
 - xếp hạng: `points` giảm dần, đồng điểm thì so `wins`, rồi `games`.
-- chỉ hiển thị người có `games ≥ 10`; truy vấn `limit 100`.
+- chỉ hiển thị người có `games ≥ 10` (ngưỡng duy nhất, thống nhất với [adr-0008](adr/ADR-0008-leaderboard-scoring.md) và `40`); truy vấn `limit 100` (khớp worker).
 
 ### chống cày điểm
 
@@ -173,7 +216,7 @@ replay: event log của ván online được chép sang d1 khi ván kết thúc 
 | --- | --- |
 | ván tính điểm mỗi cặp trong 7 ngày | 3 |
 | số đối thủ khác nhau tối thiểu | 3 |
-| số ván đủ điều kiện tối thiểu để hiện trên bảng | 5 |
+| số ván đủ điều kiện tối thiểu để hiện trên bảng | 10 |
 | lịch sử cặp | `pair_history` theo tuần iso |
 
 ván vượt ngưỡng vẫn được ghi vào `matches` và `match_players` nhưng `ranking_eligible = 0` và không cộng điểm. điều kiện đủ tư cách tính điểm ở 32; hành vi gian lận khác ở 40.
@@ -196,3 +239,4 @@ ván vượt ngưỡng vẫn được ghi vào `matches` và `match_players` nh�
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-21 | chốt nơi lưu bản sao ngoài là nhánh git `backups/d1`; thêm workflow export hằng ngày 03:30 UTC và hướng dẫn khôi phục | diaryofagianna |
 | 2026-12-22 | thêm repo secret `CLOUDFLARE_API_TOKEN` (D1 Edit); chạy thử workflow export thành công, file SQL lên `backups/d1` | diaryofagianna |
+| 2026-12-22 | migration `0002` (auth_sessions, guest_account_links, signing_keys, `match_players.participant_token_hash`, `accounts.delete_requested_at`); thống nhất ngưỡng 10 ván và `LIMIT 100` theo adr-0008 | diaryofagianna |

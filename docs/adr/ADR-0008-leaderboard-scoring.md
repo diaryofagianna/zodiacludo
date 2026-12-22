@@ -20,13 +20,13 @@ ràng buộc liên quan: 01 §6.3, 10 §9.3–9.4, 33 (lưu bảng), 40 (chống
 
 ## quyết định
 
-chưa chốt. đề xuất:
+chốt (đối chiếu `q-007` đã đóng ở `61`, và thống nhất ngưỡng/giới hạn với `33`, `40`, `32` ngày 2026-12-22):
 
 - điểm của một ván = điểm theo thứ hạng: hạng 1 được 3, hạng 2 được 2, hạng 3 được 1, hạng 4 được 0; ghế nhóm b (`forfeited`) luôn 0 điểm.
 - `progresspoints` **không** phải đơn vị điểm của bảng xếp hạng; nó chỉ phá đồng hạng trong một ván.
 - không dùng elo, không dùng hệ số đối thủ, không trừ điểm khi thua: bảng xếp hạng là tổng điểm cộng dồn.
 - xếp hạng = tổng điểm; đồng điểm thì so số ván thắng, rồi số ván đã tính điểm.
-- chỉ hiển thị người chơi có tối thiểu 10 ván đủ điều kiện, để bảng không bị nhiễu bởi một ván may.
+- chỉ hiển thị người chơi có tối thiểu **10 ván đủ điều kiện** (ngưỡng duy nhất cho cả cổng chống cày điểm lẫn hiển thị bảng, để bảng không bị nhiễu bởi một ván may; `33` §chống cày điểm và `40` dùng cùng số này); truy vấn `LIMIT 100` (`32`, worker `GET /api/leaderboard`).
 - mọi con số tính lại được từ danh sách `matchended` đã lưu; không có bảng điểm ghi tay.
 
 ## phương án đã cân nhắc
@@ -48,4 +48,4 @@ chưa chốt. đề xuất:
 - 10 không đổi: `progresspoints` giữ nguyên vai trò phá đồng hạng trong ván.
 - xem lại nếu người chơi phàn nàn vì "chơi nhiều hơn = hạng cao hơn"; lúc đó cân nhắc điểm trung bình mỗi ván thay vì tổng điểm, và đó là một ADR mới.
 
-chốt trạng thái `approved` khi đối chiếu với sổ quyết định ở 60.
+trạng thái `approved` đã đối chiếu với sổ quyết định ở `60` (`q-007`); ngày 2026-12-22 bỏ cụm "chưa chốt. đề xuất:" và thống nhất ngưỡng 10 ván / `LIMIT 100` với `32`, `33`, `40`.

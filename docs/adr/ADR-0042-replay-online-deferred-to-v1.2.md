@@ -21,7 +21,7 @@ Giữ nguyên cơ chế **lưu** replay đã deploy (`match_events` 30 ngày, `m
 - Trong v1.1 `PUBLIC_REPLAY_ENABLED` giữ `false`; `GET /api/matches/:id/replay` trả `403 replay_forbidden`. Không có replay người dùng cuối ở v1.1.
 - `ac-27` và `test-e2e-013` được gắn nhãn **v1.2** trong `01` và `50`; không nằm trong cổng chặn release v1.1.
 - `adr-0026` vẫn có hiệu lực với phần archive/retention; phần "replay truy xuất được trong v1.1" bị thay thế bởi ADR này.
-- Trước khi bật replay ở v1.2 phải làm đủ: (a) xác thực người trong ván qua hash token hoặc cơ chế tương đương, không đưa token vào URL; (b) client fetch và dựng lại event log; (c) `test-e2e-013` kiểm `reason`, `humanwinnerseat`, `rankingeligible`, `placement`, `progresspoints` khớp `matchended`; (d) cập nhật SLO "replay có sẵn trong 24 giờ" và cảnh báo P1 tương ứng.
+- Trước khi bật replay ở v1.2 phải làm đủ: (a) xác thực người trong ván qua hash token hoặc cơ chế tương đương, không đưa token vào URL — **đã làm ở tầng worker 2026-12-22**: migration `0002` thêm `match_players.participant_token_hash` (archive ghi `hashResumeToken` của ghế), `GET /api/matches/:id/replay` kiểm `Authorization: Bearer <resumeToken>` và trả `403 replay_forbidden` cho mọi caller không phải người trong ván **kể cả khi `PUBLIC_REPLAY_ENABLED=true`** (`test-sec-016`); ván archive trước `0002` có cột `NULL` nên không xem lại được; (b) client fetch và dựng lại event log; (c) `test-e2e-013` kiểm `reason`, `humanwinnerseat`, `rankingeligible`, `placement`, `progresspoints` khớp `matchended`; (d) cập nhật SLO "replay có sẵn trong 24 giờ" và cảnh báo P1 tương ứng. Cờ vẫn giữ `false` cho đến khi (b)(c)(d) xong.
 
 ## phương án đã cân nhắc
 

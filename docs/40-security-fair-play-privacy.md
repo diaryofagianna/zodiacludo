@@ -51,7 +51,7 @@ yêu cầu miền `req-sec-*` phát biểu ở cuối tài liệu này. rủi ro
 | risk-008 | dò mã phòng để vào phòng lạ | trung bình | 32⁶ mã, rate limit, do không ghi khi từ chối |
 | risk-009 | chat độc hại | cao | lọc ba ngôn ngữ, báo cáo, tắt chat khi quá tải |
 | risk-010 | lộ secret trong frontend | cao | không có secret ở pages, ci quét `dist/` |
-| risk-011 | cày điểm bằng phòng riêng | trung bình | 3 ván mỗi cặp mỗi tuần, 3 đối thủ, 5 ván |
+| risk-011 | cày điểm bằng phòng riêng | trung bình | 3 ván mỗi cặp mỗi tuần, 3 đối thủ, 10 ván |
 | risk-012 | replay làm lộ tên người chơi | thấp | chỉ người trong ván, giữ 30 ngày; v1.1 endpoint trả `403 replay_forbidden` (adr-0042), kiểm quyền là gate v1.2 |
 
 các rủi ro về state hỏng, chi phí, hiệu năng và dữ liệu guest ở 61 (`risk-001`, `risk-006`, `risk-007`).
@@ -113,7 +113,7 @@ chỉ áp dụng từ v1.2 khi có tài khoản (01 §6.2). v1.1 chơi bằng gu
 | access token | jwt es256, ttl 15 phút, giữ trong bộ nhớ, **must not** vào `localStorage` |
 | refresh token | opaque 256-bit, xoay mỗi lần dùng, 30 ngày, cookie `httpOnly`, `secure`, `sameSite=lax` |
 | phát hiện dùng lại refresh token | thu hồi cả họ token và buộc đăng nhập lại |
-| khoá ký | xoay 90 ngày, hai khoá song song theo `kid` |
+| khoá ký | xoay 90 ngày, hai khoá song song theo `kid`; siêu dữ liệu `signing_keys` lưu trạng thái/public jwk, khoá riêng chỉ ở secrets store (migration `0002`) |
 | kết nối realtime | dùng resume token của ghế (30); bản cũ dùng ticket dùng một lần, đã bỏ |
 
 quyền:
@@ -128,6 +128,8 @@ quyền:
 | mute hoặc cấm tạm | không | không | có, tối đa 7 ngày |
 | xoá dữ liệu của mình | có | có | có |
 
+- bảng `auth_sessions` (migration `0002`) lưu **hash** của refresh token theo họ `family_id` với `rotated_at`/`revoked_at`/`replaced_by`: mỗi lần dùng xoay token, phát hiện dùng lại token cũ thì thu hồi cả họ và buộc đăng nhập lại; bảng `guest_account_links` lưu hash guest id → account id; cron xoá `auth_sessions` quá hạn 30 ngày.
+- replay chỉ truy xuất được qua `Authorization: Bearer <resumeToken>` khớp `match_players.participant_token_hash`; cờ `PUBLIC_REPLAY_ENABLED` không bao giờ mở quyền cho người ngoài ván (`risk-012`, `adr-0042`, `test-sec-016`).
 - kiểm tra quyền ở worker hoặc do, không ở client.
 - mỗi command kiểm tra người gửi có sở hữu ghế không.
 - không có vai trò admin ở v1.1 và v1.2 ngoài host phòng; thao tác kiểm duyệt do người vận hành làm trực tiếp trên d1, có ghi audit.
@@ -141,13 +143,13 @@ quyền:
 | replay audit | mọi ván online có event log 30 ngày, dựng lại được |
 | phát hiện thống kê | tỷ lệ thắng và thời gian phản hồi bất thường |
 | nhiều tài khoản | heuristic theo ip, asn, thiết bị và đồ thị cặp đấu lặp lại |
-| cổng vào bảng xếp hạng | cần tài khoản liên kết và tối thiểu 5 ván đủ điều kiện |
+| cổng vào bảng xếp hạng | cần tài khoản liên kết và tối thiểu 10 ván đủ điều kiện |
 
 ngưỡng cảnh báo để xem xét thủ công: thắng trên 70% trong 50 ván trở lên, hoặc trên 90% trong 20 ván trở lên. ván bị gắn cờ vẫn chơi tiếp được nhưng không cộng điểm cho đến khi xem xong.
 
 ## bảng xếp hạng và chống lạm dụng
 
-điều kiện tính điểm (bảy điều kiện ở 01 §6.3, hàm ở 32) và giới hạn chống cày điểm (3 ván mỗi cặp mỗi tuần, 3 đối thủ, 5 ván, `pair_history`) ở 33. điểm theo thứ hạng, không elo: [adr-0008](adr/ADR-0008-leaderboard-scoring.md).
+điều kiện tính điểm (bảy điều kiện ở 01 §6.3, hàm ở 32) và giới hạn chống cày điểm (3 ván mỗi cặp mỗi tuần, 3 đối thủ, 10 ván, `pair_history`) ở 33. điểm theo thứ hạng, không elo: [adr-0008](adr/ADR-0008-leaderboard-scoring.md).
 
 - guest không xuất hiện trên bảng xếp hạng.
 - ván có ghế bot tiếp quản vẫn tính; ghế `forfeited` xếp cuối nhưng ván vẫn tính cho người còn lại.
@@ -291,3 +293,4 @@ người chơi bấm báo cáo
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | rate limit tạo/tham gia phòng chuyển sang shard do theo actor; ip chỉ dùng dưới dạng băm ổn định (adr-0043) | diaryofagianna |
 | 2026-12-22 | sau review: shard kiểm cả băm ip lẫn guest id, prune bucket 24 giờ trước khi ghi | diaryofagianna |
+| 2026-12-22 | thống nhất ngưỡng 10 ván/ `LIMIT 100` theo adr-0008; ghi schema auth `0002` và replay fail-closed | diaryofagianna |

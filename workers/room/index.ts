@@ -7,6 +7,7 @@ import {
 } from './rateShard.ts';
 import {
   hashIpForRateLimit,
+  hashResumeToken,
   isAllowedOrigin,
   isWorkerFlagEnabled,
   normalizeRoomCode,
@@ -88,6 +89,29 @@ export interface Env {
 const STORAGE_KEY_ROOM = 'room_state_v2';
 const D1_BATCH_LIMIT = 100;
 
+/**
+ * Verify that the caller of GET /api/matches/:id/replay is a participant in that
+ * match (risk-012, ADR-0042, q-009): the resume token arrives in the Authorization
+ * header as `Bearer <token>`, is hashed, and is compared with the hash archived in
+ * `match_players.participant_token_hash`. The raw token never enters a URL or log.
+ * Used by older match archives where the column is NULL, so nobody can view them.
+ */
+async function isReplayParticipant(
+  db: D1DatabaseLike,
+  matchId: string,
+  authorization: string | null,
+): Promise<boolean> {
+  if (!authorization) return false;
+  const match = /^Bearer\s+([A-Za-z0-9_-]{20,})$/i.exec(authorization.trim());
+  if (!match) return false;
+  const tokenHash = hashResumeToken(match[1]);
+  const res = await db
+    .prepare(`SELECT 1 FROM match_players WHERE match_id = ? AND participant_token_hash = ? LIMIT 1`)
+    .bind(matchId, tokenHash)
+    .all();
+  return res.results.length > 0;
+}
+
 /** Persist match archive to D1 using parameterized statements in <= 100-row batches (docs/33). */
 async function flushArchiveToD1(db: D1DatabaseLike, archive: MatchArchivePayload): Promise<void> {
   const matchStmt = db
@@ -113,8 +137,8 @@ async function flushArchiveToD1(db: D1DatabaseLike, archive: MatchArchivePayload
     db
       .prepare(
         `INSERT OR IGNORE INTO match_players
-          (match_id, seat, account_id, seat_type, controller, human_status, completed, progress_points, rank, tied_rank, points_earned)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (match_id, seat, account_id, seat_type, controller, human_status, completed, progress_points, rank, tied_rank, points_earned, participant_token_hash)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         p.matchId,
@@ -128,6 +152,7 @@ async function flushArchiveToD1(db: D1DatabaseLike, archive: MatchArchivePayload
         p.rank,
         p.tiedRank,
         p.pointsEarned,
+        p.participantTokenHash,
       ),
   );
 
@@ -469,13 +494,18 @@ export default {
       return jsonResponse({ ok: true, protocol: PROTOCOL_SUBPROTOCOL }, 200, corsOrigin);
     }
 
-    // Replay endpoint (docs/30, docs/33): parameterized D1 query, strips resume tokens.
+    // Replay endpoint (docs/30, docs/33, ADR-0042): parameterized D1 query, strips resume
+    // tokens. The flag is a rollout gate, never a public switch: even when enabled, the
+    // endpoint stays fail-closed unless the caller proves membership via Authorization.
     const replayMatch = url.pathname.match(/^\/api\/matches\/([a-zA-Z0-9_-]+)\/replay$/);
     if (replayMatch && request.method === 'GET') {
       if (env.PUBLIC_REPLAY_ENABLED !== 'true') {
         return jsonResponse({ error: 'replay_forbidden' }, 403, corsOrigin);
       }
       const matchId = replayMatch[1];
+      if (!(await isReplayParticipant(env.DB, matchId, request.headers.get('authorization')))) {
+        return jsonResponse({ error: 'replay_forbidden' }, 403, corsOrigin);
+      }
       const matchRes = await env.DB.prepare(
         `SELECT id, room_code, dice_mode, rules_version, started_at, ended_at, reason, human_winner_seat, replay_expires_at
          FROM matches WHERE id = ?`,
@@ -505,7 +535,7 @@ export default {
       }
       const rows = await env.DB.prepare(
         `SELECT account_id, points, games, wins, updated_at FROM leaderboard
-         ORDER BY points DESC, wins DESC LIMIT 50`,
+         ORDER BY points DESC, wins DESC LIMIT 100`,
       ).all();
       return jsonResponse({ entries: rows.results }, 200, corsOrigin);
     }
@@ -550,6 +580,13 @@ export default {
         `DELETE FROM match_players WHERE match_id IN (SELECT id FROM matches WHERE ended_at IS NOT NULL AND ended_at < ?)`,
       ).bind(twoYearsAgo),
       env.DB.prepare(`DELETE FROM matches WHERE ended_at IS NOT NULL AND ended_at < ?`).bind(twoYearsAgo),
+      env.DB.prepare(`DELETE FROM auth_sessions WHERE expires_at < ?`).bind(now),
+      env.DB.prepare(
+        `DELETE FROM guest_account_links WHERE unlinked_at IS NOT NULL AND unlinked_at < ?`,
+      ).bind(ninetyDaysAgo),
+      env.DB.prepare(
+        `DELETE FROM signing_keys WHERE status = 'retired' AND retired_at IS NOT NULL AND retired_at < ?`,
+      ).bind(ninetyDaysAgo),
     ]);
   },
 };

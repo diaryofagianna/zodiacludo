@@ -197,8 +197,12 @@ alarm handler **must** idempotent: kiểm tra `expectedSeq` và `controllerEpoch
 `40` đặt giới hạn theo **actor** (guest id hoặc ip), nhưng bộ đếm trong room do chỉ thấy một mã phòng. Một do thứ hai, `RateLimitShardDurableObject`, giữ phần giới hạn liên phòng ([adr-0043](adr/ADR-0043-global-rate-limit-shard.md)):
 
 ```
-const actorKey = guestId ?? hashIpForRateLimit(cfConnectingIp);   // ip chỉ dạng băm
-const id = env.RATE_SHARD.idFromName(actorKey);
+const ipKey = hashIpForRateLimit(cfConnectingIp);   // ip chỉ dạng băm
+const keys = guestId && guestId !== ipKey ? [ipKey, guestId] : [ipKey];
+for (const actorKey of keys) {
+  const id = env.RATE_SHARD.idFromName(actorKey);
+  // một trong hai bucket chạm ngưỡng là từ chối
+}
 ```
 
 | việc | ở đâu | ghi chú |
@@ -262,7 +266,7 @@ function isRankedEligible(m: Match): boolean {
 
 - khi `matchended`, do chép `events` sang `match_events` (batch ≤ 100 dòng mỗi transaction).
 - `matches.replay_expires_at = endedAt + 30 ngày`.
-- worker `GET /api/matches/{id}/replay` kiểm tra quyền (người trong ván, hoặc public nếu được bật) và trả json hoặc jsonl.
+- worker `GET /api/matches/{id}/replay` **luôn** kiểm tra quyền "người trong ván": header `Authorization: Bearer <resumeToken>` được băm và so với `match_players.participant_token_hash` (migration `0002`, `test-sec-016`); cờ `PUBLIC_REPLAY_ENABLED` là cổng bật tính năng, **không** phải công tắc công khai — bật cờ mà không có token hợp lệ vẫn trả `403 replay_forbidden` (`risk-012`, `adr-0042`).
 - cron xoá `match_events` hết hạn và `reports` quá 90 ngày.
 - replay **must** dựng lại bằng cùng `rulesVersion`; nếu thiếu version, trả `replay_unavailable`.
 - *v1.2 theo [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md):* v1.1 đã chép event vào `match_events` nhưng endpoint giữ `PUBLIC_REPLAY_ENABLED = false` và trả `403 replay_forbidden` cho mọi caller. Việc kiểm quyền "người trong ván" (không đưa token vào URL), nối client và test-e2e-013 chỉ làm khi mở replay ở v1.2.
@@ -360,3 +364,4 @@ bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. nh�
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | ghi nhịp phát `snapshot` cuối mỗi batch event trận theo adr-0044 | diaryofagianna |
 | 2026-12-22 | sau review: snapshot cả batch event lobby; shard prune 24 giờ và kiểm cả bucket IP + guestId | diaryofagianna |
+| 2026-12-22 | replay fail-closed theo `participant_token_hash` (`0002`) ngay cả khi bật cờ;leaderboard `LIMIT 100` khớp `32`/`33`; `test-sec-016/017` | diaryofagianna |

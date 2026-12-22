@@ -59,8 +59,8 @@ cờ là biến môi trường của worker; đổi cờ là một lần deploy 
 | --- | --- | --- | --- |
 | `online` | bật ở v1.1 (`ONLINE_ENABLED = "true"`) | kill switch cho phòng online: tắt route `/room` và `/api/rooms` bằng `503 online_disabled`, `/health` vẫn sống để giám sát | đã triển khai + diễn tập prod |
 | `chat` | bật (`CHAT_ENABLED = "true"`) | tắt chat khi hàng đợi báo cáo quá tải (40); lệnh chat bị từ chối bằng `unsupported_type` (không đổi hợp đồng v2) | đã triển khai + diễn tập prod |
-| `leaderboard` | tắt (`LEADERBOARD_ENABLED = "false"`) | bật endpoint đọc `GET /api/leaderboard` từ bảng d1 đã có sẵn | đã triển khai + diễn tập prod; pipeline tính điểm v1.2 chưa có nên bảng vẫn rỗng |
-| `replay` | tắt (`PUBLIC_REPLAY_ENABLED = "false"`) | trả `403 replay_forbidden` cho mọi caller; archive `match_events` vẫn chạy | off theo adr-0042 (v1.2); không bật khi chưa có xác thực người trong ván (`risk-012`) |
+| `leaderboard` | tắt (`LEADERBOARD_ENABLED = "false"`) | bật endpoint đọc `GET /api/leaderboard` (`LIMIT 100`) từ bảng d1 đã có sẵn | đã triển khai + diễn tập prod; pipeline tính điểm v1.2 chưa có nên bảng vẫn rỗng |
+| `replay` | tắt (`PUBLIC_REPLAY_ENABLED = "false"`) | cổng bật endpoint `GET /api/matches/:id/replay`; **kể cả khi bật**, endpoint vẫn kiểm `Authorization` + `match_players.participant_token_hash` và trả `403 replay_forbidden` cho người ngoài ván (`test-sec-016`); archive `match_events` vẫn chạy | off theo adr-0042 (v1.2); phần xác thực server (`0002`) đã xong, còn client/UI và `test-e2e-013` chưa có nên giữ off (`risk-012`) |
 
 đổi cờ: `wrangler deploy --var ONLINE_ENABLED:false`, `--var CHAT_ENABLED:false`, `--var LEADERBOARD_ENABLED:true` (có thể gộp nhiều `--var` trong một lần deploy); `wrangler deploy` không kèm `--var` sẽ khôi phục toàn bộ giá trị trong `[vars]`, không cần sửa mã. `isWorkerFlagEnabled` mặc định bật khi biến vắng mặt để deploy thiếu biến không tự tắt game; riêng `leaderboard` gọi hàm với `defaultValue = false` vì là tính năng v1.2. Sau đổi cờ cần đợi ~10 giây để lan tới edge trước khi khẳng định kết quả.
 
@@ -153,7 +153,7 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng. ngư
 ## checklist trước phát hành
 
 - [x] cổng ci xanh trên đúng commit sẽ deploy (`v1.1.0`; ID lần chạy và kết quả ghi trong release note GitHub). `test:proto` giờ gồm cả `tests/roomTimers.test.mjs`.
-- [ ] **chưa deploy** migration do `v2` + binding `RATE_SHARD` (adr-0043): `wrangler deploy` phải chạy sau khi bản vá rate limit được duyệt; thiếu binding thì worker vẫn boot (fail open) nhưng giới hạn tạo/tham gia phòng chỉ còn tác dụng trong một phòng. Kiểm sau deploy: 6 mã phòng khác nhau cùng guest id → lần 6 `rate_limited`.
+- [x] migration do `v2` + binding `RATE_SHARD` (adr-0043, commits `89613c2` + `9ba6cde`) **đã deploy 2026-12-22**: `wrangler deploy` version `81b86d63-27db-4bb0-9854-f9c4a37e207c` báo `env.RATE_SHARD (RateLimitShardDurableObject)`; probe prod 6 mã phòng khác nhau cùng guest id → 5 `welcome`, lần 6 `error:rate_limited retryAfter=597`; `/health` = `zodiac-ludo.v2`, `leaderboard`/`replay` vẫn `403`. Cờ xoay `guestId` cùng IP được kiểm trong `test-e2e-020` (môi trường sandbox có egress IP xoay nên không lặp được dấu vết IP cố định trên prod).
 - [x] ngân sách bundle và draw call trong giới hạn (21, 22): `npm run check:bundles` shell 127,62/300 kB, 3D 201,17/400 kB; 12 GLB ≤141,6 kB/file; instancing cho ~28–33 draw call (risk-013 đóng). FPS thiết bị thật vẫn là `exempt-002`, có chủ sở hữu và hạn ở dưới.
 - [x] migration đã chạy thử trên bản sao d1 đã ẩn danh (2026-12-22): `reports/anonymized-migration-rehearsal.json` — dump D1 production được nạp vào bản sao local, chèn dòng giả định đã ẩn danh, apply `0001` không đổi số dòng, không có mẫu PII; migration cũng apply sạch vào D1 local trống. Prod business tables vốn 0 dòng tại thời điểm export.
 - [x] cờ tính năng đúng trạng thái mong muốn cho release: `ONLINE_ENABLED=true`, `CHAT_ENABLED=true`, `LEADERBOARD_ENABLED=false`, `PUBLIC_REPLAY_ENABLED=false` (off theo adr-0042; archive `match_events` vẫn chạy).
@@ -164,6 +164,19 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng. ngư
 - [x] chốt nơi lưu bản sao ngoài d1 (`backups/d1`) và đã đẩy bản export đầu tiên; workflow có preflight bỏ qua có cảnh báo khi thiếu secret. Repo secret `CLOUDFLARE_API_TOKEN` (D1 Edit) đã được thêm 2026-12-22; chạy thử `workflow_dispatch` run `50891400165` success (check + export), file `2026-12-21.sql` (8 bảng, khớp dump seed) được đẩy lên `backups/d1` commit `4852e20`. Backup giờ chạy tự động 03:30 UTC hằng ngày. Lần đầu thử với token D1 Read fail `10000` — đã đổi sang D1 Edit.
 - [x] trang chính sách dữ liệu cập nhật: [docs/privacy-policy.md](privacy-policy.md) (2026-12-22) mô tả guest id cục bộ, resume token, event log 30 ngày, báo cáo 90 ngày, cách xoá và việc replay dời v1.2 theo adr-0042.
 - [x] tag release `v1.1.0` được tạo sau khi các gate trên xanh; `exempt-002` được ghi rõ trong release note là nghĩa vụ đo tay còn mở, có người nhận và hạn.
+
+## checklist trước phát hành v1.2
+
+> v1.2 mở tài khoản liên kết, đồng bộ thiết bị, bảng xếp hạng, lịch sử/thành tích dài hạn và replay online (`01` §9: `ac-04`, `ac-27`). **must** xong toàn bộ v1.1 follow-up ở trên (đặc biệt migration `v2` + `RATE_SHARD`) trước khi bắt đầu cổng v1.2.
+
+- [ ] **deploy xong v1.1 follow-up**: `wrangler deploy` đưa `89613c2` + `9ba6cde` lên prod kèm migration `v2` + binding `RATE_SHARD`; probe 6 mã phòng cùng actor bị `rate_limited`, xoay `guestId` cùng IP vẫn chặn.
+- [ ] **chốt tài liệu**: [adr-0008](adr/ADR-0008-leaderboard-scoring.md) đã bỏ "chưa chốt. đề xuất:", thống nhất ngưỡng **10 ván đủ điều kiện** và `LIMIT 100` tại `32`/`33`/`40`/worker; chọn provider OIDC (google/apple, `40` §xác thực).
+- [x] **migration `0002` lên prod** (2026-12-22): `wrangler d1 migrations apply DB --remote` chạy 11 lệnh thành công, `migrations list` không còn migration chờ, 10 bảng nghiệp vụ gồm `auth_sessions`, `guest_account_links`, `signing_keys`; chạy trước khi deploy worker có `participant_token_hash` để archive không lỗi cột; không sửa `0001` hay `0002` sau khi apply.
+- [ ] **tài khoản + liên kết guest**: OAuth/OIDC authorization code + PKCE, access JWT ES256 TTL 15 phút trong bộ nhớ, refresh token opaque xoay vòng/gia đình + phát hiện dùng lại (`auth_sessions`), khoá ký xoay 90 ngày hai khoá song song (`signing_keys` + secrets store), quy tắc hợp nhất guest → tài khoản (`test-unit-002`), xoá tài khoản/xoá cứng dữ liệu cá nhân trong 30 ngày (`test-sec-008`, `delete_requested_at`).
+- [ ] **pipeline bảng xếp hạng**: ghi điểm khi `matchended` chỉ khi `ranking_eligible = 1`, idempotent theo `matchId`, điểm `1→3/2→2/3→1/4→0` và `forfeited = 0` ([adr-0008](adr/ADR-0008-leaderboard-scoring.md)); áp `pair_history` (3 ván/cặp/tuần, 3 đối thủ) và ngưỡng hiển thị 10 ván của `33`/`40`; **sau đó** mới bật `LEADERBOARD_ENABLED=true` (`wrangler deploy --var LEADERBOARD_ENABLED:true`).
+- [ ] **replay online**: giữ `PUBLIC_REPLAY_ENABLED=false` khi chưa xong; xác thực server qua `Authorization` + `participant_token_hash` đã có từ `0002` (`test-sec-016`), nối client fetch `GET /api/matches/:id/replay` và dựng `ReplayEvent[]`, chạy `test-e2e-013` kiểm `reason`, `humanwinnerseat`, `rankingeligible`, `placement`, `progresspoints` khớp `matchended`; cập nhật SLO "replay có sẵn trong 24 giờ" và cảnh báo P1 tương ứng ở bảng trên rồi mới bật cờ (`risk-012`, [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md)).
+- [ ] **cổng chất lượng v1.2**: `npm run test:all` xanh (gồm `test-unit-002`, `test-e2e-013`, `test-sec-008`, `test-sec-016/017`), `check:bundles`, `check:trace`, diễn tập rollback worker/time travel D1 trên prod với migration `0002` đã apply, xác nhận ván đang chơi sống qua rollback.
+- [ ] **phát hành**: bật cờ theo thứ tự (leaderboard → replay), đợi ~10 giây để lan edge rồi probe; tag `v1.2.0` kèm release note nêu rõ trạng thái `pc-002` (nếu chưa đo thiết bị thật) và mốc xử lý.
 
 ## kiểm sau phát hành
 
@@ -236,3 +249,5 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | ghi cờ `replay` = off theo adr-0042; SLO replay truy xuất dời v1.2 | diaryofagianna |
 | 2026-12-22 | tick checklist trước phát hành: migration thử trên bản sao ẩn danh, bundle/draw call, cờ, runbook p1 có người nhận, chính sách dữ liệu; tag v1.1.0 với pc-002 có chủ sở hữu và hạn 2027-01-05 | diaryofagianna |
 | 2026-12-22 | thêm việc deploy migration `v2` + binding `RATE_SHARD` theo adr-0043 vào checklist | diaryofagianna |
+| 2026-12-22 | thêm checklist trước phát hành v1.2 (gate deploy v1.1 follow-up, migration `0002`, auth, pipeline điểm, replay fail-closed + SLO, diễn tập rollback, bật cờ/tag); cập nhật cờ `replay` fail-closed | diaryofagianna |
+| 2026-12-22 | deploy v1.1 follow-up lên prod: DO migration `v2` + `RATE_SHARD` (`81b86d63`), D1 migration `0002`, probe 6 mã phòng cùng actor → lần 6 `rate_limited`; tick checklist v1.1 và mục migration `0002` | diaryofagianna |
