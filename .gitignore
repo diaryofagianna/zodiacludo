@@ -12,6 +12,7 @@ reports/*
 !reports/prod-rollback-drill.json
 !reports/prod-flags-continuity.json
 !reports/anonymized-migration-rehearsal.json
+!reports/prod-rollback-drill-v12.json
 test-results/
 playwright-report/
 .wrangler/

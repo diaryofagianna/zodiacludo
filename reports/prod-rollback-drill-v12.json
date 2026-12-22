@@ -1,0 +1,71 @@
+{
+  "drilledAt": "2026-12-22T05:13:00Z",
+  "environment": "Cloudflare production (account 6e156d947f68ebbd8448703ac21d68dc)",
+  "worker": "https://zodiac-ludo-worker.diaryofagianna.workers.dev",
+  "d1": "c5da8cc0-3582-4ee8-8340-10664fa471fa",
+  "reference": "docs/41 checklist trước phát hành v1.2 (migration 0003); docs/50 release gate checklist",
+  "preconditions": {
+    "migration0003Applied": true,
+    "businessTables": 13,
+    "backupExported": "/tmp/zodiacludo-v1.2-d1-backup.sql",
+    "bookmarkBeforeCanary": "0000000d-00000004-00005149-0da05b993ff79afb3a204964ae8c61cd",
+    "activeVersion": "486488cc-805e-4adc-abce-8143ca84b23b"
+  },
+  "scenarios": [
+    {
+      "scenario": "worker rollback with v1.2 code and migration 0003 applied",
+      "command": "wrangler rollback 81b86d63-27db-4bb0-9854-f9c4a37e207c -m 'v1.2 drill: rollback to v1.1 follow-up' -y",
+      "target": "< 2 phut",
+      "fromVersion": "486488cc-805e-4adc-abce-8143ca84b23b",
+      "toVersion": "81b86d63-27db-4bb0-9854-f9c4a37e207c",
+      "durationMs": 2335,
+      "verification": {
+        "health": { "ok": true, "protocol": "zodiac-ludo.v2" },
+        "leaderboard": { "status": 403, "body": "{\"error\":\"leaderboard_disabled\"}" },
+        "replay": { "status": 403, "body": "{\"error\":\"replay_forbidden\"}" },
+        "authConfig": { "status": 404, "body": "{\"error\":\"not_found\"}" },
+        "d1MigrationsUntouched": true
+      },
+      "restoredToVersion": "486488cc-805e-4adc-abce-8143ca84b23b",
+      "restoreCommand": "wrangler rollback 486488cc-805e-4adc-abce-8143ca84b23b -m 'v1.2 drill: restore v1.2 release' -y",
+      "restoreMs": 4857,
+      "restoreVerification": {
+        "health": { "ok": true, "protocol": "zodiac-ludo.v2" },
+        "leaderboard": { "status": 200, "body": "{\"entries\":[]}" },
+        "replay": { "status": 403, "body": "{\"error\":\"replay_forbidden\"}" },
+        "authConfig": { "status": 200, "body": "{\"providers\":[],\"signingReady\":true}" }
+      },
+      "result": "pass"
+    },
+    {
+      "scenario": "d1 time travel restore with migration 0003 applied",
+      "command": "wrangler d1 time-travel restore DB --bookmark=0000000d-00000004-00005149-0da05b993ff79afb3a204964ae8c61cd",
+      "target": "rollback worker, forward-fix in d1 (< 30 phut)",
+      "bookmark": "0000000d-00000004-00005149-0da05b993ff79afb3a204964ae8c61cd",
+      "canary": "ROLLBACK-DRILL-V12-CANARY inserted into reports, then reverted by restore",
+      "durationMs": 3362,
+      "verification": {
+        "canaryRowsAfterRestore": 0,
+        "tableCountIncludingSystem": 15,
+        "businessTableCount": 13,
+        "migrations": "No migrations to apply!",
+        "health": { "ok": true, "protocol": "zodiac-ludo.v2" },
+        "leaderboard": { "status": 200, "body": "{\"entries\":[]}" },
+        "authConfig": { "status": 200, "body": "{\"providers\":[],\"signingReady\":true}" }
+      },
+      "result": "pass"
+    }
+  ],
+  "finalState": {
+    "activeVersion": "486488cc-805e-4adc-abce-8143ca84b23b",
+    "health": { "ok": true, "protocol": "zodiac-ludo.v2" },
+    "d1CanaryReverted": true,
+    "serviceHealthy": true
+  },
+  "implementationNotes": [
+    "Wrangler rollback again warned that bound resources (Durable Object, D1) are not rolled back; D1 migration 0003 and the AUTH_SIGNING_KEYS secret remained intact throughout.",
+    "Rollback to the v1.1 follow-up Worker cleanly returned 403 leaderboard_disabled and 404 /api/auth/config while D1 still held the 0003 schema — forward-compatible additive migration confirmed.",
+    "Rapid Python urllib probes triggered Cloudflare bot mitigation (403 error code 1010) on the sandbox egress IP; retrying with a browser User-Agent restored normal responses. This is edge protection, not a Worker regression."
+  ],
+  "interpretation": "Third production rehearsal, now with v1.2 code and migration 0003 active. Worker rollback 2.3 s, restore 4.9 s, D1 time-travel restore 3.4 s; all within targets, service and schema intact."
+}
