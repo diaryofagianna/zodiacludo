@@ -113,7 +113,7 @@ export function snapshot(): DevicePerfSnapshot {
     status: ready ? 'ready' : 'warming_up',
     elapsedMs: Math.round(elapsedMs),
     samples: samples.length,
-    fpsAvg60s: fpsAvg === null ? null : Math.round(fpsAvg * 10) / 10,
+    fpsAvg60s: fpsAvg === null ? null : Math.round(fpsAvg * 100) / 100,
     frameP95Ms: intervals.length === 0 ? null : Math.round(percentile(intervals, 0.95) * 10) / 10,
     drawCallsAvg: calls.length === 0 ? null : Math.round(mean(calls) * 10) / 10,
     drawCallsMax: calls.length === 0 ? null : Math.max(...calls),
