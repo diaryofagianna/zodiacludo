@@ -4,8 +4,9 @@ import type { CharacterId } from './characters.ts';
  * v1.2 client auth (docs/40 §xác thực, ADR-0032).
  *
  * The access JWT lives only in memory (never localStorage). The opaque refresh
- * token lives exclusively in an httpOnly/secure/sameSite=Lax cookie owned by the
- * Worker; this module only ever sends `credentials: 'include'`.
+ * token lives exclusively in an httpOnly/secure cookie (SameSite=None when the
+ * frontend and Worker are on different sites) owned by the Worker; this module
+ * only ever sends `credentials: 'include'`.
  */
 
 export type AuthProvider = 'google' | 'apple';
@@ -150,8 +151,19 @@ class AuthClient {
         resolve(this.state);
       }, 5 * 60 * 1000);
 
+      // The `/api/auth/complete` page is served by the Worker, so `event.origin`
+      // is the API origin (different from the static Pages origin in production).
+      // Accept messages from the configured Worker origin or same-origin dev, and
+      // require the message to come from our popup window.
+      let apiOrigin = window.location.origin;
+      try {
+        apiOrigin = new URL(this.apiBaseUrl, window.location.origin).origin;
+      } catch {
+        /* keep page origin */
+      }
       const onMessage = (event: MessageEvent) => {
-        if (event.origin !== window.location.origin) return;
+        if (event.source !== popup) return;
+        if (event.origin !== window.location.origin && event.origin !== apiOrigin) return;
         const data = event.data as { type?: string; code?: string } | null;
         if (!data || data.type !== 'zodiacludo:auth' || !data.code) return;
         cleanup();

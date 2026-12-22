@@ -111,7 +111,7 @@ chỉ áp dụng từ v1.2 khi có tài khoản (01 §6.2). v1.1 chơi bằng gu
 | guest | tạo ngay khi vào, không mật khẩu; nâng cấp thành tài khoản mà không mất dữ liệu |
 | đăng nhập | google hoặc apple oidc, authorization code kèm pkce |
 | access token | jwt es256, ttl 15 phút, giữ trong bộ nhớ, **must not** vào `localStorage` |
-| refresh token | opaque 256-bit, xoay mỗi lần dùng, 30 ngày, cookie `httpOnly`, `secure`, `sameSite=lax` |
+| refresh token | opaque 256-bit, xoay mỗi lần dùng, 30 ngày, cookie `httpOnly`, `secure`; `sameSite=lax` khi frontend và worker cùng site, `sameSite=none` khi khác site (GitHub Pages ↔ `*.workers.dev`, nếu không trình duyệt bỏ cookie và phiên mất sau 15 phút) |
 | phát hiện dùng lại refresh token | thu hồi cả họ token và buộc đăng nhập lại |
 | khoá ký | xoay 90 ngày, hai khoá song song theo `kid`; siêu dữ liệu `signing_keys` lưu trạng thái/public jwk, khoá riêng chỉ ở secrets store (migration `0002`) |
 | kết nối realtime | dùng resume token của ghế (30); bản cũ dùng ticket dùng một lần, đã bỏ |

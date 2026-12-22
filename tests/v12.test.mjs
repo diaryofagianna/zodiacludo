@@ -190,7 +190,9 @@ async function loginFlow(env, { guestId = '11111111-1111-4111-8111-111111111111'
   if (tokenRes.status !== 200) assert.fail(`token exchange failed: ${await tokenRes.text()}`);
   const body = await tokenRes.json();
   const cookie = tokenRes.headers.get('set-cookie');
-  assert.ok(cookie && cookie.includes('HttpOnly') && cookie.includes('SameSite=Lax') && cookie.includes('Secure'));
+  // Cross-site Pages -> Worker fetch: the browser only stores SameSite=None cookies,
+  // otherwise the session never survives the 15-minute access token (docs/40).
+  assert.ok(cookie && cookie.includes('HttpOnly') && cookie.includes('SameSite=None') && cookie.includes('Secure'));
   return { ...body, cookie, envWithFetch, guestId };
 }
 
@@ -373,6 +375,40 @@ await check('test-sec-018 [req-sec-008] refresh token rotates on every use and r
   const after = await refresh(cookie2);
   assert.equal(after.status, 401, 'successor token is revoked with the family');
   assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM auth_sessions WHERE revoked_at IS NULL').get().n, 0);
+});
+
+await check('test-sec-021 [req-sec-008] refresh cookie is SameSite=None cross-site and SameSite=Lax same-site', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const pagesOrigin = 'https://diaryofagianna.github.io';
+  const workerUrl = 'https://zodiac-ludo-worker.diaryofagianna.workers.dev/api/auth/token';
+  // Cross-site (Pages -> workers.dev): the browser drops SameSite=Lax cookies.
+  const login = await loginFlow(env);
+  assert.ok(login.cookie.includes('SameSite=None'), `expected SameSite=None, got ${login.cookie}`);
+  const crossRes = await handleAuthRequest(
+    new Request(workerUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: pagesOrigin, cookie: login.cookie.split(';')[0] },
+      body: JSON.stringify({ grant_type: 'refresh_token' }),
+    }),
+    new URL(workerUrl),
+    env,
+  );
+  assert.equal(crossRes.status, 200);
+  assert.ok(crossRes.headers.get('set-cookie').includes('SameSite=None'));
+
+  // Same-site (custom domain in front of the Worker): keep the stricter Lax.
+  const sameSiteUrl = 'https://zodiacludo.example/api/auth/logout';
+  const sameRes = await handleAuthRequest(
+    new Request(sameSiteUrl, {
+      method: 'POST',
+      headers: { origin: 'https://zodiacludo.example', cookie: login.cookie.split(';')[0] },
+    }),
+    new URL(sameSiteUrl),
+    env,
+  );
+  assert.equal(sameRes.status, 200);
+  assert.ok(sameRes.headers.get('set-cookie').includes('SameSite=Lax'));
 });
 
 await check('test-sec-019 [req-sec-008] access JWT is ES256 with 15-min TTL; signing keys rotate after 90 days with two parallel keys', async () => {

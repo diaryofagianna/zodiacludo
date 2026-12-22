@@ -8,7 +8,8 @@ import { generateOpaqueId, sanitizeDisplayName } from './security.ts';
  * - Authorization code + PKCE (S256) for Google / Apple; provider secrets stay in
  *   Cloudflare Workers secrets, never in the repo or the static frontend.
  * - Access token: ES256 JWT, 15 min TTL, held in client memory only.
- * - Refresh token: opaque 256-bit, 30 days, httpOnly/secure/sameSite=Lax cookie,
+ * - Refresh token: opaque 256-bit, 30 days, httpOnly/secure cookie (SameSite=Lax
+ *   same-site, SameSite=None cross-site),
  *   rotated on every use with reuse detection that revokes the entire family.
  * - Signing keys rotate every 90 days with two parallel keys (active + retiring),
  *   private half in secrets store, public JWK in `signing_keys`.
@@ -527,12 +528,34 @@ function authJson(request: Request, env: AuthEnv, body: unknown, status = 200, e
   });
 }
 
-function refreshCookie(token: string, maxAgeSeconds: number): string {
-  return `${REFRESH_COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=${maxAgeSeconds}`;
+/**
+ * The Pages frontend (`https://diaryofagianna.github.io`) and the Worker
+ * (`https://*.workers.dev`) are different sites, so a `SameSite=Lax` refresh cookie
+ * would be dropped by the browser on the cross-site `fetch` to `/api/auth/token`
+ * and the session would vanish after the 15-minute access token expires. Use
+ * `SameSite=None; Secure` whenever the calling origin is cross-site, and keep
+ * `SameSite=Lax` for same-site deployments (custom domain in front of the Worker).
+ */
+function isCrossSiteRequest(request: Request): boolean {
+  const origin = request.headers.get('origin');
+  if (!origin) return false;
+  try {
+    const reqHost = new URL(request.url).hostname.toLowerCase();
+    const origHost = new URL(origin).hostname.toLowerCase();
+    return reqHost !== origHost;
+  } catch {
+    return false;
+  }
 }
 
-function clearedRefreshCookie(): string {
-  return `${REFRESH_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=0`;
+function refreshCookie(request: Request, token: string, maxAgeSeconds: number): string {
+  const sameSite = isCrossSiteRequest(request) ? 'None' : 'Lax';
+  return `${REFRESH_COOKIE}=${token}; HttpOnly; Secure; SameSite=${sameSite}; Path=/api/auth; Max-Age=${maxAgeSeconds}`;
+}
+
+function clearedRefreshCookie(request: Request): string {
+  const sameSite = isCrossSiteRequest(request) ? 'None' : 'Lax';
+  return `${REFRESH_COOKIE}=; HttpOnly; Secure; SameSite=${sameSite}; Path=/api/auth; Max-Age=0`;
 }
 
 function readRefreshCookie(request: Request): string | null {
@@ -891,7 +914,7 @@ export async function handleAuthRequest(
           env,
           { error: rotated.reason === 'reuse' ? 'refresh_token_reused' : 'invalid_refresh_token' },
           401,
-          { 'set-cookie': clearedRefreshCookie() },
+          { 'set-cookie': clearedRefreshCookie(request) },
         );
       }
       accountId = rotated.accountId;
@@ -910,7 +933,7 @@ export async function handleAuthRequest(
       env,
       { accessToken, account: accountPayload(account), guestLinked: Boolean(guestHash) },
       200,
-      { 'set-cookie': refreshCookie(refreshRaw, Math.floor(REFRESH_TOKEN_TTL_MS / 1000)) },
+      { 'set-cookie': refreshCookie(request, refreshRaw, Math.floor(REFRESH_TOKEN_TTL_MS / 1000)) },
     );
   }
 
@@ -928,7 +951,7 @@ export async function handleAuthRequest(
           .run();
       }
     }
-    return authJson(request, env, { ok: true }, 200, { 'set-cookie': clearedRefreshCookie() });
+    return authJson(request, env, { ok: true }, 200, { 'set-cookie': clearedRefreshCookie(request) });
   }
 
   // All remaining routes require a valid 15-minute access JWT.
@@ -980,7 +1003,7 @@ export async function handleAuthRequest(
       .run();
     await db.prepare(`DELETE FROM guest_account_links WHERE account_id = ?`).bind(account.id).run();
     return authJson(request, env, { ok: true, deleteRequestedAt: nowMs, purgeBy: nowMs + REFRESH_TOKEN_TTL_MS }, 200, {
-      'set-cookie': clearedRefreshCookie(),
+      'set-cookie': clearedRefreshCookie(request),
     });
   }
 
