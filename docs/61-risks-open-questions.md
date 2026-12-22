@@ -47,6 +47,7 @@
 | DEBT-001 | `shared.ts` mà 12 module linh vật import chưa có trong repo | chưa cần để viết tài liệu | trước khi build client | closed: `zodiacludo/src/shared.ts` có `ZodiacSculptFn` và các kiểu kit, `tsc --strict` chạy sạch trên 12 module |
 | DEBT-002 | 12 file linh vật ở gốc repo, import `'../shared.ts'` không giải được | chưa ảnh hưởng tài liệu | trước khi build client | closed: đã chuyển vào `zodiacludo/src/mascots/` |
 | DEBT-005 | 12 file client mới ở gốc repo import những module chưa có (`characters.ts`, `horseModel.ts`, `characterAvatarSnapshots.ts`, `tapGesture.ts`, `cosmicVictory.ts`, `zodiac/shared.ts`, `zodiac/builders/<id>.ts`, `buildZodiacPiece`) | đã hoàn thiện toàn bộ module và đường dự phòng thủ tục | trước khi cần chế độ offline không có GLB | closed: `buildZodiacPiece` tại `src/scene/zodiac/shared.ts`, 12 wrapper tại `src/scene/zodiac/builders/`, các module cảnh đều có đủ và `tsc --noEmit` + `vite build` + 73 kiểm thử/check (45 `npm test` + 3 SSR + 9 v1.1 + 12 fixtures + 4 fairness/sim) đều đạt |
+| DEBT-007 | deploy Worker và migration D1 remote chạy tay, chưa có job CI với môi trường bảo vệ | `ci.yml` chỉ verify + deploy GitHub Pages; token Cloudflare hiện dùng cho backup chỉ có quyền D1 Edit, chưa có token Workers Scripts Edit và môi trường bảo vệ để thử an toàn | trước khi muốn phát hành Worker tự động | open |
 
 ## giả định
 
@@ -114,3 +115,4 @@
 | 2026-12-22 | risk-014: Android Galaxy S10+ (Android 12) đo lại có GLB 16/16 nhưng draw call max 208 và fps 59,86; cả hai thiết bị vượt ngưỡng 160 | diaryofagianna |
 | 2026-12-22 | risk-014: tối ưu draw call (gộp mesh bàn 106→38, atlas xúc xắc 16→6); proxy local max 183→105, chờ đo lại thiết bị | diaryofagianna |
 | 2026-12-22 | risk-014 đóng phần draw call (126/145 ≤ 160 sau tối ưu); mở risk-015 cho fps iPhone 59,99 sát ngưỡng 60 | diaryofagianna |
+| 2026-12-22 | thêm DEBT-007: tự động hoá deploy Worker + migration D1 bằng job CI có môi trường bảo vệ | diaryofagianna |

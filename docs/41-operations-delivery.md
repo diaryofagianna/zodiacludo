@@ -13,22 +13,38 @@ yêu cầu miền `req-ops-*` phát biểu ở cuối tài liệu này.
 
 ```
 flowchart LR
-    a["pr"] --> b["lint + typecheck"]
-    b --> c["unit + property + fixture"]
-    c --> d["build + bundle budget"]
-    d --> e["e2e + a11y + i18n layout"]
-    e --> f["deploy preview (pages)"]
-    f --> g["merge main"]
-    g --> h["deploy pages"]
-    g --> i["deploy worker + migrations"]
+    a["pr / push"] --> b["verify: lint + unit + proto + sec + v12 + fixture + standings + coverage + trace"]
+    b --> c["browser: e2e smoke + axe AA + i18n 5x3"]
+    c --> d["online e2e trên worker local"]
+    d --> e["build + bundle budget"]
+    e --> f{"push lên main?"}
+    f -->|có| g["deploy GitHub Pages (tự động, environment github-pages)"]
+    f -->|chưa| h["dừng ở verify"]
+    g --> i["deploy Worker + migration D1 (thủ công, xem dưới)"]
 ```
 
-- github actions dùng oidc, không lưu token cloudflare dài hạn.
+- `ci.yml` tự động: job `verify` chạy trên mọi pr/push; job `deploy` chỉ chạy khi push lên main và deploy **GitHub Pages** qua `actions/deploy-pages` (`environment: github-pages`). **Không có job deploy Worker hay apply migration D1 remote.**
+- deploy Worker và migration D1 remote là thao tác tay của người vận hành, theo runbook dưới.
+- GitHub Pages deploy dùng OIDC của GitHub (`id-token: write`), không cần token Cloudflare. Workflow backup D1 dùng repo secret `CLOUDFLARE_API_TOKEN` (quyền D1 Edit, xem 33). Thao tác worker/migration tay dùng phiên `wrangler` của người vận hành hoặc token có quyền Workers Scripts Edit + D1 Edit.
 - gate bắt buộc: 0 lỗi typecheck, 100% fixture xanh, bundle trong ngân sách, e2e xanh, 0 vi phạm tiếp cận mức serious.
   - *trạng thái thực thi v1.0 (đã quyết):* typecheck, fixture, bundle, coverage, sim, `e2e` smoke, `axe` AA và `i18n 5×3` đã chạy trong CI (xem `50`). Mục tiêu 3 (p95 event online) được miễn trừ cho v1.0 theo `exempt-001` ở `61` vì thuộc backend v1.1; fps trên thiết bị thật theo `exempt-002` vẫn phải đo tay trước khi tag release.
   - *cập nhật v1.1 (2026-12-21):* `exempt-001` đã đóng — Worker `zodiac-ludo-worker.diaryofagianna.workers.dev` + D1 `c5da8cc0-…` đã deploy thật, migration 13 lệnh đạt, `k6` 100 phòng p95 **19 ms** ≤ 300 ms (10.410/10.410 check đạt; chi tiết `zodiacludo-v1.1-k6-prod.log`). `test:proto`/`test:sec`/`test:e2e:online` đã vào CI và `test:all`.
 - d1 migration: chỉ thêm cột hoặc bảng trong một release; xoá ở release sau (33).
 - mọi bước chạy trên pr trước khi merge; không có bước nào chỉ chạy trên main.
+- chưa có job CI deploy worker/migration; tự động hoá có môi trường bảo vệ là `DEBT-007` ở `61`.
+
+### deploy worker và migration D1 (thủ công)
+
+`ci.yml` **không** deploy Worker và **không** chạy migration D1 remote. Người vận hành chạy tay trên đúng commit đã xanh CI:
+
+1. **chuẩn bị:** `npx wrangler whoami` (đăng nhập bằng `wrangler login`, hoặc đặt `CLOUDFLARE_API_TOKEN` có quyền Workers Scripts Edit + D1 Edit; token của workflow backup chỉ có D1 Edit).
+2. **migration trước (nếu release có migration):** `npx wrangler d1 migrations apply DB --remote`, rồi `npx wrangler d1 migrations list DB --remote` phải không còn migration chờ. Làm trước khi deploy mã cần cột/bảng mới; migration chỉ thêm nên bản worker cũ vẫn chạy được (33).
+3. **deploy worker:** `npx wrangler deploy` (thêm `--var TEN_CỜ:giá-trị` nếu đổi cờ; deploy không kèm `--var` khôi phục `[vars]` trong `wrangler.toml`).
+4. **xác minh:** `curl -fsS https://zodiac-ludo-worker.diaryofagianna.workers.dev/health`; `npx wrangler deployments list --name zodiac-ludo-worker`; probe cờ sau ~10 giây (độ lan edge).
+5. **ghi lại:** version id worker, commit deploy và migration đã apply vào changelog tài liệu này.
+6. **rollback:** `npx wrangler rollback <version-id>` cho worker; D1 không tự rollback migration, dùng time travel/backup ở mục sự cố nếu cần.
+
+GitHub Pages tự deploy từ main; Worker thì không.
 
 ## môi trường
 
@@ -288,5 +304,6 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | tối ưu draw call: gộp mesh tĩnh bàn cờ theo material, atlas 6 mặt xúc xắc và 6 số làn đích; proxy local 4 ghế/16 GLB còn 86,3 avg / 105 max (trước 153,9/183), chờ đo lại thiết bị | diaryofagianna |
 | 2026-12-22 | HUD/snapshot `?perf=1` thêm `buildId` (SHA khi CI, mốc thời gian khi build tay) để không đo nhầm bản PWA cache cũ | diaryofagianna |
 | 2026-12-22 | đo lại build `86683ecf2951`: draw call đạt 126 (iPhone) / 145 (Android) ≤ 160; fps iPhone 59,99 còn hụt ngưỡng 60, mở risk-015 | diaryofagianna |
+| 2026-12-22 | sửa sơ đồ pipeline cho khớp `ci.yml`: chỉ verify + deploy GitHub Pages tự động; deploy Worker/migration D1 là thủ công, thêm runbook 6 bước và `DEBT-007` | diaryofagianna |
 | 2026-12-22 | thêm bộ chạy pc-001 (`playtest-pc-001.md`, `playtest-pc-001-template.json`) và mục cách chạy ở 41: 10 người × 5 ván 2 ghế với `smart`, ngưỡng ≥ 30/50 phiếu "vừa"/"khó" | diaryofagianna |
 | 2026-12-23 | đưa `account_id`/`database_id` ra biến CI (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`); `wrangler.toml` không ghi cứng id, workflow `d1-backup` sinh config tạm qua `scripts/render-wrangler-config.mjs` | diaryofagianna |
