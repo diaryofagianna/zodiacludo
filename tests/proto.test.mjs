@@ -26,6 +26,7 @@ import {
   parseServerEnvelope,
 } from '../src/game/protocol.ts';
 import { RULES_VERSION, legalMoves } from '../src/game/rules.ts';
+import { buildOnlineMoveMessage } from '../src/game/onlineCommands.ts';
 import { RoomCore } from '../workers/room/core.ts';
 
 let passed = 0;
@@ -615,6 +616,42 @@ check('test-proto-014 [req-proto-013]: pending command retires only on the event
     );
   }
 
+  // A chat event from another seat must not retire our pending chat.
+  assert.equal(client.sendCommand({ v: 2, type: 'chat', cmdId: 'cmd-chat-other', text: 'hi' }), 'cmd-chat-other');
+  ws.emitMessage({ v: 2, type: 'chat', seq: 4, seat: 1, text: 'yo', at: 2 });
+  for (let i = 0; i < 3; i++) {
+    assert.equal(client.sendCommand({ v: 2, type: 'chat', cmdId: 'cmd-chat-other', text: 'hi' }), 'cmd-chat-other');
+  }
+  assert.equal(
+    client.sendCommand({ v: 2, type: 'chat', cmdId: 'cmd-chat-other', text: 'hi' }),
+    null,
+    'another seat chat did not retire our pending chat'
+  );
+
+  // Our own chat event retires a fresh pending chat (new retry budget).
+  assert.equal(client.sendCommand({ v: 2, type: 'chat', cmdId: 'cmd-chat-own', text: 'hey' }), 'cmd-chat-own');
+  ws.emitMessage({ v: 2, type: 'chat', seq: 5, seat: 0, text: 'hey', at: 3 });
+  for (let i = 0; i < 4; i++) {
+    assert.equal(client.sendCommand({ v: 2, type: 'chat', cmdId: 'cmd-chat-own', text: 'hey' }), 'cmd-chat-own');
+  }
+
+  // `leave` during a live match is acknowledged by seatstatechanged (not playerleft).
+  assert.equal(client.sendCommand({ v: 2, type: 'leave', cmdId: 'cmd-leave' }), 'cmd-leave');
+  ws.emitMessage({
+    v: 2,
+    type: 'seatstatechanged',
+    seq: 6,
+    seat: 0,
+    seatType: 'human',
+    controller: 'bot',
+    humanStatus: 'forfeited',
+    botReason: 'forfeited',
+    controllerEpoch: 1,
+  });
+  for (let i = 0; i < 4; i++) {
+    assert.equal(client.sendCommand({ v: 2, type: 'leave', cmdId: 'cmd-leave' }), 'cmd-leave');
+  }
+
   client.disconnect();
 });
 
@@ -829,6 +866,168 @@ check('test-proto-017 [req-proto-015]: client applies pushed snapshots and ignor
   );
 
   client.disconnect();
+});
+
+
+check('test-proto-018 [req-proto-015]: lobby state changes push a snapshot so settings and ready flags update', () => {
+  const code = 'LBB224';
+  const room = new RoomCore(code);
+  const t0 = 1_700_000_000_000;
+  const send = (conn, payload, at) =>
+    room.handleRawMessage(conn, JSON.stringify({ v: 2, ...payload }), 'ip1', at);
+
+  send(
+    'c1',
+    {
+      type: 'hello',
+      roomCode: code,
+      intent: 'create',
+      guestId: 'g-host',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    },
+    t0,
+  );
+
+  const assertSnapshot = (outcome, label) => {
+    assert.ok(outcome.broadcast.length >= 2, `${label}: event plus snapshot`);
+    const snap = outcome.broadcast[outcome.broadcast.length - 1];
+    assert.equal(snap.type, 'snapshot', `${label}: snapshot last`);
+    assert.equal(snap.seq, outcome.broadcast[outcome.broadcast.length - 2].seq, `${label}: seq matches`);
+    assert.deepEqual(snap.snapshot.room, room.buildSnapshotPayload().room, `${label}: room state current`);
+    return snap.snapshot;
+  };
+
+  const ready = send('c1', { type: 'ready', cmdId: 'rd-1', characterId: 'classic' }, t0 + 1);
+  assert.equal(ready.broadcast[0].type, 'playerjoined');
+  const readySnap = assertSnapshot(ready, 'ready');
+  assert.equal(readySnap.room.seats[0].ready, true, 'ready snapshot exposes ready flag');
+
+  const settings = send(
+    'c1',
+    {
+      type: 'updatesettings',
+      cmdId: 'set-1',
+      settings: { diceMode: 'two', turnTimerSeconds: 60, startingSeatMode: 0 },
+    },
+    t0 + 2,
+  );
+  assert.equal(settings.broadcast[0].type, 'settingsupdated');
+  const settingsSnap = assertSnapshot(settings, 'updatesettings');
+  assert.equal(settingsSnap.room.diceMode, 'two');
+  assert.equal(settingsSnap.room.turnTimerSeconds, 60);
+  assert.equal(settingsSnap.room.startingSeatMode, 0);
+
+  const joined = send(
+    'c2',
+    {
+      type: 'hello',
+      roomCode: code,
+      intent: 'join',
+      guestId: 'g-second',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    },
+    t0 + 3,
+  );
+  assert.equal(joined.direct[0].type, 'welcome');
+  const joinSnap = assertSnapshot(joined, 'join');
+  assert.equal(joinSnap.room.seats[1].control, 'human');
+  assert.equal(joinSnap.room.seats[1].connected, true);
+
+  const left = send('c2', { type: 'leave', cmdId: 'lv-1' }, t0 + 4);
+  assert.equal(left.broadcast[0].type, 'playerleft');
+  const leftSnap = assertSnapshot(left, 'leave');
+  assert.equal(leftSnap.room.seats[1].control, 'bot');
+  assert.equal(leftSnap.room.seats[1].occupantClientId, null);
+});
+
+check('test-proto-019 [req-proto-015][req-proto-006]: seat 1 move command carries pieceId (seat*4+horseId) and is accepted', () => {
+  const code = 'SEATBM';
+  const room = new RoomCore(code);
+  const t0 = 1_700_000_000_000;
+  const send = (conn, payload, at) =>
+    room.handleRawMessage(conn, JSON.stringify({ v: 2, ...payload }), 'ip1', at);
+  const conns = ['c1'];
+  send(
+    'c1',
+    {
+      type: 'hello',
+      roomCode: code,
+      intent: 'create',
+      guestId: 'g-host',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    },
+    t0,
+  );
+  for (let seat = 1; seat < 4; seat += 1) {
+    const conn = `c${seat + 1}`;
+    conns.push(conn);
+    const joined = send(
+      conn,
+      {
+        type: 'hello',
+        roomCode: code,
+        intent: 'join',
+        guestId: `g-${seat}`,
+        clientVersion: '1.1.0',
+        rulesVersion: RULES_VERSION,
+      },
+      t0 + seat,
+    );
+    assert.equal(joined.direct[0].seat, seat);
+  }
+  for (let seat = 0; seat < 4; seat += 1) {
+    send(conns[seat], { type: 'ready', cmdId: `rd-${seat}`, characterId: 'classic' }, t0 + 10 + seat);
+  }
+  send('c1', { type: 'updatesettings', cmdId: 'set-1', settings: { startingSeatMode: 1 } }, t0 + 20);
+  const started = send('c1', { type: 'startmatch', cmdId: 'st-1' }, t0 + 30);
+  assert.equal(started.broadcast[0].type, 'matchstarted');
+  assert.equal(started.broadcast[0].firstSeat, 1);
+
+  let seat1Moved = false;
+  let sawSeat1Turn = false;
+  for (let step = 0; step < 200 && !seat1Moved; step += 1) {
+    const snap = room.buildSnapshotPayload();
+    const gs = snap.gameState;
+    if (!gs) break;
+    const seat = gs.currentSeat;
+    const epoch = snap.controllerEpoch[seat];
+    const at = t0 + 100 + step * 100;
+    if (gs.phase === 'ROLL') {
+      const out = send(conns[seat], { type: 'roll', cmdId: `roll-${step}`, controllerEpoch: epoch }, at);
+      assert.equal(out.direct.length, 0, `roll step ${step} accepted for seat ${seat}`);
+      if (seat === 1) sawSeat1Turn = true;
+      continue;
+    }
+    const moves = legalMoves(gs);
+    assert.ok(moves.length > 0, `phase MOVE has legal moves at step ${step}`);
+    const move = moves[0];
+    const msg = buildOnlineMoveMessage({
+      move,
+      rollId: snap.activeRollId ?? null,
+      controllerEpoch: epoch,
+      cmdId: `move-${step}`,
+    });
+    if (seat === 1) {
+      assert.equal(msg.pieceId, move.pieceId, 'command carries MoveOption.pieceId');
+      assert.ok(msg.pieceId >= 4 && msg.pieceId <= 7, 'seat 1 pieceId is in 4..7');
+      assert.notEqual(msg.pieceId, move.horseId, 'pieceId is not the seat-local horseId');
+      const out = room.handleRawMessage('c2', JSON.stringify(msg), 'ip2', at);
+      assert.equal(out.direct.length, 0, 'seat 1 move accepted (no illegal_move)');
+      assert.ok(
+        out.broadcast.some((m) => m.type === 'moved' && m.seat === 1 && m.pieceId === move.pieceId),
+        'moved event echoes seat 1 pieceId'
+      );
+      seat1Moved = true;
+    } else {
+      const out = send(conns[seat], msg, at);
+      assert.equal(out.direct.length, 0, `seat ${seat} move accepted`);
+    }
+  }
+  assert.ok(sawSeat1Turn, 'seat 1 got a turn (startingSeatMode=1)');
+  assert.ok(seat1Moved, 'seat 1 completed a legal move using pieceId');
 });
 
 console.log(`\nproto.test.mjs: ${passed} passed`);

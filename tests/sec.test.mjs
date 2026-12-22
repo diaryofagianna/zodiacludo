@@ -311,6 +311,47 @@ await check('test-sec-015 [req-sec-005][req-sec-007]: global rate-limit shard en
     new Request('https://rate-shard.internal/check', { method: 'POST', body: 'not-json' }),
   );
   assert.equal(bad.status, 400);
+
+  // Buckets older than the 24h create_day window are pruned before persisting, so a
+  // one-off actor's hashed key/timestamps do not stay in DO storage forever (req-sec-007).
+  const pruneStore = new Map();
+  const staleAt = t0 - 25 * 60 * 60 * 1000;
+  pruneStore.set('rate_shard_v1', {
+    buckets: {
+      'create_day:ghost-actor': { timestamps: [staleAt], strikes: 0, blockedUntil: 0 },
+    },
+  });
+  const pruneState = {
+    storage: {
+      get: async (k) => pruneStore.get(k),
+      put: async (k, v) => {
+        pruneStore.set(k, v);
+      },
+      delete: async (k) => {
+        pruneStore.delete(k);
+      },
+    },
+    blockConcurrencyWhile: async (fn) => fn(),
+  };
+  const pruned = await new RateLimitShardDurableObject(pruneState).fetch(
+    new Request('https://rate-shard.internal/check', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actorKey: 'fresh-actor', kind: 'create' }),
+    }),
+  );
+  assert.equal((await pruned.json()).allowed, true);
+  const saved = pruneStore.get('rate_shard_v1');
+  assert.ok(saved && saved.buckets, 'fresh actor bucket is persisted');
+  assert.equal(
+    Object.keys(saved.buckets).some((key) => key.includes('ghost-actor')),
+    false,
+    'stale 24h+ bucket was pruned before persisting'
+  );
+  assert.equal(
+    Object.keys(saved.buckets).some((key) => key.includes('fresh-actor')),
+    true
+  );
 });
 
 console.log(`\nsec.test.mjs: ${passed} passed`);

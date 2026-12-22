@@ -390,23 +390,30 @@ export class RoomDurableObject {
       parsed.intent === 'create' ? 'create' : parsed.intent === 'join' ? 'join' : null;
     if (!kind) return null;
 
+    // `guestId` is self-declared by the client, so it cannot be the only identity:
+    // rotating it would mint a fresh bucket every time. Always count the hashed IP
+    // bucket and, when a guest id is supplied, its bucket too — either one denying
+    // stops the request.
     const guestId = typeof parsed.guestId === 'string' && parsed.guestId.trim() !== '' ? parsed.guestId.trim() : null;
-    const decision = await checkGlobalRateLimit(this.env, guestId ?? clientIpKey, kind);
-    if (decision.allowed) return null;
-
-    const message =
-      decision.rule === 'create_day'
-        ? 'Daily room creation limit reached'
-        : decision.rule === 'join_10m'
-          ? 'Join rate limit reached'
-          : 'Room creation limit reached';
-    return {
-      v: PROTOCOL_VERSION,
-      type: 'error',
-      code: 'rate_limited',
-      message,
-      retryAfter: decision.retryAfterSeconds,
-    };
+    const actorKeys = guestId && guestId !== clientIpKey ? [clientIpKey, guestId] : [clientIpKey];
+    for (const actorKey of actorKeys) {
+      const decision = await checkGlobalRateLimit(this.env, actorKey, kind);
+      if (decision.allowed) continue;
+      const message =
+        decision.rule === 'create_day'
+          ? 'Daily room creation limit reached'
+          : decision.rule === 'join_10m'
+            ? 'Join rate limit reached'
+            : 'Room creation limit reached';
+      return {
+        v: PROTOCOL_VERSION,
+        type: 'error',
+        code: 'rate_limited',
+        message,
+        retryAfter: decision.retryAfterSeconds,
+      };
+    }
+    return null;
   }
 
   async webSocketClose(ws: WebSocketLike): Promise<void> {

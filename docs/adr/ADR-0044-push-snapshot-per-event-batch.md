@@ -20,6 +20,7 @@ Bộ áp event sẽ phải dựng lại toàn bộ luật từ event: xúc xắc
 Server **đẩy một `snapshot` đầy đủ ở cuối mỗi batch event làm đổi trạng thái ván**, ngay sau các event trong cùng một outcome và trước khi trả về:
 
 - `startmatch` (`matchstarted` + `turnstarted`), `roll`, `move`, `timeout`/lượt bot trong `processTimers`, `take_control`, `leave` khi đang chơi, và `seatstatechanged` lúc resume ghế đang mất kết nối;
+- cả batch event **lobby** (`ready`, `updatesettings`, join, `leave` trong phòng chờ, `take_control`/resume đổi trạng thái ghế): `LobbyScreen` đọc `room.diceMode`, `room.turnTimerSeconds`, `room.startingSeatMode`, `room.seats[seat].ready` từ snapshot, nên nếu chỉ đẩy snapshot khi ván đã bắt đầu thì bấm đổi thiết lập/ready xong UI lobby đứng yên;
 - một snapshot cho mỗi outcome (không phải mỗi event), `seq` bằng `seq` của event cuối batch; snapshot nằm trong cùng mảng broadcast nên được lưu vào dedupe và gửi lại y hệt khi client gửi trùng `cmdId`;
 - client áp snapshot trong `onSnapshot` (đã có sẵn `handleOnlineSnapshot` → `setOnlineGame`); event chỉ còn để theo dõi `seq`, chat/reaction và `matchended`;
 - client bỏ qua snapshot có `snapshot.seq` nhỏ hơn `lastReceivedSeq` (snapshot cũ phát lại không được kéo lùi state); snapshot batch có `seq` bằng mức đã áp không xoá bộ đếm retry của lệnh đang chờ, chỉ snapshot catch-up (`seq` lớn hơn) mới xoá;
@@ -40,9 +41,9 @@ Server **đẩy một `snapshot` đầy đủ ở cuối mỗi batch event làm 
 
 - Ván online chơi trọn được: mỗi `roll`/`move`/lượt bot đều kèm snapshot mới, `onlineGame` và `onlineMoves` trong `App.tsx` cập nhật theo.
 - Chi phí: đo trên `RoomCore` với 1 người + 3 bot, snapshot ~6,6 kB; ván thường 100–200 lượt ≈ 0,7–1,4 MB/người, chạm trần 2000 lượt ≈ 13 MB/người. Chấp nhận ở v1.1; nếu đo tải thấy áp lực thì tối ưu bằng snapshot delta hoặc lược `chat` khỏi bản đẩy (cần ADR mới).
-- `RoomCore` có `pushGameSnapshot()`; mọi nhánh làm đổi `gameState` gọi nó sau khi dựng xong broadcast và trước `storeDedupe`.
-- `ZodiacNetClient` chống hồi quy `lastReceivedSeq` và phân biệt snapshot batch với snapshot catch-up.
-- `docs/30` thêm `req-proto-015` (nhịp đẩy snapshot + client bỏ snapshot cũ), `docs/32` ghi nhịp phát; `test-proto-016` (server: `startmatch`/`roll`/`move`, kiểm cả batch timer ở `test-e2e-018`) và `test-proto-017` (client: áp snapshot, bỏ snapshot cũ, giữ retry).
+- `RoomCore` có `pushGameSnapshot()`; mọi nhánh làm đổi `gameState` hoặc trạng thái lobby gọi nó sau khi dựng xong broadcast và trước `storeDedupe`.
+- `ZodiacNetClient` chống hồi quy `lastReceivedSeq` và phân biệt snapshot batch với snapshot catch-up; lệnh đang chờ chỉ được gỡ khi đúng loại event và (nếu event có `seat`/`changedBySeat`) đúng ghế của client — `leave` khi đang chơi khớp `seatstatechanged` của chính ghế đó.
+- `docs/30` thêm `req-proto-015` (nhịp đẩy snapshot + client bỏ snapshot cũ), `docs/32` ghi nhịp phát; `test-proto-016` (server: `startmatch`/`roll`/`move`, kiểm cả batch timer ở `test-e2e-018`), `test-proto-017` (client: áp snapshot, bỏ snapshot cũ, giữ retry), `test-proto-018` (batch lobby), `test-proto-019` (nước đi ghế 1 với `pieceId`).
 - Deploy: đây là thay đổi worker + client; worker nên deploy trước, nhưng fallback `matchstarted` giữ cho client mới chạy được với worker cũ khi rollback. Việc deploy migration `v2` + binding `RATE_SHARD` vẫn theo checklist docs/41 và ADR-0043.
 
 liên kết: 30 §snapshot; 32 §phát sóng; 50 §test-proto-016/017; req-proto-015; adr-0003; adr-0025; adr-0043.

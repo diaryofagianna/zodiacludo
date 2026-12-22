@@ -130,7 +130,7 @@ quy tắc:
 | `type` | nội dung chính |
 | --- | --- |
 | `welcome` | `matchId`, `seat`, `seq`, trạng thái hoặc snapshot |
-| `snapshot` | `seq`, toàn bộ trạng thái phòng, ván, ghế, phiên tung; server đẩy cuối mỗi batch event trận (adr-0044) và trả khi `requestsnapshot` |
+| `snapshot` | `seq`, toàn bộ trạng thái phòng, ván, ghế, phiên tung; server đẩy cuối mỗi batch event làm đổi trạng thái ván hoặc lobby (adr-0044) và trả khi `requestsnapshot` |
 | `settingsupdated` | thiết lập phòng, người thay đổi |
 | `playerjoined`, `playerleft` | `seat`, tên hiển thị, con giáp |
 | `matchstarted` | `firstSeat`, danh sách ghế, `diceMode` |
@@ -184,13 +184,17 @@ sau khi áp dụng, client đặt `lastReceivedSeq = snapshot.seq` và chỉ nh�
 
 ### server đẩy snapshot theo batch event
 
-client **must not** tự dựng lại bàn chơi từ event (adr-0044): xúc xắc, seed, thưởng lượt, bắt quân và bot takeover chỉ server quyết định. vì vậy sau mỗi batch event làm đổi trạng thái ván (`startmatch`, `roll`, `move`, `timeout`/lượt bot, `take_control`, `leave` khi đang chơi, resume ghế mất kết nối), server **must** gửi thêm một message `snapshot` ở cuối batch:
+client **must not** tự dựng lại bàn chơi hay trạng thái phòng từ event (adr-0044): xúc xắc, seed, thưởng lượt, bắt quân và bot takeover chỉ server quyết định. vì vậy sau mỗi batch event làm đổi trạng thái ván hoặc lobby, server **must** gửi thêm một message `snapshot` ở cuối batch:
 
+- event trận: `startmatch`, `roll`, `move`, `timeout`/lượt bot, `take_control`, `leave` khi đang chơi, resume ghế mất kết nối;
+- event lobby: `ready`, `updatesettings`, `hello` join (player mới vào), `leave` trong phòng chờ, `take_control`/resume đổi trạng thái ghế — nhờ vậy `room.diceMode`, `room.turnTimerSeconds`, `room.startingSeatMode`, `room.seats[seat].ready` và chủ phòng trong UI cập nhật ngay;
 - đúng một snapshot cho mỗi outcome, sau các event của batch, `seq` = `seq` của event cuối;
 - snapshot nằm trong cùng phản hồi dedupe của `cmdId`;
 - client áp snapshot mới nhất; snapshot có `snapshot.seq` nhỏ hơn `lastReceivedSeq` bị bỏ qua;
 - snapshot batch trùng `seq` đã áp không xoá retry của lệnh đang chờ; snapshot catch-up (`seq` lớn hơn) thì xoá;
 - worker cũ không đẩy snapshot vẫn tương thích: client xin snapshot một lần khi nhận `matchstarted`.
+
+`chat`/`reaction` không kèm snapshot (chỉ là thông báo, không đổi trạng thái phòng cần dựng lại).
 
 ### khi nào yêu cầu snapshot
 
@@ -212,7 +216,7 @@ client **must not** tự dựng lại bàn chơi từ event (adr-0044): xúc x�
 - nhận `cmdId` đã có: **must** trả lại phản hồi cũ (cùng `seq`), **must not** áp dụng lại.
 - cửa sổ dedupe hết hạn sau 10 phút hoặc 256 command, tùy điều kiện nào đến trước.
 
-client chỉ gửi lại khi chưa nhận phản hồi cho `cmdId` đó, tối đa 3 lần, rồi xin snapshot thay vì đoán.
+client chỉ gửi lại khi chưa nhận phản hồi cho `cmdId` đó, tối đa 3 lần, rồi xin snapshot thay vì đoán. lệnh đang chờ chỉ được gỡ khi event xác nhận đúng loại **và** (nếu event mang `seat`/`changedBySeat`) đúng ghế của client; `leave` khi đang chơi được xác nhận bởi `seatstatechanged` của chính ghế đó (không có `playerleft`).
 
 ## reconnect và resume
 
@@ -339,7 +343,7 @@ server **must** từ chối `v` không hỗ trợ và trả `supported: [2]`.
 | req-proto-011 | bảng mã lỗi đầy đủ, không lộ dữ liệu cá nhân | test-proto-010 |
 | req-proto-012 | một kết nối mỗi ghế; token mới đóng kết nối cũ | test-proto-011 |
 | req-proto-013 | gửi lại cùng `cmdId` không áp dụng hai lần | test-proto-012 |
-| req-proto-015 | server đẩy snapshot cuối mỗi batch event trận; client áp snapshot, bỏ snapshot cũ | test-proto-016, test-proto-017 |
+| req-proto-015 | server đẩy snapshot cuối mỗi batch event trận/lobby; client áp snapshot, bỏ snapshot cũ; `move` gửi `pieceId = seat*4+horseId` | test-proto-016, test-proto-017, test-proto-018, test-proto-019 |
 
 ### phần bản cũ không dùng
 
@@ -370,3 +374,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-20 | `ready` mang `characterId`; thêm mã lỗi `character_taken` theo adr-0039 | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | adr-0044: server đẩy snapshot cuối mỗi batch event trận; client không tự dựng state từ event, bỏ snapshot cũ; thêm `req-proto-015` | diaryofagianna |
+| 2026-12-22 | sau review: mở rộng snapshot sang batch event lobby (`ready`/`updatesettings`/join/leave); ghi rõ lệnh chờ chỉ gỡ theo loại event + đúng ghế; `move` dùng `pieceId` | diaryofagianna |

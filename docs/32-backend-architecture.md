@@ -66,7 +66,7 @@ nguyên tắc:
 | nhận command | parse, rate limit, kiểm tra `controllerEpoch` và `rollId` |
 | áp dụng luật | gọi `apply()` của `@zodiac/rules` |
 | persist | ghi event và snapshot atomically trước khi broadcast |
-| phát sóng | gửi event cho mọi kết nối; đẩy thêm `snapshot` cuối mỗi batch event làm đổi ván (adr-0044) |
+| phát sóng | gửi event cho mọi kết nối; đẩy thêm `snapshot` cuối mỗi batch event làm đổi ván hoặc lobby (adr-0044) |
 | đồng hồ | deadline lượt, phát hiện mất kết nối, giữ chỗ, đóng phòng |
 | bot | tự chơi khi timeout, mất kết nối hoặc rời trận |
 | kết thúc | phát `matchended`, chép event log sang d1 |
@@ -132,7 +132,7 @@ create table rate (
 ```
 
 - `state.json` là snapshot mới nhất, ghi sau **mỗi nước đi** và mỗi chuyển trạng thái quan trọng.
-- bản `state` đó cũng được đẩy cho client dưới dạng message `snapshot` ở cuối mỗi batch event làm đổi `gameState` (`pushGameSnapshot`, adr-0044); client không tự dựng state từ event.
+- bản `state` đó cũng được đẩy cho client dưới dạng message `snapshot` ở cuối mỗi batch event làm đổi `gameState` hoặc trạng thái lobby (`ready`, `updatesettings`, join/leave phòng chờ) qua `pushGameSnapshot` (adr-0044); client không tự dựng state từ event.
 - `events` là log đầy đủ để replay và khôi phục; `actor` và `reason` cần cho kiểm toán quyết định của bot.
 - `resume_hash` thay vì token thô: lộ storage không lộ token.
 - `dedupe` giữ 256 command gần nhất để gửi lại không áp dụng hai lần (`req-proto-013`).
@@ -208,7 +208,8 @@ const id = env.RATE_SHARD.idFromName(actorKey);
 | chat, reaction, snapshot, reconnect | room do (theo phòng) | như cũ, `rate` trong state phòng |
 | resume (`hello` có `resumeToken`) | không qua shard | đã có `reconnect_1m` trong phòng |
 
-- shard ghi snapshot bộ đếm vào storage sau mỗi lần kiểm (kể cả lần bị từ chối) để evict không reset cửa sổ và strike.
+- shard ghi snapshot bộ đếm vào storage sau mỗi lần kiểm (kể cả lần bị từ chối) để evict không reset cửa sổ và strike; trước khi ghi gọi `limiter.prune(nowMs)` để bỏ bucket quá 24 giờ (`req-sec-007`), snapshot rỗng thì xoá khoá storage;
+- `enforceGlobalRateLimit` kiểm **cả** bucket băm IP lẫn bucket `guestId` (nếu có) và từ chối nếu một trong hai chạm ngưỡng: `guestId` do client tự khai nên không thể là bằng chứng danh tính duy nhất, còn IP băm thì ổn định theo kết nối.
 - thiếu binding `RATE_SHARD` hoặc shard lỗi → fail open, log đã redact; bộ đếm theo phòng vẫn còn.
 - **must not** dùng kv cho bộ đếm (`req-be-009`).
 
@@ -358,3 +359,4 @@ bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. nh�
 | 2026-12-20 | tách schema d1 sang 33; thêm cột `actor`, `reason`, `last_contact_at` và bảng `dedupe`; ghi bảng phần bản cũ bị thay thế | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | ghi nhịp phát `snapshot` cuối mỗi batch event trận theo adr-0044 | diaryofagianna |
+| 2026-12-22 | sau review: snapshot cả batch event lobby; shard prune 24 giờ và kiểm cả bucket IP + guestId | diaryofagianna |

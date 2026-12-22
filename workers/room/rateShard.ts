@@ -30,6 +30,7 @@ export const GLOBAL_RATE_LIMIT_RULES: Record<GlobalRateLimitKind, readonly RateL
 export interface RateShardStorageLike {
   get<T = unknown>(key: string): Promise<T | undefined>;
   put<T = unknown>(key: string, value: T): Promise<void>;
+  delete?(key: string): Promise<void>;
 }
 
 export interface RateShardStateLike {
@@ -96,9 +97,19 @@ export class RateLimitShardDurableObject {
       const limiter = await this.ensureLimiter();
       const nowMs = Date.now();
       const result = this.evaluate(limiter, actorKey, kind, nowMs);
-      // Persist on every attempt: both allowed (new timestamp) and denied (strike
-      // counter) attempts mutate the bucket.
-      await this.state.storage.put(STORAGE_KEY_RATE_SHARD, limiter.serialize());
+      // Purge buckets older than the 24h create_day window before persisting so a
+      // one-off actor's hashed key/timestamps never linger indefinitely (req-sec-007).
+      limiter.prune(nowMs);
+      const snapshot = limiter.serialize();
+      if (Object.keys(snapshot.buckets).length === 0) {
+        // Nothing left to remember: drop the stored snapshot instead of keeping an empty row.
+        if (this.state.storage.delete) await this.state.storage.delete(STORAGE_KEY_RATE_SHARD);
+        else await this.state.storage.put(STORAGE_KEY_RATE_SHARD, snapshot);
+      } else {
+        // Persist on every attempt: both allowed (new timestamp) and denied (strike
+        // counter) attempts mutate the bucket.
+        await this.state.storage.put(STORAGE_KEY_RATE_SHARD, snapshot);
+      }
       return result;
     });
 

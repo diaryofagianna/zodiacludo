@@ -561,13 +561,17 @@ export class RoomCore {
   }
 
   /**
-   * Append the authoritative snapshot at the end of a batch of game events (ADR-0044).
-   * Clients use events for notifications and seq tracking, but never rebuild board state
-   * from them; the snapshot is the single source of truth for `gameState`.
+   * Append the authoritative snapshot at the end of a batch of state-changing events
+   * (ADR-0044). Clients use events for notifications and seq tracking, but never
+   * rebuild board or lobby state from them; the snapshot is the single source of truth
+   * for both `gameState` and `room` (settings, seats, ready flags).
    */
   private pushGameSnapshot(broadcast: ServerToClientMessage[]): void {
-    if (!this.gameState) return;
-    if (this.lifecycle !== 'playing' && this.lifecycle !== 'finished') return;
+    if (this.lifecycle === 'playing' || this.lifecycle === 'finished') {
+      if (!this.gameState) return;
+    } else if (this.lifecycle !== 'waiting' && this.lifecycle !== 'ready') {
+      return;
+    }
     broadcast.push({
       v: PROTOCOL_VERSION,
       type: 'snapshot',
@@ -1062,6 +1066,8 @@ export class RoomCore {
       displayName: seat.name,
       characterId: seat.character,
     };
+    const broadcast: ServerToClientMessage[] = [joinedEvent];
+    this.pushGameSnapshot(broadcast);
 
     return {
       direct: [
@@ -1076,7 +1082,7 @@ export class RoomCore {
           availableCharacters: this.getAvailableCharacters(),
         },
       ],
-      broadcast: [joinedEvent],
+      broadcast,
       mutated: true,
       nextAlarmAt: this.getNextAlarmAt(nowMs),
     };
@@ -1130,6 +1136,7 @@ export class RoomCore {
         characterId: seat.character,
       },
     ];
+    this.pushGameSnapshot(broadcast);
     this.storeDedupe(msg.cmdId, broadcast, nowMs);
     return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
   }
@@ -1193,6 +1200,7 @@ export class RoomCore {
         changedBySeat: ctx.seat,
       },
     ];
+    this.pushGameSnapshot(broadcast);
     this.storeDedupe(msg.cmdId, broadcast, nowMs);
     return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
   }
@@ -1548,6 +1556,7 @@ export class RoomCore {
       });
       this.transferHostIfNeeded(nowMs, broadcast);
       this.updateLobbyLifecycle();
+      this.pushGameSnapshot(broadcast);
       this.storeDedupe(msg.cmdId, broadcast, nowMs);
       return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
     }

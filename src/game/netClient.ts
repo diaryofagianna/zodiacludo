@@ -91,21 +91,32 @@ interface PendingCommand {
 }
 
 /**
- * Server event type that acknowledges each mutating client command. A pending entry
- * is only retired by its own event type, so another player's chat/reaction can no
- * longer clear an unrelated in-flight command.
+ * Server event types that can acknowledge each mutating client command. A pending
+ * entry is only retired by its own event type (and, when the event carries a seat,
+ * only when that seat is ours), so another player's chat/reaction/ready can no
+ * longer clear an unrelated in-flight command. `leave` while a match is running
+ * emits `seatstatechanged` (and `matchended`) instead of `playerleft`.
  */
-const COMMAND_ACK_EVENT: Partial<Record<ClientToServerMessage['type'], ServerToClientMessage['type']>> = {
-  roll: 'rolled',
-  move: 'moved',
-  take_control: 'seatstatechanged',
-  ready: 'playerjoined',
-  startmatch: 'matchstarted',
-  updatesettings: 'settingsupdated',
-  leave: 'playerleft',
-  chat: 'chat',
-  reaction: 'reaction',
+const COMMAND_ACK_EVENTS: Partial<
+  Record<ClientToServerMessage['type'], readonly ServerToClientMessage['type'][]>
+> = {
+  roll: ['rolled'],
+  move: ['moved'],
+  take_control: ['seatstatechanged'],
+  ready: ['playerjoined'],
+  startmatch: ['matchstarted'],
+  updatesettings: ['settingsupdated'],
+  leave: ['playerleft', 'seatstatechanged'],
+  chat: ['chat'],
+  reaction: ['reaction'],
 };
+
+/** Seat that produced a server event, when the event payload carries one. */
+function eventSeat(msg: ServerToClientMessage): SeatIndex | null {
+  if (msg.type === 'settingsupdated') return msg.changedBySeat;
+  if ('seat' in msg && typeof msg.seat === 'number') return msg.seat;
+  return null;
+}
 
 export function createCommandId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -300,10 +311,18 @@ export class ZodiacNetClient {
     return cmdId;
   }
 
-  /** Drop pending commands whose command type is acknowledged by `eventType` (oldest first). */
-  private retirePendingCommandFor(eventType: ServerToClientMessage['type']): void {
+  /**
+   * Drop pending commands acknowledged by `msg` (oldest first). Matching requires
+   * both the command's ack event type and, when the event names a seat, that seat
+   * equals ours (welcome.seat); events without a seat (e.g. `matchstarted`) match
+   * by type alone.
+   */
+  private retirePendingCommandFor(msg: ServerToClientMessage): void {
+    const seat = eventSeat(msg);
+    if (seat !== null && this.seat !== null && seat !== this.seat) return;
     for (const [cmdId, pending] of this.pendingCommands) {
-      if (COMMAND_ACK_EVENT[pending.message.type] === eventType) {
+      const ackEvents = COMMAND_ACK_EVENTS[pending.message.type];
+      if (ackEvents && ackEvents.includes(msg.type)) {
         this.pendingCommands.delete(cmdId);
         return;
       }
@@ -397,8 +416,8 @@ export class ZodiacNetClient {
     }
 
     // Retire only the pending command that this event actually acknowledges; an
-    // unrelated event (e.g. another player's chat) must not clear an in-flight command.
-    this.retirePendingCommandFor(msg.type);
+    // unrelated event (e.g. another player's chat/ready) must not clear an in-flight command.
+    this.retirePendingCommandFor(msg);
 
     this.opts.onEvent?.(msg);
   }

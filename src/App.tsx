@@ -11,6 +11,7 @@ import { OnlineEntryScaffold } from './components/screens/OnlineEntryScaffold.ts
 import { extractRoomCode, isValidRoomCode, type PreGameScreen } from './components/screens/roomCode.ts';
 import { ONLINE_API_BASE, ONLINE_ENABLED, ONLINE_WS_BASE } from './game/onlineConfig.ts';
 import { useOnlineRoom } from './hooks/useOnlineRoom.ts';
+import { buildOnlineMoveMessage } from './game/onlineCommands.ts';
 import type { GameState } from './game/rules.ts';
 import type { ProtocolSnapshotPayload } from './game/protocol.ts';
 import { SetupScreen, DEFAULT_SETUP, seatsForPlayers, type SetupConfig } from './components/SetupScreen.tsx';
@@ -281,16 +282,10 @@ export const App: React.FC = () => {
   const handleOnlineMove = useCallback(
     (move: import('./game/rules.ts').MoveOption) => {
       const epoch = online.room?.seats[online.mySeat ?? 0]?.controllerEpoch ?? 0;
-      const die = (move.dieIndices.length === 2 ? 'sum' : (move.dieIndices[0] ?? 0) + 1) as 1 | 2 | 'sum';
-      online.send({
-        v: 2,
-        type: 'move',
-        cmdId: '',
-        rollId: onlineRollId,
-        controllerEpoch: epoch,
-        pieceId: move.horseId,
-        die,
-      });
+      // Wire `pieceId` is seat*4 + horseId (`move.pieceId`), not the seat-local horseId.
+      online.send(
+        buildOnlineMoveMessage({ move, rollId: onlineRollId, controllerEpoch: epoch, cmdId: '' })
+      );
     },
     [online, onlineRollId]
   );
@@ -500,6 +495,8 @@ export const App: React.FC = () => {
       }
 
       if (kGame.players[kGame.currentSeat].control !== 'human') return;
+      // Online shortcuts only act for our own seat; otherwise the server rejects them.
+      if (onlineGame && online.mySeat !== null && kGame.currentSeat !== online.mySeat) return;
 
       if (key === 'r') {
         if (kGame.phase === 'ROLL') {
@@ -557,6 +554,7 @@ export const App: React.FC = () => {
     game,
     onlineGame,
     onlineMoves,
+    online.mySeat,
     handoffPendingSeat,
     handleExecuteMove,
     handleRoll,

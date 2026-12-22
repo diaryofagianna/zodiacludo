@@ -156,3 +156,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-22 | thêm adr-0042 (dời replay online sang v1.2); đánh dấu adr-0026 bị thay thế ở phần tiếp cận, giữ nguyên phần archive/retention | diaryofagianna |
 | 2026-12-22 | thêm adr-0043 (shard do theo actor cho rate limit tạo/tham gia phòng) | diaryofagianna |
 | 2026-12-22 | thêm adr-0044 (server đẩy snapshot cuối mỗi batch event trận; client không tự dựng state) | diaryofagianna |
+| 2026-12-22 | sau review 89613c2: mở rộng snapshot sang lobby, ack lệnh chờ theo ghế, prune shard 24h, rate limit kiểm cả IP + guestId, sửa `pieceId` nước đi online | diaryofagianna |

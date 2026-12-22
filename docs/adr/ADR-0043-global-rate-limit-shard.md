@@ -14,9 +14,9 @@ Thêm một lỗi cùng chỗ: `RoomDurableObject.fetch` sinh khoá ip bằng `i
 
 Thêm một durable object thứ hai, `RateLimitShardDurableObject`, đánh địa chỉ theo **actor** chứ không theo mã phòng:
 
-- `idFromName(actorKey)` với `actorKey = guestId ?? hashIpForRateLimit(cf-connecting-ip)`. Ip chỉ đi vào dưới dạng băm 24 hex, không lưu ip thô (`req-sec-007`, `40` §dữ liệu cá nhân).
+- `idFromName(actorKey)` cho **cả hai** khoá: băm `cf-connecting-ip` (24 hex, ổn định, không lưu ip thô — `req-sec-007`, `40` §dữ liệu cá nhân) và `guestId` khi hello có khai. Một trong hai bucket chạm ngưỡng là từ chối: `guestId` do client tự khai nên nếu chỉ dựa vào nó thì xoay chuỗi mỗi lần là né được `create_10m`/`create_day`/`join_10m`.
 - Shard kiểm `create_10m` + `create_day` cho `intent = create`, `join_10m` cho `intent = join`, trả `{ allowed, retryAfterSeconds, rule }`. Từ chối trước khi phòng kịp tạo/ghi bất cứ thứ gì, đúng hợp đồng `rate_limited` + `retryAfter` của `30`.
-- Bộ đếm dùng lại `RateLimiter` của `security.ts`, ghi snapshot vào storage của shard sau **mỗi** lần kiểm (kể cả lần bị từ chối, để strike/cooldown không mất khi evict).
+- Bộ đếm dùng lại `RateLimiter` của `security.ts`, ghi snapshot vào storage của shard sau **mỗi** lần kiểm (kể cả lần bị từ chối, để strike/cooldown không mất khi evict); trước khi ghi gọi `limiter.prune(nowMs)` để bucket quá cửa sổ 24 giờ không sống mãi (`req-sec-007`), và snapshot rỗng thì xoá khoá storage thay vì giữ bản ghi rỗng.
 - Việc kiểm nằm ở adapter `RoomDurableObject.webSocketMessage`, trước `blockConcurrencyWhile`; `RoomCore` giữ nguyên hàm thuần và bộ đếm theo phòng cho chat/reaction/snapshot/reconnect.
 - Handshake `hello` có `resumeToken` **không** đi qua shard: resume đã có `reconnect_1m` trong phòng, và một kết nối lại hợp lệ không được tính là "tạo phòng mới".
 - Thiếu binding `RATE_SHARD` (bản deploy cũ) hoặc shard lỗi → **fail open**, ghi log đã redact. Bộ đếm theo phòng vẫn chặn trong phòng; ưu tiên vận hành thắng một sự cố kiểm soát lạm dụng.
@@ -37,7 +37,7 @@ Thêm một durable object thứ hai, `RateLimitShardDurableObject`, đánh đ�
 - `req-sec-005` giờ đúng trên toàn hệ thống: 6 lần tạo phòng từ cùng actor, kể cả 6 mã phòng khác nhau, lần thứ 6 bị `rate_limited`.
 - Khoá ip đổi từ "theo kết nối" sang băm của `cf-connecting-ip`; đây là thay đổi hành vi có chủ đích, không phải đổi hợp đồng v2 (client không thấy).
 - Deploy phải kèm migration `v2`. Rollback worker không gỡ do đã tạo; do shard cũ để lại vô hại (chỉ là bộ đếm), có thể xoá thủ công nếu muốn.
-- Test: `test-sec-015` (shard + snapshot + khoá ip băm) và `test-e2e-020` (6 mã phòng khác nhau cùng guest id, resume được miễn, actor khác không bị ảnh hưởng).
+- Test: `test-sec-015` (shard + snapshot + khoá ip băm + prune bucket 24 giờ) và `test-e2e-020` (6 mã phòng khác nhau cùng guest id, xoay guest id từ cùng ip vẫn bị chặn, cùng guest id qua ip mới vẫn bị bucket guest chặn, resume được miễn, actor khác ip khác không bị ảnh hưởng).
 - Chi phí: mỗi actor có hoạt động tạo/join giữ một do nhỏ với một khoá storage; bộ đếm tự cũ đi và bị `prune` theo cửa sổ 24 giờ khi ghi.
 - `docs/32` thêm mục "rate-limit shard durable object"; `docs/40` sửa câu "bộ đếm lưu trong do theo phòng" thành hai tầng: shard theo actor cho create/join, theo phòng cho phần còn lại.
 

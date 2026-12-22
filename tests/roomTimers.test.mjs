@@ -318,7 +318,7 @@ await check('test-e2e-020 [req-sec-005][req-be-007] global shard stops room-crea
     }),
   };
 
-  const openRoom = (code, guestId) => {
+  const openRoom = (code, guestId, ipKey = 'ip_hashed') => {
     const store = new Map();
     const state = {
       storage: {
@@ -350,7 +350,7 @@ await check('test-e2e-020 [req-sec-005][req-be-007] global shard stops room-crea
     const ws = {
       send: (data) => sent.push(JSON.parse(data)),
       close: () => {},
-      deserializeAttachment: () => ({ connectionId: `conn-${code}`, roomCode: code, clientIpKey: 'ip_hashed' }),
+      deserializeAttachment: () => ({ connectionId: `conn-${code}`, roomCode: code, clientIpKey: ipKey }),
     };
     const send = async (payload) => {
       await room.webSocketMessage(ws, JSON.stringify({ v: 2, ...payload }));
@@ -404,8 +404,50 @@ await check('test-e2e-020 [req-sec-005][req-be-007] global shard stops room-crea
   assert.equal(resumeRoom.sent[0].type, 'error');
   assert.notEqual(resumeRoom.sent[0].code, 'rate_limited', 'resume path is not rate limited by the shard');
 
-  // A different actor keeps its own bucket.
-  const otherRoom = openRoom('RATEF4', 'g-innocent');
+  // Rotating guestId from the same IP does not mint a fresh bucket: the hashed IP
+  // bucket is always checked, so a self-declared guestId cannot bypass the limit.
+  const rotatedRoom = openRoom('RATEF5', 'g-rotated-new', 'ip_hashed');
+  await rotatedRoom.send({
+    type: 'hello',
+    roomCode: 'RATEF5',
+    intent: 'create',
+    guestId: 'g-rotated-new',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'Rotated',
+  });
+  assert.equal(rotatedRoom.sent[0].type, 'error');
+  assert.equal(rotatedRoom.sent[0].code, 'rate_limited', 'fresh guestId on a capped IP is blocked');
+
+  // Same guestId from fresh IPs is still capped by the guest bucket.
+  for (let i = 0; i < 5; i++) {
+    const freshIpRoom = openRoom(`RATE${letters[i]}2`, 'g-same-guest', `ip_fresh_${i}`);
+    await freshIpRoom.send({
+      type: 'hello',
+      roomCode: `RATE${letters[i]}2`,
+      intent: 'create',
+      guestId: 'g-same-guest',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+      displayName: 'SameGuest',
+    });
+    assert.equal(freshIpRoom.sent[0].type, 'welcome', `same guest create ${i + 1} allowed`);
+  }
+  const sameGuestBlocked = openRoom('RATEH2', 'g-same-guest', 'ip_fresh_9');
+  await sameGuestBlocked.send({
+    type: 'hello',
+    roomCode: 'RATEH2',
+    intent: 'create',
+    guestId: 'g-same-guest',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'SameGuest',
+  });
+  assert.equal(sameGuestBlocked.sent[0].type, 'error');
+  assert.equal(sameGuestBlocked.sent[0].code, 'rate_limited', 'guest bucket caps id reuse across IPs');
+
+  // A different actor on a different IP keeps its own bucket.
+  const otherRoom = openRoom('RATEF4', 'g-innocent', 'ip_hashed_other');
   await otherRoom.send({
     type: 'hello',
     roomCode: 'RATEF4',
