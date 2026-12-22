@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 01, 03 | — | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 01, 03 | adr-0045 | 2026-12-22 |
 
 > mục đích: mô tả người chơi đi qua sản phẩm thế nào, trên điện thoại trước tiên.
 > ngoài phạm vi: cấu trúc code (xem 21) và cảnh 3d (xem 22).
@@ -28,15 +28,16 @@ ba chế độ và phạm vi từng chế độ ở 01 §4. ván tại chỗ chu
 | --- | --- | --- |
 | 1 | hud sáng lên, đồng hồ chạy (chỉ online), nút xúc xắc bật | nút xúc xắc, hoặc phím `r` |
 | 2 | xúc xắc lăn 700 ms, mặt kết quả hiện | — |
-| 3 | nước hợp lệ đánh dấu bằng vòng sáng dưới ô đích | chạm quân, một chạm, không xác nhận |
-| 3b | chế độ hai xúc xắc: một cú chạm có thể ứng với hai cách đi (dùng tổng hoặc dùng một viên) | chọn cách đi trong bảng hiện ra |
+| 3 | quân hợp lệ là đích chạm (trên bàn không vẽ vòng đích nào khi quân chỉ có một đích) | chạm quân: nếu quân có đúng một đích thì đi ngay, không xác nhận |
+| 3b | quân có từ hai đích trở lên (chế độ hai xúc xắc, ví dụ tổng hoặc một viên): thanh xúc xắc đổi lời nhắc "chạm ô đích để đi", các vòng sáng dưới ô đích hiện ra | chạm ô đích (vòng sáng) để đi; chạm lại quân hoặc `esc` để bỏ chọn |
 | 4 | quân đi 220 ms mỗi ô; bắt quân và hoàn tất có hiệu ứng riêng | — |
 | 5 | còn viên dùng được thì về bước 3; có lượt thưởng thì về bước 1 | — |
 | 6 | chuyển lượt 250 ms | — |
 
 - không có nước hợp lệ: hud báo "không đi được", lượt tự kết thúc, không cần bấm gì.
-- chỉ nước hợp lệ được đánh dấu trực tiếp trên bàn 3d (vòng sáng quanh quân và ô đích), không hiển thị hàng nút gợi ý/hướng dẫn nước đi phía trên thanh xúc xắc; người chơi chạm trực tiếp quân/ô đích trên bàn (hoặc dùng phím `1`–`4` / `enter`), và nếu state lệch thì hiện lý do từ engine.
-- một chạm là đủ khi chỉ có một cách đi; khi hai xúc xắc cho phép hai cách, hiện bảng chọn thay vì đoán hộ người chơi (21).
+- chỉ nước hợp lệ được đánh dấu trực tiếp trên bàn 3d, không hiển thị hàng nút gợi ý/hướng dẫn nước đi phía trên thanh xúc xắc; người chơi chạm trực tiếp quân/ô đích trên bàn (hoặc dùng phím `1`–`4` / `enter`), và nếu state lệch thì hiện lý do từ engine.
+- một chạm là đủ: mỗi quân được gom theo ô đích; quân có đúng một đích đi ngay khi chạm quân. Quân có nhiều đích thì chạm quân để chọn, các đích hiện thành vòng sáng và chạm vòng nào thì đi tới đó; không còn bảng "chọn cách đi theo xúc xắc" khi chạm trên bàn (adr-0045).
+- bàn phím: `1`–`4` chọn quân (một đích đi ngay, nhiều đích lần lượt chuyển vòng sáng), `enter` xác nhận vòng đang chọn.
 - hết giờ (online): server tự tung và tự đi, hud hiện "tự động chơi" trên ghế đó.
 
 ## mobile-first
@@ -114,3 +115,4 @@ mã lỗi và cách client phản ứng ở 30.
 | 2026-12-20 | thêm bước chọn cách đi khi hai xúc xắc cho phép nhiều cách | openhands |
 | 2026-12-21 | bỏ hàng nút gợi ý nước đi (`Xuất quân` / `Đi N bước`) phía trên thanh xúc xắc; chỉ dẫn nước hợp lệ hiển thị trực tiếp trên bàn 3d | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | chạm quân có một đích đi ngay, không vẽ vòng đích; quân nhiều đích chọn bằng vòng sáng ô đích thay bảng chọn cách đi (adr-0045) | diaryofagianna |

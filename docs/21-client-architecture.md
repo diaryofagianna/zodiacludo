@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 02, 11 | adr-0001 | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 02, 11 | adr-0001, adr-0045 | 2026-12-22 |
 
 > mục đích: định nghĩa cấu trúc code client, ranh giới giữa ui, engine và 3d.
 > ngoài phạm vi: giao diện người dùng (xem 20), asset 3d (xem 22), message mạng (xem 30).
@@ -106,8 +106,9 @@ chiều phụ thuộc một hướng: ui và scene gọi engine, engine không g
 | ý định | `onRollDice`, `onSelectHorse`, `onExecuteMove`, `onAmbiguousMove` | cảnh → ui |
 | vòng đời | `onSceneReady` | cảnh → ui |
 
-- `legalMoves` do engine tính, cảnh 3d đánh dấu trực tiếp quân và ô đích hợp lệ; `PlayingHud` không hiển thị hàng nút gợi ý nước đi phía trên thanh xúc xắc và cảnh không kiểm luật (nguyên tắc 3).
-- `onAmbiguousMove` xảy ra khi một cú chạm ứng với nhiều nước (chế độ hai xúc xắc); ui hiện bảng chọn thay vì đoán.
+- `legalMoves` do engine tính; `useGameSession` gom chúng theo ô đích bằng `groupMovesByDestination` (khóa `toZone:toProgress`). `onSelectHorse` của cảnh chỉ báo ý định chọn quân; ui quyết định: quân có một đích thì `handleExecuteMove` ngay, có từ hai đích thì giữ quân ở trạng thái chọn (`selectedHorse`) để cảnh vẽ vòng sáng các đích và `onExecuteMove` từ vòng được chọn mới đi. `PlayingHud` không hiển thị hàng nút gợi ý nước đi phía trên thanh xúc xắc và cảnh không kiểm luật (nguyên tắc 3).
+- cảnh chỉ vẽ vòng sáng ô đích khi quân đang chọn có từ hai đích trở lên (`destGroups.size < 2` thì bỏ qua); bàn phím `1`–`4` chọn quân, `enter` xác nhận vòng đang chọn.
+- `onAmbiguousMove` vẫn có trong hợp đồng `ThreeBoardCanvas` nhưng cảnh không còn gọi; bảng chọn cách đi theo xúc xắc không còn xuất hiện khi chạm bàn (adr-0045).
 - `exportImageSignal` dùng cho ảnh chia sẻ; không ảnh hưởng state ván.
 - linh vật nạp từ GLB qua `zodiacGlbModels`; cảnh chỉ gọi `createCharacterPiece` và không biết quân đến từ GLB hay builder thủ tục.
 
@@ -241,3 +242,4 @@ ngân sách bundle (shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình
 | 2026-12-21 | cập nhật danh sách component (`PlayingHud`, `ScreenOverlays`, `GameModals`, `ReplayModal`, `ErrorBoundary`) và ghi rõ chọn nước trực tiếp trên bàn 3d (bỏ hàng chip gợi ý nước đi) | diaryofagianna |
 | 2026-12-21 | bổ sung các khóa `localStorage` thực tế của bản local hiện tại, bao gồm `co_ca_ngua_muted` từ `src/utils/sound.ts` | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | ghi `groupMovesByDestination`, đi ngay khi quân có một đích, chọn đích bằng vòng sáng khi có nhiều đích; `onAmbiguousMove` không còn được cảnh gọi (adr-0045) | diaryofagianna |

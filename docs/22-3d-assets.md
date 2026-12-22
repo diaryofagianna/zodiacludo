@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 20, 21 | adr-0001 | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 20, 21 | adr-0001, adr-0045 | 2026-12-22 |
 
 > mục đích: định nghĩa cảnh 3d, camera, linh vật, asset và ngân sách hiệu năng.
 > ngoài phạm vi: luật (xem 10), logic giao diện (xem 21), kiểm thử hiệu năng (xem 50).
@@ -37,7 +37,7 @@ yêu cầu miền `req-cli-*` về camera và cảnh 3d phát biểu ở đây.
 - `instancedMesh` 16 instance, `instanceColor` theo ghế (đỏ, lục, vàng, lam).
 - mỗi instance chỉ có `position`, `quaternion`, `scale`; **must not** tạo mesh riêng cho từng quân.
 - chọn quân: raycast lên hitbox proxy (hình trụ cao 1.2 đơn vị), không raycast lên mesh chi tiết.
-- đánh dấu nước hợp lệ: vòng sáng dưới ô đích kèm nhấp nháy; tắt nhấp nháy khi reduced motion.
+- đánh dấu nước hợp lệ: vòng sáng dưới ô đích kèm nhấp nháy; tắt nhấp nháy khi reduced motion. Chỉ vẽ khi quân đang chọn có từ hai ô đích trở lên; quân có một đích đi ngay khi chạm nên không có vòng nào để vẽ (adr-0045).
 - quân bị bắt: cung parabol về chuồng 400 ms rồi mới cập nhật instance.
 - hoàn tất: thu nhỏ và particle 600 ms.
 
@@ -289,3 +289,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-20 | ghi rõ bậc dự phòng builder chưa gọi được (DEBT-005); chỉ GLB và `classic` đang chạy | openhands |
 | 2026-12-21 | cập nhật sau review code: đóng DEBT-005 (`buildZodiacPiece` + `zodiac/shared.ts` + `zodiac/builders/*` đã hoạt động), ghi nhận đế tiện/mắt có đốm sáng/biểu cảm theo ghế, 4 linh vật quỹ đạo ở `clayEarthBootScene.ts` và hệ thống âm thanh Web Audio `src/utils/sound.ts` | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | vòng sáng ô đích chỉ vẽ khi quân có từ hai đích trở lên (adr-0045) | diaryofagianna |

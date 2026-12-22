@@ -26,7 +26,7 @@
 
 **status — v1.2.0 released 2026-12-22**: online rooms, chat/reports, resume token, reconnect and bot seat fill (v1.1), plus linked accounts, leaderboard scoring and participant-gated online replay (v1.2) are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. OIDC sign-in needs operator secrets (`OIDC_GOOGLE_*` / `OIDC_APPLE_*`, `AUTH_SIGNING_KEYS`); without them the auth endpoints fail closed and the UI shows "not configured". See [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) for the replay rollout and [docs/41](./docs/41-operations-delivery.md) for the release checklist.
 
-This repository started as a documentation-first project (19 specs + 42 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
+This repository started as a documentation-first project (19 specs + 45 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
 
 ## demo preview
 
@@ -50,8 +50,8 @@ npm run preview         # serve the production build
 npm test                # 50 core rules/assets/pregame/retry tests (node >= 22)
 npm run test:v11        # 9 v1.1 engine/command/commit-reveal tests
 npm run test:proto      # 13 protocol checks + 6 seat-hold/take_control timer checks
-npm run test:sec        # 14 origin/CSP/token/chat/rate-limit/flag checks
-npm run test:v12        # 8 v1.2 auth/account/scoring/replay checks (in-memory SQLite D1)
+npm run test:sec        # 15 origin/CSP/token/chat/rate-limit/flag checks
+npm run test:v12        # 14 v1.2 auth/account/scoring/replay/board-tap checks (in-memory SQLite D1)
 npm run test:fixtures   # 12 canonical json rule fixtures
 npm run test:standings  # 4 VictoryOverlay ssr tests
 npm run test:coverage   # hard line/branch thresholds on rules.ts, guestId.ts, bot.ts, crypto.ts
@@ -61,7 +61,7 @@ npm run check:bundles   # verify docs/22 gzip bundle limits after build
 npm run test:all        # every local gate above + 22 browser e2e (playwright)
 ```
 
-Online E2E needs a local Worker: `npx wrangler dev --local --port 8787` then `npm run test:e2e:online` (3 tests). The `k6` load script is `npm run load:online` against a running Worker.
+Online E2E needs a local Worker: `npx wrangler dev --local --port 8787` then `npm run test:e2e:online` (8 tests: 4 online, 4 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
 
 requirements: node 22+ (the test scripts import `.ts` files directly via node's type stripping).
 
@@ -75,6 +75,7 @@ requirements: node 22+ (the test scripts import `.ts` files directly via node's 
 | pass & play — 2–4 humans on one device | ✅ local |
 | 1-die / 2-dice variants (sum, split, maximal chains, bonus rolls) | ✅ |
 | 12 zodiac mascots: glb models with procedural fallback | ✅ |
+| tap-to-move: a horse with one destination moves on the tap, several destinations show target pads to pick from ([ADR-0045](./docs/adr/ADR-0045-tap-horse-single-destination.md)) | ✅ |
 | character picker per seat (3d snapshot thumbnails, emoji fallback) | ✅ |
 | victory cosmic diorama + standings | ✅ |
 | vietnamese / english / russian ui | ✅ |
@@ -155,9 +156,10 @@ zodiacludo/
 │                           bundles, sim, pages deploy) and d1-backup.yml (daily age-encrypted export as artifact)
 ├── reports/                durable release evidence (rollback drills, flag continuity, anonymized migration)
 ├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, v11 9,
-│                           protocol 8 + timers 2, security 11, fixtures 12, SSR 4, sim 4
-│                           (= 100 node checks) plus 22 browser e2e and 3 online e2e
-└── docs/                   19 specs + 42 adrs + privacy policy (source of truth)
+│                           protocol 13 + timers 6, security 15, v12 14, fixtures 12, SSR 4, sim 4
+│                           (= 127 node checks) plus 8 browser e2e (smoke 3, a11y 3, i18n 2)
+│                           and 8 online e2e (online 4, onlinev12 4)
+└── docs/                   19 specs + 45 adrs + privacy policy (source of truth)
 ```
 
 ## rules engine (`src/game/rules.ts`)

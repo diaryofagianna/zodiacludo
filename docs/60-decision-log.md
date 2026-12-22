@@ -102,6 +102,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md) | dời replay online sang v1.2; v1.1 chỉ giữ lưu event ở d1 | approved | 2026-12-22 | adr-0026 (phần truy xuất v1.1) |
 | [adr-0043](adr/ADR-0043-global-rate-limit-shard.md) | rate limit tạo/tham gia phòng bằng durable object shard theo actor | approved | 2026-12-22 | — |
 | [adr-0044](adr/ADR-0044-push-snapshot-per-event-batch.md) | đẩy snapshot sau mỗi batch event trận, client không tự dựng state | approved | 2026-12-22 | — |
+| [adr-0045](adr/ADR-0045-tap-horse-single-destination.md) | chạm quân có một đích đi ngay, nhiều đích chọn bằng vòng sáng ô đích | approved | 2026-12-22 | — |
 
 ## đối chiếu với sổ quyết định nguồn
 
@@ -158,3 +159,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-22 | thêm adr-0044 (server đẩy snapshot cuối mỗi batch event trận; client không tự dựng state) | diaryofagianna |
 | 2026-12-22 | sau review 89613c2: mở rộng snapshot sang lobby, ack lệnh chờ theo ghế, prune shard 24h, rate limit kiểm cả IP + guestId, sửa `pieceId` nước đi online | diaryofagianna |
 | 2026-12-22 | chốt lại adr-0008 (bỏ "chưa chốt. đề xuất:"), thống nhất ngưỡng 10 ván / `LIMIT 100`; migration `0002` cho auth + `participant_token_hash`; replay fail-closed ngay cả khi bật cờ; thêm checklist v1.2 ở 41 | diaryofagianna |
+| 2026-12-22 | thêm adr-0045 (chạm quân một đích đi ngay, nhiều đích chọn bằng vòng sáng ô đích thay bảng chọn xúc xắc) | diaryofagianna |
