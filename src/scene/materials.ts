@@ -6,11 +6,11 @@ export interface SceneMaterialLibrary {
   terracottaRim: THREE.MeshStandardMaterial;
   tabletop: THREE.MeshStandardMaterial;
   warmCreamTile: THREE.MeshStandardMaterial;
-  ivoryDieMaterials: THREE.MeshStandardMaterial[];
+  ivoryDieMaterial: THREE.MeshStandardMaterial;
   seatPlastic: Record<SeatIndex, THREE.MeshPhysicalMaterial>;
   seatMatte: Record<SeatIndex, THREE.MeshStandardMaterial>;
   seatPad: Record<SeatIndex, THREE.MeshStandardMaterial>;
-  finishTileMaterials: Record<SeatIndex, THREE.MeshStandardMaterial[]>;
+  finishTileMaterials: Record<SeatIndex, THREE.MeshStandardMaterial>;
   goldTrim: THREE.MeshStandardMaterial;
   eyeWhite: THREE.MeshStandardMaterial;
   eyePupil: THREE.MeshStandardMaterial;
@@ -31,11 +31,17 @@ export interface SceneMaterialLibrary {
   dispose: () => void;
 }
 
-function createDieFaceTexture(value: number, maxAniso: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
+/** Vẽ một mặt xúc xắc 128×128 tại (x, y) với cạnh `size` lên context cho trước. */
+function drawDieFace(
+  ctx: CanvasRenderingContext2D,
+  value: number,
+  x: number,
+  y: number,
+  size: number
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 128, size / 128);
 
   // Ivory rounded square background
   ctx.fillStyle = '#FFF9EE';
@@ -87,21 +93,40 @@ function createDieFaceTexture(value: number, maxAniso: number): THREE.CanvasText
     ctx.fill();
   }
 
+  ctx.restore();
+}
+
+/**
+ * Atlas 6 mặt xúc xắc trên một hàng: cả viên xúc xắc dùng chung một material
+ * nên mỗi viên chỉ còn một draw call.
+ */
+function createDieAtlasTexture(maxAniso: number): THREE.CanvasTexture {
+  const cell = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = cell * 6;
+  canvas.height = cell;
+  const ctx = canvas.getContext('2d')!;
+  for (let value = 1; value <= 6; value++) {
+    drawDieFace(ctx, value, (value - 1) * cell, 0, cell);
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAniso;
   return tex;
 }
 
-function createFinishNumberTexture(
+/** Vẽ một ô số đích 128×128 tại (x, y) với cạnh `size` lên context cho trước. */
+function drawFinishNumberTile(
+  ctx: CanvasRenderingContext2D,
   num: number,
   bgColor: string,
-  maxAniso: number
-): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
+  x: number,
+  y: number,
+  size: number
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 128, size / 128);
 
   ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, 128, 128);
@@ -151,6 +176,22 @@ function createFinishNumberTexture(
   ctx.fillStyle = '#FFFDF8';
   ctx.fillText(String(num), 64, 67);
 
+  ctx.restore();
+}
+
+/**
+ * Atlas 6 số đích (1..6) trên một hàng cho mỗi màu ghế: 6 ô dùng chung một material
+ * nên cả làn chỉ còn một draw call sau khi gộp mesh.
+ */
+function createFinishAtlasTexture(bgColor: string, maxAniso: number): THREE.CanvasTexture {
+  const cell = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = cell * 6;
+  canvas.height = cell;
+  const ctx = canvas.getContext('2d')!;
+  for (let num = 1; num <= 6; num++) {
+    drawFinishNumberTile(ctx, num, bgColor, (num - 1) * cell, 0, cell);
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAniso;
@@ -260,25 +301,20 @@ export function createSceneMaterials(
   );
 
   // BoxGeometry face material order: +x (3), -x (4), +y (1), -y (6), +z (2), -z (5)
-  const dieFaceOrder = [3, 4, 1, 6, 2, 5];
-  const ivoryDieMaterials = skipBoardTextures
-    ? []
-    : dieFaceOrder.map((val) =>
-        trackMat(
-          new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            map: trackTex(createDieFaceTexture(val, maxAniso)),
-            roughness: 0.34,
-            metalness: 0.02,
-            envMapIntensity: 0.35,
-          })
-        )
-      );
+  const ivoryDieMaterial = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: skipBoardTextures ? null : trackTex(createDieAtlasTexture(maxAniso)),
+      roughness: 0.34,
+      metalness: 0.02,
+      envMapIntensity: 0.35,
+    })
+  );
 
   const seatPlastic = {} as Record<SeatIndex, THREE.MeshPhysicalMaterial>;
   const seatMatte = {} as Record<SeatIndex, THREE.MeshStandardMaterial>;
   const seatPad = {} as Record<SeatIndex, THREE.MeshStandardMaterial>;
-  const finishTileMaterials = {} as Record<SeatIndex, THREE.MeshStandardMaterial[]>;
+  const finishTileMaterials = {} as Record<SeatIndex, THREE.MeshStandardMaterial>;
 
   ([0, 1, 2, 3] as SeatIndex[]).forEach((seat) => {
     const theme = SEAT_THEMES[seat];
@@ -308,19 +344,17 @@ export function createSceneMaterials(
         envMapIntensity: 0.22,
       })
     );
-    finishTileMaterials[seat] = skipBoardTextures
-      ? []
-      : [1, 2, 3, 4, 5, 6].map((num) =>
-          trackMat(
-            new THREE.MeshStandardMaterial({
-              color: 0xffffff,
-              map: trackTex(createFinishNumberTexture(num, theme.primary, maxAniso)),
-              roughness: 0.42,
-              metalness: 0.02,
-              envMapIntensity: 0.24,
-            })
-          )
-        );
+    finishTileMaterials[seat] = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: skipBoardTextures
+          ? null
+          : trackTex(createFinishAtlasTexture(theme.primary, maxAniso)),
+        roughness: 0.42,
+        metalness: 0.02,
+        envMapIntensity: 0.24,
+      })
+    );
   });
 
   const goldTrim = trackMat(
@@ -467,7 +501,7 @@ export function createSceneMaterials(
     terracottaRim,
     tabletop,
     warmCreamTile,
-    ivoryDieMaterials,
+    ivoryDieMaterial,
     seatPlastic,
     seatMatte,
     seatPad,

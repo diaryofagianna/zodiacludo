@@ -298,3 +298,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-22 | sửa thời lượng animation lăn xúc xắc theo `diceModel.ts`: 0,34 s thay vì 700 ms (lệch tài liệu có từ trước) | diaryofagianna |
 | 2026-12-22 | ảnh chụp linh vật dùng cùng tone mapping, exposure và đèn/môi trường với bàn cờ để màu ảnh không bị tối hơn quân | diaryofagianna |
 | 2026-12-22 | sửa gốc asset GLB ở bản build production: đọc trực tiếp `import.meta.env.BASE_URL` thay vì gián tiếp để không rơi về `/` khi deploy dưới `/zodiacludo/` | diaryofagianna |
+| 2026-12-22 | gộp mesh tĩnh của bàn cờ theo material và dùng atlas cho mặt xúc xắc + số làn đích: draw call bàn 106→38, xúc xắc 16→6 (proxy software WebGL) | diaryofagianna |

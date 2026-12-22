@@ -34,6 +34,7 @@ interface PerfContext {
 export interface DevicePerfSnapshot {
   measuredAt: string;
   harness: 'zodiacludo on-device perf probe (docs/41 pc-002, exempt-002)';
+  buildId: string;
   status: 'warming_up' | 'ready';
   elapsedMs: number;
   samples: number;
@@ -110,6 +111,7 @@ export function snapshot(): DevicePerfSnapshot {
   return {
     measuredAt: new Date().toISOString(),
     harness: 'zodiacludo on-device perf probe (docs/41 pc-002, exempt-002)',
+    buildId: __BUILD_ID__,
     status: ready ? 'ready' : 'warming_up',
     elapsedMs: Math.round(elapsedMs),
     samples: samples.length,
@@ -148,7 +150,7 @@ function updateHud(now: number): void {
   const s = snapshot();
   const fmt = (v: number | null, unit = '') => (v === null ? '…' : `${v}${unit}`);
   hudStats.textContent = [
-    'zodiac perf · ?perf=1',
+    `zodiac perf · ?perf=1 · ${__BUILD_ID__}`,
     `fps avg60 ${fmt(s.fpsAvg60s)} · p95 ${fmt(s.frameP95Ms, ' ms')}`,
     `draw calls ${fmt(s.drawCallsAvg)} avg / ${fmt(s.drawCallsMax)} max`,
     `tris ${fmt(s.trianglesAvg)} · dpr ${fmt(s.pixelRatio)}`,

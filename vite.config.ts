@@ -6,6 +6,16 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
+/**
+ * Mã nhận diện bản build, hiện ở HUD `?perf=1` và trong snapshot pc-002 để không đo
+ * nhầm bản PWA còn cache. CI dùng commit SHA; build tay dùng mốc thời gian.
+ */
+const buildId =
+  (process.env.VITE_BUILD_ID && process.env.VITE_BUILD_ID.trim()) ||
+  (process.env.GITHUB_SHA
+    ? process.env.GITHUB_SHA.slice(0, 12)
+    : `local-${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)}`);
+
 function extractAllowedOrigin(raw: string | undefined, protocols: readonly string[]): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -99,6 +109,7 @@ export default defineConfig(({ mode }) => {
     base: './',
     define: {
       __APP_VERSION__: JSON.stringify(`v${pkg.version}`),
+      __BUILD_ID__: JSON.stringify(buildId),
     },
     plugins: [
       injectProductionCspPlugin(productionCsp),
