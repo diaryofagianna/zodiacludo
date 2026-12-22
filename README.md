@@ -9,20 +9,24 @@
 </p>
 
 <p align="center">
-  <a href="https://ais-pre-cr4iz5sku6vks73nj524p3-15940858087.asia-southeast1.run.app/"><strong>play live demo</strong></a>
+  <a href="https://diaryofagianna.github.io/zodiacludo/"><strong>play live demo</strong></a>
   ·
   <a href="#quick-start">quick start</a>
   ·
   <a href="#what-works-now">features</a>
+  ·
+  <a href="https://github.com/diaryofagianna/zodiacludo/releases/tag/v1.1.0">v1.1.0 release</a>
   ·
   <a href="./docs/50-test-strategy.md">test strategy</a>
   ·
   <a href="./docs/privacy-policy.md">privacy policy</a>
 </p>
 
-3d ludo-style horse race themed on the 12 vietnamese zodiac animals. built with react + typescript + vite + three.js, with a pure, deterministic rules engine that runs in the browser (and is ready to be shared with a server later).
+3d ludo-style horse race themed on the 12 vietnamese zodiac animals. built with react + typescript + vite + three.js, with a pure, deterministic rules engine shared by the browser and the cloudflare worker that hosts online rooms.
 
-this repository started as a documentation-first project (19 specs + 40 adrs in `docs/`, written in vietnamese) plus a partial dump of scene/ui files. this branch scaffolds the vite project, restores the missing modules, and wires a playable local app shell.
+**status — v1.1.0 released 2026-12-22** ([release notes](https://github.com/diaryofagianna/zodiacludo/releases/tag/v1.1.0)): online rooms, chat/reports, resume token, reconnect and bot seat fill are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. Online replay is deferred to v1.2 by [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) — the 30-day event archive runs, but the endpoint stays off until participant authorization and a client fetch path exist.
+
+This repository started as a documentation-first project (19 specs + 42 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
 
 ## demo preview
 
@@ -30,7 +34,8 @@ this repository started as a documentation-first project (19 specs + 40 adrs in 
   <img src="./docs/assets/demo.gif" alt="zodiac ludo live gameplay walkthrough" width="800" />
 </p>
 
-- **official demo:** https://diaryofagianna.github.io/zodiacludo/
+- **client (github pages):** https://diaryofagianna.github.io/zodiacludo/
+- **worker health:** https://zodiac-ludo-worker.diaryofagianna.workers.dev/health → `{"ok":true,"protocol":"zodiac-ludo.v2"}`
 - **social preview (1200×630):** [`public/social-preview.jpg`](./public/social-preview.jpg) — served at `/social-preview.jpg` for opengraph/twitter link cards and ready to upload under github *settings → social preview*.
 
 ## quick start
@@ -40,15 +45,24 @@ npm install
 npm run dev             # http://localhost:3000
 npm run build           # tsc --noEmit && vite build → dist/
 npm run preview         # serve the production build
-npm test                # 48 core rules/assets/pregame/retry tests (node >= 22)
+
+# gates used by CI and the v1.1.0 release
+npm test                # 50 core rules/assets/pregame/retry tests (node >= 22)
 npm run test:v11        # 9 v1.1 engine/command/commit-reveal tests
+npm run test:proto      # 8 protocol checks + 2 seat-hold/take_control timer checks
+npm run test:sec        # 11 origin/CSP/token/chat/rate-limit/flag checks
 npm run test:fixtures   # 12 canonical json rule fixtures
-npm run test:standings  # 4 VictoryModal/VictoryOverlay ssr tests
+npm run test:standings  # 4 VictoryOverlay ssr tests
+npm run test:coverage   # hard line/branch thresholds on rules.ts, guestId.ts, bot.ts, crypto.ts
 npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games
+npm run check:trace     # AC/req → test matrix in docs/50 must match test tags
 npm run check:bundles   # verify docs/22 gzip bundle limits after build
+npm run test:all        # every local gate above + 22 browser e2e (playwright)
 ```
 
-requirements: node 22+ (the test script imports `.ts` files directly via node's type stripping).
+Online E2E needs a local Worker: `npx wrangler dev --local --port 8787` then `npm run test:e2e:online` (3 tests). The `k6` load script is `npm run load:online` against a running Worker.
+
+requirements: node 22+ (the test scripts import `.ts` files directly via node's type stripping).
 
 ## what works now
 
@@ -63,7 +77,24 @@ requirements: node 22+ (the test script imports `.ts` files directly via node's 
 | character picker per seat (3d snapshot thumbnails, emoji fallback) | ✅ |
 | victory cosmic diorama + standings | ✅ |
 | vietnamese / english / russian ui | ✅ |
-| online rooms (cloudflare worker + durable object) | ⏳ v1.1 backend not in this repo; client scaffolds (`protocol.ts`, `roomEntryRetry.ts`, entry/lobby screens, retry tests) present and disabled behind `ONLINE_ENABLED = false` |
+| online rooms — create/join by 6-char code, resume token, reconnect, server-authoritative turns | ✅ deployed on Worker + Durable Object |
+| chat with reports, kill switches for online/chat/leaderboard | ✅ deployed and rehearsed on prod |
+| online replay archive (`match_events`, 30 days) | ✅ stored; API/UI ⏳ v1.2 per ADR-0042 |
+| linked accounts, leaderboard scoring, device sync | ⏳ v1.2 |
+
+The client build keeps online code compiled in but inactive unless `VITE_ONLINE_ENABLED=1` plus a Worker base URL are supplied at build time (`src/game/onlineConfig.ts`). The published build has online enabled and points at the deployed Worker.
+
+## deployment & operations
+
+| item | value |
+| --- | --- |
+| client | github pages, deployed from `main` by CI |
+| worker + D1 | `wrangler.toml`, `workers/room/index.ts`, D1 `zodiac-ludo` |
+| flags | `ONLINE_ENABLED=true`, `CHAT_ENABLED=true`, `LEADERBOARD_ENABLED=false`, `PUBLIC_REPLAY_ENABLED=false` |
+| retention cron | `0 3 * * *` — replay 30 d, reports 90 d, pair history 8 w, matches 2 y |
+| backups | daily 03:30 UTC export to branch `backups/d1` via `.github/workflows/d1-backup.yml` |
+| rollback | worker 4.4 s, `online` flag off/on 24.4 s, D1 time-travel 3.1 s (drilled on prod) |
+| runbooks | [`docs/41`](./docs/41-operations-delivery.md) — P1 availability and data-loss procedures with a named owner |
 
 ## project structure
 
@@ -71,25 +102,36 @@ requirements: node 22+ (the test script imports `.ts` files directly via node's 
 zodiacludo/
 ├── index.html
 ├── vite.config.ts          vite + react + tailwind v4, relative base for static hosting
+├── playwright.config.ts    browser gates (online spec excluded)
+├── playwright.online.config.ts  online E2E against a local Worker
+├── wrangler.toml           worker, Durable Object and D1 bindings, flags, cron
 ├── tsconfig.json           strict ts, bundler resolution, .ts/.tsx import extensions
 ├── public/
 │   ├── assets/zodiac/      12 glb mascot models (ty-chuot.glb … hoi-heo.glb)
 │   └── …                   favicons, pwa icons, manifest.webmanifest, social-preview.jpg
+├── workers/room/
+│   ├── index.ts            HTTP/WS routes, origin checks, D1 archive, replay endpoint, cron sweep
+│   ├── core.ts             RoomCore: room state machine, seq/snapshot, timers, commit–reveal
+│   ├── security.ts         token generation/hashing, origin allowlist, redaction, flags
+│   └── ../migrations/      0001 initial D1 schema
 ├── src/
 │   ├── main.tsx            react entry
 │   ├── App.tsx             screen flow: boot → home → mode → setup/quick play → playing → victory
 │   ├── i18n.ts             vi / en / ru strings (typed)
 │   ├── shared.ts           zodiac sculpt kit types shared by the 12 mascot modules
 │   ├── index.css           tailwind v4 theme, toy animations, safe-area helpers
-│   ├── game/               pure engine (no react / three.js imports)
+│   ├── game/               pure engine + client-side online plumbing (no react / three.js imports)
 │   │   ├── boardGeometry.ts  15×15 grid, 52-cell ring, seat themes, start/gate/finish coords
 │   │   ├── characters.ts     CharacterId, ZODIAC_IDS, defaults, emoji map
 │   │   ├── rules.ts          GameState, legalMoves, legalChains, rollDice, applyMove, ranking, invariants
 │   │   ├── bot.ts            casual / smart heuristics on top of the same move generator
-│   │   ├── protocol.ts       online protocol types (scaffold, inactive behind ONLINE_ENABLED = false)
-│   │   ├── roomEntryRetry.ts retry/backoff helpers for online room entry (inactive behind ONLINE_ENABLED = false)
-│   │   └── playerProfile.ts  localStorage career stats + last 20 matches
-│   ├── scene/               three.js scene layer
+│   │   ├── protocol.ts       v2 envelope types, seq guards, reconnect helpers
+│   │   ├── netClient.ts      WebSocket client with backoff, seq resync and EWMA clock offset
+│   │   ├── roomEntryRetry.ts retry/backoff helpers for online room entry
+│   │   ├── onlineConfig.ts   build-time online flag and Worker base URL
+│   │   └── playerProfile.ts  localStorage career stats + match history/replay
+│   ├── hooks/              useGameSession (local) and useOnlineRoom (worker-backed)
+│   ├── scene/              three.js scene layer
 │   │   ├── ThreeBoardCanvas.tsx  react ↔ 3d boundary (board, pieces, dice, camera, raycasting)
 │   │   ├── clayEarthBootScene.ts interactive boot globe
 │   │   ├── boardModel.ts / materials.ts / diceModel.ts
@@ -106,13 +148,15 @@ zodiacludo/
 │   │                       ReplayModal, ErrorBoundary
 │   │   └── screens/        HomeScreen, ModeScreen, LocalSetupScreen, OnlineEntryScreen, LobbyScreen, roomCode.ts
 │   └── utils/sound.ts      webaudio synth sfx (no audio assets, mobile default mute)
-├── scripts/                optimize-glbs.mjs, generate-fixtures.mjs, check-bundles.mjs
-├── .github/workflows/      ci.yml (lint, tests, fixtures, ssr, build, bundle budget, simulation)
-├── tests/                  engine.test.mjs (34), assets.test.mjs (4), pregame.test.mjs (5),
-│                           roomEntryRetry.test.mjs (5), standings.test.tsx (4 ssr),
-│                           v11.test.mjs (9), fixtures.test.mjs (12 json fixtures),
-│                           sim.test.mjs (4 fairness/simulation checks) — 77 checks total
-└── docs/                   19 specs + 40 adrs (source of truth for rules & architecture)
+├── scripts/                optimize-glbs.mjs, generate-fixtures.mjs, check-bundles.mjs,
+│                           gen-traceability.mjs, rehearse-rollback.mjs, measure-perf.mjs, load/
+├── .github/workflows/      ci.yml (lint, node gates, trace, browser e2e, local worker + D1, build,
+│                           bundles, sim, pages deploy) and d1-backup.yml (daily export)
+├── reports/                durable release evidence (rollback drills, flag continuity, anonymized migration)
+├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, v11 9,
+│                           protocol 8 + timers 2, security 11, fixtures 12, SSR 4, sim 4
+│                           (= 100 node checks) plus 22 browser e2e and 3 online e2e
+└── docs/                   19 specs + 42 adrs + privacy policy (source of truth)
 ```
 
 ## rules engine (`src/game/rules.ts`)
@@ -150,7 +194,7 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 
 ## 3d layer notes
 
-- pieces are created through `createCharacterPiece(character, seat, horseId, …)`: glb template when loaded → procedural builder from `src/mascots/*` → toy horse fallback. the procedural path previously crashed because `buildZodiacPiece` and `zodiac/shared.ts` were missing; both are now implemented and the 12 builder wrappers live in `src/scene/zodiac/builders/`.
+- pieces are created through `createCharacterPiece(character, seat, horseId, …)`: glb template when loaded → procedural builder from `src/mascots/*` → toy horse fallback. The procedural path previously crashed because `buildZodiacPiece` and `zodiac/shared.ts` were missing; both are now implemented and the 12 builder wrappers live in `src/scene/zodiac/builders/`.
 - `horseModel.ts` exposes `HorseSharedGeometries` (one geometry set shared by all 16 pieces) and `HorseMeshHandle` (`setHighlighted`, `updateExpression`, `dispose`), matching the contract `ThreeBoardCanvas` and `clayEarthBootScene` expect.
 - `cosmicVictory.ts` powers both the boot backdrop and the victory screen; orbiting mascots reuse the same piece factory.
 - avatar thumbnails render off-screen into a 128 px canvas; if webgl is unavailable the picker falls back to emoji badges and the board canvas shows a friendly webgl notice instead of crashing.
@@ -160,8 +204,9 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 
 - cover & demo gif: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450); social preview: `public/social-preview.jpg` (1200×630) for opengraph/twitter cards.
 - glb mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). see `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
-- the specs in `docs/` remain the source of truth; the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 1,000-game simulations, bundle budget checks (`npm run check:bundles`), and `.github/workflows/ci.yml`.
-- still pending external/v1.1 infra: online backend (worker + durable object), accounts, server-side persistence, `vitest` coverage thresholds, `playwright` e2e/visual/i18n, `axe-core`, lighthouse ci, `k6` 100-room load tests, and ktx2 conversion for embedded pngs in `mui-de`/`tuat-cho`. local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`).
+- the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations, traceability matrix (34 rows), bundle budget checks, and both CI workflows.
+- still pending (v1.2 / manual): linked accounts and leaderboard scoring pipeline ([adr-0008](./docs/adr/ADR-0008-leaderboard-scoring.md)), replay API/UI with participant authorization ([adr-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md)), and `pc-002` — FPS/draw-call measurement on iPhone 17 Pro Max and a mid-range Android via `?perf=1` (owner `diaryofagianna`, due 2027-01-05). Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.online.resume.v1`).
+- data handling: see the [privacy policy](./docs/privacy-policy.md) for guest ids, resume tokens, the 30-day event log and how to request deletion.
 
 ---
 
