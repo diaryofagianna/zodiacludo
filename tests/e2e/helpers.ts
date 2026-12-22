@@ -27,9 +27,14 @@ export async function enterHome(page: Page, langButton?: string): Promise<void> 
       .getByRole('button', { name: langButton, exact: true })
       .click();
   }
-  // Boot auto-dismisses after 5.6s; clicking the explicit button is faster and deterministic.
-  await boot.getByRole('button', { name: /Vào chơi|Enter|Войти/ }).click();
-  await expect(page.locator('[data-start="true"]').first()).toBeVisible();
+  // Boot auto-dismisses on a timer; it may win the race and unmount the dialog mid-click.
+  if (await boot.isVisible().catch(() => false)) {
+    await boot
+      .getByRole('button', { name: /Vào chơi|Enter|Войти/ })
+      .click({ timeout: 2_000 })
+      .catch(() => {});
+  }
+  await expect(page.locator('[data-start="true"]').first()).toBeVisible({ timeout: 15_000 });
 }
 
 /** Start a 2-seat bot match from home -> mode -> setup -> start match. */
