@@ -203,7 +203,7 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 1. mở url đã deploy kèm `?perf=1` trên đúng thiết bị tham chiếu (safari ios 26 cho iphone 17 pro max; chrome android 13 cho máy tầm trung). không dùng trình giả lập, máy chủ hay headless browser.
 2. tắt chế độ tiết kiệm pin, cắm sạc, đóng tab khác; xác nhận góc trên bên trái hiện `renderer` là tên gpu thật, **không** có chữ `SOFTWARE`.
 3. vào ván 4 ghế với 16 quân dùng mô hình glb; chờ HUD báo `glb ready 16/16` và `PLAYING`. nếu thiếu quân, đợi nạp xong trước khi bắt đầu đếm.
-4. để ván chạy 60 giây, không thao tác; sau đó trong console gọi `window.__zodiacPerf.snapshot()` và sao chép json.
+4. để ván chạy 60 giây, không thao tác; sau đó bấm **copy JSON** hoặc **download JSON** trên HUD `?perf=1` (hoặc gọi `window.__zodiacPerf.snapshot()` trong console) và giữ json.
 5. điền json vào bản mẫu `docs/perf-device-template.json`, ghi commit deploy và lần đo vào `docs/41`; đính kèm file kết quả vào tag release.
 6. ngưỡng: iphone 17 pro max `fpsAvg60s ≥ 60` và `drawCallsMax ≤ 160`; android tầm trung `fpsAvg60s ≥ 30` với đầy đủ hiệu ứng, hoặc `≥ 60` khi khoá camera và tắt bóng đổ. trượt ngưỡng thì mở risk mới ở `61`, không sửa ngưỡng tại chỗ (xem risk-013 để biết hướng xử lý draw call).
 
@@ -266,3 +266,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | đồng bộ tài liệu theo trạng thái v1.2.0: cờ `leaderboard`/`replay` bật, runbook dùng 13 bảng nghiệp vụ, đánh dấu backup đã kiểm chứng, privacy policy v1.2 (tài khoản, replay, xoá tài khoản, backup age) | diaryofagianna |
 | 2026-12-22 | sửa số liệu cổng chất lượng v1.2 cho khớp thực tế: 22 browser gate và ma trận truy vết 129 dòng (trước ghi 23/56) | diaryofagianna |
 | 2026-12-22 | pc-002: mốc đo ghi đúng hạn 2027-01-05 (owner diaryofagianna); giữ nguyên ngưỡng ≤ 160 draw call / ≥ 60 fps, trượt thì mở risk mới ở 61 | diaryofagianna |
+| 2026-12-22 | HUD ?perf=1 có nút copy/download JSON để đo pc-002 trên iPhone/Android không cần console | diaryofagianna |

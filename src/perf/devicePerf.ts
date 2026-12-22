@@ -2,7 +2,8 @@
  * On-device measurement harness for docs/41 pc-002 and docs/50 quality goal 2
  * (exempt-002 in docs/61). Enable with `?perf=1` on the deployed URL, open the
  * same URL on the reference device, start a 4-seat match with 16 GLB pieces and
- * leave it running for 60 seconds. Read `window.__zodiacPerf.snapshot()`.
+ * leave it running for 60 seconds. Read `window.__zodiacPerf.snapshot()` or tap
+ * "copy JSON" / "download JSON" on the HUD.
  *
  * This module is inert unless the `perf` query parameter is present, so it has
  * no effect on the shipped game or on CI measurements.
@@ -67,6 +68,8 @@ let rendererLabel: string | null = null;
 let softwareWebGL: boolean | null = null;
 let pixelRatio: number | null = null;
 let hud: HTMLDivElement | null = null;
+let hudStats: HTMLDivElement | null = null;
+let hudActionLabel: HTMLSpanElement | null = null;
 let hudUpdatedAt = 0;
 let stopped = false;
 let firstFrameAt = 0;
@@ -140,11 +143,11 @@ export function snapshot(): DevicePerfSnapshot {
 }
 
 function updateHud(now: number): void {
-  if (!hud || now - hudUpdatedAt < 1_000) return;
+  if (!hud || !hudStats || now - hudUpdatedAt < 1_000) return;
   hudUpdatedAt = now;
   const s = snapshot();
   const fmt = (v: number | null, unit = '') => (v === null ? '…' : `${v}${unit}`);
-  hud.textContent = [
+  hudStats.textContent = [
     'zodiac perf · ?perf=1',
     `fps avg60 ${fmt(s.fpsAvg60s)} · p95 ${fmt(s.frameP95Ms, ' ms')}`,
     `draw calls ${fmt(s.drawCallsAvg)} avg / ${fmt(s.drawCallsMax)} max`,
@@ -156,18 +159,95 @@ function updateHud(now: number): void {
   ].join('\n');
 }
 
+function snapshotJson(): string {
+  return JSON.stringify(snapshot(), null, 2);
+}
+
+function flashHudAction(text: string): void {
+  if (!hudActionLabel) return;
+  hudActionLabel.textContent = text;
+  window.setTimeout(() => {
+    if (hudActionLabel?.textContent === text) hudActionLabel.textContent = '';
+  }, 1600);
+}
+
+/** Sao chép snapshot vào clipboard; Safari cũ rơi về textarea + execCommand. */
+async function copySnapshot(): Promise<void> {
+  const text = snapshotJson();
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      flashHudAction('copied');
+      return;
+    }
+  } catch {
+    // rơi về cách cũ bên dưới
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.readOnly = true;
+    area.style.cssText = 'position:fixed;top:-1000px;left:-1000px;opacity:0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    flashHudAction(ok ? 'copied' : 'copy failed');
+  } catch {
+    flashHudAction('copy failed');
+  }
+}
+
+/** Tải snapshot thành file JSON (dùng được khi clipboard bị chặn). */
+function downloadSnapshot(): void {
+  try {
+    const blob = new Blob([snapshotJson()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `zodiac-perf-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    flashHudAction('downloaded');
+  } catch {
+    flashHudAction('download failed');
+  }
+}
+
+function makeHudButton(label: string, onClick: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.style.cssText = [
+    'pointer-events:auto',
+    'min-height:36px',
+    'padding:0 10px',
+    'border-radius:6px',
+    'border:1px solid rgba(255,255,255,.45)',
+    'background:rgba(255,255,255,.14)',
+    'color:#fff',
+    'font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace',
+    'cursor:pointer',
+  ].join(';');
+  button.addEventListener('click', (event) => {
+    event.preventDefault();
+    onClick();
+  });
+  return button;
+}
+
 function ensureHud(): void {
   if (!ENABLED || typeof document === 'undefined' || hud !== null) return;
   hud = document.createElement('div');
   hud.id = 'zodiac-perf-hud';
-  hud.setAttribute('aria-hidden', 'true');
   hud.style.cssText = [
     'position:fixed',
     'top:8px',
     'left:8px',
     'z-index:2147483647',
     'pointer-events:none',
-    'white-space:pre',
     'font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace',
     'color:#fff',
     'background:rgba(0,0,0,.72)',
@@ -175,7 +255,24 @@ function ensureHud(): void {
     'border-radius:6px',
     'max-width:min(92vw,420px)',
   ].join(';');
-  hud.textContent = 'zodiac perf · collecting…';
+
+  hudStats = document.createElement('div');
+  hudStats.id = 'zodiac-perf-stats';
+  hudStats.style.whiteSpace = 'pre';
+  hudStats.textContent = 'zodiac perf · collecting…';
+
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap';
+  hudActionLabel = document.createElement('span');
+  hudActionLabel.style.cssText =
+    'font:600 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#9ef0b5';
+  actions.append(
+    makeHudButton('copy JSON', () => void copySnapshot()),
+    makeHudButton('download JSON', downloadSnapshot),
+    hudActionLabel
+  );
+
+  hud.append(hudStats, actions);
   document.body.appendChild(hud);
 }
 
@@ -217,6 +314,8 @@ export function stopPerf(): void {
   stopped = true;
   hud?.remove();
   hud = null;
+  hudStats = null;
+  hudActionLabel = null;
 }
 
 if (ENABLED && typeof window !== 'undefined') {
