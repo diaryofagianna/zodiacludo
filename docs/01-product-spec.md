@@ -48,7 +48,7 @@ bốn mục tiêu trải nghiệm:
 
 | chế độ | người | yêu cầu |
 | --- | --- | --- |
-| **đấu với bot** | 1 người + bot | chọn 2/3/4 ghế, mức bot `casual`/`smart` cho từng ghế bot; chơi offline hoàn toàn sau khi tải |
+| **đấu với bot** | 1 người + bot | chọn 2/3/4 ghế, chọn ghế/màu mình cầm, mức bot `casual`/`smart` cho từng ghế bot; chơi offline hoàn toàn sau khi tải |
 | **chơi tại chỗ** | 2–4 người | pass-and-play cùng thiết bị; tuỳ chọn ẩn bàn cờ hoặc màn hình chuyển lượt |
 | **phòng online riêng** | 2–4 người | tạo bằng mã 6 ký tự hoặc liên kết mời; guest tham gia không cần tài khoản; ghế trống do bot lấp trước khi bắt đầu |
 
@@ -63,7 +63,7 @@ hai chế độ bot và tại chỗ **must not** có đồng hồ lượt. chế
 | số người chơi | 2, 3, 4 | 4 |
 | ghế chưa có người thật | bot (bắt buộc lấp trước khi bắt đầu) | bot |
 | mức bot từng ghế | `casual`, `smart` | `casual` |
-| xúc xắc | 1 hoặc 2 | 1 |
+| xúc xắc | 1 hoặc 2 | 2 |
 | thời gian mỗi lượt | 20, 30, 60 giây | 30 giây |
 | người đi trước | ngẫu nhiên hoặc chủ phòng chỉ định | ngẫu nhiên |
 
@@ -270,3 +270,5 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | dời `ac-27` / replay online sang v1.2 theo adr-0042; v1.1 chỉ giữ archive event log 30 ngày ở D1 | diaryofagianna |
 | 2026-12-22 | đồng bộ số ván lịch sử local với hiện trạng v1.2.0 (`MAX_HISTORY` = 30) | diaryofagianna |
+| 2026-12-22 | mặc định hai xúc xắc theo [adr-0047](adr/ADR-0047-default-two-dice.md) | diaryofagianna |
+| 2026-12-22 | thiết lập đấu bot cho chọn ghế/màu của người chơi; bot lấp các ghế hoạt động còn lại | diaryofagianna |

@@ -445,10 +445,12 @@ export const App: React.FC = () => {
   const beginMatch = useCallback(
     (config: SetupConfig) => {
       const active = seatsForPlayers(config.players);
+      // Ghế người chơi có thể đổi ở màn thiết lập; nếu không còn hợp lệ (đổi số người) thì về ghế đầu.
+      const humanSeat = active.includes(config.humanSeat) ? config.humanSeat : active[0];
       const dict = I18N[lang];
       const seats = ([0, 1, 2, 3] as SeatIndex[]).map((seat): SeatConfig => {
         if (!active.includes(seat)) return { control: 'off' };
-        const isBot = config.mode === 'bot' && seat !== 0;
+        const isBot = config.mode === 'bot' && seat !== humanSeat;
         const seatName = dict.seatNames[seat];
         return {
           control: isBot ? 'bot' : 'human',

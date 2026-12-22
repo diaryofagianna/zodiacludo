@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { SeatIndex } from '../game/boardGeometry.ts';
 import { CHARACTER_IDS, type CharacterId } from '../game/characters.ts';
 import { createSceneMaterials, type SceneMaterialLibrary } from './materials.ts';
@@ -10,12 +11,43 @@ import { createCharacterPiece, ensureCharacterModelLoaded } from './zodiacModels
  * Dùng cho bảng chọn linh vật (CharacterSelector) khi không muốn dựng cảnh 3D riêng.
  * Nếu WebGL không khả dụng hoặc context bị mất, trả `null` để UI rơi về SVG 2D (`HorsePiece`).
  *
+ * Ảnh phải khớp màu với quân trên bàn cờ: cùng tone mapping ACES, cùng exposure và cùng
+ * rig đèn + môi trường phòng thu như `threeBoardRuntime.ts` (xem `configureStudioRenderer`,
+ * `createStudioLights`, `createStudioEnvironment`).
+ *
  * Lưu ý: cache URL nằm duy nhất ở `avatarSnapshotClient.ts`.
  * File này chỉ giữ GPU rig và dedupe các lần render đang chạy (`pending`).
  */
 
 const SNAPSHOT_SIZE = 128;
 const IDLE_RIG_TTL_MS = 15_000;
+/** Exposure khớp bàn cờ 3D (`threeBoardRuntime.ts`). */
+const STUDIO_TONE_MAPPING_EXPOSURE = 0.92;
+
+/** Cùng tone mapping và color space với bàn cờ để màu ảnh không bị tối hơn quân. */
+function configureStudioRenderer(renderer: THREE.WebGLRenderer): void {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = STUDIO_TONE_MAPPING_EXPOSURE;
+}
+
+/** Môi trường phản xạ phòng thu giống hệt bàn cờ (PMREM từ RoomEnvironment). */
+function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmremGenerator.dispose();
+  return envTex;
+}
+
+/** Đèn 3 điểm ấm giống hệt `threeBoardRuntime.ts` (cùng hướng chiếu). */
+function createStudioLights(): THREE.Light[] {
+  const hemi = new THREE.HemisphereLight(0xfff1dc, 0x54291b, 0.56);
+  const key = new THREE.DirectionalLight(0xffe5c2, 1.32);
+  key.position.set(7.5, 16, 9.5);
+  const rim = new THREE.DirectionalLight(0xd9ecff, 0.45);
+  rim.position.set(-9, 9, -10);
+  return [hemi, key, rim];
+}
 
 interface SnapshotRig {
   renderer: THREE.WebGLRenderer;
@@ -24,6 +56,7 @@ interface SnapshotRig {
   mats: SceneMaterialLibrary;
   geos: HorseSharedGeometries;
   lights: THREE.Light[];
+  envTexture: THREE.Texture;
   onContextLost: (event: Event) => void;
 }
 
@@ -65,6 +98,8 @@ function releaseRigGpu(active: SnapshotRig): void {
     active.scene.remove(light);
     light.dispose?.();
   }
+  active.scene.environment = null;
+  active.envTexture.dispose();
   active.mats.dispose();
   active.geos.dispose();
   try {
@@ -134,21 +169,19 @@ function createRig(): SnapshotRig | null {
     renderer.setPixelRatio(1);
     renderer.setSize(SNAPSHOT_SIZE, SNAPSHOT_SIZE, false);
     renderer.setClearColor(0x000000, 0);
+    configureStudioRenderer(renderer);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
     camera.position.set(0, 1.0, 2.9);
     camera.lookAt(0, 0.5, 0);
 
-    const hemi = new THREE.HemisphereLight('#FFF6E4', '#5A3A2A', 1.15);
-    const key = new THREE.DirectionalLight('#FFFFFF', 1.7);
-    key.position.set(2.4, 4.2, 3.2);
-    const rim = new THREE.DirectionalLight('#BBD9FF', 0.7);
-    rim.position.set(-3, 2.2, -2.4);
-    const lights: THREE.Light[] = [hemi, key, rim];
+    const lights = createStudioLights();
     for (const light of lights) {
       scene.add(light);
     }
+    const envTexture = createStudioEnvironment(renderer);
+    scene.environment = envTexture;
 
     const mats = createSceneMaterials(renderer, { skipBoardTextures: true });
     const geos = createHorseSharedGeometries();
@@ -160,7 +193,7 @@ function createRig(): SnapshotRig | null {
     };
     canvas.addEventListener('webglcontextlost', onContextLost);
 
-    rig = { renderer, scene, camera, mats, geos, lights, onContextLost };
+    rig = { renderer, scene, camera, mats, geos, lights, envTexture, onContextLost };
     return rig;
   } catch {
     rigFailed = true;
@@ -297,24 +330,19 @@ export function createMascotExportSession(size = 512): MascotExportSession | nul
     renderer.setPixelRatio(1);
     renderer.setSize(clampedSize, clampedSize, false);
     renderer.setClearColor(0x000000, 0);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    configureStudioRenderer(renderer);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     camera.position.set(0, 1.08, 3.2);
     camera.lookAt(0, 0.5, 0);
 
-    const hemi = new THREE.HemisphereLight('#FFF8EC', '#5A3A2A', 1.25);
-    const key = new THREE.DirectionalLight('#FFFFFF', 1.85);
-    key.position.set(2.8, 4.6, 3.4);
-    const rim = new THREE.DirectionalLight('#C8E2FF', 0.85);
-    rim.position.set(-3.2, 2.5, -2.5);
-    const lights: THREE.Light[] = [hemi, key, rim];
+    const lights = createStudioLights();
     for (const light of lights) {
       scene.add(light);
     }
+    const envTexture = createStudioEnvironment(renderer);
+    scene.environment = envTexture;
 
     const mats = createSceneMaterials(renderer, { skipBoardTextures: true });
     const geos = createHorseSharedGeometries();
@@ -341,6 +369,8 @@ export function createMascotExportSession(size = 512): MascotExportSession | nul
         scene.remove(light);
         light.dispose?.();
       }
+      scene.environment = null;
+      envTexture.dispose();
       mats.dispose();
       geos.dispose();
       try {

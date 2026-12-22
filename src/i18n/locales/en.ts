@@ -140,6 +140,7 @@ export const en: I18nStrings = {
   back: 'Back',
   firstSeatLabel: 'First to play',
   firstSeatRandom: 'Random',
+  yourSeatLabel: 'Your color',
 
   localSetupTitle: 'Pass & Play (Same Device)',
   playerCountLabel: 'Players',

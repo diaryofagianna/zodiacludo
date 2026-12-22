@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 03 | adr-0002, adr-0040 | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 03 | adr-0002, adr-0040 | 2026-12-22 |
 
 > mục đích: định nghĩa chính xác luật chơi để engine và bot cài đặt không cần đoán.
 > ngoài phạm vi: cách cài đặt (xem 11) và giao diện (xem 20).
@@ -373,7 +373,7 @@ type matchended = {
 
 | tùy chọn | mặc định | ảnh hưởng | release |
 | --- | --- | --- | --- |
-| số xúc xắc | 1 | 1: xuất quân bằng 1 hoặc 6, thưởng lần tung khi ra 6; 2: xuất quân khi có 1, 6 hoặc bộ đôi, có tổng/tách, thưởng lần tung khi bộ đôi hoặc cặp 1–6 | v1.0 |
+| số xúc xắc | 2 | 1: xuất quân bằng 1 hoặc 6, thưởng lần tung khi ra 6; 2: xuất quân khi có 1, 6 hoặc bộ đôi, có tổng/tách, thưởng lần tung khi bộ đôi hoặc cặp 1–6 | v1.0 |
 | số người chơi | 4 | 2 người dùng ghế 0 và 2; 3 người dùng ghế 0, 1, 2 | v1.0 |
 | người đi trước | ngẫu nhiên | ngẫu nhiên hoặc chỉ định | v1.0 |
 | đồng hồ lượt | 30 giây | chỉ chế độ online; 20/30/60 | v1.1 |
@@ -482,3 +482,4 @@ bản luật gốc có sáu dòng chưa cấp id. kết luận:
 | 2026-12-20 | ghi bản hiện thực hình học `boardGeometry.ts` và cách đọc `CLOCKWISE_SEATS` | openhands |
 | 2026-12-21 | một xúc xắc thưởng lần tung khi ra 6 theo [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md): sửa mục bonus, quy tắc 6, biến thể luật và `req-dice-011` | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-22 | mặc định hai xúc xắc theo [adr-0047](adr/ADR-0047-default-two-dice.md) | diaryofagianna |

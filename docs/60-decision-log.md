@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 00 | — | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 00 | — | 2026-12-22 |
 
 > mục đích: ghi mọi quyết định kèm lý do, để tra lại sau này và để biết quyết định nào đã có hiệu lực.
 > ngoài phạm vi: rủi ro và câu hỏi chưa chốt (xem 61).
@@ -91,7 +91,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0028](adr/ADR-0028-three-languages.md) | ba ngôn ngữ vi, en, ru | approved | 2026-12-20 | — |
 | [adr-0029](adr/ADR-0029-stop-retry-after-60s.md) | sau 60 giây thất bại thì dừng hẹn giờ tự thử | proposed | 2026-12-20 | — |
 | [adr-0030](adr/ADR-0030-chat-and-reports.md) | chat có lọc, báo cáo có hạn 7 ngày, tắt chat khi quá tải | approved | 2026-12-20 | — |
-| [adr-0031](adr/ADR-0031-default-one-die.md) | mặc định một xúc xắc | approved | 2026-12-20 | — |
+| [adr-0031](adr/ADR-0031-default-one-die.md) | mặc định một xúc xắc | superseded | 2026-12-20 | [adr-0047](adr/ADR-0047-default-two-dice.md) |
 | [adr-0032](adr/ADR-0032-guest-local-and-linking.md) | guest lưu cục bộ, liên kết tài khoản theo quy tắc hợp nhất | approved | 2026-12-20 | — |
 | [adr-0033](adr/ADR-0033-bot-takeover-casual.md) | bot tiếp quản ghế người luôn dùng mức casual | approved | 2026-12-20 | — |
 | [adr-0034](adr/ADR-0034-mascots-are-cosmetic.md) | 12 linh vật chỉ là ngoại hình | approved | 2026-12-20 | — |
@@ -104,6 +104,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0044](adr/ADR-0044-push-snapshot-per-event-batch.md) | đẩy snapshot sau mỗi batch event trận, client không tự dựng state | approved | 2026-12-22 | — |
 | [adr-0045](adr/ADR-0045-tap-horse-single-destination.md) | chạm quân có một đích đi ngay, nhiều đích chọn bằng vòng sáng ô đích | approved | 2026-12-22 | — |
 | [adr-0046](adr/ADR-0046-online-dice-roll-animation.md) | online cũng tung xúc xắc 3d và phát tiếng lắc khi nhận `rolled` rồi `snapshot` | approved | 2026-12-22 | — |
+| [adr-0047](adr/ADR-0047-default-two-dice.md) | mặc định hai xúc xắc | approved | 2026-12-22 | — |
 
 ## đối chiếu với sổ quyết định nguồn
 
@@ -164,3 +165,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-22 | thêm adr-0046 (online: `useOnlineRoom` tăng `rollSignal` khi `snapshot` cùng batch `rolled` tới; `App` chọn `rollSignal` theo chế độ; `data-dice-rolling` cho e2e) | diaryofagianna |
 
 | 2026-12-22 | adr-0046 mở rộng: `useOnlineRoom.onEvent('rolled')` phát `soundFx.playDiceRoll()`; `handleOnlineRoll` chỉ `unlock()`, `handleRoll` không gọi bản local khi online để không phát đôi | diaryofagianna |
+| 2026-12-22 | thêm adr-0047 (mặc định hai xúc xắc); chuyển adr-0031 sang superseded | diaryofagianna |

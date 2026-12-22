@@ -13,14 +13,17 @@ export interface SetupConfig {
   diceMode: DiceMode;
   botLevel: BotLevel;
   firstSeat: 'random' | SeatIndex;
+  /** Ghế/màu của người chơi khi đấu bot; các ghế hoạt động còn lại là bot. */
+  humanSeat: SeatIndex;
 }
 
 export const DEFAULT_SETUP: SetupConfig = {
   mode: 'bot',
   players: 2,
-  diceMode: 'one',
+  diceMode: 'two',
   botLevel: 'casual',
   firstSeat: 'random',
+  humanSeat: 0,
 };
 
 /** Ghế được dùng theo số người chơi (docs/10): 2 → 0,2; 3 → 0,1,2; 4 → cả bốn. */
@@ -62,8 +65,12 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
   const patch = (partial: Partial<SetupConfig>) => {
     const next = { ...config, ...partial };
-    if (next.firstSeat !== 'random' && !seatsForPlayers(next.players).includes(next.firstSeat)) {
+    const active = seatsForPlayers(next.players);
+    if (next.firstSeat !== 'random' && !active.includes(next.firstSeat)) {
       next.firstSeat = 'random';
+    }
+    if (next.mode === 'bot' && !active.includes(next.humanSeat)) {
+      next.humanSeat = active[0];
     }
     onChangeConfig(next);
   };
@@ -166,6 +173,35 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             </section>
           )}
 
+          {/* Màu/ghế của người chơi khi đấu bot */}
+          {config.mode === 'bot' && (
+            <section className="mt-3">
+              <div className="mb-1.5 text-[11px] font-extrabold tracking-wide text-[#5B4435]">
+                {t.yourSeatLabel}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {activeSeats.map((seat) => (
+                  <button
+                    key={seat}
+                    type="button"
+                    onClick={() => patch({ humanSeat: seat })}
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 px-3 text-xs font-extrabold transition-colors cursor-pointer ${
+                      config.humanSeat === seat
+                        ? 'border-[#321E14] bg-[#FAD282] text-[#321E14]'
+                        : 'border-[#321E14]/20 bg-[#FFF9ED] text-[#5B4435] hover:border-[#321E14]/50'
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: SEAT_THEMES[seat].primary }}
+                    />
+                    {t.seatShortNames[seat]}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Người đi trước */}
           <section className="mt-3">
             <div className="mb-1.5 text-[11px] font-extrabold tracking-wide text-[#5B4435]">
@@ -199,7 +235,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     style={{ backgroundColor: SEAT_THEMES[seat].primary }}
                   />
                   {t.seatShortNames[seat]}
-                  {config.mode === 'bot' && seat !== 0 ? ` · ${t.botSeatTag}` : ''}
+                  {config.mode === 'bot' && seat !== config.humanSeat ? ` · ${t.botSeatTag}` : ''}
                 </button>
               ))}
             </div>
@@ -213,7 +249,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             <div className="mb-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {([0, 1, 2, 3] as SeatIndex[]).map((seat) => {
                 const active = activeSeats.includes(seat);
-                const isBot = active && config.mode === 'bot' && seat !== 0;
+                const isBot = active && config.mode === 'bot' && seat !== config.humanSeat;
                 return (
                   <div
                     key={seat}

@@ -140,6 +140,7 @@ export const ru: I18nStrings = {
   back: 'Назад',
   firstSeatLabel: 'Первый ход',
   firstSeatRandom: 'Случайно',
+  yourSeatLabel: 'Ваш цвет',
 
   localSetupTitle: 'На одном устройстве',
   playerCountLabel: 'Число игроков',

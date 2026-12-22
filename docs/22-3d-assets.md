@@ -132,7 +132,7 @@ các module cảnh 3d đã có, đọc ngày 2026-12-21. đường dẫn trong b
 | `zodiacGlbModels.ts` | nạp, gộp, chuẩn hoá và nhuộm màu 12 mô hình GLB | `ensureZodiacGlbLoaded`, `isZodiacGlbReady`, `createZodiacGlbPiece`, `normalizeZodiacTemplate`, `setZodiacAssetBase`, `disposeZodiacGlbCache` |
 | `zodiac/shared.ts` | `buildZodiacPiece` dựng đế tiện, vòng cổ vàng, bóng tiếp đất, mắt có đốm sáng và biểu cảm theo ghế cho đường dự phòng thủ tục | 12 wrapper tại `src/scene/zodiac/builders/<id>.ts` re-export `src/mascots/<id>.ts` |
 | `clayEarthBootScene.ts` | cảnh boot đất sét, `mountClayEarthBootScene` | trả `BootSceneHandle`; 4 linh vật con giáp quay theo tiếp tuyến cục bộ quỹ đạo nghiêng (hiển thị ngay `classic`, nạp bất đồng bộ GLB/thủ tục kèm pop-in), đĩa sáng tiếp đất theo màu ghế, nghiêng vào cua, nhún phi và co giãn đất sét |
-| `avatarSnapshotClient.ts` | ảnh chụp 3d của từng con giáp cho bộ chọn | tải `characterAvatarSnapshots.ts` theo nhu cầu, lớp cache duy nhất theo `seat:character`, tự xoá cache khi mất WebGL context hoặc gọi `disposeCharacterAvatarRig` |
+| `avatarSnapshotClient.ts` | ảnh chụp 3d của từng con giáp cho bộ chọn | tải `characterAvatarSnapshots.ts` theo nhu cầu, lớp cache duy nhất theo `seat:character`, tự xoá cache khi mất WebGL context hoặc gọi `disposeCharacterAvatarRig`; rig chụp dùng cùng tone mapping ACES, exposure 0.92, đèn 3 điểm và môi trường PMREM như bàn cờ (`threeBoardRuntime.ts`) để màu ảnh khớp màu quân |
 | `ThreeBoardCanvas.tsx` | gốc của cảnh r3f | `SceneMode` gồm `BOOT`, `SHOWCASE`, `PLAYING`, `VICTORY`; nhận `legalMoves` và phát ý định lên trên, không tự quyết định luật |
 
 màu ghế trong mã: `Đỏ`, `Xanh Lá`, `Vàng`, `Xanh Dương`, khớp bảng màu ở 10. bảng `BOARD_PALETTE` dùng tông đất nung, kem, mực navy và vàng — đây là bảng màu của cảnh, không phải token giao diện.
@@ -295,3 +295,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-22 | đồng bộ khoá `localStorage` tắt tiếng với code hiện tại (`zodiacludo_muted`, thay `co_ca_ngua_muted`) | diaryofagianna |
 | 2026-12-22 | xúc xắc 3d lăn ở ván online qua `rollSignal` của `useOnlineRoom`; `data-dice-rolling` cho e2e (adr-0046) | diaryofagianna |
 | 2026-12-22 | tiếng lắc xúc xắc `diceRoll` ở ván online qua `onEvent('rolled')` của `useOnlineRoom` (adr-0046) | diaryofagianna |
+| 2026-12-22 | ảnh chụp linh vật dùng cùng tone mapping, exposure và đèn/môi trường với bàn cờ để màu ảnh không bị tối hơn quân | diaryofagianna |
