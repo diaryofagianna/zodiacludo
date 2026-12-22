@@ -62,7 +62,7 @@ thứ tự viết theo phụ thuộc, không theo số: 00 → 01 → 03 → 02 
 
 14 tài liệu gate v1.0, 4 gate v1.1, 1 gate v1.2. phần online chỉ cần từ v1.1.
 
-trạng thái hiện tại: cả 19 tài liệu đã có nội dung và đã gán chủ sở hữu (`diaryofagianna`, q-003 đã đóng), không còn mục `(điền)`. sổ quyết định có 40 adr. không còn câu hỏi mở trong 61; việc kiểm bằng người thật và thiết bị thật nằm ở 41, mục kiểm sau phát hành (pc-001, pc-002). cả 19 tài liệu đã được chủ sở hữu chuyển sang `approved` theo thứ tự phụ thuộc ở trên ngày 2026-12-21; pc-001 và pc-002 vẫn là kiểm sau phát hành, không chặn việc chốt tài liệu.
+trạng thái hiện tại: cả 19 tài liệu đã có nội dung và đã gán chủ sở hữu (`diaryofagianna`, q-003 đã đóng), không còn mục `(điền)`. sổ quyết định có 45 adr. không còn câu hỏi mở trong 61; việc kiểm bằng người thật và thiết bị thật nằm ở 41, mục kiểm sau phát hành (pc-001, pc-002). cả 19 tài liệu đã được chủ sở hữu chuyển sang `approved` theo thứ tự phụ thuộc ở trên ngày 2026-12-21; pc-001 và pc-002 vẫn là kiểm sau phát hành, không chặn việc chốt tài liệu.
 
 ## quy ước
 
@@ -155,3 +155,4 @@ không nằm trong 19 tài liệu gate ở trên: [chính sách dữ liệu](pri
 | 2026-12-21 | cập nhật số adr trong sổ quyết định từ 39 lên 40 sau adr-0040 | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | thêm liên kết tới chính sách dữ liệu dành cho người chơi (ngoài 19 tài liệu gate) | diaryofagianna |
+| 2026-12-22 | cập nhật số adr trong sổ quyết định lên 45 (adr-0041 … adr-0045) | diaryofagianna |

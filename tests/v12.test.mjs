@@ -850,7 +850,7 @@ await check('test-unit-062 [req-sec-008] auth client notifies subscribers when l
   }
 });
 
-await check('test-unit-063 [req-cli-013] a tapped horse with one destination moves in one tap; only two or more destinations need a target pick', async () => {
+await check('test-unit-063 [req-cli-013] tap a horse with one destination moves in one tap; two or more need a target pick (src/hooks/useGameSession.ts)', async () => {
   const { groupMovesByDestination } = await import('../src/hooks/useGameSession.ts');
   const { createGame: makeGame, rollDice: roll, legalMoves: movesOf } = await import('../src/game/rules.ts');
   const base = makeGame({

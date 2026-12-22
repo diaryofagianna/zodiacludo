@@ -49,7 +49,6 @@ for (const file of walk(testsDir)) {
   const text = readFileSync(file, 'utf8');
   // Normalize to POSIX separators so the matrix is identical on Windows and CI.
   const relFile = path.relative(root, file).replaceAll('\\', '/');
-  const moduleName = modulesForFile[path.basename(file)] ?? relFile;
   // Match test(...) / check(...) titles written with single or double quotes.
   // The lookbehind avoids matching method calls such as `limiter.check(...)`.
   const titleRe = /(?<![\w.])(?:test(?:\.describe)?|check|it)\s*\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
@@ -60,6 +59,9 @@ for (const file of walk(testsDir)) {
     const req = tags.filter((t) => t.startsWith('req-')).join(', ') || '—';
     const ac = tags.filter((t) => t.startsWith('ac-')).join(', ') || '—';
     const rule = tags.filter((t) => !t.startsWith('req-') && !t.startsWith('ac-')).join(', ') || '—';
+    // A test that spans a whole file (e.g. the v12 bundle) names its module in the title.
+    const modMention = title.match(/src\/[\w./-]+\.tsx?|workers\/[\w./-]+\.ts/);
+    const moduleName = modMention ? modMention[0].replace(/^.*?\/\/(?=src|workers)/, '') : modulesForFile[path.basename(file)] ?? relFile;
     if (tags.length === 0) {
       untagged.push(`${relFile} :: ${title}`);
       continue;
