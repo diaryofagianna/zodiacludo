@@ -120,7 +120,7 @@ chiều phụ thuộc một hướng: ui và scene gọi engine, engine không g
 | hàng đợi animation | lớp animation, không vào store | mỗi event một mục, tua nhanh nếu trễ |
 | trạng thái giao diện | store riêng của màn hình | theo màn hình |
 | cài đặt người dùng | `localStorage` | đến khi người dùng đổi |
-| lịch sử 20 ván gần nhất | `localStorage`, chỉ ván bot và tại chỗ | vòng cuốn, xoá ván cũ nhất |
+| lịch sử 30 ván gần nhất | `localStorage`, chỉ ván bot và tại chỗ | vòng cuốn, xoá ván cũ nhất |
 
 `store.apply(event)` **must** thuần và nhanh (< 1 ms), không đụng dom. ui số (đồng hồ, lượt) cập nhật ngay; hiệu ứng chạy sau, có thể trễ.
 
@@ -171,7 +171,7 @@ function onEvent(e: ServerEvent) {
 - toàn bộ ván chạy trong web worker với `@zodiac/rules`; không gọi mạng.
 - bot đi theo mức đã chọn (12); độ trễ 600–900 ms, tắt trong test.
 - guest id là uuid v4 lưu trong `localStorage`.
-- lưu lịch sử 20 ván gần nhất và thành tích trên thiết bị; không đồng bộ lên server.
+- lưu lịch sử 30 ván gần nhất và thành tích trên thiết bị; không đồng bộ lên server.
 - chuyển lượt trong ván tại chỗ không có đồng hồ và không có màn hình chờ.
 
 ## lưu cục bộ
@@ -180,13 +180,13 @@ function onEvent(e: ServerEvent) {
 | --- | --- | --- | --- |
 | `guestId` | uuid v4 định danh khách | 1 | người dùng xoá dữ liệu trình duyệt |
 | `settings` | ngôn ngữ, âm thanh, tay trái, mức chất lượng | 1 | người dùng đặt lại |
-| `history` | 20 ván gần nhất: chế độ, kết quả, thời lượng | 1 | vòng cuốn |
+| `history` | 30 ván gần nhất: chế độ, kết quả, thời lượng | 1 | vòng cuốn |
 | `achievements` | thành tích trên thiết bị | 1 | người dùng đặt lại |
 | `seedCommitment` | cam kết seed của ván online đang chơi (30) | 1 | ván kết thúc |
 
-mọi khóa có `version`; gặp version lạ thì bỏ dữ liệu và ghi lại từ đầu thay vì đoán. không lưu resume token trong `localStorage` nếu trình duyệt hỗ trợ nơi lưu an toàn hơn; nếu buộc phải lưu, ghi rõ trong 40.
+mọi khóa có `version`; gặp version lạ thì bỏ dữ liệu và ghi lại từ đầu thay vì đoán. không đưa resume token vào url, chat hay log; bản hiện tại lưu resume token ghế online trong `localStorage` (trang tĩnh không có nơi lưu an toàn hơn), còn access token tài khoản chỉ giữ trong bộ nhớ và refresh token nằm trong cookie `httpOnly` (v1.2, 40).
 
-trong bản local hiện tại của repo, các khóa thực tế đang dùng gồm: `zodiacludo.profile.v1` (hồ sơ, thống kê, lịch sử 20 ván và replay), `zodiacludo.lang` (ngôn ngữ), `zodiacludo.turnHandoff` (bật/tắt màn chuyển lượt pass-and-play) và `co_ca_ngua_muted` (trạng thái tắt tiếng trong `src/utils/sound.ts`, mặc định tắt trên mobile).
+trong bản hiện tại của repo, các khóa `localStorage` thực tế đang dùng gồm: `zodiacludo.profile.v1` (hồ sơ, thống kê, lịch sử tối đa 30 ván và replay), `zodiacludo.guestId.v1` (guest id UUID v4), `zodiacludo_characters` (nhân vật đã chọn), `zodiacludo.lang` (ngôn ngữ), `zodiacludo.turnHandoff` (bật/tắt màn chuyển lượt pass-and-play), `zodiacludo_muted` (trạng thái tắt tiếng trong `src/utils/sound.ts`, mặc định tắt trên mobile) và `zodiacludo.online.resume.v1` (resume token ghế online).
 
 ## pwa và offline
 
@@ -243,3 +243,4 @@ ngân sách bundle (shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình
 | 2026-12-21 | bổ sung các khóa `localStorage` thực tế của bản local hiện tại, bao gồm `co_ca_ngua_muted` từ `src/utils/sound.ts` | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | ghi `groupMovesByDestination`, đi ngay khi quân có một đích, chọn đích bằng vòng sáng khi có nhiều đích; `onAmbiguousMove` không còn được cảnh gọi (adr-0045) | diaryofagianna |
+| 2026-12-22 | cập nhật hiện trạng client v1.2.0: lịch sử local tối đa 30 ván (`MAX_HISTORY`), danh sách đầy đủ khóa `localStorage` (`zodiacludo.guestId.v1`, `zodiacludo_characters`, `zodiacludo.online.resume.v1`, `zodiacludo_muted` thay tên cũ), access token trong bộ nhớ + refresh cookie `httpOnly` | diaryofagianna |

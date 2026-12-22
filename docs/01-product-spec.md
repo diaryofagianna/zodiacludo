@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 03, 10, 30, 31 | adr-0001, adr-0006 | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 03, 10, 30, 31 | adr-0001, adr-0006 | 2026-12-22 |
 
 > mục đích: nói rõ sản phẩm là gì, cho ai, đến đâu thì xong từng release.
 > ngoài phạm vi: cách làm kỹ thuật (xem 02) và luật chơi chi tiết (xem 10). thuật ngữ dùng trong tài liệu này nằm ở 03.
@@ -130,7 +130,7 @@ quy tắc:
 - phòng online: server cấp **resume token** cho ghế, không cấp guest id.
 - resume token lưu riêng trong trình duyệt, **must not** xuất hiện trong url công khai hoặc chat.
 - trận đang diễn ra lưu phía server; guest quay lại được nếu còn resume token và ván chưa kết thúc.
-- cài đặt, vật phẩm, lịch sử 20 ván gần nhất và thành tích lưu trên thiết bị sẽ mất khi xoá dữ liệu trang, dùng chế độ ẩn danh hoặc đổi thiết bị.
+- cài đặt, vật phẩm, lịch sử 30 ván gần nhất và thành tích lưu trên thiết bị sẽ mất khi xoá dữ liệu trang, dùng chế độ ẩn danh hoặc đổi thiết bị.
 - game **must** hiển thị màn hình "dữ liệu khách" ở lần chơi đầu và trong cài đặt, kèm nút liên kết tài khoản.
 
 ### 6.2 liên kết tài khoản
@@ -269,3 +269,4 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | 2026-12-20 | đánh số mục để các tham chiếu `01 §N` trong bộ tài liệu phân giải được | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | dời `ac-27` / replay online sang v1.2 theo adr-0042; v1.1 chỉ giữ archive event log 30 ngày ở D1 | diaryofagianna |
+| 2026-12-22 | đồng bộ số ván lịch sử local với hiện trạng v1.2.0 (`MAX_HISTORY` = 30) | diaryofagianna |

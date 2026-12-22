@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.1 | 01, 30, 32, 33 | adr-0006 | 2026-12-21 |
+| diaryofagianna | approved | v1.1 | 01, 30, 32, 33 | adr-0006 | 2026-12-22 |
 
 > mục đích: định nghĩa mối đe doạ, biên giới tin cậy, chống gian lận và dữ liệu cá nhân.
 > ngoài phạm vi: pipeline và giám sát (xem 41), cấu trúc backend (xem 32).
@@ -52,7 +52,7 @@ yêu cầu miền `req-sec-*` phát biểu ở cuối tài liệu này. rủi ro
 | risk-009 | chat độc hại | cao | lọc ba ngôn ngữ, báo cáo, tắt chat khi quá tải |
 | risk-010 | lộ secret trong frontend | cao | không có secret ở pages, ci quét `dist/` |
 | risk-011 | cày điểm bằng phòng riêng | trung bình | 3 ván mỗi cặp mỗi tuần, 3 đối thủ, 10 ván |
-| risk-012 | replay làm lộ tên người chơi | thấp | chỉ người trong ván, giữ 30 ngày; v1.1 endpoint trả `403 replay_forbidden` (adr-0042), kiểm quyền là gate v1.2 |
+| risk-012 | replay làm lộ tên người chơi | thấp | chỉ người trong ván, giữ 30 ngày; từ v1.2.0 (2026-12-22) cờ `PUBLIC_REPLAY_ENABLED = "true"` cùng client/UI replay, nhưng endpoint vẫn fail-closed: kiểm `Authorization` + `match_players.participant_token_hash`, người ngoài nhận `403 replay_forbidden` (`test-sec-016`, adr-0042); v1.1 từng trả `403` và dời phần client sang v1.2 |
 
 các rủi ro về state hỏng, chi phí, hiệu năng và dữ liệu guest ở 61 (`risk-001`, `risk-006`, `risk-007`).
 
@@ -130,7 +130,7 @@ quyền:
 
 - bảng `auth_sessions` (migration `0002`) lưu **hash** của refresh token theo họ `family_id` với `rotated_at`/`revoked_at`/`replaced_by`: mỗi lần dùng xoay token, phát hiện dùng lại token cũ thì thu hồi cả họ và buộc đăng nhập lại; bảng `guest_account_links` lưu hash guest id → account id; cron xoá `auth_sessions` quá hạn 30 ngày.
 - replay chỉ truy xuất được qua `Authorization: Bearer <resumeToken>` khớp `match_players.participant_token_hash`; cờ `PUBLIC_REPLAY_ENABLED` không bao giờ mở quyền cho người ngoài ván (`risk-012`, `adr-0042`, `test-sec-016`). Client gửi token trong header, không đưa vào URL/chat/log. Ticket tài khoản cho WebSocket cũng dùng một lần, TTL 60 giây (`hello.accountTicket`), để access token không bao giờ đi qua URL hay WebSocket frame.
-- `v1.2` đã triển khai toàn bộ bảng xác thực ở trên tại `workers/room/auth.ts`: `/api/auth/start|callback|token|me|link-guest|ws-ticket|delete|logout`; endpoint fail-closed khi thiếu secrets OIDC hoặc khoá ký, `GET /api/auth/config` chỉ liệt kê provider thật sự được cấu hình.
+- `v1.2` đã triển khai toàn bộ bảng xác thực ở trên tại `workers/room/auth.ts`: `/api/auth/start|callback|token|me|link-guest|ws-ticket|delete|logout`; endpoint fail-closed khi thiếu secrets OIDC hoặc khoá ký, `GET /api/auth/config` chỉ liệt kê provider thật sự được cấu hình. Trên prod v1.2.0, `signingReady: true` nhưng `providers: []` (chưa đặt `OIDC_GOOGLE_*` / `OIDC_APPLE_*`), nên đăng nhập chỉ hoạt động sau khi đặt secret OIDC; guest vẫn chơi mọi chế độ nhưng không xuất hiện trên bảng xếp hạng.
 - kiểm tra quyền ở worker hoặc do, không ở client.
 - mỗi command kiểm tra người gửi có sở hữu ghế không.
 - không có vai trò admin ở v1.1 và v1.2 ngoài host phòng; thao tác kiểm duyệt do người vận hành làm trực tiếp trên d1, có ghi audit.
@@ -154,7 +154,7 @@ ngưỡng cảnh báo để xem xét thủ công: thắng trên 70% trong 50 vá
 
 - guest không xuất hiện trên bảng xếp hạng.
 - ván có ghế bot tiếp quản vẫn tính; ghế `forfeited` xếp cuối nhưng ván vẫn tính cho người còn lại.
-- bảng xếp hạng nằm sau cờ `leaderboard` cho đến khi v1.2 xong; bật cờ là quyết định phát hành, không phải quyết định kỹ thuật.
+- bảng xếp hạng nằm sau cờ `leaderboard`; từ v1.2.0 (2026-12-22) cờ `LEADERBOARD_ENABLED = "true"` đã bật cùng endpoint `GET /api/leaderboard`; bật/tắt cờ là quyết định phát hành, không phải quyết định kỹ thuật.
 - mọi ván vẫn ghi lịch sử và `ranking_eligible` dù bảng chưa hiển thị.
 
 ## chat và kiểm duyệt
@@ -196,25 +196,29 @@ người chơi bấm báo cáo
 
 ### dữ liệu ở d1
 
-- định danh tài khoản, tên hiển thị, con giáp.
-- lịch sử ván, thành tích, điểm xếp hạng.
-- báo cáo kiểm duyệt.
+- định danh tài khoản opaque, tên hiển thị, con giáp, nhà cung cấp và mã người dùng phía provider.
+- hash refresh token (`auth_sessions`), hash guest id (`guest_account_links`), state OAuth/PKCE tạm (`auth_pending`), hash mã đổi phiên/ticket WS (`auth_exchange_codes`, `auth_ws_tickets`), khoá ký công khai (`signing_keys`).
+- lịch sử ván, thành tích, điểm xếp hạng, lịch sử cặp.
+- báo cáo kiểm duyệt (kèm bản sao tin bị báo cáo).
 
 ### dữ liệu trên thiết bị
 
-- guest id, cài đặt, 20 ván gần nhất, thành tích guest (21).
-- resume token trong nơi lưu riêng của trình duyệt, không trong url và không trong chat.
+- guest id, cài đặt, 30 ván gần nhất, thành tích guest (21).
+- resume token trong `localStorage` của trình duyệt (`zodiacludo.online.resume.v1`), không trong url và không trong chat.
+- refresh token tài khoản trong cookie `httpOnly`/`secure` (`zl_refresh`); access token chỉ trong bộ nhớ, không vào `localStorage`.
 
 ### ip
 
-- chỉ dùng cho rate limit và chống lạm dụng.
-- **must not** lưu lâu dài; xoá sau **24 giờ**.
+- chỉ dùng cho rate limit và chống lạm dụng (bucket theo IP băm hoặc guest id trong `RATE_SHARD`).
+- **must not** lưu lâu dài; bucket quá **24 giờ** bị prune khi ghi.
 - log không chứa ip thô.
 
 ### xoá tài khoản
 
 - người chơi có tài khoản **must** yêu cầu được xoá tài khoản và dữ liệu liên quan.
-- xử lý trong 30 ngày; giữ kết quả ván ở dạng ẩn danh để bảo toàn lịch sử bảng xếp hạng.
+- từ v1.2.0: `POST /api/auth/delete` (nút **Xoá tài khoản** trong Cài đặt) xoá mềm ngay — đổi `display_name` thành `Deleted player`, `provider_sub` thành `deleted:<id>`, thu hồi toàn bộ `auth_sessions`, xoá `guest_account_links`; cron xoá cứng `accounts` cùng `auth_sessions`/`guest_account_links`/`auth_ws_tickets`/`auth_exchange_codes` sau 30 ngày (`req-sec-008`, `test-sec-008`).
+- giữ kết quả ván (`match_players`, `leaderboard`) ở dạng ẩn danh theo `account_id` opaque để bảo toàn lịch sử bảng xếp hạng; không xoá `match_events` (tự hết hạn sau 30 ngày) hay `reports` (90 ngày sau khi đóng).
+- dữ liệu không gắn tài khoản (guest) hoặc yêu cầu bổ sung: gửi email tới `diaryofagianna@gmail.com`, xử lý trong 30 ngày; dữ liệu đã xoá khỏi D1 có thể còn trong bản sao lưu mã hoá age tối đa 30 ngày.
 - trang thông tin dữ liệu nói rõ dữ liệu nào ở thiết bị, dữ liệu nào ở server.
 
 ### trẻ vị thành niên
@@ -238,7 +242,7 @@ người chơi bấm báo cáo
 ## log an toàn
 
 - **must not** log: access token, refresh token, resume token, seed, email, ip thô, nội dung chat đầy đủ.
-- **must** log: `traceId`, `userId` (ulid), `matchId`, `cmd`, `errorCode`, độ trễ.
+- **must** log: `traceId`, `userId` (mã tài khoản opaque `acc_…`), `matchId`, `cmd`, `errorCode`, độ trễ.
 - có test tự động kiểm mẫu log (`test-sec-009`).
 
 ## checklist tuân thủ
@@ -249,7 +253,7 @@ người chơi bấm báo cáo
 - [ ] cookie `httpOnly`, `secure`, `sameSite`.
 - [ ] rate limit hoạt động ở biên.
 - [ ] log không chứa dữ liệu cá nhân, có test.
-- [x] trang chính sách dữ liệu tồn tại ([privacy-policy.md](privacy-policy.md), 2026-12-22); cơ chế xoá dữ liệu cục bộ và yêu cầu xoá máy chủ trong 30 ngày được ghi rõ. Xoá tài khoản tự phục vụ là v1.2 (không có tài khoản ở v1.1).
+- [x] trang chính sách dữ liệu tồn tại ([privacy-policy.md](privacy-policy.md), 2026-12-22, bản v1.2); cơ chế xoá dữ liệu cục bộ và yêu cầu xoá máy chủ trong 30 ngày được ghi rõ. Xoá tài khoản tự phục vụ là v1.2 (không có tài khoản ở v1.1): đã có nút **Xoá tài khoản** + `POST /api/auth/delete`, soft-delete ngay và purge cứng sau 30 ngày (`test-sec-008`).
 - [ ] kiểm tra quyền ở worker hoặc do cho mọi command.
 - [ ] diễn tập khôi phục trong 90 ngày gần nhất (41).
 
@@ -296,3 +300,5 @@ người chơi bấm báo cáo
 | 2026-12-22 | sau review: shard kiểm cả băm ip lẫn guest id, prune bucket 24 giờ trước khi ghi | diaryofagianna |
 | 2026-12-22 | thống nhất ngưỡng 10 ván/ `LIMIT 100` theo adr-0008; ghi schema auth `0002` và replay fail-closed | diaryofagianna |
 | 2026-12-22 | làm rõ ws ticket: ghế dùng resume token; ticket tài khoản v1.2 dùng một lần ttl 60 s qua `hello.accountTicket` | diaryofagianna |
+| 2026-12-22 | đồng bộ với v1.2.0: risk-012 cập nhật cờ replay bật nhưng participant-gated; leaderboard bật; ghi hiện trạng OIDC `providers: []`; bổ sung dữ liệu auth ở D1, 30 ván local, xoá tài khoản tự phục vụ + purge 30 ngày; checklist privacy v1.2 | diaryofagianna |
+| 2026-12-22 | ghi rõ bucket rate limit `RATE_SHARD` prune 24 giờ khi ghi, có thể dùng guest id thô làm khoá | diaryofagianna |

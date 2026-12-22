@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | — | — | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | — | — | 2026-12-22 |
 
 > mục đích: chỉ cho người đọc mới biết bộ tài liệu gồm gì, đọc theo thứ tự nào, và viết thế nào.
 > ngoài phạm vi: nội dung kỹ thuật của từng mảng (xem 01 đến 61).

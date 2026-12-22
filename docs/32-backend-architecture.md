@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.1 | 11, 30, 31 | adr-0004 | 2026-12-21 |
+| diaryofagianna | approved | v1.1 | 11, 30, 31 | adr-0004 | 2026-12-22 |
 
 > mục đích: mô tả worker, durable object, alarm, hibernation, giới hạn và chi phí của backend.
 > ngoài phạm vi: schema D1 và retention (xem 33), message (xem 30), vòng đời phòng (xem 31).
@@ -18,7 +18,7 @@ yêu cầu miền `req-be-*` phát biểu ở cuối tài liệu này.
 | mỗi ván là một đơn vị nhất quán mạnh | single-writer: một durable object cho mỗi ván |
 | mã phòng tra cứu tức thời | `idFromName(roomCode)`, **không** dùng kv |
 | replay 30 ngày | event log chép sang d1 khi ván kết thúc |
-| không lưu ip lâu dài | ip chỉ dùng rate limit, xoá sau 24 h |
+| không lưu ip lâu dài | ip băm / guest id chỉ dùng rate limit, bucket bị prune 24 h khi ghi |
 
 ## topology
 
@@ -269,14 +269,14 @@ function isRankedEligible(m: Match): boolean {
 - worker `GET /api/matches/{id}/replay` **luôn** kiểm tra quyền "người trong ván": header `Authorization: Bearer <resumeToken>` được băm và so với `match_players.participant_token_hash` (migration `0002`, `test-sec-016`); cờ `PUBLIC_REPLAY_ENABLED` là cổng bật tính năng, **không** phải công tắc công khai — bật cờ mà không có token hợp lệ vẫn trả `403 replay_forbidden` (`risk-012`, `adr-0042`).
 - cron xoá `match_events` hết hạn và `reports` quá 90 ngày.
 - replay **must** dựng lại bằng cùng `rulesVersion`; nếu thiếu version, trả `replay_unavailable`.
-- *v1.2 theo [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md):* v1.1 đã chép event vào `match_events` và giữ cờ `false`. v1.2 bổ sung kiểm quyền "người trong ván" (không đưa token vào URL) qua `participant_token_hash`, client fetch/dựng `ReplayEvent[]`, `test-e2e-013` và SLO 24 giờ rồi mới bật cờ. Ván archive trước migration `0002` có cột `NULL` nên vẫn không xem lại được.
+- *v1.2 theo [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md):* v1.1 đã chép event vào `match_events` và giữ cờ `false`. Từ v1.2.0 (2026-12-22), cờ `PUBLIC_REPLAY_ENABLED = "true"` đã bật cùng client fetch/dựng `ReplayEvent[]` (`test-e2e-013`), SLO 24 giờ và kiểm quyền "người trong ván" qua `participant_token_hash` (không đưa token vào URL); endpoint vẫn fail-closed kể cả khi cờ bật. Ván archive trước migration `0002` có cột `NULL` nên vẫn không xem lại được.
 
 ### tài khoản v1.2
 
 - `/api/auth/*` (worker stateless) thực hiện authorization code + PKCE cho google/apple, đổi code lấy access JWT ES256 15 phút (chỉ trong bộ nhớ) và refresh opaque 30 ngày (cookie `httpOnly`/`secure`/`sameSite=lax` (hoặc `sameSite=none` khi frontend và worker khác site), xoay theo họ + phát hiện dùng lại).
 - WebSocket không gửi được `Authorization`: client xin `POST /api/auth/ws-ticket` (ticket dùng một lần, 60 giây) rồi đưa vào `hello.accountTicket`; worker đổi ticket lấy `accountId` và gắn vào ghế trước khi trận bắt đầu — đây là một trong bảy điều kiện tính điểm.
 - Khoá ký xoay 90 ngày, hai khoá song song `active`/`retiring`; phần riêng chỉ ở secrets store, phần công khai ở `signing_keys`.
-- `POST /api/auth/delete` ghi `delete_requested_at`, thu hồi session, xoá liên kết guest và làm ẩn danh tên/`provider_sub`; cron xoá cứng sau 30 ngày mà không xoá `leaderboard`/`match_players` (kết quả ván vẫn ẩn danh).
+- `POST /api/auth/delete` ghi `delete_requested_at`, thu hồi session, xoá liên kết guest và làm ẩn danh tên/`provider_sub`; cron xoá cứng sau 30 ngày mà không xoá `leaderboard`/`match_players` (kết quả ván vẫn ẩn danh). Trên prod v1.2.0, `AUTH_SIGNING_KEYS` đã cấu hình (`signingReady: true`) nhưng `OIDC_GOOGLE_*`/`OIDC_APPLE_*` chưa đặt nên `/api/auth/config` trả `providers: []`; đăng nhập chỉ hoạt động sau khi đặt secret OIDC.
 
 định dạng và endpoint ở 30; bảng và retention ở 33.
 
@@ -372,3 +372,5 @@ bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. nh�
 | 2026-12-22 | ghi nhịp phát `snapshot` cuối mỗi batch event trận theo adr-0044 | diaryofagianna |
 | 2026-12-22 | sau review: snapshot cả batch event lobby; shard prune 24 giờ và kiểm cả bucket IP + guestId | diaryofagianna |
 | 2026-12-22 | replay fail-closed theo `participant_token_hash` (`0002`) ngay cả khi bật cờ;leaderboard `LIMIT 100` khớp `32`/`33`; `test-sec-016/017` | diaryofagianna |
+| 2026-12-22 | đồng bộ v1.2.0: replay đã bật cờ cùng client/UI nhưng vẫn participant-gated; ghi nhận trạng thái OIDC prod (`providers: []`, chờ secret) | diaryofagianna |
+| 2026-12-22 | làm rõ retention shard rate limit: prune bucket 24 giờ khi ghi, khoá có thể là guest id thô | diaryofagianna |

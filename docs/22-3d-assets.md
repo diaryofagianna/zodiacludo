@@ -218,7 +218,7 @@ hai điều cần biết từ bảng này:
 | tung xúc xắc | 700 ms | kết quả lấy từ event |
 
 - âm thanh: hiện dùng tổng hợp Web Audio trong `src/utils/sound.ts` (không cần tải file asset); có các hiệu ứng `diceRoll`, `diceLand`, `select`, `hop`, `deploy`, `kick`, `finishSlot`, `turnStart`, `noMoves`, `chatPing`, `victory`, `mascotChime`.
-- âm thanh **must** tắt mặc định trên mobile cho đến khi người dùng chạm lần đầu (autoplay policy); trạng thái tắt tiếng lưu tại `localStorage` khoá `co_ca_ngua_muted`.
+- âm thanh **must** tắt mặc định trên mobile cho đến khi người dùng chạm lần đầu (autoplay policy); trạng thái tắt tiếng lưu tại `localStorage` khoá `zodiacludo_muted`.
 - `prefers-reduced-motion`: tắt particle, giảm 50% thời lượng, không zoom camera, dừng hiệu ứng nhún/co giãn linh vật ở màn boot.
 
 ## ngân sách hiệu năng
@@ -290,3 +290,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-21 | cập nhật sau review code: đóng DEBT-005 (`buildZodiacPiece` + `zodiac/shared.ts` + `zodiac/builders/*` đã hoạt động), ghi nhận đế tiện/mắt có đốm sáng/biểu cảm theo ghế, 4 linh vật quỹ đạo ở `clayEarthBootScene.ts` và hệ thống âm thanh Web Audio `src/utils/sound.ts` | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | vòng sáng ô đích chỉ vẽ khi quân có từ hai đích trở lên (adr-0045) | diaryofagianna |
+| 2026-12-22 | đồng bộ khoá `localStorage` tắt tiếng với code hiện tại (`zodiacludo_muted`, thay `co_ca_ngua_muted`) | diaryofagianna |

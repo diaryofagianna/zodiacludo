@@ -22,7 +22,7 @@
 | risk-009 | chat và tên hiển thị độc hại, đặc biệt khi chỉ một người kiểm duyệt | cao | cao | lọc ba ngôn ngữ, báo cáo có hạn 7 ngày, tắt chat khi hàng đợi quá tải (40) | diaryofagianna | open |
 | risk-010 | secret lọt vào bundle frontend qua biến build | cao | cao | không secret ở pages, ci quét `dist/` bằng gitleaks (40) | diaryofagianna | open |
 | risk-011 | cày điểm bằng phòng riêng giữa các tài khoản của cùng một người | trung bình | trung bình | 3 ván mỗi cặp mỗi tuần, tối thiểu 3 đối thủ, tối thiểu 10 ván đủ điều kiện, `pair_history` (33, adr-0008) | diaryofagianna | open |
-| risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được: endpoint kiểm `Authorization` + `participant_token_hash`, **fail-closed kể cả khi bật cờ** (`test-sec-016`, migration `0002`); cờ vẫn `false` ở v1.1, phần client/UI dời v1.2 theo adr-0042 | diaryofagianna | open (dời v1.2) |
+| risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được: endpoint kiểm `Authorization` + `participant_token_hash`, **fail-closed kể cả khi bật cờ** (`test-sec-016`, migration `0002`); từ v1.2.0 (2026-12-22) cờ `PUBLIC_REPLAY_ENABLED = "true"` cùng client fetch/UI replay đã bật (`test-e2e-013`), người ngoài vẫn nhận `403 replay_forbidden`, archive giữ 30 ngày | diaryofagianna | closed (v1.2.0) |
 | risk-013 | 16 quân GLB cho 80-160 draw call, vượt ngân sách 80 của 22; 5 file vượt 150 kb | cao | trung bình | đã tối ưu 5 GLB bằng `scripts/optimize-glbs.mjs` (`KHR_mesh_quantization` + bỏ UV thừa, tất cả ≤141.6 kB, tổng 1.5 MB) và thêm instancing theo ghế (`createSeatInstancer`) giảm draw call quân cờ xuống ~28–33 | diaryofagianna | closed |
 
 ## quyết định miễn trừ gate
@@ -102,3 +102,4 @@
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | risk-012 dời sang v1.2 theo adr-0042: v1.1 chỉ lưu event log 30 ngày, endpoint replay trả 403 và không có UI | diaryofagianna |
 | 2026-12-22 | risk-012: replay fail-closed theo `participant_token_hash` ngay cả khi bật cờ (`test-sec-016`); risk-011: thống nhất ngưỡng 10 ván | diaryofagianna |
+| 2026-12-22 | đóng risk-012 sau v1.2.0: cờ replay đã bật kèm client/UI, vẫn chỉ người trong ván xem được (`test-sec-016`, `test-e2e-013`) | diaryofagianna |

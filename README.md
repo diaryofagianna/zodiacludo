@@ -15,7 +15,7 @@
   ·
   <a href="#what-works-now">features</a>
   ·
-  <a href="https://github.com/diaryofagianna/zodiacludo/releases/tag/v1.1.0">v1.1.0 release</a>
+  <a href="https://github.com/diaryofagianna/zodiacludo/releases/tag/v1.2.0">v1.2.0 release</a>
   ·
   <a href="./docs/50-test-strategy.md">test strategy</a>
   ·
@@ -24,7 +24,7 @@
 
 3d ludo-style horse race themed on the 12 vietnamese zodiac animals. built with react + typescript + vite + three.js, with a pure, deterministic rules engine shared by the browser and the cloudflare worker that hosts online rooms.
 
-**status — v1.2.0 released 2026-12-22**: online rooms, chat/reports, resume token, reconnect and bot seat fill (v1.1), plus linked accounts, leaderboard scoring and participant-gated online replay (v1.2) are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. OIDC sign-in needs operator secrets (`OIDC_GOOGLE_*` / `OIDC_APPLE_*`, `AUTH_SIGNING_KEYS`); without them the auth endpoints fail closed and the UI shows "not configured". See [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) for the replay rollout and [docs/41](./docs/41-operations-delivery.md) for the release checklist.
+**status — v1.2.0 released 2026-12-22**: online rooms, chat/reports, resume token, reconnect and bot seat fill (v1.1), plus linked accounts, leaderboard scoring and participant-gated online replay (v1.2) are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. OIDC sign-in needs operator secrets (`OIDC_GOOGLE_*` / `OIDC_APPLE_*`); `AUTH_SIGNING_KEYS` is configured on prod (`signingReady: true`), but until provider secrets are set `/api/auth/config` returns `providers: []`, the auth endpoints fail closed and the UI shows "not configured". See [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) for the replay rollout and [docs/41](./docs/41-operations-delivery.md) for the release checklist.
 
 This repository started as a documentation-first project (19 specs + 45 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
 
@@ -92,8 +92,8 @@ The client build keeps online code compiled in but inactive unless `VITE_ONLINE_
 | --- | --- |
 | client | github pages, deployed from `main` by CI |
 | worker + D1 | `wrangler.toml`, `workers/room/index.ts`, D1 `zodiac-ludo` |
-| flags | `ONLINE_ENABLED=true`, `CHAT_ENABLED=true`, `LEADERBOARD_ENABLED=false`, `PUBLIC_REPLAY_ENABLED=false` |
-| retention cron | `0 3 * * *` — replay 30 d, reports 90 d, pair history 8 w, matches 2 y |
+| flags | `ONLINE_ENABLED=true`, `CHAT_ENABLED=true`, `LEADERBOARD_ENABLED=true`, `PUBLIC_REPLAY_ENABLED=true` (leaderboard/replay enabled in v1.2.0; replay stays participant-gated) |
+| retention cron | `0 3 * * *` — replay 30 d, reports 90 d, pair history 8 w, matches 2 y, auth sessions 30 d, deleted accounts purged after 30 d |
 | backups | daily 03:30 UTC D1 export, age-encrypted on the runner and kept as a GitHub Actions artifact for 30 days via `.github/workflows/d1-backup.yml` |
 | rollback | worker 4.4 s, `online` flag off/on 24.4 s, D1 time-travel 3.1 s (drilled on prod) |
 | runbooks | [`docs/41`](./docs/41-operations-delivery.md) — P1 availability and data-loss procedures with a named owner |
@@ -115,7 +115,7 @@ zodiacludo/
 │   ├── index.ts            HTTP/WS routes, origin checks, D1 archive, replay endpoint, cron sweep
 │   ├── core.ts             RoomCore: room state machine, seq/snapshot, timers, commit–reveal
 │   ├── security.ts         token generation/hashing, origin allowlist, redaction, flags
-│   └── ../migrations/      0001 initial D1 schema
+│   └── ../migrations/      0001–0004 D1 schema (initial, auth, auth runtime, guest_link_status)
 ├── src/
 │   ├── main.tsx            react entry
 │   ├── App.tsx             screen flow: boot → home → mode → setup/quick play → playing → victory
@@ -157,7 +157,7 @@ zodiacludo/
 ├── reports/                durable release evidence (rollback drills, flag continuity, anonymized migration)
 ├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, v11 9,
 │                           protocol 13 + timers 6, security 15, v12 14, fixtures 12, SSR 4, sim 4
-│                           (= 127 node checks) plus 8 browser e2e (smoke 3, a11y 3, i18n 2)
+│                           (= 127 node checks) plus 22 browser e2e (smoke 3, a11y 3, i18n 16)
 │                           and 8 online e2e (online 4, onlinev12 4)
 └── docs/                   19 specs + 45 adrs + privacy policy (source of truth)
 ```
@@ -207,8 +207,8 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 
 - cover & demo gif: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450); social preview: `public/social-preview.jpg` (1200×630) for opengraph/twitter cards.
 - glb mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). see `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
-- the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations, traceability matrix (56 rows), bundle budget checks, and both CI workflows.
-- still pending (manual): OIDC provider registration/secrets for Google + Apple and `pc-002` — FPS/draw-call measurement on iPhone 17 Pro Max and a mid-range Android via `?perf=1` (owner `diaryofagianna`, due 2027-01-05). Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.online.resume.v1`); access JWTs are memory-only and refresh tokens are httpOnly cookies.
+- the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations, traceability matrix (129 rows), bundle budget checks, and both CI workflows.
+- still pending (manual): OIDC provider registration/secrets for Google + Apple and `pc-002` — FPS/draw-call measurement on iPhone 17 Pro Max and a mid-range Android via `?perf=1` (owner `diaryofagianna`, due 2027-01-05). Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.guestId.v1`, `zodiacludo_characters`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.online.resume.v1`); access JWTs are memory-only and refresh tokens are httpOnly cookies.
 - data handling: see the [privacy policy](./docs/privacy-policy.md) for guest ids, resume tokens, the 30-day event log, age-encrypted 30-day backups and how to request deletion.
 
 ---
