@@ -1,4 +1,4 @@
-# ADR-0046 · online cũng tung xúc xắc 3d khi nhận `rolled` rồi `snapshot`
+# ADR-0046 · online cũng tung xúc xắc 3d và phát tiếng lắc khi nhận `rolled` rồi `snapshot`
 
 | trạng thái | ngày | người quyết định | thay thế |
 | --- | --- | --- | --- |
@@ -35,10 +35,11 @@ Server đã phát `rolled` rồi mới phát `snapshot` cuối batch (adr-0044).
 ## hệ quả
 
 - Phòng chơi online lăn xúc xắc 3d mỗi lần server xác nhận `rolled` (cả lượt của người khác và bot), giống ván local.
+- Tiếng lắc online đi theo đúng `soundFx` của ván local (`playDiceRoll`, 4 click Web Audio) và chịu cùng hạn chế mở khoá: `soundFx.unlock()` gọi khi bấm tung; tiếng tắt ở ghế khán giả cho tới khi có thao tác, và vẫn tắt trên mobile nếu chưa bật âm thanh (`zodiacludo_muted` mặc định tắt trên mobile).
 - `ThreeBoardCanvas` giữ nguyên hợp đồng: vẫn chỉ nghe `rollSignal`; nguồn tín hiệu online nằm ở `useOnlineRoom`.
 - `test-e2e-027` mở phòng, cho chủ phòng (ghế 0) tung, ghi lịch sử `data-dice-rolling` bằng MutationObserver trước khi bấm (0,34 s có thể lọt giữa hai lần poll nếu đọc sau), khẳng định thuộc tính từng lên `'true'` rồi tự về `null` — chờ tối đa 20 s vì các ghế bot kế tiếp có thể tung tiếp và giữ thuộc tính `'true'` lâu hơn 5 s. Chạy trên CI cần WebGL (swiftshader của trình duyệt CI); máy không có WebGL hiện khối "Trình duyệt chưa hỗ trợ 3D" nên canvas không mount — khi đó test fail vì thiếu canvas chứ không phải vì lỗi lăn.
 - Tiếng lắc xúc xắc phát ở ván online qua `useOnlineRoom.onEvent('rolled')`; ván local giữ nguyên `useGameSession`. Các âm khác của local (di chuyển quân `hop`/`deploy`/`kick`/`finishSlot`, `noMoves`) chưa có ở nhánh online.
 - `test-e2e-027` cũng đếm oscillator Web Audio (tiếng lắc là 4 click): bấm tung không tự phát thêm lần nữa, tiếng chỉ tới khi `rolled` của server về.
-- `docs/22` ghi thời lượng animation tung xúc xắc 700 ms; thực tế `diceModel.ts` lăn 0,34 s — chênh lệch tài liệu/implementation có từ trước, không đổi trong adr này.
+- `docs/22` ghi thời lượng animation tung xúc xắc 700 ms; thực tế `diceModel.ts` lăn 0,34 s (`animDuration`) — đã sửa lại trong docs/22 và docs/20 (2026-12-22).
 
 liên kết: 21 §hợp đồng giữa ui và cảnh 3d; 22 §xúc xắc; 30 §snapshot; 50 §test-e2e-027; test-e2e-027; adr-0044.

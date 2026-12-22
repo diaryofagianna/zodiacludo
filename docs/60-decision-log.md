@@ -162,5 +162,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-22 | chốt lại adr-0008 (bỏ "chưa chốt. đề xuất:"), thống nhất ngưỡng 10 ván / `LIMIT 100`; migration `0002` cho auth + `participant_token_hash`; replay fail-closed ngay cả khi bật cờ; thêm checklist v1.2 ở 41 | diaryofagianna |
 | 2026-12-22 | thêm adr-0045 (chạm quân một đích đi ngay, nhiều đích chọn bằng vòng sáng ô đích thay bảng chọn xúc xắc) | diaryofagianna |
 | 2026-12-22 | thêm adr-0046 (online: `useOnlineRoom` tăng `rollSignal` khi `snapshot` cùng batch `rolled` tới; `App` chọn `rollSignal` theo chế độ; `data-dice-rolling` cho e2e) | diaryofagianna |
-
 | 2026-12-22 | adr-0046 mở rộng: `useOnlineRoom.onEvent('rolled')` phát `soundFx.playDiceRoll()`; `handleOnlineRoll` chỉ `unlock()`, `handleRoll` không gọi bản local khi online để không phát đôi | diaryofagianna |

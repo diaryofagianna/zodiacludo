@@ -44,7 +44,7 @@ yêu cầu miền `req-cli-*` về camera và cảnh 3d phát biểu ở đây.
 ### xúc xắc
 
 - 1 hoặc 2 mesh; 6 mặt dùng material atlas.
-- animation lăn 700 ms rồi dừng đúng mặt.
+- animation lăn 0,34 s (`diceModel.ts`, `animDuration`) rồi dừng đúng mặt.
 - kết quả **must** lấy từ event `rolled`, không lấy từ animation.
 - xúc xắc lăn cả ở ván online: `useOnlineRoom` tăng `rollSignal` khi `snapshot` cùng batch `rolled` tới (adr-0046); cảnh ghi `data-dice-rolling` trên khung trong lúc lăn (chỉ để e2e quan sát).
 - tiếng lắc xúc xắc `diceRoll` phát cả ở ván online khi server xác nhận `rolled` (mọi ghế, adr-0046); bấm nút tung không tự phát tiếng (tránh phát đôi).
@@ -217,7 +217,7 @@ hai điều cần biết từ bảng này:
 | bắt quân | 400 ms, thêm 300 ms particle | không làm gián đoạn lượt |
 | hoàn tất | 600 ms | thu nhỏ và particle |
 | chuyển lượt | 250 ms | không xoay nếu reduced motion |
-| tung xúc xắc | 700 ms | kết quả lấy từ event |
+| tung xúc xắc | 0,34 s (`diceModel.ts`) | kết quả lấy từ event; tài liệu cũ ghi 700 ms |
 
 - âm thanh: hiện dùng tổng hợp Web Audio trong `src/utils/sound.ts` (không cần tải file asset); có các hiệu ứng `diceRoll`, `diceLand`, `select`, `hop`, `deploy`, `kick`, `finishSlot`, `turnStart`, `noMoves`, `chatPing`, `victory`, `mascotChime`.
 - âm thanh **must** tắt mặc định trên mobile cho đến khi người dùng chạm lần đầu (autoplay policy); trạng thái tắt tiếng lưu tại `localStorage` khoá `zodiacludo_muted`.
@@ -295,3 +295,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-22 | đồng bộ khoá `localStorage` tắt tiếng với code hiện tại (`zodiacludo_muted`, thay `co_ca_ngua_muted`) | diaryofagianna |
 | 2026-12-22 | xúc xắc 3d lăn ở ván online qua `rollSignal` của `useOnlineRoom`; `data-dice-rolling` cho e2e (adr-0046) | diaryofagianna |
 | 2026-12-22 | tiếng lắc xúc xắc `diceRoll` ở ván online qua `onEvent('rolled')` của `useOnlineRoom` (adr-0046) | diaryofagianna |
+| 2026-12-22 | sửa thời lượng animation lăn xúc xắc theo `diceModel.ts`: 0,34 s thay vì 700 ms (lệch tài liệu có từ trước) | diaryofagianna |
