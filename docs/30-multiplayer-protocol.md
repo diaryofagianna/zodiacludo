@@ -377,4 +377,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-22 | sau review: mở rộng snapshot sang batch event lobby (`ready`/`updatesettings`/join/leave); ghi rõ lệnh chờ chỉ gỡ theo loại event + đúng ghế; `move` dùng `pieceId` | diaryofagianna |
 | 2026-12-22 | ghi rõ replay xác thực qua `Authorization` + `participant_token_hash` (migration `0002`), fail-closed kể cả khi bật cờ | diaryofagianna |
 | 2026-12-22 | cập nhật trạng thái v1.2.0: cờ `PUBLIC_REPLAY_ENABLED = "true"`, client fetch/dựng replay và `test-e2e-013` đã bật; endpoint vẫn chỉ cho người trong ván | diaryofagianna |
-| 2026-12-22 | thêm skipped cho `rolled` và kind/	oZone/inishes cho `moved` để client online phát đủ âm thanh của ván (hop, deploy, kick, finishSlot, noMoves) như ván local | diaryofagianna |
+| 2026-12-22 | thêm skipped cho `rolled` và kind/toZone/finishes cho `moved` để client online phát đủ âm thanh của ván (hop, deploy, kick, finishSlot, noMoves) như ván local | diaryofagianna |

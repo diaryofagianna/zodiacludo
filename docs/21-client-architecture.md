@@ -110,7 +110,7 @@ chiều phụ thuộc một hướng: ui và scene gọi engine, engine không g
 - cảnh chỉ vẽ vòng sáng ô đích khi quân đang chọn có từ hai đích trở lên (`destGroups.size < 2` thì bỏ qua); bàn phím `1`–`4` chọn quân, `enter` xác nhận vòng đang chọn.
 - `onAmbiguousMove` vẫn có trong hợp đồng `ThreeBoardCanvas` nhưng cảnh không còn gọi; bảng chọn cách đi theo xúc xắc không còn xuất hiện khi chạm bàn (adr-0045).
 - `rollSignal` lấy từ `useGameSession` ở ván local/bot, và từ `useOnlineRoom` ở ván online: hook online tăng một bộ đếm riêng khi `snapshot` cùng batch `rolled` tới (adr-0044), nên xúc xắc 3d lăn cả ở phòng online; `App.tsx` chọn nguồn theo `isOnlineMatch` (adr-0046).
-- tiếng lắc xúc xắc ở ván online cũng do `useOnlineRoom` phát: `onEvent('rolled')` gọi `soundFx.playDiceRoll()` cho mọi ghế (adr-0046). `handleOnlineRoll` chỉ gọi `soundFx.unlock()` rồi gửi lệnh tung; `handleRoll` không gọi `localHandleRoll` khi online nên tiếng không phát đôi. Các âm local khác (di chuyển quân, ăn quân, xuất quân, `noMoves`) chưa có ở nhánh online.
+- tiếng lắc xúc xắc ở ván online cũng do `useOnlineRoom` phát: `onEvent('rolled')` gọi `soundFx.playDiceRoll()` cho mọi ghế (adr-0046). `handleOnlineRoll` chỉ gọi `soundFx.unlock()` rồi gửi lệnh tung; `handleRoll` không gọi `localHandleRoll` khi online nên tiếng không phát đôi. `moved`/`rolled` của server mang thêm `kind`/`toZone`/`finishes`/`skipped` để `useOnlineRoom` phát `hop`, `deploy`, `kick`, `finishSlot`, `noMoves` cho mọi ghế như ván local (docs/30).
 - `exportImageSignal` dùng cho ảnh chia sẻ; không ảnh hưởng state ván.
 - linh vật nạp từ GLB qua `zodiacGlbModels`; cảnh chỉ gọi `createCharacterPiece` và không biết quân đến từ GLB hay builder thủ tục.
 
