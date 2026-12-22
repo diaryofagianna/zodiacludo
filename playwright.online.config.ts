@@ -10,7 +10,7 @@ const chromePath = process.env.CHROME_PATH;
 
 export default defineConfig({
   testDir: './tests/e2e',
-  testMatch: /online\.spec\.ts/,
+  testMatch: /(online|onlinev12)\.spec\.ts/,
   workers: 1,
   retries: 0,
   timeout: 60_000,

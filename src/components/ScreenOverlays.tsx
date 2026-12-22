@@ -41,6 +41,7 @@ interface ScreenOverlaysProps {
   onOpenRules: () => void;
   onOpenRecords: (tab?: RecordsTab) => void;
   onOpenMascotExport?: () => void;
+  onOpenAccount?: () => void;
   muted: boolean;
   onToggleMute: () => void;
   playerName: string;
@@ -98,6 +99,7 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
   onOpenRules,
   onOpenRecords,
   onOpenMascotExport,
+  onOpenAccount,
   muted,
   onToggleMute,
   playerName,
@@ -143,6 +145,7 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
           onOpenRules={onOpenRules}
           onOpenRecords={onOpenRecords}
           onOpenMascotExport={onOpenMascotExport}
+          onOpenAccount={onOpenAccount}
           muted={muted}
           onToggleMute={onToggleMute}
           onlineEnabled={onlineEnabled}
@@ -193,6 +196,7 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
             onOpenRecords={onOpenRecords}
             onOpenRules={onOpenRules}
             onOpenMascotExport={onOpenMascotExport}
+            onOpenAccount={onOpenAccount}
             recordsTab="LEADERBOARD"
             buttonClassName="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center transition-colors cursor-pointer shrink-0"
           />

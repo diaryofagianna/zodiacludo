@@ -24,7 +24,7 @@
 
 3d ludo-style horse race themed on the 12 vietnamese zodiac animals. built with react + typescript + vite + three.js, with a pure, deterministic rules engine shared by the browser and the cloudflare worker that hosts online rooms.
 
-**status — v1.1.0 released 2026-12-22** ([release notes](https://github.com/diaryofagianna/zodiacludo/releases/tag/v1.1.0)): online rooms, chat/reports, resume token, reconnect and bot seat fill are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. Online replay is deferred to v1.2 by [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) — the 30-day event archive runs, but the endpoint stays off until participant authorization and a client fetch path exist.
+**status — v1.2.0 released 2026-12-22**: online rooms, chat/reports, resume token, reconnect and bot seat fill (v1.1), plus linked accounts, leaderboard scoring and participant-gated online replay (v1.2) are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. OIDC sign-in needs operator secrets (`OIDC_GOOGLE_*` / `OIDC_APPLE_*`, `AUTH_SIGNING_KEYS`); without them the auth endpoints fail closed and the UI shows "not configured". See [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) for the replay rollout and [docs/41](./docs/41-operations-delivery.md) for the release checklist.
 
 This repository started as a documentation-first project (19 specs + 42 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
 
@@ -46,11 +46,12 @@ npm run dev             # http://localhost:3000
 npm run build           # tsc --noEmit && vite build → dist/
 npm run preview         # serve the production build
 
-# gates used by CI and the v1.1.0 release
+# gates used by CI and the v1.2.0 release
 npm test                # 50 core rules/assets/pregame/retry tests (node >= 22)
 npm run test:v11        # 9 v1.1 engine/command/commit-reveal tests
-npm run test:proto      # 8 protocol checks + 2 seat-hold/take_control timer checks
-npm run test:sec        # 11 origin/CSP/token/chat/rate-limit/flag checks
+npm run test:proto      # 13 protocol checks + 6 seat-hold/take_control timer checks
+npm run test:sec        # 14 origin/CSP/token/chat/rate-limit/flag checks
+npm run test:v12        # 8 v1.2 auth/account/scoring/replay checks (in-memory SQLite D1)
 npm run test:fixtures   # 12 canonical json rule fixtures
 npm run test:standings  # 4 VictoryOverlay ssr tests
 npm run test:coverage   # hard line/branch thresholds on rules.ts, guestId.ts, bot.ts, crypto.ts
@@ -79,8 +80,8 @@ requirements: node 22+ (the test scripts import `.ts` files directly via node's 
 | vietnamese / english / russian ui | ✅ |
 | online rooms — create/join by 6-char code, resume token, reconnect, server-authoritative turns | ✅ deployed on Worker + Durable Object |
 | chat with reports, kill switches for online/chat/leaderboard | ✅ deployed and rehearsed on prod |
-| online replay archive (`match_events`, 30 days) | ✅ stored; API/UI ⏳ v1.2 per ADR-0042 |
-| linked accounts, leaderboard scoring, device sync | ⏳ v1.2 |
+| online replay archive (`match_events`, 30 days) | ✅ stored; participant-gated API/UI ✅ v1.2 per ADR-0042 |
+| linked accounts, leaderboard scoring, device sync | ✅ v1.2 code; OIDC secrets required to enable sign-in |
 
 The client build keeps online code compiled in but inactive unless `VITE_ONLINE_ENABLED=1` plus a Worker base URL are supplied at build time (`src/game/onlineConfig.ts`). The published build has online enabled and points at the deployed Worker.
 
@@ -204,8 +205,8 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 
 - cover & demo gif: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450); social preview: `public/social-preview.jpg` (1200×630) for opengraph/twitter cards.
 - glb mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). see `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
-- the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations, traceability matrix (34 rows), bundle budget checks, and both CI workflows.
-- still pending (v1.2 / manual): linked accounts and leaderboard scoring pipeline ([adr-0008](./docs/adr/ADR-0008-leaderboard-scoring.md)), replay API/UI with participant authorization ([adr-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md)), and `pc-002` — FPS/draw-call measurement on iPhone 17 Pro Max and a mid-range Android via `?perf=1` (owner `diaryofagianna`, due 2027-01-05). Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.online.resume.v1`).
+- the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations, traceability matrix (56 rows), bundle budget checks, and both CI workflows.
+- still pending (manual): OIDC provider registration/secrets for Google + Apple and `pc-002` — FPS/draw-call measurement on iPhone 17 Pro Max and a mid-range Android via `?perf=1` (owner `diaryofagianna`, due 2027-01-05). Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.online.resume.v1`); access JWTs are memory-only and refresh tokens are httpOnly cookies.
 - data handling: see the [privacy policy](./docs/privacy-policy.md) for guest ids, resume tokens, the 30-day event log and how to request deletion.
 
 ---

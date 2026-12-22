@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, ImageDown, Settings, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, ImageDown, Settings, Trophy, UserRound, Volume2, VolumeX } from 'lucide-react';
 import { I18N, type Lang } from '../i18n.ts';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
@@ -13,6 +13,8 @@ interface SettingsMenuProps {
   onOpenRules?: () => void;
   onOpenRecords?: (tab?: RecordsTab) => void;
   onOpenMascotExport?: () => void;
+  /** v1.2: open account/OIDC panel (only shown when online mode is deployed). */
+  onOpenAccount?: () => void;
   recordsTab?: RecordsTab;
   buttonClassName?: string;
 }
@@ -25,6 +27,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   onOpenRules,
   onOpenRecords,
   onOpenMascotExport,
+  onOpenAccount,
   recordsTab = 'PROFILE',
   buttonClassName,
 }) => {
@@ -148,6 +151,22 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             >
               <BookOpen className="w-4 h-4 shrink-0" />
               <span className="truncate">{t.rulesButton}</span>
+            </button>
+          )}
+
+          {/* v1.2 account / OIDC */}
+          {onOpenAccount && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onOpenAccount();
+              }}
+              className="w-full h-10 px-2.5 rounded-xl bg-[#FFF9ED] border border-[#321E14]/20 hover:bg-[#FAD282] transition-colors flex items-center gap-2 text-xs font-bold text-[#321E14] cursor-pointer"
+            >
+              <UserRound className="w-4 h-4 shrink-0" />
+              <span className="truncate">{t.accountButton}</span>
             </button>
           )}
 

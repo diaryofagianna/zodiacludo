@@ -73,6 +73,7 @@ interface PlayingHudProps {
   onExportBoard?: () => void;
   onOpenRules: () => void;
   onOpenMascotExport?: () => void;
+  onOpenAccount?: () => void;
   onOpenPause: () => void;
   onRoll: () => void;
 }
@@ -116,6 +117,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
   onExportBoard,
   onOpenRules,
   onOpenMascotExport,
+  onOpenAccount,
   onOpenPause,
   onRoll,
 }) => {
@@ -351,6 +353,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
               onToggleMute={onToggleMute}
               onOpenRules={onOpenRules}
               onOpenMascotExport={onOpenMascotExport}
+              onOpenAccount={onOpenAccount}
               buttonClassName="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border flex items-center justify-center shadow-md transition-colors cursor-pointer shrink-0"
             />
             <button

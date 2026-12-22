@@ -9,7 +9,7 @@ const chromePath = process.env.CHROME_PATH;
 export default defineConfig({
   testDir: './tests/e2e',
   // v1.1 online E2E needs a running Worker; it has its own config (playwright.online.config.ts).
-  testIgnore: /online\.spec\.ts/,
+  testIgnore: /(online|onlinev12)\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   retries: 0,

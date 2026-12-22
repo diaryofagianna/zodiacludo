@@ -16,6 +16,7 @@ import {
 } from '../game/playerProfile.ts';
 import type { BotDifficulty } from '../game/rules.ts';
 import { I18N, type Lang } from '../i18n.ts';
+import { fetchLeaderboard, type LeaderboardEntryLite } from '../game/onlineReplay.ts';
 import { HorsePiece } from './HorsePiece.tsx';
 
 export type RecordsTab = 'PROFILE' | 'HISTORY' | 'LEADERBOARD';
@@ -29,6 +30,8 @@ interface RecordsModalProps {
   onClose: () => void;
   onSaveProfile: (name: string, botDifficulty: BotDifficulty) => void;
   onOpenReplay?: (match: MatchRecord) => void;
+  /** v1.2: when set, the leaderboard tab reads the official D1 read model. */
+  apiBaseUrl?: string;
 }
 
 export const RecordsModal: React.FC<RecordsModalProps> = ({
@@ -40,12 +43,14 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
   onClose,
   onSaveProfile,
   onOpenReplay,
+  apiBaseUrl = '',
 }) => {
   const t = I18N[lang];
   const [tab, setTab] = useState<RecordsTab>(initialTab);
   const [draftName, setDraftName] = useState(playerProfile.displayName);
   const [draftDiff, setDraftDiff] = useState<BotDifficulty>(playerProfile.botDifficulty);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [globalEntries, setGlobalEntries] = useState<LeaderboardEntryLite[] | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -55,6 +60,18 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
       setSavedNotice(false);
     }
   }, [open, initialTab, playerProfile.displayName, playerProfile.botDifficulty]);
+
+  useEffect(() => {
+    if (!open || tab !== 'LEADERBOARD' || !apiBaseUrl) return;
+    let active = true;
+    setGlobalEntries(null);
+    void fetchLeaderboard(apiBaseUrl).then((entries) => {
+      if (active) setGlobalEntries(entries);
+    });
+    return () => {
+      active = false;
+    };
+  }, [open, tab, apiBaseUrl]);
 
   if (!open) return null;
 
@@ -329,9 +346,50 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
 
           {tab === 'LEADERBOARD' && (
             <div className="space-y-3">
-              <p className="text-[11px] leading-relaxed text-[#6B5547]">
-                {t.recordsLeaderboardLocalHint}
-              </p>
+              {globalEntries !== null ? (
+                <>
+                  <p className="text-[11px] leading-relaxed text-[#6B5547]">
+                    {t.leaderboardGlobalTitle} · {t.leaderboardMinGames(10)}
+                  </p>
+                  {globalEntries.length === 0 ? (
+                    <div className="p-6 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/20 text-center text-sm text-[#5B4435]">
+                      {t.leaderboardEmpty}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {globalEntries.map((entry, idx) => (
+                        <div
+                          key={entry.account_id}
+                          className="p-3 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/25 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-8 h-8 rounded-xl font-mono text-xs font-extrabold flex items-center justify-center shrink-0 bg-[#FAD282] border border-[#321E14] text-[#321E14]">
+                              #{idx + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-extrabold text-[#321E14] truncate">
+                                {entry.display_name || `Player ${entry.account_id.slice(-4)}`}
+                              </div>
+                              <div className="text-[11px] text-[#5B4435] font-mono tabular-nums">
+                                {t.recordsStatGames}: {entry.games} · {t.recordsStatWins}: {entry.wins}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="font-mono text-sm font-extrabold tabular-nums text-[#321E14]">
+                              {entry.points} {t.leaderboardPoints}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="text-[11px] leading-relaxed text-[#6B5547]">
+                    {apiBaseUrl ? t.leaderboardLoading : t.recordsLeaderboardLocalHint}
+                  </p>
 
               {playerProfile.gamesPlayed === 0 ? (
                 <div className="p-6 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/20 text-center text-sm text-[#5B4435]">
@@ -368,6 +426,8 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
                     </div>
                   </div>
                 </div>
+              )}
+                </>
               )}
             </div>
           )}

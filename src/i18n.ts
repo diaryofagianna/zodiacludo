@@ -315,6 +315,25 @@ export interface I18nStrings {
   replayEventFinish: string;
   replayEventSkip: string;
   replayEventWin: string;
+  replayOnlineTitle: string;
+  replayOnlineUnavailable: string;
+  accountButton: string;
+  accountGuest: string;
+  accountSignIn: string;
+  accountSignInGoogle: string;
+  accountSignInApple: string;
+  accountSignedIn: string;
+  accountSignOut: string;
+  accountDelete: string;
+  accountDeleteConfirm: string;
+  accountLinked: string;
+  accountUnconfigured: string;
+  leaderboardGlobalTitle: string;
+  leaderboardMinGames: (n: number) => string;
+  leaderboardEmpty: string;
+  leaderboardLoading: string;
+  leaderboardRank: string;
+  leaderboardPoints: string;
 
   recordsModalTitle: string;
   recordsCloseAria: string;
@@ -835,6 +854,25 @@ const vn: I18nStrings = {
   promptNoMoves: 'Không có nước đi',
   promptBotThinking: (name) => `${name} đang nghĩ...`,
   promptWaitingPlayer: (name) => `Đợi ${name}...`,
+  replayOnlineTitle: 'Xem lại ván online',
+  replayOnlineUnavailable: 'Không thể tải replay ván này (hết hạn hoặc không có quyền).',
+  accountButton: 'Tài khoản',
+  accountGuest: 'Đang chơi khách',
+  accountSignIn: 'Liên kết tài khoản',
+  accountSignInGoogle: 'Đăng nhập với Google',
+  accountSignInApple: 'Đăng nhập với Apple',
+  accountSignedIn: 'Đã liên kết',
+  accountSignOut: 'Đăng xuất',
+  accountDelete: 'Xoá tài khoản',
+  accountDeleteConfirm: 'Xoá tài khoản và dữ liệu cá nhân trong 30 ngày?',
+  accountLinked: 'Đã giữ cài đặt, lịch sử và thành tích của bạn.',
+  accountUnconfigured: 'Đăng nhập chưa được cấu hình trên máy chủ.',
+  leaderboardGlobalTitle: 'Bảng xếp hạng chính thức',
+  leaderboardMinGames: (n) => `Cần tối thiểu ${n} ván đủ điều kiện`,
+  leaderboardEmpty: 'Chưa có người chơi đủ điều kiện hiển thị.',
+  leaderboardLoading: 'Đang tải bảng xếp hạng...',
+  leaderboardRank: 'Hạng',
+  leaderboardPoints: 'Điểm',
 };
 
 const en: I18nStrings = {
@@ -1199,6 +1237,25 @@ const en: I18nStrings = {
   promptNoMoves: 'No legal moves',
   promptBotThinking: (name) => `${name} thinking...`,
   promptWaitingPlayer: (name) => `Waiting for ${name}...`,
+  replayOnlineTitle: 'Online match replay',
+  replayOnlineUnavailable: 'Replay unavailable (expired or not authorized).',
+  accountButton: 'Account',
+  accountGuest: 'Playing as guest',
+  accountSignIn: 'Link account',
+  accountSignInGoogle: 'Sign in with Google',
+  accountSignInApple: 'Sign in with Apple',
+  accountSignedIn: 'Linked',
+  accountSignOut: 'Sign out',
+  accountDelete: 'Delete account',
+  accountDeleteConfirm: 'Delete your account and personal data within 30 days?',
+  accountLinked: 'Your settings, history and achievements were kept.',
+  accountUnconfigured: 'Sign-in is not configured on the server.',
+  leaderboardGlobalTitle: 'Official leaderboard',
+  leaderboardMinGames: (n) => `Requires at least ${n} rated games`,
+  leaderboardEmpty: 'No eligible players yet.',
+  leaderboardLoading: 'Loading leaderboard...',
+  leaderboardRank: 'Rank',
+  leaderboardPoints: 'Points',
 };
 
 const ru: I18nStrings = {
@@ -1563,6 +1620,25 @@ const ru: I18nStrings = {
   promptNoMoves: 'Нет ходов',
   promptBotThinking: (name) => `${name} думает...`,
   promptWaitingPlayer: (name) => `Ждём ${name}...`,
+  replayOnlineTitle: 'Повтор онлайн-партии',
+  replayOnlineUnavailable: 'Повтор недоступен (истёк срок или нет доступа).',
+  accountButton: 'Аккаунт',
+  accountGuest: 'Гость',
+  accountSignIn: 'Привязать аккаунт',
+  accountSignInGoogle: 'Войти через Google',
+  accountSignInApple: 'Войти через Apple',
+  accountSignedIn: 'Привязан',
+  accountSignOut: 'Выйти',
+  accountDelete: 'Удалить аккаунт',
+  accountDeleteConfirm: 'Удалить аккаунт и личные данные в течение 30 дней?',
+  accountLinked: 'Настройки, история и достижения сохранены.',
+  accountUnconfigured: 'Вход не настроен на сервере.',
+  leaderboardGlobalTitle: 'Официальная таблица',
+  leaderboardMinGames: (n) => `Нужно минимум ${n} зачётных партий`,
+  leaderboardEmpty: 'Пока нет игроков с допуском.',
+  leaderboardLoading: 'Загрузка таблицы...',
+  leaderboardRank: 'Место',
+  leaderboardPoints: 'Очки',
 };
 
 export const I18N: Record<Lang, I18nStrings> = { vn, en, ru };

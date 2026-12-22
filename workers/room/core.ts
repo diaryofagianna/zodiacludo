@@ -240,6 +240,10 @@ function isEngineErrorCode(err: unknown): err is EngineError {
 }
 
 function isRankedEligible(state: GameState, seats: Record<SeatIndex, StoredSeatRecord>): boolean {
+  // Seven product conditions (docs/01 §6.3, docs/32 §điều kiện tính điểm):
+  // server-managed (this DO), no native-bot seat, >= 2 human seats, every human
+  // logged in before start, not abandoned, not a turn-cap draw, not won by a
+  // forfeited seat. A bot that took over a human seat still counts as eligible.
   const humanSeats = SEATS.filter((s) => seats[s].seatType === 'human');
   if (humanSeats.length < 2) return false;
   if (humanSeats.length !== SEATS.length) return false;
@@ -247,6 +251,7 @@ function isRankedEligible(state: GameState, seats: Record<SeatIndex, StoredSeatR
   if (!allLoggedIn) return false;
   if (state.endDetail === 'no_human_remaining') return false;
   if (state.endReason === 'turn_cap' && state.winner === null) return false;
+  if (state.winner !== null && seats[state.winner].humanStatus === 'forfeited') return false;
   return true;
 }
 
@@ -658,6 +663,7 @@ export class RoomCore {
     rawText: string,
     clientIpKey: string,
     nowMs: number,
+    accountId: string | null = null,
   ): RoomActionOutcome {
     const byteLength = new TextEncoder().encode(rawText).byteLength;
     if (byteLength > MAX_MESSAGE_BYTES) {
@@ -712,7 +718,7 @@ export class RoomCore {
       };
     }
 
-    return this.handleMessage(connectionId, message, clientIpKey, nowMs);
+    return this.handleMessage(connectionId, message, clientIpKey, nowMs, accountId);
   }
 
   /**
@@ -745,9 +751,10 @@ export class RoomCore {
     msg: ClientToServerMessage,
     clientIpKey: string,
     nowMs: number,
+    accountId: string | null = null,
   ): RoomActionOutcome {
     if (msg.type === 'hello') {
-      return this.handleHello(connectionId, msg, clientIpKey, nowMs);
+      return this.handleHello(connectionId, msg, clientIpKey, nowMs, accountId);
     }
 
     const ctx = this.connections.get(connectionId);
@@ -820,6 +827,7 @@ export class RoomCore {
     msg: Extract<ClientToServerMessage, { type: 'hello' }>,
     clientIpKey: string,
     nowMs: number,
+    accountId: string | null = null,
   ): RoomActionOutcome {
     const normalizedCode = normalizeRoomCode(msg.roomCode);
     if (!normalizedCode || normalizedCode !== this.roomCode) {
@@ -867,6 +875,7 @@ export class RoomCore {
 
       seat.connectionId = connectionId;
       seat.lastContactAt = nowMs;
+      if (accountId) seat.accountId = accountId;
       const wasDisconnected = seat.humanStatus === 'disconnected';
       if (wasDisconnected) {
         seat.humanStatus = 'connected';
@@ -958,6 +967,7 @@ export class RoomCore {
       seat0.character = DEFAULT_SEAT_CHARACTERS[0];
       seat0.ready = false;
       seat0.guestId = msg.guestId ?? generateOpaqueId('g');
+      seat0.accountId = accountId;
       seat0.resumeHash = hashResumeToken(resumeToken);
       seat0.controllerEpoch = 0;
       seat0.lastContactAt = nowMs;
@@ -1038,6 +1048,7 @@ export class RoomCore {
     seat.character = DEFAULT_SEAT_CHARACTERS[openSeatIndex];
     seat.ready = false;
     seat.guestId = msg.guestId ?? generateOpaqueId('g');
+    seat.accountId = accountId;
     seat.resumeHash = hashResumeToken(resumeToken);
     seat.controllerEpoch = 0;
     seat.lastContactAt = nowMs;
@@ -2002,12 +2013,14 @@ export class RoomCore {
           forfeited: this.seats[row.seat].humanStatus === 'forfeited',
           excluded: row.group === 'excluded',
         }));
+        // Keep the live `matchended` reason, archived event and `matches.reason`
+        // identical (docs/33: human_finished | turn_cap | remaining_human_wins | no_human_remaining).
         const endReason =
           state.endDetail === 'no_human_remaining' || state.endDetail === 'remaining_human_wins'
             ? state.endDetail
             : state.endReason === 'turn_cap'
               ? 'turn_cap'
-              : 'finished';
+              : 'human_finished';
         const msg: ServerToClientMessage = {
           v: PROTOCOL_VERSION,
           type: 'matchended',

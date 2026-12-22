@@ -145,6 +145,8 @@ export type ClientToServerMessage =
       intent: RoomIntent;
       resumeToken?: string | null;
       guestId?: string | null;
+      /** v1.2: single-use account ticket from POST /api/auth/ws-ticket (never a raw access token). */
+      accountTicket?: string | null;
       clientVersion: string;
       rulesVersion: string;
       displayName?: string;

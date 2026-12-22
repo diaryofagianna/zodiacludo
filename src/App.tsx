@@ -3,12 +3,15 @@ import { BootScreen } from './components/BootScreen.tsx';
 import { PauseModal, VictoryModal } from './components/GameModals.tsx';
 import PlayingHud from './components/PlayingHud.tsx';
 import { RecordsModal, type RecordsTab } from './components/RecordsModal.tsx';
+import { AccountModal } from './components/AccountModal.tsx';
 import { ReplayModal } from './components/ReplayModal.tsx';
 import { RulesModal } from './components/RulesModal.tsx';
 import { MascotExportModal } from './components/MascotExportModal.tsx';
 import { ScreenOverlays } from './components/ScreenOverlays.tsx';
 import { OnlineEntryScaffold } from './components/screens/OnlineEntryScaffold.tsx';
 import { extractRoomCode, isValidRoomCode, type PreGameScreen } from './components/screens/roomCode.ts';
+import { authClient } from './game/authClient.ts';
+import { buildOnlineReplay, fetchOnlineReplay } from './game/onlineReplay.ts';
 import { ONLINE_API_BASE, ONLINE_ENABLED, ONLINE_WS_BASE } from './game/onlineConfig.ts';
 import { useOnlineRoom } from './hooks/useOnlineRoom.ts';
 import { buildOnlineMoveMessage } from './game/onlineCommands.ts';
@@ -113,6 +116,7 @@ export const App: React.FC = () => {
   const [mascotExportOpen, setMascotExportOpen] = useState(false);
   const [recordsTab, setRecordsTab] = useState<RecordsTab | null>(null);
   const [replayMatch, setReplayMatch] = useState<MatchRecord | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
   const t = I18N[lang];
 
   const handleSessionStarted = useCallback(() => {
@@ -183,9 +187,24 @@ export const App: React.FC = () => {
 
   const online = useOnlineRoom({
     wsBaseUrl: ONLINE_WS_BASE,
+    apiBaseUrl: ONLINE_API_BASE,
     playerName,
     onGameState: handleOnlineSnapshot,
   });
+
+  // v1.2 ac-27: fetch the participant-gated server replay once `matchended` arrives,
+  // reconstruct ReplayEvent[] with the same rulesVersion and let the player watch it.
+  useEffect(() => {
+    if (!online.lastMatchEnded || !ONLINE_API_BASE) return;
+    const matchId = online.getMatchId();
+    const resumeToken = online.getResumeToken();
+    if (!matchId || !resumeToken) return;
+    void fetchOnlineReplay(ONLINE_API_BASE, matchId, resumeToken).then((data) => {
+      if (!data) return;
+      const rebuilt = buildOnlineReplay(data.match, data.events, online.mySeat);
+      if (rebuilt?.verified) setReplayMatch(rebuilt.record);
+    });
+  }, [online.lastMatchEnded, online.mySeat]);
 
   const handleCreateRoom = useCallback(() => {
     if (!ONLINE_ENABLED || !ONLINE_WS_BASE) {
@@ -339,7 +358,11 @@ export const App: React.FC = () => {
   // ac-02 / req-prod-002: ensure a local UUID v4 guest id exists; never transmitted in bot/local mode.
   useEffect(() => {
     try {
-      loadOrCreateGuestId();
+      const guestId = loadOrCreateGuestId();
+      if (ONLINE_ENABLED && ONLINE_API_BASE) {
+        authClient.configure(ONLINE_API_BASE, guestId);
+        void authClient.restore();
+      }
     } catch {
       /* ignore if WebCrypto is unavailable in legacy environment */
     }
@@ -786,6 +809,7 @@ export const App: React.FC = () => {
           onOpenRules={() => setRulesOpen(true)}
           onOpenRecords={(tab) => setRecordsTab(tab ?? 'PROFILE')}
           onOpenMascotExport={() => setMascotExportOpen(true)}
+          onOpenAccount={ONLINE_ENABLED && ONLINE_API_BASE ? () => setAccountOpen(true) : undefined}
           muted={!soundOn}
           onToggleMute={toggleSound}
           playerName={playerName}
@@ -877,6 +901,7 @@ export const App: React.FC = () => {
           onExportBoard={() => setExportImageSignal((value) => value + 1)}
           onOpenRules={() => setRulesOpen(true)}
           onOpenMascotExport={() => setMascotExportOpen(true)}
+          onOpenAccount={ONLINE_ENABLED && ONLINE_API_BASE ? () => setAccountOpen(true) : undefined}
           onOpenPause={() => setPauseOpen(true)}
           onRoll={handleRoll}
         />
@@ -963,7 +988,15 @@ export const App: React.FC = () => {
           setRecordsTab(null);
           setReplayMatch(match);
         }}
+        apiBaseUrl={ONLINE_ENABLED ? ONLINE_API_BASE : ''}
       />
+      {ONLINE_ENABLED && ONLINE_API_BASE && (
+        <AccountModal
+          open={accountOpen}
+          lang={lang}
+          onClose={() => setAccountOpen(false)}
+        />
+      )}
       <ReplayModal
         open={replayMatch !== null}
         lang={lang}

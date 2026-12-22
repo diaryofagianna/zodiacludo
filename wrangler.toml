@@ -20,8 +20,11 @@ PUBLIC_REPLAY_ENABLED = "false"
 ONLINE_ENABLED = "true"
 # Chat kill switch (docs/41): disable chat when the report queue is overloaded.
 CHAT_ENABLED = "true"
-# v1.2 leaderboard read endpoint; stays off until the account/standings pipeline exists.
+# v1.2 leaderboard read endpoint; scoring pipeline is deployed, flag is the release gate.
 LEADERBOARD_ENABLED = "false"
+# Stable JWT issuer for ES256 access tokens (`/api/auth/*`). Provider credentials and
+# AUTH_SIGNING_KEYS are Cloudflare secrets, never committed here.
+AUTH_ISSUER = "https://zodiac-ludo-worker.diaryofagianna.workers.dev"
 
 [[durable_objects.bindings]]
 name = "ROOM"

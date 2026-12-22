@@ -1,0 +1,245 @@
+import type { CharacterId } from './characters.ts';
+
+/**
+ * v1.2 client auth (docs/40 §xác thực, ADR-0032).
+ *
+ * The access JWT lives only in memory (never localStorage). The opaque refresh
+ * token lives exclusively in an httpOnly/secure/sameSite=Lax cookie owned by the
+ * Worker; this module only ever sends `credentials: 'include'`.
+ */
+
+export type AuthProvider = 'google' | 'apple';
+
+export interface AccountInfo {
+  id: string;
+  displayName: string;
+  mascot: CharacterId | string;
+  createdAt: number;
+  deleteRequestedAt?: number | null;
+}
+
+export interface AuthConfig {
+  providers: AuthProvider[];
+  signingReady: boolean;
+}
+
+export interface AuthState {
+  accessToken: string | null;
+  account: AccountInfo | null;
+}
+
+export interface LeaderboardEntry {
+  account_id: string;
+  points: number;
+  games: number;
+  wins: number;
+  updated_at: number;
+  display_name?: string | null;
+  mascot?: string | null;
+}
+
+type AuthListener = (state: AuthState) => void;
+
+class AuthClient {
+  private apiBaseUrl = '';
+  private guestId = '';
+  private state: AuthState = { accessToken: null, account: null };
+  private expiresAt = 0;
+  private listeners = new Set<AuthListener>();
+  private loginPromise: Promise<AuthState> | null = null;
+
+  configure(apiBaseUrl: string, guestId: string): void {
+    this.apiBaseUrl = apiBaseUrl.replace(/\/+$/, '');
+    this.guestId = guestId;
+  }
+
+  getState(): AuthState {
+    return this.state;
+  }
+
+  subscribe(listener: AuthListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private setState(next: AuthState, expiresAt = 0): void {
+    this.state = next;
+    this.expiresAt = expiresAt;
+    for (const listener of this.listeners) listener(next);
+  }
+
+  private url(path: string): string {
+    return `${this.apiBaseUrl}${path}`;
+  }
+
+  async getConfig(): Promise<AuthConfig> {
+    try {
+      const res = await fetch(this.url('/api/auth/config'), { credentials: 'include' });
+      if (!res.ok) return { providers: [], signingReady: false };
+      const body = (await res.json()) as Partial<AuthConfig>;
+      return {
+        providers: Array.isArray(body.providers) ? body.providers : [],
+        signingReady: body.signingReady === true,
+      };
+    } catch {
+      return { providers: [], signingReady: false };
+    }
+  }
+
+  /** Silent sign-in from the httpOnly refresh cookie (called on app boot). */
+  async restore(): Promise<AuthState> {
+    return this.exchange({ grant_type: 'refresh_token' });
+  }
+
+  private async exchange(body: Record<string, unknown>): Promise<AuthState> {
+    try {
+      const res = await fetch(this.url('/api/auth/token'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        this.setState({ accessToken: null, account: null });
+        return this.state;
+      }
+      const data = (await res.json()) as { accessToken?: string; account?: AccountInfo };
+      if (!data.accessToken || !data.account) {
+        this.setState({ accessToken: null, account: null });
+        return this.state;
+      }
+      this.setState(
+        { accessToken: data.accessToken, account: data.account },
+        Date.now() + 14 * 60 * 1000,
+      );
+      return this.state;
+    } catch {
+      this.setState({ accessToken: null, account: null });
+      return this.state;
+    }
+  }
+
+  /** OAuth/OIDC authorization code + PKCE via a popup; resolves once the code is exchanged. */
+  async login(provider: AuthProvider): Promise<AuthState> {
+    if (this.loginPromise) return this.loginPromise;
+    this.loginPromise = this.loginInternal(provider).finally(() => {
+      this.loginPromise = null;
+    });
+    return this.loginPromise;
+  }
+
+  private loginInternal(provider: AuthProvider): Promise<AuthState> {
+    return new Promise<AuthState>((resolve) => {
+      if (typeof window === 'undefined') {
+        resolve(this.state);
+        return;
+      }
+      const startUrl = new URL(this.url('/api/auth/start'));
+      startUrl.searchParams.set('provider', provider);
+      startUrl.searchParams.set('redirect', window.location.origin);
+      if (this.guestId) startUrl.searchParams.set('guestId', this.guestId);
+
+      const popup = window.open(startUrl.toString(), 'zodiacludo_oauth', 'width=480,height=680');
+      if (!popup) {
+        resolve(this.state);
+        return;
+      }
+
+      const timeout = window.setTimeout(() => {
+        cleanup();
+        resolve(this.state);
+      }, 5 * 60 * 1000);
+
+      const onMessage = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
+        const data = event.data as { type?: string; code?: string } | null;
+        if (!data || data.type !== 'zodiacludo:auth' || !data.code) return;
+        cleanup();
+        void this.exchange({ grant_type: 'authorization_code', code: data.code }).then(resolve);
+      };
+
+      const cleanup = () => {
+        window.clearTimeout(timeout);
+        window.removeEventListener('message', onMessage);
+        try {
+          popup.close();
+        } catch {
+          /* already closed */
+        }
+      };
+      window.addEventListener('message', onMessage);
+    });
+  }
+
+  /** Returns a valid in-memory access token, refreshing silently when expired. */
+  async getAccessToken(): Promise<string | null> {
+    if (this.state.accessToken && Date.now() < this.expiresAt - 60_000) {
+      return this.state.accessToken;
+    }
+    return (await this.restore()).accessToken;
+  }
+
+  /** Single-use 60-second ticket for `hello.accountTicket` (browser WS cannot set headers). */
+  async getWsTicket(): Promise<string | null> {
+    const token = await this.getAccessToken();
+    if (!token) return null;
+    try {
+      const res = await fetch(this.url('/api/auth/ws-ticket'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { ticket?: string };
+      return body.ticket ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async linkGuest(guestId: string): Promise<boolean> {
+    const token = await this.getAccessToken();
+    if (!token) return false;
+    try {
+      const res = await fetch(this.url('/api/auth/link-guest'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ guestId }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async deleteAccount(): Promise<boolean> {
+    const token = await this.getAccessToken();
+    if (!token) return false;
+    try {
+      const res = await fetch(this.url('/api/auth/delete'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (res.ok) this.setState({ accessToken: null, account: null });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async logout(): Promise<void> {
+    try {
+      await fetch(this.url('/api/auth/logout'), {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      /* network down — clear in-memory state anyway */
+    }
+    this.setState({ accessToken: null, account: null });
+  }
+}
+
+export const authClient = new AuthClient();

@@ -71,6 +71,8 @@ export interface NetClientOptions {
   guestId?: string | null;
   displayName?: string;
   resumeToken?: string | null;
+  /** v1.2: single-use account ticket from POST /api/auth/ws-ticket (never a raw access token). */
+  accountTicket?: string | null;
   webSocketFactory?: WebSocketFactory;
   now?: () => number;
   random?: () => number;
@@ -168,6 +170,9 @@ export class ZodiacNetClient {
   private status: ConnectionStatus = 'disconnected';
   private seat: SeatIndex | null = null;
   private resumeToken: string | null;
+  /** Single-use ticket; consumed by the first `hello` and never reused on reconnect. */
+  private accountTicket: string | null;
+  private matchId: string | null = null;
   private room: RoomSnapshot | null = null;
   private lastReceivedSeq = 0;
   private clockOffsetMs: number | null = null;
@@ -181,6 +186,7 @@ export class ZodiacNetClient {
   constructor(opts: NetClientOptions) {
     this.opts = opts;
     this.resumeToken = opts.resumeToken ?? null;
+    this.accountTicket = opts.accountTicket ?? null;
     this.wsFactory =
       opts.webSocketFactory ??
       ((url, protocol) => new WebSocket(url, protocol) as unknown as WebSocketLike);
@@ -202,6 +208,10 @@ export class ZodiacNetClient {
 
   getResumeToken(): string | null {
     return this.resumeToken;
+  }
+
+  getMatchId(): string | null {
+    return this.matchId;
   }
 
   getRoomSnapshot(): RoomSnapshot | null {
@@ -237,10 +247,12 @@ export class ZodiacNetClient {
         intent: this.opts.intent,
         resumeToken: this.resumeToken,
         guestId: this.opts.guestId ?? null,
+        ...(this.accountTicket ? { accountTicket: this.accountTicket } : {}),
         clientVersion: this.opts.clientVersion,
         rulesVersion: this.opts.rulesVersion ?? RULES_VERSION,
         ...(this.opts.displayName ? { displayName: this.opts.displayName } : {}),
       });
+      this.accountTicket = null;
     };
 
     socket.onmessage = (ev) => {
@@ -387,6 +399,7 @@ export class ZodiacNetClient {
       } else {
         this.lastReceivedSeq = msg.seq;
       }
+      this.matchId = msg.matchId;
       this.setStatus('connected');
       this.opts.onWelcome?.(msg);
       return;

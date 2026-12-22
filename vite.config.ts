@@ -40,20 +40,29 @@ function buildProductionCsp(env: Record<string, string>): string {
   ].join('; ');
 }
 
-const DEV_CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "media-src 'self'",
-  "connect-src 'self' blob: ws: wss:",
-  "font-src 'self' data:",
-  "worker-src 'self' blob:",
-  "manifest-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join('; ');
+function buildDevCsp(env: Record<string, string>): string {
+  const connectSources = new Set(["'self'", 'blob:', 'ws:', 'wss:']);
+  // v1.2 auth/leaderboard/replay are HTTPS fetches, not only WebSocket upgrades.
+  // Dev/test builds must allow the exact Worker origins from .env.test.
+  for (const key of ['VITE_API_BASE', 'VITE_ONLINE_API_BASE', 'VITE_WS_BASE', 'VITE_ONLINE_WS_BASE']) {
+    const origin = extractAllowedOrigin(env[key], ['https:', 'http:', 'wss:', 'ws:']);
+    if (origin) connectSources.add(origin);
+  }
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self'",
+    `connect-src ${Array.from(connectSources).join(' ')}`,
+    "font-src 'self' data:",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+}
 
 // Inject strict CSP meta tag into production dist/index.html (GitHub Pages has no custom HTTP headers).
 // Applied only on build so Vite's dev React Refresh preamble continues to work cleanly.
@@ -81,6 +90,7 @@ function injectProductionCspPlugin(csp: string): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const productionCsp = buildProductionCsp(env);
+  const devCsp = buildDevCsp(env);
 
   return {
     base: './',
@@ -164,7 +174,7 @@ export default defineConfig(({ mode }) => {
     port: 3000,
     allowedHosts: true,
       headers: {
-        'Content-Security-Policy': DEV_CSP,
+        'Content-Security-Policy': devCsp,
       },
     },
   };

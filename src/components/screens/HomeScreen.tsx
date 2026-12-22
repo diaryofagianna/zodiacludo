@@ -24,6 +24,7 @@ interface HomeScreenProps {
   onOpenRules: () => void;
   onOpenRecords: (tab?: RecordsTab) => void;
   onOpenMascotExport?: () => void;
+  onOpenAccount?: () => void;
   muted: boolean;
   onToggleMute: () => void;
   onlineEnabled: boolean;
@@ -41,6 +42,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenRules,
   onOpenRecords,
   onOpenMascotExport,
+  onOpenAccount,
   muted,
   onToggleMute,
   onlineEnabled,
@@ -119,6 +121,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onOpenRecords={onOpenRecords}
           onOpenRules={onOpenRules}
           onOpenMascotExport={onOpenMascotExport}
+          onOpenAccount={onOpenAccount}
           recordsTab="PROFILE"
           buttonClassName="w-10 h-10 lg:w-11 lg:h-11 rounded-2xl border flex items-center justify-center shadow-md transition-colors cursor-pointer shrink-0"
         />

@@ -1,0 +1,581 @@
+/**
+ * v1.2 gates: account/OIDC + guest linking, refresh rotation & reuse detection,
+ * signing-key rotation, account deletion/purge, leaderboard scoring pipeline,
+ * anti-farming, and online replay reconstruction (test-e2e-013).
+ *
+ * Uses a real in-memory SQLite D1 adapter loaded from migrations 0001..0003 so
+ * every SQL statement is checked against the actual schema.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  ensureActiveSigningKey,
+  generateSigningKeyPair,
+  handleAuthRequest,
+  mergeGuestProfile,
+  purgeDeletedAccounts,
+  REFRESH_TOKEN_TTL_MS,
+} from '../workers/room/auth.ts';
+import { RoomCore } from '../workers/room/core.ts';
+import { flushArchiveToD1, isoWeekKey, passesAntiFarmingGate } from '../workers/room/db.ts';
+import worker from '../workers/room/index.ts';
+import { hashResumeToken } from '../workers/room/security.ts';
+import { buildOnlineReplay } from '../src/game/onlineReplay.ts';
+import { legalMoves, RULES_VERSION } from '../src/game/rules.ts';
+
+let passed = 0;
+function check(name, fn) {
+  const result = fn();
+  if (result && typeof result.then === 'function') {
+    return result.then(() => {
+      passed += 1;
+      console.log(`ok  - ${name}`);
+    });
+  }
+  passed += 1;
+  console.log(`ok  - ${name}`);
+  return undefined;
+}
+
+function sqlParams(values) {
+  return values.map((v) => (v === undefined ? null : v));
+}
+
+/** D1-compatible adapter over node:sqlite with the real migration files. */
+export function createMemoryD1() {
+  const sqlite = new DatabaseSync(':memory:');
+  const dir = path.resolve('workers/migrations');
+  for (const file of fs.readdirSync(dir).sort()) {
+    if (file.endsWith('.sql')) sqlite.exec(fs.readFileSync(path.join(dir, file), 'utf8'));
+  }
+  const db = {
+    sqlite,
+    prepare(query) {
+      const stmt = sqlite.prepare(query);
+      const makeBound = (values) => ({
+        async all() {
+          return { results: stmt.all(...sqlParams(values)).map((row) => ({ ...row })) };
+        },
+        async run() {
+          return stmt.run(...sqlParams(values));
+        },
+      });
+      return {
+        bind(...values) {
+          return makeBound(values);
+        },
+        async all() {
+          return { results: stmt.all().map((row) => ({ ...row })) };
+        },
+        async run() {
+          return stmt.run();
+        },
+      };
+    },
+    async batch(statements) {
+      const out = [];
+      for (const s of statements) {
+        out.push(typeof s.run === 'function' ? await s.run() : {});
+      }
+      return out;
+    },
+  };
+  return db;
+}
+
+async function makeAuthEnv(db, extra = {}) {
+  const k1 = await generateSigningKeyPair('k1');
+  const k2 = await generateSigningKeyPair('k2');
+  return {
+    DB: db,
+    ALLOWED_ORIGINS: 'https://diaryofagianna.github.io',
+    AUTH_SIGNING_KEYS: JSON.stringify({ k1: k1.privateJwk, k2: k2.privateJwk }),
+    AUTH_SIGNING_KEY_ID: 'k1',
+    OIDC_GOOGLE_CLIENT_ID: 'google-client-id',
+    OIDC_GOOGLE_CLIENT_SECRET: 'google-client-secret',
+    ...extra,
+  };
+}
+
+/** Mock OIDC provider: issues a signed RS256 ID token with the requested claims. */
+async function makeOidcFetch({ sub = 'oidc-sub-1', name = 'Alice', nonce = '' } = {}) {
+  const { publicKey, privateKey } = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign', 'verify'],
+  );
+  const jwk = await crypto.subtle.exportKey('jwk', publicKey);
+  const b64u = (bytes) => {
+    let s = '';
+    for (const b of bytes) s += String.fromCharCode(b);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  };
+  const enc = (obj) => b64u(new TextEncoder().encode(JSON.stringify(obj)));
+  const header = enc({ alg: 'RS256', kid: 'mock-oidc', typ: 'JWT' });
+  const claims = {
+    iss: 'https://accounts.google.com',
+    aud: 'google-client-id',
+    sub,
+    name,
+    nonce,
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + 600,
+  };
+  const fetchImpl = async (url) => {
+    const u = String(url);
+    if (u.includes('/token')) {
+      const payload = enc({ ...claims, nonce: claims.nonce });
+      const sig = await crypto.subtle.sign(
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+        privateKey,
+        new TextEncoder().encode(`${header}.${payload}`),
+      );
+      const idToken = `${header}.${payload}.${b64u(new Uint8Array(sig))}`;
+      return new Response(JSON.stringify({ id_token: idToken, access_token: 'mock-oidc-access' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (u.includes('/certs')) {
+      return new Response(JSON.stringify({ keys: [{ ...jwk, kid: 'mock-oidc', alg: 'RS256', use: 'sig' }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`unexpected OIDC URL: ${u}`);
+  };
+  return { claims, fetchImpl };
+}
+
+/** Execute a full OIDC authorization-code + PKCE login and return the access token + refresh cookie. */
+async function loginFlow(env, { guestId = '11111111-1111-4111-8111-111111111111', sub = 'oidc-sub-1', name = 'Alice' } = {}) {
+  const { claims, fetchImpl } = await makeOidcFetch({ sub, name });
+  const envWithFetch = { ...env, OIDC_FETCH: fetchImpl };
+  const origin = 'https://diaryofagianna.github.io';
+  const startRes = await handleAuthRequest(
+    new Request(`https://api.example/api/auth/start?provider=google&guestId=${guestId}&redirect=${encodeURIComponent(origin)}`, {
+      headers: { origin },
+    }),
+    new URL(`https://api.example/api/auth/start?provider=google&guestId=${guestId}&redirect=${encodeURIComponent(origin)}`),
+    envWithFetch,
+  );
+  assert.equal(startRes.status, 302);
+  const authUrl = new URL(startRes.headers.get('location'));
+  const state = authUrl.searchParams.get('state');
+  assert.ok(state);
+  assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256');
+  assert.ok(authUrl.searchParams.get('code_challenge'));
+  claims.nonce = authUrl.searchParams.get('nonce');
+
+  const callbackUrl = `https://api.example/api/auth/callback?code=mock-auth-code&state=${state}`;
+  const callbackRes = await handleAuthRequest(new Request(callbackUrl), new URL(callbackUrl), envWithFetch);
+  if (callbackRes.status !== 302) assert.fail(`callback failed: ${await callbackRes.text()}`);
+  const completeUrl = new URL(callbackRes.headers.get('location'));
+  const exchangeCode = completeUrl.searchParams.get('code');
+  assert.ok(exchangeCode);
+  assert.equal(completeUrl.pathname, '/api/auth/complete');
+
+  const tokenUrl = `https://api.example/api/auth/token`;
+  const tokenRes = await handleAuthRequest(
+    new Request(tokenUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin },
+      body: JSON.stringify({ grant_type: 'authorization_code', code: exchangeCode }),
+    }),
+    new URL(tokenUrl),
+    envWithFetch,
+  );
+  if (tokenRes.status !== 200) assert.fail(`token exchange failed: ${await tokenRes.text()}`);
+  const body = await tokenRes.json();
+  const cookie = tokenRes.headers.get('set-cookie');
+  assert.ok(cookie && cookie.includes('HttpOnly') && cookie.includes('SameSite=Lax') && cookie.includes('Secure'));
+  return { ...body, cookie, envWithFetch, guestId };
+}
+
+/** Drive a 4-human RoomCore match through real rules until `matchended`. */
+function playFourHumanMatch(code, accountIds) {
+  const room = new RoomCore(code);
+  const t0 = Date.now() - 100_000;
+  const conns = ['c0', 'c1', 'c2', 'c3'];
+  const guestIds = ['g0', 'g1', 'g2', 'g3'];
+  const tokens = [];
+  const hello = (idx, intent, extra = {}) =>
+    room.handleRawMessage(
+      conns[idx],
+      JSON.stringify({
+        v: 2,
+        type: 'hello',
+        roomCode: code,
+        intent,
+        guestId: guestIds[idx],
+        clientVersion: '1.2.0',
+        rulesVersion: RULES_VERSION,
+        displayName: `Player ${idx}`,
+        ...extra,
+      }),
+      `ip${idx}`,
+      t0 + idx,
+      accountIds[idx],
+    );
+  tokens.push(hello(0, 'create').direct[0].resumeToken);
+  for (let i = 1; i < 4; i++) tokens.push(hello(i, 'join').direct[0].resumeToken);
+  for (let i = 0; i < 4; i++) {
+    const r = room.handleRawMessage(
+      conns[i],
+      JSON.stringify({ v: 2, type: 'ready', cmdId: `rd${i}`, characterId: ['ty', 'dan', 'mao', 'thinh'][i] }),
+      `ip${i}`,
+      t0 + 10 + i,
+    );
+    assert.equal(r.direct.filter((m) => m.type === 'error').length, 0, `ready ${i}: ${JSON.stringify(r.direct)}`);
+  }
+  room.handleRawMessage(
+    conns[0],
+    JSON.stringify({ v: 2, type: 'updatesettings', cmdId: 'set0', settings: { startingSeatMode: 0 } }),
+    'ip0',
+    t0 + 20,
+  );
+  const started = room.handleRawMessage(
+    conns[0],
+    JSON.stringify({ v: 2, type: 'startmatch', cmdId: 'start0' }),
+    'ip0',
+    t0 + 30,
+  );
+  assert.equal(started.broadcast.some((m) => m.type === 'matchstarted'), true);
+
+  let now = t0 + 30;
+  for (let step = 0; step < 6000 && room.getLifecycle() !== 'finished'; step++) {
+    const snap = room.buildSnapshotPayload();
+    const state = snap.gameState;
+    if (!state) break;
+    const seat = state.currentSeat;
+    now += 25;
+    const epoch = snap.controllerEpoch[seat];
+    if (state.phase === 'ROLL') {
+      const out = room.handleRawMessage(
+        conns[seat],
+        JSON.stringify({ v: 2, type: 'roll', cmdId: `r${step}`, controllerEpoch: epoch }),
+        `ip${seat}`,
+        now,
+      );
+      assert.equal(out.direct.filter((m) => m.type === 'error').length, 0, `roll failed: ${JSON.stringify(out.direct)}`);
+    } else if (state.phase === 'MOVE') {
+      const allMoves = legalMoves(state);
+      const move = allMoves.find((m) => {
+        const die = m.dieIndices.length === 2 ? 'sum' : m.dieIndices[0] === 0 ? 1 : 2;
+        const first = allMoves.find(
+          (o) =>
+            o.pieceId === m.pieceId &&
+            (die === 'sum'
+              ? o.dieIndices.length === 2
+              : o.dieIndices.length === 1 && o.dieIndices[0] === (die === 1 ? 0 : 1)),
+        );
+        return first === m;
+      });
+      assert.ok(move, `no selectable move at step ${step}`);
+      const die = move.dieIndices.length === 2 ? 'sum' : move.dieIndices[0] === 0 ? 1 : 2;
+      const out = room.handleRawMessage(
+        conns[seat],
+        JSON.stringify({
+          v: 2,
+          type: 'move',
+          cmdId: `m${step}`,
+          rollId: String(state.roll.id),
+          controllerEpoch: epoch,
+          pieceId: move.pieceId,
+          die,
+        }),
+        `ip${seat}`,
+        now,
+      );
+      assert.equal(out.direct.filter((m) => m.type === 'error').length, 0, `move failed: ${JSON.stringify(out.direct)}`);
+    } else {
+      break;
+    }
+  }
+  assert.equal(room.getLifecycle(), 'finished', '4-human match reached matchended');
+  return { room, tokens, archive: room.buildMatchArchive() };
+}
+
+// ---------------------------------------------------------------------------
+// Account / OIDC / guest linking
+// ---------------------------------------------------------------------------
+
+await check('test-unit-002 [req-prod-004][ac-04] guest merge follows ADR-0032 and OIDC login links guest id to account', async () => {
+  const merged = mergeGuestProfile(
+    {
+      settings: { lang: 'en', sound: false },
+      items: ['mascot-ty', 'board-gold'],
+      history: [{ id: 'm1', turns: 12 }],
+      achievements: { first_win: 1, ten_games: 3 },
+    },
+    {
+      settings: { lang: 'vn', turnHandoff: true },
+      items: ['mascot-ty', 'dice-jade'],
+      history: [{ id: 'm0', turns: 20 }, { id: 'm1', turns: 12 }],
+      achievements: { first_win: 2, hundred_kicks: 1 },
+    },
+  );
+  assert.deepEqual(merged.settings, { lang: 'vn', sound: false, turnHandoff: true });
+  assert.deepEqual(merged.items, ['board-gold', 'dice-jade', 'mascot-ty']);
+  assert.equal(merged.history.length, 2);
+  assert.deepEqual(merged.achievements, { first_win: 2, ten_games: 3, hundred_kicks: 1 });
+
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const guestId = '11111111-1111-4111-8111-111111111111';
+  const login = await loginFlow(env, { guestId, sub: 'sub-merge', name: 'Alice' });
+  assert.equal(login.account.displayName, 'Alice');
+  const links = db.sqlite.prepare('SELECT * FROM guest_account_links').all();
+  assert.equal(links.length, 1);
+  assert.equal(links[0].account_id, login.account.id);
+  assert.notEqual(links[0].guest_id_hash, guestId, 'guest id is stored only as a hash');
+
+  // Same provider sub logs in again: reuses the same account, no duplicate.
+  const again = await loginFlow(env, { guestId, sub: 'sub-merge', name: 'Alice' });
+  assert.equal(again.account.id, login.account.id);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM accounts').get().n, 1);
+});
+
+await check('test-sec-018 [req-sec-008] refresh token rotates on every use and reuse revokes the whole family', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const login = await loginFlow(env);
+  const cookieOf = (res) => res.headers.get('set-cookie').split(';')[0];
+  const refresh = (cookie) =>
+    handleAuthRequest(
+      new Request('https://api.example/api/auth/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ grant_type: 'refresh_token' }),
+      }),
+      new URL('https://api.example/api/auth/token'),
+      env,
+    );
+
+  const first = await refresh(login.cookie);
+  assert.equal(first.status, 200);
+  const firstBody = await first.json();
+  assert.ok(firstBody.accessToken);
+  const cookie1 = cookieOf(first);
+  assert.notEqual(cookie1, login.cookie);
+
+  const second = await refresh(cookie1);
+  assert.equal(second.status, 200);
+  const cookie2 = cookieOf(second);
+  assert.notEqual(cookie2, cookie1);
+
+  // Replaying the old token is reuse -> revoke entire family.
+  const reuse = await refresh(cookie1);
+  assert.equal(reuse.status, 401);
+  assert.equal((await reuse.json()).error, 'refresh_token_reused');
+  const after = await refresh(cookie2);
+  assert.equal(after.status, 401, 'successor token is revoked with the family');
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM auth_sessions WHERE revoked_at IS NULL').get().n, 0);
+});
+
+await check('test-sec-019 [req-sec-008] access JWT is ES256 with 15-min TTL; signing keys rotate after 90 days with two parallel keys', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const login = await loginFlow(env);
+  assert.equal(login.accessToken.split('.').length, 3);
+  const header = JSON.parse(Buffer.from(login.accessToken.split('.')[0], 'base64url').toString('utf8'));
+  const claims = JSON.parse(Buffer.from(login.accessToken.split('.')[1], 'base64url').toString('utf8'));
+  assert.equal(header.alg, 'ES256');
+  assert.equal(header.kid, 'k1');
+  assert.equal(claims.exp - claims.iat, 15 * 60);
+  assert.equal(claims.sub, login.account.id);
+
+  const me = await handleAuthRequest(
+    new Request('https://api.example/api/auth/me', { headers: { authorization: `Bearer ${login.accessToken}` } }),
+    new URL('https://api.example/api/auth/me'),
+    env,
+  );
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).account.id, login.account.id);
+
+  // Expired token is rejected.
+  const expired = await handleAuthRequest(
+    new Request('https://api.example/api/auth/me', { headers: { authorization: `Bearer ${login.accessToken}` } }),
+    new URL('https://api.example/api/auth/me'),
+    env,
+    (claims.exp + 10) * 1000,
+  );
+  assert.equal(expired.status, 401);
+
+  // Rotate at day 91: k2 becomes active, k1 stays retiring for token overlap.
+  const keyRow = db.sqlite.prepare("SELECT created_at FROM signing_keys WHERE kid = 'k1'").get();
+  const rotated = await ensureActiveSigningKey(db, env, keyRow.created_at + 91 * 24 * 60 * 60 * 1000);
+  assert.equal(rotated.kid, 'k2');
+  const statuses = db.sqlite.prepare('SELECT kid, status FROM signing_keys').all();
+  assert.equal(statuses.find((s) => s.kid === 'k1').status, 'retiring');
+  assert.equal(statuses.find((s) => s.kid === 'k2').status, 'active');
+});
+
+await check('test-sec-008 [req-sec-008] account deletion invalidates sessions, scrubs personal data in 30 days and keeps anonymous leaderboard', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const guestId = '11111111-1111-4111-8111-111111111111';
+  const login = await loginFlow(env, { guestId, sub: 'sub-delete', name: 'Private Name' });
+  db.sqlite.prepare('INSERT INTO leaderboard (account_id, points, games, wins, updated_at) VALUES (?, 9, 10, 2, ?)').run(login.account.id, Date.now());
+
+  const delUrl = 'https://api.example/api/auth/delete';
+  const del = await handleAuthRequest(
+    new Request(delUrl, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${login.accessToken}`, cookie: login.cookie.split(';')[0] },
+    }),
+    new URL(delUrl),
+    env,
+  );
+  assert.equal(del.status, 200);
+  const account = db.sqlite.prepare('SELECT * FROM accounts WHERE id = ?').get(login.account.id);
+  assert.ok(account.delete_requested_at && account.deleted_at);
+  assert.notEqual(account.display_name, 'Private Name');
+  assert.notEqual(account.provider_sub, 'sub-delete');
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM guest_account_links WHERE account_id = ?').get(login.account.id).n, 0);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM auth_sessions WHERE account_id = ? AND revoked_at IS NULL').get(login.account.id).n, 0);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM leaderboard WHERE account_id = ?').get(login.account.id).n, 1, 'anonymous result preserved');
+
+  const me = await handleAuthRequest(
+    new Request('https://api.example/api/auth/me', { headers: { authorization: `Bearer ${login.accessToken}` } }),
+    new URL('https://api.example/api/auth/me'),
+    env,
+  );
+  assert.equal(me.status, 401);
+
+  // Before 30 days the anonymous account row still exists; after 30 days it is purged.
+  await purgeDeletedAccounts(db, account.delete_requested_at + REFRESH_TOKEN_TTL_MS - 1);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM accounts WHERE id = ?').get(login.account.id).n, 1);
+  await purgeDeletedAccounts(db, account.delete_requested_at + REFRESH_TOKEN_TTL_MS);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM accounts WHERE id = ?').get(login.account.id).n, 0);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM leaderboard WHERE account_id = ?').get(login.account.id).n, 1);
+});
+
+// ---------------------------------------------------------------------------
+// Ranking pipeline + anti-farming
+// ---------------------------------------------------------------------------
+
+await check('test-unit-046 [req-be-011] ranking eligibility requires 4 logged-in human seats and rejects turn-cap draws', async () => {
+  const db = createMemoryD1();
+  const guestMatch = playFourHumanMatch('ELG7AB', [null, null, null, null]);
+  assert.equal(guestMatch.archive.match.rankingEligible, 0);
+  assert.ok(guestMatch.archive.players.every((p) => p.pointsEarned === 0));
+
+  const authedMatch = playFourHumanMatch('ELG7AC', ['a1', 'a2', 'a3', 'a4']);
+  assert.equal(authedMatch.archive.match.rankingEligible, 1);
+  assert.deepEqual(
+    authedMatch.archive.players.map((p) => p.pointsEarned).sort((a, b) => b - a),
+    [3, 2, 1, 0],
+  );
+  await flushArchiveToD1(db, authedMatch.archive);
+  // Idempotent: flushing the same match again must not double-count.
+  await flushArchiveToD1(db, authedMatch.archive);
+  const rows = db.sqlite.prepare('SELECT account_id, points, games, wins FROM leaderboard ORDER BY points DESC').all();
+  assert.equal(rows.length, 4);
+  assert.deepEqual(rows.map((r) => r.points), [3, 2, 1, 0]);
+  assert.ok(rows.every((r) => r.games === 1));
+  assert.equal(rows.filter((r) => r.wins === 1).length, 1);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM pair_history').get().n, 6);
+});
+
+await check('test-unit-047 [req-be-012] pair_history enforces 3 rated games per pair per week and 3 distinct opponents', async () => {
+  const db = createMemoryD1();
+  const rejected = playFourHumanMatch('FRM7AB', ['A', 'B', 'C', 'D']).archive;
+  const week = isoWeekKey(rejected.match.endedAt);
+  const pair = (a, b, games) =>
+    db.sqlite
+      .prepare('INSERT OR REPLACE INTO pair_history (season_week, account_a, account_b, rated_games) VALUES (?, ?, ?, ?)')
+      .run(week, a < b ? a : b, a < b ? b : a, games);
+
+  // A, B, C, D have played each other once -> each has 3 distinct opponents.
+  pair('A', 'B', 1);
+  pair('A', 'C', 1);
+  pair('A', 'D', 1);
+  pair('B', 'C', 1);
+  pair('B', 'D', 1);
+  pair('C', 'D', 1);
+  assert.equal(await passesAntiFarmingGate(db, week, ['A', 'B', 'C', 'D']), true);
+
+  // Bring A-B to the weekly cap of 3 -> another A-B match is rejected.
+  pair('A', 'B', 3);
+  assert.equal(await passesAntiFarmingGate(db, week, ['A', 'B', 'C', 'D']), false);
+
+  // Two fresh accounts playing only each other -> 1 distinct opponent < 3 -> rejected.
+  assert.equal(await passesAntiFarmingGate(db, week, ['E', 'F']), false);
+
+  // Applying a rejected archive sets ranking_eligible = 0 and points = 0.
+  const beforePoints = db.sqlite.prepare('SELECT SUM(points) AS s FROM leaderboard').get().s ?? 0;
+  await flushArchiveToD1(db, rejected);
+  const afterRow = db.sqlite.prepare('SELECT ranking_eligible FROM matches WHERE id = ?').get(rejected.match.id);
+  assert.equal(afterRow.ranking_eligible, 0);
+  assert.equal(db.sqlite.prepare('SELECT SUM(points) AS s FROM leaderboard').get().s ?? 0, beforePoints);
+});
+
+await check('test-sec-020 [r-adr-0008] leaderboard read enforces 10-game display threshold and LIMIT 100', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  db.sqlite
+    .prepare('INSERT INTO accounts (id, provider, provider_sub, display_name, mascot, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run('acc1', 'google', 's1', 'Veteran', 'ty', 1);
+  db.sqlite.prepare('INSERT INTO leaderboard (account_id, points, games, wins, updated_at) VALUES (?, 30, 10, 5, 1)').run('acc1');
+  db.sqlite.prepare('INSERT INTO leaderboard (account_id, points, games, wins, updated_at) VALUES (?, 99, 2, 2, 1)').run('acc2');
+
+  const url = 'https://api.example/api/leaderboard';
+  const res = await worker.fetch(new Request(url), { ...env, LEADERBOARD_ENABLED: 'true' });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.entries.length, 1);
+  assert.equal(body.entries[0].account_id, 'acc1');
+  assert.equal(body.entries[0].display_name, 'Veteran');
+  assert.equal(body.entries[0].games, 10);
+});
+
+// ---------------------------------------------------------------------------
+// Online replay (test-e2e-013)
+// ---------------------------------------------------------------------------
+
+await check('test-e2e-013 [req-eng-006][req-be-004][ac-27] online replay rebuilds reason, humanwinnerseat, rankingeligible, placement and progresspoints from matchended', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const { archive, tokens } = playFourHumanMatch('RPL7AB', ['a1', 'a2', 'a3', 'a4']);
+  await flushArchiveToD1(db, archive);
+  const endEvent = archive.events.find((e) => e.type === 'matchended');
+  const endPayload = JSON.parse(endEvent.payload);
+
+  const url = `https://api.example/api/matches/${archive.match.id}/replay`;
+  const denied = await worker.fetch(new Request(url), { ...env, PUBLIC_REPLAY_ENABLED: 'true' });
+  assert.equal(denied.status, 403);
+  const allowed = await worker.fetch(new Request(url, { headers: { authorization: `Bearer ${tokens[0]}` } }), {
+    ...env,
+    PUBLIC_REPLAY_ENABLED: 'true',
+  });
+  assert.equal(allowed.status, 200);
+  const body = await allowed.json();
+  assert.equal(body.match.id, archive.match.id);
+  assert.equal(body.events.length, archive.events.length);
+  assert.equal(db.sqlite.prepare('SELECT participant_token_hash FROM match_players WHERE match_id = ? AND seat = 0').get(archive.match.id).participant_token_hash, hashResumeToken(tokens[0]));
+
+  const rebuilt = buildOnlineReplay(body.match, body.events, 0);
+  assert.ok(rebuilt, 'replay rebuilt with same rulesVersion');
+  assert.equal(rebuilt.verified, true, 'reconstructed engine state matches matchended');
+  assert.equal(rebuilt.matchended.reason, endPayload.reason);
+  assert.equal(rebuilt.matchended.reason, archive.match.reason);
+  assert.equal(rebuilt.matchended.humanWinnerSeat, archive.match.humanWinnerSeat);
+  assert.equal(rebuilt.matchended.rankingEligible, true);
+  assert.equal(body.match.ranking_eligible, 1);
+
+  for (const s of endPayload.standings) {
+    const seatRebuilt = buildOnlineReplay(body.match, body.events, s.seat);
+    assert.equal(seatRebuilt.placement, s.rank, `placement of seat ${s.seat} matches matchended`);
+    assert.equal(seatRebuilt.progressPoints, s.progressPoints, `progressPoints of seat ${s.seat} matches matchended`);
+    const row = db.sqlite.prepare('SELECT rank, progress_points, points_earned FROM match_players WHERE match_id = ? AND seat = ?').get(archive.match.id, s.seat);
+    assert.equal(row.rank, s.rank);
+    assert.equal(row.progress_points, s.progressPoints);
+  }
+  // Wrong rulesVersion -> replay_unavailable at the client reconstruction layer.
+  assert.equal(buildOnlineReplay({ ...body.match, rules_version: '0.0.1' }, body.events), null);
+});
+
+console.log(`\nv12.test.mjs: ${passed} passed`);

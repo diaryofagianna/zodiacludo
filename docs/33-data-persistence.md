@@ -200,7 +200,7 @@ guest id **không** nằm trong `accounts`; guest chỉ có trong durable object
 
 cách tính điểm và thứ tự xếp hạng theo [adr-0008](adr/ADR-0008-leaderboard-scoring.md); tài liệu này chỉ giữ bảng dẫn xuất `account`, `points`, `matches`, `wins` và cách cập nhật từ `matchended`.
 
-replay: event log của ván online được chép sang d1 khi ván kết thúc và giữ **30 ngày**; endpoint và định dạng ở 30. bảng `matches` giữ `matchId`, `rulesVersion`, `finishedAt` để replay tìm được log. *Từ 2026-12-22, việc truy xuất qua endpoint/UI dời sang v1.2 theo [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md); v1.1 vẫn lưu và sweep dữ liệu đúng hạn.*
+replay: event log của ván online được chép sang d1 khi ván kết thúc và giữ **30 ngày**; endpoint và định dạng ở 30. bảng `matches` giữ `matchId`, `rulesVersion`, `finishedAt` để replay tìm được log. *Từ 2026-12-22, việc truy xuất qua endpoint/UI dời sang v1.2 theo [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md); v1.1 chỉ lưu và sweep dữ liệu đúng hạn. v1.2 nối client fetch + dựng `ReplayEvent[]` (`test-e2e-013`) và bật cờ sau khi có SLO 24 giờ.*
 
 ### cập nhật
 

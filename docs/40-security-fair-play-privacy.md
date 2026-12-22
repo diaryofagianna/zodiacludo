@@ -129,7 +129,8 @@ quyền:
 | xoá dữ liệu của mình | có | có | có |
 
 - bảng `auth_sessions` (migration `0002`) lưu **hash** của refresh token theo họ `family_id` với `rotated_at`/`revoked_at`/`replaced_by`: mỗi lần dùng xoay token, phát hiện dùng lại token cũ thì thu hồi cả họ và buộc đăng nhập lại; bảng `guest_account_links` lưu hash guest id → account id; cron xoá `auth_sessions` quá hạn 30 ngày.
-- replay chỉ truy xuất được qua `Authorization: Bearer <resumeToken>` khớp `match_players.participant_token_hash`; cờ `PUBLIC_REPLAY_ENABLED` không bao giờ mở quyền cho người ngoài ván (`risk-012`, `adr-0042`, `test-sec-016`).
+- replay chỉ truy xuất được qua `Authorization: Bearer <resumeToken>` khớp `match_players.participant_token_hash`; cờ `PUBLIC_REPLAY_ENABLED` không bao giờ mở quyền cho người ngoài ván (`risk-012`, `adr-0042`, `test-sec-016`). Client gửi token trong header, không đưa vào URL/chat/log. Ticket tài khoản cho WebSocket cũng dùng một lần, TTL 60 giây (`hello.accountTicket`), để access token không bao giờ đi qua URL hay WebSocket frame.
+- `v1.2` đã triển khai toàn bộ bảng xác thực ở trên tại `workers/room/auth.ts`: `/api/auth/start|callback|token|me|link-guest|ws-ticket|delete|logout`; endpoint fail-closed khi thiếu secrets OIDC hoặc khoá ký, `GET /api/auth/config` chỉ liệt kê provider thật sự được cấu hình.
 - kiểm tra quyền ở worker hoặc do, không ở client.
 - mỗi command kiểm tra người gửi có sở hữu ghế không.
 - không có vai trò admin ở v1.1 và v1.2 ngoài host phòng; thao tác kiểm duyệt do người vận hành làm trực tiếp trên d1, có ghi audit.

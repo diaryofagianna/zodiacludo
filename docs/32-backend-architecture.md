@@ -269,7 +269,14 @@ function isRankedEligible(m: Match): boolean {
 - worker `GET /api/matches/{id}/replay` **luôn** kiểm tra quyền "người trong ván": header `Authorization: Bearer <resumeToken>` được băm và so với `match_players.participant_token_hash` (migration `0002`, `test-sec-016`); cờ `PUBLIC_REPLAY_ENABLED` là cổng bật tính năng, **không** phải công tắc công khai — bật cờ mà không có token hợp lệ vẫn trả `403 replay_forbidden` (`risk-012`, `adr-0042`).
 - cron xoá `match_events` hết hạn và `reports` quá 90 ngày.
 - replay **must** dựng lại bằng cùng `rulesVersion`; nếu thiếu version, trả `replay_unavailable`.
-- *v1.2 theo [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md):* v1.1 đã chép event vào `match_events` nhưng endpoint giữ `PUBLIC_REPLAY_ENABLED = false` và trả `403 replay_forbidden` cho mọi caller. Việc kiểm quyền "người trong ván" (không đưa token vào URL), nối client và test-e2e-013 chỉ làm khi mở replay ở v1.2.
+- *v1.2 theo [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md):* v1.1 đã chép event vào `match_events` và giữ cờ `false`. v1.2 bổ sung kiểm quyền "người trong ván" (không đưa token vào URL) qua `participant_token_hash`, client fetch/dựng `ReplayEvent[]`, `test-e2e-013` và SLO 24 giờ rồi mới bật cờ. Ván archive trước migration `0002` có cột `NULL` nên vẫn không xem lại được.
+
+### tài khoản v1.2
+
+- `/api/auth/*` (worker stateless) thực hiện authorization code + PKCE cho google/apple, đổi code lấy access JWT ES256 15 phút (chỉ trong bộ nhớ) và refresh opaque 30 ngày (cookie `httpOnly`/`secure`/`sameSite=lax`, xoay theo họ + phát hiện dùng lại).
+- WebSocket không gửi được `Authorization`: client xin `POST /api/auth/ws-ticket` (ticket dùng một lần, 60 giây) rồi đưa vào `hello.accountTicket`; worker đổi ticket lấy `accountId` và gắn vào ghế trước khi trận bắt đầu — đây là một trong bảy điều kiện tính điểm.
+- Khoá ký xoay 90 ngày, hai khoá song song `active`/`retiring`; phần riêng chỉ ở secrets store, phần công khai ở `signing_keys`.
+- `POST /api/auth/delete` ghi `delete_requested_at`, thu hồi session, xoá liên kết guest và làm ẩn danh tên/`provider_sub`; cron xoá cứng sau 30 ngày mà không xoá `leaderboard`/`match_players` (kết quả ván vẫn ẩn danh).
 
 định dạng và endpoint ở 30; bảng và retention ở 33.
 

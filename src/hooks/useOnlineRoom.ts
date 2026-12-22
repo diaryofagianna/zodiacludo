@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SeatIndex } from '../game/boardGeometry.ts';
 import type { CharacterId } from '../game/characters.ts';
+import { authClient } from '../game/authClient.ts';
 import { loadOrCreateGuestId } from '../game/guestId.ts';
 import {
   ZodiacNetClient,
@@ -63,6 +64,7 @@ function generateRoomCode(): string {
 
 export interface OnlineRoomOptions {
   wsBaseUrl: string;
+  apiBaseUrl?: string;
   playerName: string;
   webSocketFactory?: WebSocketFactory;
   onGameState?: (snapshot: ProtocolSnapshotPayload) => void;
@@ -72,6 +74,7 @@ export interface OnlineRoomOptions {
 /** Owns the single WebSocket connection for an online room. Local/bot play never instantiates it. */
 export function useOnlineRoom({
   wsBaseUrl,
+  apiBaseUrl = '',
   playerName,
   webSocketFactory,
   onGameState,
@@ -86,6 +89,7 @@ export function useOnlineRoom({
   const [resumableRoom, setResumableRoom] = useState<string | null>(
     () => readResume()?.roomCode ?? null
   );
+  const [lastMatchEnded, setLastMatchEnded] = useState<Extract<ServerToClientMessage, { type: 'matchended' }> | null>(null);
   const clientRef = useRef<ZodiacNetClient | null>(null);
   const onGameStateRef = useRef(onGameState);
   const onMatchEndedRef = useRef(onMatchEnded);
@@ -104,12 +108,16 @@ export function useOnlineRoom({
   useEffect(() => () => clientRef.current?.disconnect(), []);
 
   const open = useCallback(
-    (roomCode: string, intent: 'create' | 'join', resumeToken?: string | null) => {
+    async (roomCode: string, intent: 'create' | 'join', resumeToken?: string | null) => {
       clientRef.current?.disconnect();
       setError(null);
       setConnecting(true);
+      setLastMatchEnded(null);
       const guestId = loadOrCreateGuestId();
       setClientId(guestId);
+      // v1.2: obtain a single-use account ticket (browser WS cannot send Authorization).
+      const accountTicket = apiBaseUrl ? await authClient.getWsTicket() : null;
+      if (authClient.getState().account) void authClient.linkGuest(guestId);
       const client = new ZodiacNetClient({
         wsBaseUrl,
         roomCode,
@@ -119,6 +127,7 @@ export function useOnlineRoom({
         guestId,
         displayName: playerName,
         resumeToken: resumeToken ?? null,
+        accountTicket,
         webSocketFactory,
         onStatusChange: (next) => {
           setStatus(next);
@@ -144,7 +153,10 @@ export function useOnlineRoom({
           // fallback for an older worker that only announces `matchstarted`; a
           // duplicate snapshot at the same seq is idempotent on the client.
           if (msg.type === 'matchstarted') client.requestSnapshot();
-          if (msg.type === 'matchended') onMatchEndedRef.current?.(msg);
+          if (msg.type === 'matchended') {
+            setLastMatchEnded(msg);
+            onMatchEndedRef.current?.(msg);
+          }
         },
         onError: (msg) => setError(msg.message),
         onResumeToken: (token) => writeResume({ roomCode, resumeToken: token }),
@@ -152,13 +164,13 @@ export function useOnlineRoom({
       clientRef.current = client;
       client.connect();
     },
-    [playerName, webSocketFactory, wsBaseUrl]
+    [apiBaseUrl, playerName, webSocketFactory, wsBaseUrl]
   );
 
   const createRoom = useCallback(
     (diceMode: DiceMode, characters?: Partial<Record<SeatIndex, CharacterId>>) => {
       const roomCode = generateRoomCode();
-      open(roomCode, 'create');
+      void open(roomCode, 'create');
       // diceMode/characters are applied via updatesettings/set ready once welcome arrives;
       // kept in the signature so the UI can pass setup without breaking protocol v2.
       void diceMode;
@@ -169,13 +181,13 @@ export function useOnlineRoom({
   );
 
   const joinRoom = useCallback(
-    (roomCode: string, resumeToken?: string | null) => open(roomCode, 'join', resumeToken),
+    (roomCode: string, resumeToken?: string | null) => void open(roomCode, 'join', resumeToken),
     [open]
   );
 
   const resumeRoom = useCallback(() => {
     const saved = readResume();
-    if (saved) open(saved.roomCode, 'join', saved.resumeToken);
+    if (saved) void open(saved.roomCode, 'join', saved.resumeToken);
   }, [open]);
 
   const clearResumableRoom = useCallback((code?: string) => {
@@ -210,6 +222,9 @@ export function useOnlineRoom({
     error,
     connecting,
     resumableRoom,
+    lastMatchEnded,
+    getResumeToken: () => clientRef.current?.getResumeToken() ?? readResume()?.resumeToken ?? null,
+    getMatchId: () => clientRef.current?.getMatchId() ?? null,
     isHost: room !== null && clientId !== '' && room.hostClientId === clientId,
     wsUrl: (code: string) => buildRoomWebSocketUrl(wsBaseUrl, code),
     createRoom,

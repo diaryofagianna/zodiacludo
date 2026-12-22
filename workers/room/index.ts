@@ -1,5 +1,13 @@
 import { PROTOCOL_SUBPROTOCOL, PROTOCOL_VERSION, type ServerToClientMessage } from '../../src/game/protocol.ts';
-import { RoomCore, type MatchArchivePayload, type PersistedRoomState } from './core.ts';
+import {
+  consumeWsTicket,
+  handleAuthRequest,
+  purgeDeletedAccounts,
+  verifyAccessToken,
+  type AuthEnv,
+} from './auth.ts';
+import { RoomCore, type PersistedRoomState } from './core.ts';
+import { D1_BATCH_LIMIT, LEADERBOARD_MIN_GAMES, flushArchiveToD1, isoWeekKey } from './db.ts';
 import {
   checkGlobalRateLimit,
   type GlobalRateLimitKind,
@@ -25,16 +33,7 @@ import {
  * - Persists finished matches and event logs to D1 in parameterized batches <= 100 rows.
  */
 
-interface D1PreparedStatementLike {
-  bind(...values: unknown[]): D1PreparedStatementLike;
-  run(): Promise<unknown>;
-  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
-}
-
-interface D1DatabaseLike {
-  prepare(query: string): D1PreparedStatementLike;
-  batch(statements: D1PreparedStatementLike[]): Promise<unknown[]>;
-}
+export type { D1PreparedStatementLike, D1DatabaseLike } from './db.ts';
 
 interface DurableObjectIdLike {
   toString(): string;
@@ -71,12 +70,10 @@ interface DurableObjectStateLike {
   getWebSockets?(): WebSocketLike[];
 }
 
-export interface Env {
+export interface Env extends AuthEnv {
   ROOM: DurableObjectNamespaceLike;
   /** Global rate-limit shard keyed by actor (ADR-0043). Optional so older deploys still boot. */
   RATE_SHARD?: RateShardNamespaceLike;
-  DB: D1DatabaseLike;
-  ALLOWED_ORIGINS?: string;
   PUBLIC_REPLAY_ENABLED?: string;
   /** Kill switch for online rooms (docs/41); default-on when absent. */
   ONLINE_ENABLED?: string;
@@ -87,7 +84,6 @@ export interface Env {
 }
 
 const STORAGE_KEY_ROOM = 'room_state_v2';
-const D1_BATCH_LIMIT = 100;
 
 /**
  * Verify that the caller of GET /api/matches/:id/replay is a participant in that
@@ -110,67 +106,6 @@ async function isReplayParticipant(
     .bind(matchId, tokenHash)
     .all();
   return res.results.length > 0;
-}
-
-/** Persist match archive to D1 using parameterized statements in <= 100-row batches (docs/33). */
-async function flushArchiveToD1(db: D1DatabaseLike, archive: MatchArchivePayload): Promise<void> {
-  const matchStmt = db
-    .prepare(
-      `INSERT OR IGNORE INTO matches
-        (id, room_code, dice_mode, rules_version, started_at, ended_at, reason, human_winner_seat, ranking_eligible, replay_expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      archive.match.id,
-      archive.match.roomCode,
-      archive.match.diceMode,
-      archive.match.rulesVersion,
-      archive.match.startedAt,
-      archive.match.endedAt,
-      archive.match.reason,
-      archive.match.humanWinnerSeat,
-      archive.match.rankingEligible,
-      archive.match.replayExpiresAt,
-    );
-
-  const playerStmts = archive.players.map((p) =>
-    db
-      .prepare(
-        `INSERT OR IGNORE INTO match_players
-          (match_id, seat, account_id, seat_type, controller, human_status, completed, progress_points, rank, tied_rank, points_earned, participant_token_hash)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        p.matchId,
-        p.seat,
-        p.accountId,
-        p.seatType,
-        p.controller,
-        p.humanStatus,
-        p.completed,
-        p.progressPoints,
-        p.rank,
-        p.tiedRank,
-        p.pointsEarned,
-        p.participantTokenHash,
-      ),
-  );
-
-  await db.batch([matchStmt, ...playerStmts]);
-
-  for (let i = 0; i < archive.events.length; i += D1_BATCH_LIMIT) {
-    const chunk = archive.events.slice(i, i + D1_BATCH_LIMIT);
-    await db.batch(
-      chunk.map((ev) =>
-        db
-          .prepare(
-            `INSERT OR IGNORE INTO match_events (match_id, seq, type, at, v, actor, payload)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          )
-          .bind(ev.matchId, ev.seq, ev.type, ev.at, ev.v, ev.actor, ev.payload),
-      ),
-    );
-  }
 }
 
 function jsonResponse(body: unknown, status = 200, corsOrigin?: string | null): Response {
@@ -323,6 +258,17 @@ export class RoomDurableObject {
       return jsonResponse({ error: 'unsupported_subprotocol', supported: [PROTOCOL_SUBPROTOCOL] }, 400);
     }
 
+    // v1.2: an optional 15-minute access JWT on the upgrade binds the seat to a
+    // verified account (ranked eligibility). An invalid token is rejected rather
+    // than silently downgraded to guest.
+    let accountId: string | null = null;
+    const authHeader = request.headers.get('authorization');
+    if (authHeader) {
+      const claims = await verifyAccessToken(this.env.DB, this.env, authHeader, request.url, Date.now());
+      if (!claims) return jsonResponse({ error: 'invalid_account_token' }, 401, corsOrigin);
+      accountId = claims.sub;
+    }
+
     await this.ensureCore(roomCode);
     const pairCtor = (globalThis as unknown as { WebSocketPair?: new () => { 0: WebSocketLike; 1: WebSocketLike } }).WebSocketPair;
     if (!pairCtor) {
@@ -341,7 +287,7 @@ export class RoomDurableObject {
     this.sockets.set(connectionId, server);
     if (this.state.acceptWebSocket) {
       this.state.acceptWebSocket(server, [connectionId]);
-      server.serializeAttachment?.({ connectionId, roomCode, clientIpKey: ipHash });
+      server.serializeAttachment?.({ connectionId, roomCode, clientIpKey: ipHash, accountId });
     } else {
       server.accept?.();
     }
@@ -361,10 +307,12 @@ export class RoomDurableObject {
       connectionId?: string;
       roomCode?: string;
       clientIpKey?: string;
+      accountId?: string | null;
     };
     const roomCode = attachment.roomCode ?? 'AAAAAA';
     const connectionId = attachment.connectionId ?? 'unknown';
     const clientIpKey = attachment.clientIpKey ?? 'anon';
+    let accountId: string | null = attachment.accountId ?? null;
     this.sockets.set(connectionId, ws);
 
     const text =
@@ -382,13 +330,36 @@ export class RoomDurableObject {
       return;
     }
 
+    // v1.2 browser path: WebSocket cannot carry an Authorization header, so the
+    // client fetches a single-use ticket via POST /api/auth/ws-ticket and sends it
+    // inside the `hello` frame (never in a URL or log).
+    if (!accountId) {
+      try {
+        const parsed = JSON.parse(text) as { type?: unknown; accountTicket?: unknown };
+        if (parsed && parsed.type === 'hello' && parsed.accountTicket !== undefined) {
+          const bound = await consumeWsTicket(this.env.DB, parsed.accountTicket, Date.now());
+          if (!bound) {
+            try {
+              ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'error', code: 'invalid_token', message: 'Account ticket is invalid or expired' }));
+            } catch {
+              // Socket already gone.
+            }
+            return;
+          }
+          accountId = bound;
+        }
+      } catch {
+        // Malformed JSON is handled by RoomCore with the normal protocol error.
+      }
+    }
+
     await this.state.blockConcurrencyWhile(async () => {
       const core = await this.ensureCore(roomCode);
       // A DO that hibernated (or was evicted) wakes with an empty in-memory connection
       // registry while the client's socket is still open; rebuild the link from the
       // persisted seat <-> connectionId pair so commands keep working.
       core.rehydrateConnection(connectionId, clientIpKey);
-      const outcome = core.handleRawMessage(connectionId, text, clientIpKey, Date.now());
+      const outcome = core.handleRawMessage(connectionId, text, clientIpKey, Date.now(), accountId);
       await this.commitAndDispatch(core, ws, outcome);
     });
   }
@@ -494,6 +465,10 @@ export default {
       return jsonResponse({ ok: true, protocol: PROTOCOL_SUBPROTOCOL }, 200, corsOrigin);
     }
 
+    // v1.2 account / OIDC routes (docs/40).
+    const authResponse = await handleAuthRequest(request, url, env);
+    if (authResponse) return authResponse;
+
     // Replay endpoint (docs/30, docs/33, ADR-0042): parameterized D1 query, strips resume
     // tokens. The flag is a rollout gate, never a public switch: even when enabled, the
     // endpoint stays fail-closed unless the caller proves membership via Authorization.
@@ -507,7 +482,7 @@ export default {
         return jsonResponse({ error: 'replay_forbidden' }, 403, corsOrigin);
       }
       const matchRes = await env.DB.prepare(
-        `SELECT id, room_code, dice_mode, rules_version, started_at, ended_at, reason, human_winner_seat, replay_expires_at
+        `SELECT id, room_code, dice_mode, rules_version, started_at, ended_at, reason, human_winner_seat, ranking_eligible, replay_expires_at
          FROM matches WHERE id = ?`,
       )
         .bind(matchId)
@@ -534,9 +509,13 @@ export default {
         return jsonResponse({ error: 'leaderboard_disabled' }, 403, corsOrigin);
       }
       const rows = await env.DB.prepare(
-        `SELECT account_id, points, games, wins, updated_at FROM leaderboard
-         ORDER BY points DESC, wins DESC LIMIT 100`,
-      ).all();
+        `SELECT l.account_id, l.points, l.games, l.wins, l.updated_at, a.display_name, a.mascot
+         FROM leaderboard l LEFT JOIN accounts a ON a.id = l.account_id
+         WHERE l.games >= ?
+         ORDER BY l.points DESC, l.wins DESC, l.games DESC LIMIT 100`,
+      )
+        .bind(LEADERBOARD_MIN_GAMES)
+        .all();
       return jsonResponse({ entries: rows.results }, 200, corsOrigin);
     }
 
@@ -563,11 +542,12 @@ export default {
     return jsonResponse({ error: 'not_found' }, 404, corsOrigin);
   },
 
-  /** Scheduled retention sweep matching docs/33 (30d replays, 90d reports, 8w pair_history, 2y matches). */
+  /** Scheduled retention sweep matching docs/33 (30d replays, 90d reports, 8w pair_history, 2y matches, 30d account purge). */
   async scheduled(_controller: { scheduledTime: number }, env: Env): Promise<void> {
     const now = Date.now();
     const ninetyDaysAgo = now - 90 * 24 * 60 * 60 * 1000;
     const twoYearsAgo = now - 730 * 24 * 60 * 60 * 1000;
+    const eightWeeksAgoWeek = isoWeekKey(now - 8 * 7 * 24 * 60 * 60 * 1000);
 
     await env.DB.batch([
       env.DB.prepare(
@@ -576,6 +556,7 @@ export default {
       env.DB.prepare(
         `DELETE FROM reports WHERE status != 'open' AND resolved_at IS NOT NULL AND resolved_at < ?`,
       ).bind(ninetyDaysAgo),
+      env.DB.prepare(`DELETE FROM pair_history WHERE season_week < ?`).bind(eightWeeksAgoWeek),
       env.DB.prepare(
         `DELETE FROM match_players WHERE match_id IN (SELECT id FROM matches WHERE ended_at IS NOT NULL AND ended_at < ?)`,
       ).bind(twoYearsAgo),
@@ -587,6 +568,10 @@ export default {
       env.DB.prepare(
         `DELETE FROM signing_keys WHERE status = 'retired' AND retired_at IS NOT NULL AND retired_at < ?`,
       ).bind(ninetyDaysAgo),
+      env.DB.prepare(`DELETE FROM auth_pending WHERE expires_at < ?`).bind(now),
+      env.DB.prepare(`DELETE FROM auth_exchange_codes WHERE expires_at < ? OR used_at IS NOT NULL AND used_at < ?`).bind(now, ninetyDaysAgo),
+      env.DB.prepare(`DELETE FROM auth_ws_tickets WHERE expires_at < ? OR used_at IS NOT NULL AND used_at < ?`).bind(now, ninetyDaysAgo),
     ]);
+    await purgeDeletedAccounts(env.DB, now);
   },
 };
