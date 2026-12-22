@@ -35,6 +35,9 @@ jobs:
       - name: Security / fairness tests
         run: npm run test:sec
 
+      - name: v1.2 account / scoring / replay tests
+        run: npm run test:v12
+
       - name: Canonical fixtures (12)
         run: npm run test:fixtures
 
@@ -69,7 +72,7 @@ jobs:
           cat /tmp/zodiac-wrangler-dev.log
           exit 1
 
-      - name: Online room E2E (v1.1, local Worker)
+      - name: Online room E2E (v1.1 + v1.2, local Worker)
         run: npm run test:e2e:online
 
       - name: Build production bundle
