@@ -140,6 +140,7 @@ export const vn: I18nStrings = {
   back: 'Quay lại',
   firstSeatLabel: 'Người đi trước',
   firstSeatRandom: 'Ngẫu nhiên',
+  yourSeatLabel: 'Bạn chơi màu',
 
   localSetupTitle: 'Chơi chung một thiết bị',
   playerCountLabel: 'Số người chơi',

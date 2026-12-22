@@ -31,7 +31,7 @@ export class RoomCoreState {
   protected lifecycle: RoomLifecycle = 'empty';
   protected hostSeat: SeatIndex | null = null;
   protected seq = 0;
-  protected diceMode: DiceMode = 'one';
+  protected diceMode: DiceMode = 'two';
   protected turnTimerSeconds: TurnTimerSeconds = 30;
   protected startingSeatMode: StartingSeatMode = 'random';
   protected createdAt: number | null = null;

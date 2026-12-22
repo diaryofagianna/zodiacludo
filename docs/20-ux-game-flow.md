@@ -15,7 +15,7 @@ yêu cầu miền `req-cli-*` về bố cục, đa ngôn ngữ và tiếp cận 
 | --- | --- | --- | --- | --- |
 | trang chủ | chơi ngay, xem thành tích trên thiết bị | lần mở đầu tiên | chọn chế độ | tất cả |
 | chọn chế độ | chọn bot, tại chỗ hay phòng online | trang chủ | thiết lập ván, tạo hoặc vào phòng | tất cả |
-| thiết lập ván | số người, số xúc xắc, mức bot, con giáp | chọn chế độ | bàn cờ | bot, local |
+| thiết lập ván | số người, số xúc xắc, mức bot, màu ghế của bạn, con giáp | chọn chế độ | bàn cờ | bot, local |
 | tạo hoặc vào phòng | nhập mã 6 ký tự, chọn ghế, sẵn sàng | chọn chế độ | bàn cờ | online (v1.1) |
 | bàn cờ | chơi, xem hud, chat | thiết lập ván, tạo hoặc vào phòng | kết quả | tất cả |
 | kết quả | hạng, điểm tiến độ, chơi lại, chia sẻ | bàn cờ | trang chủ, bàn cờ | tất cả |
@@ -118,3 +118,4 @@ mã lỗi và cách client phản ứng ở 30.
 | 2026-12-22 | chạm quân có một đích đi ngay, không vẽ vòng đích; quân nhiều đích chọn bằng vòng sáng ô đích thay bảng chọn cách đi (adr-0045) | diaryofagianna |
 | 2026-12-22 | bước 2 ghi rõ xúc xắc lăn cả ở ván online (adr-0046) | diaryofagianna |
 | 2026-12-22 | sửa thời lượng xúc xắc lăn 700 ms → 0,34 s theo `diceModel.ts` (`animDuration`) | diaryofagianna |
+| 2026-12-22 | thiết lập đấu bot có thêm chọn ghế/màu của người chơi | diaryofagianna |

@@ -2,7 +2,7 @@
 
 | trạng thái | ngày | người quyết định | thay thế |
 | --- | --- | --- | --- |
-| approved | 2026-12-20 | diaryofagianna | — |
+| superseded | 2026-12-20 | diaryofagianna | adr-0047 |
 
 ## bối cảnh
 

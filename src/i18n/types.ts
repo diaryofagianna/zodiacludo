@@ -143,6 +143,7 @@ export interface I18nStrings {
   back: string;
   firstSeatLabel: string;
   firstSeatRandom: string;
+  yourSeatLabel: string;
 
   // Thiết lập ván chuyền tay nâng cao (LocalSetupScreen) + màn chuyển lượt
   localSetupTitle: string;
