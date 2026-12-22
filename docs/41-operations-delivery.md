@@ -267,3 +267,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | sửa số liệu cổng chất lượng v1.2 cho khớp thực tế: 22 browser gate và ma trận truy vết 129 dòng (trước ghi 23/56) | diaryofagianna |
 | 2026-12-22 | pc-002: mốc đo ghi đúng hạn 2027-01-05 (owner diaryofagianna); giữ nguyên ngưỡng ≤ 160 draw call / ≥ 60 fps, trượt thì mở risk mới ở 61 | diaryofagianna |
 | 2026-12-22 | HUD ?perf=1 có nút copy/download JSON để đo pc-002 trên iPhone/Android không cần console | diaryofagianna |
+| 2026-12-22 | sửa bộ đếm `glb ready` của HUD `?perf=1`: đếm 4 quân mỗi ghế hoạt động (trước đếm 1) và hiển thị theo `số ghế × 4` | diaryofagianna |

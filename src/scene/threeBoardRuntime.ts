@@ -1386,13 +1386,17 @@ export function mountThreeBoardScene(
       }
       renderer.render(scene, camera);
       // On-device perf harness (exempt-002): inert unless `?perf=1` is present.
+      // Mỗi ghế đang chơi có 4 quân dùng chung mô hình GLB của linh vật ghế đó.
+      const activeSeatList = ([0, 1, 2, 3] as SeatIndex[]).filter(
+        (seat) => latestRef.current.gameState.players[seat].control !== 'off'
+      );
       let glbReadyPieces = 0;
-      for (const seat of [0, 1, 2, 3] as SeatIndex[]) {
-        if (isZodiacGlbReady(activeSeatChars[seat])) glbReadyPieces += 1;
+      for (const seat of activeSeatList) {
+        if (isZodiacGlbReady(activeSeatChars[seat])) glbReadyPieces += 4;
       }
       recordPerfFrame(renderer, {
         playing: mode === 'PLAYING',
-        seats: 4,
+        seats: activeSeatList.length,
         glbReadyPieces,
       });
       if (!announcedReady) {

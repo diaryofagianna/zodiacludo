@@ -152,7 +152,7 @@ function updateHud(now: number): void {
     `fps avg60 ${fmt(s.fpsAvg60s)} · p95 ${fmt(s.frameP95Ms, ' ms')}`,
     `draw calls ${fmt(s.drawCallsAvg)} avg / ${fmt(s.drawCallsMax)} max`,
     `tris ${fmt(s.trianglesAvg)} · dpr ${fmt(s.pixelRatio)}`,
-    `glb ready ${s.glbReadyPieces}/16 · seats ${s.seats} · ${s.playing ? 'PLAYING' : 'not playing'}`,
+    `glb ready ${s.glbReadyPieces}/${s.seats * 4} · seats ${s.seats} · ${s.playing ? 'PLAYING' : 'not playing'}`,
     `renderer ${s.renderer ?? '…'}${s.softwareWebGL ? ' (SOFTWARE)' : ''}`,
     `elapsed ${(s.elapsedMs / 1000).toFixed(1)} s · samples ${s.samples}`,
     '__zodiacPerf.snapshot()',
