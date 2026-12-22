@@ -695,6 +695,7 @@ export class RoomCoreGameplay extends RoomCoreState {
           rollIndex?: number;
           bonusGranted?: boolean;
           rollId?: number;
+          skipped?: boolean;
         };
         const msg: ServerToClientMessage = {
           v: PROTOCOL_VERSION,
@@ -705,6 +706,7 @@ export class RoomCoreGameplay extends RoomCoreState {
           dice: Array.isArray(payload.dice) ? payload.dice : [...state.lastDice],
           rollIndex: payload.rollIndex ?? state.rollsThisTurn,
           bonusGranted: Boolean(payload.bonusGranted),
+          skipped: Boolean(payload.skipped),
         };
         this.recordEvent(seq, 'rolled', nowMs, actor, payload, reason);
         out.push(msg);
@@ -720,6 +722,9 @@ export class RoomCoreGameplay extends RoomCoreState {
           diceUsed?: number[];
           remainingDice?: number[];
           rollId?: number;
+          kind?: 'deploy' | 'track' | 'home-enter' | 'home-move';
+          toZone?: 'STABLE' | 'TRACK' | 'FINISH';
+          finishes?: boolean;
         };
         const msg: ServerToClientMessage = {
           v: PROTOCOL_VERSION,
@@ -733,6 +738,9 @@ export class RoomCoreGameplay extends RoomCoreState {
           captured: Boolean(payload.captured || (payload.kicks && payload.kicks.length > 0)),
           diceUsed: Array.isArray(payload.diceUsed) ? payload.diceUsed : [],
           remainingDice: Array.isArray(payload.remainingDice) ? payload.remainingDice : [],
+          ...(payload.kind ? { kind: payload.kind } : {}),
+          ...(payload.toZone ? { toZone: payload.toZone } : {}),
+          finishes: Boolean(payload.finishes),
         };
         this.recordEvent(seq, 'moved', nowMs, actor, payload, reason);
         out.push(msg);

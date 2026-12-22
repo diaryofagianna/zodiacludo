@@ -171,6 +171,14 @@ export function useOnlineRoom({
             // every seat's confirmed roll. Local play calls playDiceRoll on the click
             // itself; App skips that call online so an own roll is not heard twice.
             soundFx.playDiceRoll();
+            if (msg.skipped) soundFx.playNoMoves();
+          }
+          if (msg.type === 'moved') {
+            // Cùng âm thanh với `playMoveFeedback` của ván local, phát cho mọi ghế.
+            if (msg.captured) soundFx.playKick();
+            else if (msg.finishes) soundFx.playFinishSlot();
+            else if (msg.kind === 'deploy') soundFx.playDeploy();
+            else soundFx.playHop();
           }
           if (msg.type === 'matchstarted') {
             pendingRollRef.current = false;

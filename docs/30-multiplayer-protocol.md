@@ -135,8 +135,8 @@ quy tắc:
 | `playerjoined`, `playerleft` | `seat`, tên hiển thị, con giáp |
 | `matchstarted` | `firstSeat`, danh sách ghế, `diceMode` |
 | `turnstarted` | `seat`, `deadline`, `turnCount` |
-| `rolled` | `seat`, `rollId`, `dice`, `rollIndex`, `bonusGranted` |
-| `moved` | `seat`, `rollId`, `pieceId`, `from`, `to`, `captured`, `diceUsed`, `remainingDice` |
+| `rolled` | `seat`, `rollId`, `dice`, `rollIndex`, `bonusGranted`, `skipped` (tuỳ chọn: lượt bị bỏ vì không có nước) |
+| `moved` | `seat`, `rollId`, `pieceId`, `from`, `to`, `captured`, `diceUsed`, `remainingDice`, `kind`/`toZone`/`finishes` (tuỳ chọn: để client phát đúng âm thanh) |
 | `turnended` | `seat`, `nextSeat`, `reason` |
 | `seatstatechanged` | bốn trường trạng thái, epoch, deadline (khối ở 31) |
 | `hostchanged` | `seat` |
@@ -377,3 +377,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-22 | sau review: mở rộng snapshot sang batch event lobby (`ready`/`updatesettings`/join/leave); ghi rõ lệnh chờ chỉ gỡ theo loại event + đúng ghế; `move` dùng `pieceId` | diaryofagianna |
 | 2026-12-22 | ghi rõ replay xác thực qua `Authorization` + `participant_token_hash` (migration `0002`), fail-closed kể cả khi bật cờ | diaryofagianna |
 | 2026-12-22 | cập nhật trạng thái v1.2.0: cờ `PUBLIC_REPLAY_ENABLED = "true"`, client fetch/dựng replay và `test-e2e-013` đã bật; endpoint vẫn chỉ cho người trong ván | diaryofagianna |
+| 2026-12-22 | thêm skipped cho `rolled` và kind/	oZone/inishes cho `moved` để client online phát đủ âm thanh của ván (hop, deploy, kick, finishSlot, noMoves) như ván local | diaryofagianna |

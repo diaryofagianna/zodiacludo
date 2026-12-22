@@ -5,7 +5,9 @@ import type {
   BotReason,
   DiceMode,
   GameState,
+  HorseZone,
   HumanStatus,
+  MoveKind,
   SeatControl,
   SeatController,
 } from './rules.ts';
@@ -270,6 +272,8 @@ export type ServerToClientMessage =
       dice: number[];
       rollIndex: number;
       bonusGranted: boolean;
+      /** Không có nước đi hợp lệ nên lượt bị bỏ (client phát âm "không có nước"). */
+      skipped?: boolean;
     })
   | (EnvelopeBase & {
       type: 'moved';
@@ -282,6 +286,10 @@ export type ServerToClientMessage =
       captured: boolean;
       diceUsed: number[];
       remainingDice: number[];
+      /** Loại nước đi và vùng đích để client phát đúng âm thanh. */
+      kind?: MoveKind;
+      toZone?: HorseZone;
+      finishes?: boolean;
     })
   | (EnvelopeBase & {
       type: 'turnended';

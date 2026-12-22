@@ -740,6 +740,8 @@ check('test-proto-016 [req-proto-015][req-proto-006]: server pushes a full snaps
     assert.equal(rollOutcome.direct.length, 0, `roll ${i} accepted`);
     const rollSnap = assertBatchEndsWithSnapshot(rollOutcome, `roll ${i}`);
     assert.ok(rollOutcome.broadcast.some((m) => m.type === 'rolled'), `roll ${i} emits rolled`);
+    const rolledMsg = rollOutcome.broadcast.find((m) => m.type === 'rolled');
+    assert.equal(typeof rolledMsg.skipped, 'boolean', 'rolled carries skipped for the no-moves sound');
     rolled = true;
     if (!rollSnap.gameState || rollSnap.gameState.phase !== 'MOVE') continue;
     const moves = legalMoves(rollSnap.gameState);
@@ -760,6 +762,12 @@ check('test-proto-016 [req-proto-015][req-proto-006]: server pushes a full snaps
     );
     assert.equal(moveOutcome.direct.length, 0, 'move accepted');
     assert.ok(moveOutcome.broadcast.some((m) => m.type === 'moved'), 'move emits moved');
+    const movedMsg = moveOutcome.broadcast.find((m) => m.type === 'moved');
+    assert.ok(
+      ['deploy', 'track', 'home-enter', 'home-move'].includes(movedMsg.kind),
+      'moved carries kind so the client can pick hop/deploy/finish sounds',
+    );
+    assert.equal(typeof movedMsg.finishes, 'boolean', 'moved carries finishes');
     const moveSnap = assertBatchEndsWithSnapshot(moveOutcome, `move ${i}`);
     assert.notDeepEqual(
       moveSnap.gameState,
