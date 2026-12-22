@@ -30,8 +30,16 @@ This repository started as a documentation-first project (19 specs + 47 ADRs in 
 
 ## demo preview
 
+**official demo:** https://diaryofagianna.github.io/zodiacludo/
+
 <p align="center">
   <img src="./docs/assets/demo.gif" alt="zodiac ludo live gameplay walkthrough" width="800" />
+</p>
+
+finish-slot celebration & victory screen:
+
+<p align="center">
+  <img src="./docs/assets/finish-slot.gif" alt="zodiac ludo finish-slot celebration and victory screen" width="800" />
 </p>
 
 - **client (github pages):** https://diaryofagianna.github.io/zodiacludo/
@@ -205,7 +213,7 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 
 ## assets & docs
 
-- cover & demo gif: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450); social preview: `public/social-preview.jpg` (1200×630) for opengraph/twitter cards.
+- cover & gifs: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450, `finish-slot.gif` 800×450) — frames captured from the live 3d app; social preview: `public/social-preview.jpg` (1200×630) for opengraph/twitter cards.
 - glb mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). see `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
 - the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations, traceability matrix (129 rows), bundle budget checks, and both CI workflows.
 - still pending (manual): OIDC provider registration/secrets for Google + Apple and `pc-002` — FPS/draw-call measurement on iPhone 17 Pro Max and a mid-range Android via `?perf=1` (owner `diaryofagianna`, due 2027-01-05). Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.guestId.v1`, `zodiacludo_characters`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.online.resume.v1`); access JWTs are memory-only and refresh tokens are httpOnly cookies.
