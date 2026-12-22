@@ -355,6 +355,8 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-be-007 | — | — | `workers/room/core.ts` | test-e2e-022 | pass (CI) |
 | req-prod-004 | — | r-adr-0008 | `src/components/AccountModal.tsx` | test-e2e-023 | pass (CI) |
 | req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-024 | pass (CI) |
+| req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-025 | pass (CI) |
+| req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-026 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-000 | pass (CI) |

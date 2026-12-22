@@ -5,6 +5,15 @@ import { expect, test, type Page } from '@playwright/test';
  * (docs/40, docs/41, ac-04). Runs with `--mode test` (ONLINE_ENABLED=1) and
  * stubs the Worker API so no live OAuth provider is required.
  */
+async function dismissBoot(page: Page): Promise<void> {
+  const boot = page.getByRole('dialog');
+  await boot.waitFor({ state: 'visible' });
+  // Pressing Escape always dismisses the boot screen; clicking can be intercepted
+  // by the 3D canvas while the scene is still mounting.
+  await page.keyboard.press('Escape');
+  await boot.waitFor({ state: 'detached' });
+}
+
 async function enterOnlineV12(page: Page): Promise<void> {
   await page.route(/\/api\/auth\/config/, async (route) => {
     await route.fulfill({
@@ -29,9 +38,7 @@ async function enterOnlineV12(page: Page): Promise<void> {
   });
 
   await page.goto('/');
-  const boot = page.getByRole('dialog');
-  await boot.waitFor({ state: 'visible' });
-  await boot.getByRole('button', { name: /Vào chơi|Enter|Войти/ }).click();
+  await dismissBoot(page);
 }
 
 test('test-e2e-023 [req-prod-004][r-adr-0008] account panel and official leaderboard render from the v1.2 endpoints', async ({
@@ -99,9 +106,7 @@ test('test-e2e-024 [req-sec-008] cross-origin auth popup message from the Worker
   });
 
   await page.goto('/');
-  const boot = page.getByRole('dialog');
-  await boot.waitFor({ state: 'visible' });
-  await boot.getByRole('button', { name: /Vào chơi|Enter|Войти/ }).click();
+  await dismissBoot(page);
   await page.getByRole('button', { name: /cài đặt|settings|настройки/i }).first().click();
   await page.getByRole('menuitem', { name: /tài khoản|account|аккаунт/i }).click();
   await expect(page.getByRole('dialog', { name: /tài khoản|account|аккаунт/i })).toBeVisible();
@@ -114,4 +119,73 @@ test('test-e2e-024 [req-sec-008] cross-origin auth popup message from the Worker
 
   await expect(page.getByText('Test Player')).toBeVisible();
   await expect(page.getByRole('button', { name: /đăng xuất|sign out|выход/i })).toBeVisible();
+});
+
+test('test-e2e-025 [req-sec-008] failed token exchange shows an error in the account panel', async ({ page, context }) => {
+  await page.route(/\/api\/auth\/config/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ providers: ['google'], signingReady: true }),
+    });
+  });
+  await page.route(/\/api\/auth\/token/, async (route) => {
+    await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_code' }) });
+  });
+  await page.route(/\/api\/leaderboard/, async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ entries: [] }) });
+  });
+  await context.route(/http:\/\/127\.0\.0\.1:8787\/api\/auth\/start/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: `<script>window.opener.postMessage({type:'zodiacludo:auth',code:'code_exchange_1234567890abcdef'},'http://127.0.0.1:3000');</script>`,
+    });
+  });
+
+  await page.goto('/');
+  await dismissBoot(page);
+  await page.getByRole('button', { name: /cài đặt|settings|настройки/i }).first().click();
+  await page.getByRole('menuitem', { name: /tài khoản|account|аккаунт/i }).click();
+  await expect(page.getByRole('dialog', { name: /tài khoản|account|аккаунт/i })).toBeVisible();
+
+  const [popup] = await Promise.all([
+    context.waitForEvent('page'),
+    page.getByRole('dialog').getByRole('button', { name: /đăng nhập với google|sign in with google|войти через google/i }).click(),
+  ]);
+  void popup;
+
+  await expect(page.getByRole('alert')).toContainText(
+    /không thể hoàn tất đăng nhập|could not finish signing in|не удалось завершить вход/i,
+  );
+});
+
+test('test-e2e-026 [req-sec-008] blocked sign-in popup shows an error in the account panel', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.open = () => null;
+  });
+  await page.route(/\/api\/auth\/config/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ providers: ['google'], signingReady: true }),
+    });
+  });
+  await page.route(/\/api\/auth\/token/, async (route) => {
+    await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_refresh_token' }) });
+  });
+  await page.route(/\/api\/leaderboard/, async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ entries: [] }) });
+  });
+
+  await page.goto('/');
+  await dismissBoot(page);
+  await page.getByRole('button', { name: /cài đặt|settings|настройки/i }).first().click();
+  await page.getByRole('menuitem', { name: /tài khoản|account|аккаунт/i }).click();
+  await expect(page.getByRole('dialog', { name: /tài khoản|account|аккаунт/i })).toBeVisible();
+
+  await page.getByRole('dialog').getByRole('button', { name: /đăng nhập với google|sign in with google|войти через google/i }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    /chặn cửa sổ đăng nhập|blocked the sign-in window|заблокировал окно входа/i,
+  );
 });

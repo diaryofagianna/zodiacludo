@@ -1,7 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { LogIn, LogOut, Trash2, UserRound, X } from 'lucide-react';
-import { authClient, type AuthConfig, type AuthProvider, type AuthState } from '../game/authClient.ts';
-import { I18N, type Lang } from '../i18n.ts';
+import { authClient, type AuthConfig, type AuthErrorCode, type AuthProvider, type AuthState } from '../game/authClient.ts';
+import { I18N, type I18nStrings, type Lang } from '../i18n.ts';
+
+function authErrorText(t: I18nStrings, code: AuthErrorCode): string {
+  switch (code) {
+    case 'popup_blocked':
+      return t.accountErrorPopupBlocked;
+    case 'timeout':
+      return t.accountErrorTimeout;
+    case 'network':
+      return t.accountErrorNetwork;
+    default:
+      return t.accountErrorToken;
+  }
+}
 
 interface AccountModalProps {
   open: boolean;
@@ -41,6 +54,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({ open, lang, onClose,
   const login = async (provider: AuthProvider) => {
     setBusy(provider);
     setNotice(null);
+    setState((prev) => ({ ...prev, error: null }));
     const next = await authClient.login(provider);
     setState(next);
     onAccountChange?.(next);
@@ -125,6 +139,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({ open, lang, onClose,
           ) : (
             <>
               <p className="text-xs font-semibold text-[#5B4435]">{t.accountGuest}</p>
+              {state.error && (
+                <p
+                  role="alert"
+                  className="p-3.5 rounded-2xl bg-[#FFF1EF] border border-[#F15F57]/60 text-xs font-semibold text-[#B93B34]"
+                >
+                  {authErrorText(t, state.error)}
+                </p>
+              )}
               {config.providers.length === 0 ? (
                 <p className="p-3.5 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/20 text-xs font-semibold text-[#5B4435]">
                   {t.accountUnconfigured}

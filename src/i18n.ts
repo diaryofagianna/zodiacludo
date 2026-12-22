@@ -329,6 +329,10 @@ export interface I18nStrings {
   accountLinked: string;
   accountGuestLinkedElsewhere: string;
   accountUnconfigured: string;
+  accountErrorPopupBlocked: string;
+  accountErrorTimeout: string;
+  accountErrorNetwork: string;
+  accountErrorToken: string;
   leaderboardGlobalTitle: string;
   leaderboardMinGames: (n: number) => string;
   leaderboardEmpty: string;
@@ -869,6 +873,10 @@ const vn: I18nStrings = {
   accountLinked: 'Đã giữ cài đặt, lịch sử và thành tích của bạn.',
   accountGuestLinkedElsewhere: 'Đã đăng nhập, nhưng dữ liệu khách trên máy này đang gắn với tài khoản khác nên không được gộp.',
   accountUnconfigured: 'Đăng nhập chưa được cấu hình trên máy chủ.',
+  accountErrorPopupBlocked: 'Trình duyệt đã chặn cửa sổ đăng nhập. Hãy cho phép popup cho trang này rồi thử lại.',
+  accountErrorTimeout: 'Hết thời gian chờ đăng nhập. Vui lòng thử lại.',
+  accountErrorNetwork: 'Không kết nối được máy chủ đăng nhập. Kiểm tra mạng rồi thử lại.',
+  accountErrorToken: 'Không thể hoàn tất đăng nhập. Vui lòng thử lại.',
   leaderboardGlobalTitle: 'Bảng xếp hạng chính thức',
   leaderboardMinGames: (n) => `Cần tối thiểu ${n} ván đủ điều kiện`,
   leaderboardEmpty: 'Chưa có người chơi đủ điều kiện hiển thị.',
@@ -1253,6 +1261,10 @@ const en: I18nStrings = {
   accountLinked: 'Your settings, history and achievements were kept.',
   accountGuestLinkedElsewhere: 'Signed in, but this device is already linked to another account so its guest data was not merged.',
   accountUnconfigured: 'Sign-in is not configured on the server.',
+  accountErrorPopupBlocked: 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.',
+  accountErrorTimeout: 'Sign-in timed out. Please try again.',
+  accountErrorNetwork: 'Could not reach the sign-in server. Check your connection and try again.',
+  accountErrorToken: 'Could not finish signing in. Please try again.',
   leaderboardGlobalTitle: 'Official leaderboard',
   leaderboardMinGames: (n) => `Requires at least ${n} rated games`,
   leaderboardEmpty: 'No eligible players yet.',
@@ -1637,6 +1649,10 @@ const ru: I18nStrings = {
   accountLinked: 'Настройки, история и достижения сохранены.',
   accountGuestLinkedElsewhere: 'Вход выполнен, но данные гостя на этом устройстве уже привязаны к другому аккаунту и не были объединены.',
   accountUnconfigured: 'Вход не настроен на сервере.',
+  accountErrorPopupBlocked: 'Браузер заблокировал окно входа. Разрешите всплывающие окна для этого сайта и попробуйте снова.',
+  accountErrorTimeout: 'Время ожидания входа истекло. Попробуйте снова.',
+  accountErrorNetwork: 'Не удалось связаться с сервером входа. Проверьте соединение и попробуйте снова.',
+  accountErrorToken: 'Не удалось завершить вход. Попробуйте снова.',
   leaderboardGlobalTitle: 'Официальная таблица',
   leaderboardMinGames: (n) => `Нужно минимум ${n} зачётных партий`,
   leaderboardEmpty: 'Пока нет игроков с допуском.',

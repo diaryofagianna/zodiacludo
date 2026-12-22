@@ -11,6 +11,9 @@ import type { CharacterId } from './characters.ts';
 
 export type AuthProvider = 'google' | 'apple';
 
+/** Why an explicit sign-in attempt failed, surfaced in the account panel. */
+export type AuthErrorCode = 'popup_blocked' | 'timeout' | 'network' | 'token_failed';
+
 export interface AccountInfo {
   id: string;
   displayName: string;
@@ -29,6 +32,8 @@ export interface AuthState {
   account: AccountInfo | null;
   /** False when the device's guest id was already linked to another account. */
   guestLinked?: boolean;
+  /** Last explicit sign-in failure; cleared when the next attempt starts or succeeds. */
+  error?: AuthErrorCode | null;
 }
 
 export interface LeaderboardEntry {
@@ -94,7 +99,13 @@ class AuthClient {
     return this.exchange({ grant_type: 'refresh_token' });
   }
 
-  private async exchange(body: Record<string, unknown>): Promise<AuthState> {
+  private failSignIn(reportError: boolean, code: AuthErrorCode): AuthState {
+    const error = reportError ? code : (this.state.error ?? null);
+    this.setState({ accessToken: null, account: null, ...(error ? { error } : {}) });
+    return this.state;
+  }
+
+  private async exchange(body: Record<string, unknown>, reportError = false): Promise<AuthState> {
     try {
       const res = await fetch(this.url('/api/auth/token'), {
         method: 'POST',
@@ -102,15 +113,9 @@ class AuthClient {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (!res.ok) {
-        this.setState({ accessToken: null, account: null });
-        return this.state;
-      }
+      if (!res.ok) return this.failSignIn(reportError, 'token_failed');
       const data = (await res.json()) as { accessToken?: string; account?: AccountInfo; guestLinked?: boolean };
-      if (!data.accessToken || !data.account) {
-        this.setState({ accessToken: null, account: null });
-        return this.state;
-      }
+      if (!data.accessToken || !data.account) return this.failSignIn(reportError, 'token_failed');
       // The server only reports `guestLinked` on the authorization-code grant; keep
       // the previous value on refresh so a conflict notice state is not overwritten.
       const guestLinked =
@@ -125,14 +130,14 @@ class AuthClient {
       );
       return this.state;
     } catch {
-      this.setState({ accessToken: null, account: null });
-      return this.state;
+      return this.failSignIn(reportError, 'network');
     }
   }
 
   /** OAuth/OIDC authorization code + PKCE via a popup; resolves once the code is exchanged. */
   async login(provider: AuthProvider): Promise<AuthState> {
     if (this.loginPromise) return this.loginPromise;
+    if (this.state.error) this.setState({ ...this.state, error: null });
     this.loginPromise = this.loginInternal(provider).finally(() => {
       this.loginPromise = null;
     });
@@ -152,13 +157,13 @@ class AuthClient {
 
       const popup = window.open(startUrl.toString(), 'zodiacludo_oauth', 'width=480,height=680');
       if (!popup) {
-        resolve(this.state);
+        resolve(this.failSignIn(true, 'popup_blocked'));
         return;
       }
 
       const timeout = window.setTimeout(() => {
         cleanup();
-        resolve(this.state);
+        resolve(this.failSignIn(true, 'timeout'));
       }, 5 * 60 * 1000);
 
       // The `/api/auth/complete` page is served by the Worker, so `event.origin`
@@ -177,7 +182,7 @@ class AuthClient {
         const data = event.data as { type?: string; code?: string } | null;
         if (!data || data.type !== 'zodiacludo:auth' || !data.code) return;
         cleanup();
-        void this.exchange({ grant_type: 'authorization_code', code: data.code }).then(resolve);
+        void this.exchange({ grant_type: 'authorization_code', code: data.code }, true).then(resolve);
       };
 
       const cleanup = () => {
