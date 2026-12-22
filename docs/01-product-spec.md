@@ -145,6 +145,7 @@ quy tắc:
 ### 6.3 bảng xếp hạng
 
 - chỉ tài khoản liên kết mới xuất hiện trên bảng xếp hạng chính thức.
+- bảng công khai chỉ hiển thị tài khoản có tối thiểu 10 ván đủ điều kiện ([adr-0008](adr/ADR-0008-leaderboard-scoring.md)); bảng có thể trống cho tới khi có đủ ván xếp hạng thật.
 - chỉ trận online do server quản lý mới được ghi điểm.
 - guest xem thống kê cá nhân trên thiết bị nhưng không cộng thứ hạng toàn cục.
 - không cho tự khai báo kết quả; server kiểm tra lượt, xúc xắc, nước đi.
@@ -272,3 +273,4 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | 2026-12-22 | đồng bộ số ván lịch sử local với hiện trạng v1.2.0 (`MAX_HISTORY` = 30) | diaryofagianna |
 | 2026-12-22 | mặc định hai xúc xắc theo [adr-0047](adr/ADR-0047-default-two-dice.md) | diaryofagianna |
 | 2026-12-22 | thiết lập đấu bot cho chọn ghế/màu của người chơi; bot lấp các ghế hoạt động còn lại | diaryofagianna |
+| 2026-12-22 | ghi ngưỡng hiển thị 10 ván đủ điều kiện của bảng xếp hạng công khai ở §6.3 (adr-0008) | diaryofagianna |

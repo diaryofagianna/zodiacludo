@@ -190,7 +190,7 @@ những điều không kiểm được trong ci vì cần người thật hoặc
 | id | việc kiểm | cách kiểm | mốc | ngưỡng | người |
 | --- | --- | --- | --- | --- | --- |
 | pc-001 | độ khó cảm nhận của bot `smart` | 10 người ngoài nhóm chơi 5 ván mỗi người với `smart`, chấm "dễ", "vừa" hoặc "khó" | trong 4 tuần sau v1.0 | ≥ 60% chọn "vừa" hoặc "khó" | diaryofagianna |
-| pc-002 | draw call và fps trên thiết bị thật | iphone 17 pro max, safari, mức chất lượng `cao`, đủ 16 quân GLB: đọc `renderer.info.render.calls` và fps trung bình 60 giây | trong 2 tuần sau v1.0 | ≤ 160 draw call, ≥ 60 fps; nếu vượt thì làm theo risk-013 | diaryofagianna |
+| pc-002 | draw call và fps trên thiết bị thật | iphone 17 pro max, safari, mức chất lượng `cao`, đủ 16 quân GLB: đọc `renderer.info.render.calls` và fps trung bình 60 giây | trước 2027-01-05 | ≤ 160 draw call, ≥ 60 fps; nếu vượt thì làm theo risk-013 | diaryofagianna |
 
 pc-001 xuất phát từ chỗ dải 35-55% ở adr-0038 đo bằng bot đấu bot, nên nó không chứng minh được cảm nhận của người chơi; việc kiểm ấy thuộc về sau phát hành chứ không phải một câu hỏi mở trong 61.
 
@@ -265,3 +265,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | chạm quân có một đích đi ngay khi chạm trên bàn (`9c13cda`, adr-0045); không đổi hợp đồng mạng nên chỉ cần build + deploy Pages, worker giữ nguyên | diaryofagianna |
 | 2026-12-22 | đồng bộ tài liệu theo trạng thái v1.2.0: cờ `leaderboard`/`replay` bật, runbook dùng 13 bảng nghiệp vụ, đánh dấu backup đã kiểm chứng, privacy policy v1.2 (tài khoản, replay, xoá tài khoản, backup age) | diaryofagianna |
 | 2026-12-22 | sửa số liệu cổng chất lượng v1.2 cho khớp thực tế: 22 browser gate và ma trận truy vết 129 dòng (trước ghi 23/56) | diaryofagianna |
+| 2026-12-22 | pc-002: mốc đo ghi đúng hạn 2027-01-05 (owner diaryofagianna); giữ nguyên ngưỡng ≤ 160 draw call / ≥ 60 fps, trượt thì mở risk mới ở 61 | diaryofagianna |
