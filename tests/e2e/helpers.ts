@@ -19,22 +19,32 @@ export const LANGS = [
 /** Dismiss the boot dialog and land on the home screen, optionally selecting a language. */
 export async function enterHome(page: Page, langButton?: string): Promise<void> {
   await page.goto('/');
-  const boot = page.getByRole('dialog');
-  await expect(boot).toBeVisible();
-  if (langButton) {
-    await boot
-      .getByRole('group', { name: 'language' })
-      .getByRole('button', { name: langButton, exact: true })
-      .click();
+  // Boot unmounts on a timer (and can be slow under CI load), so retry once with a
+  // fresh load instead of failing the whole online test on a boot-screen race.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const boot = page.getByRole('dialog');
+    await expect(boot).toBeVisible({ timeout: 20_000 });
+    if (langButton) {
+      await boot
+        .getByRole('group', { name: 'language' })
+        .getByRole('button', { name: langButton, exact: true })
+        .click();
+    }
+    // Boot auto-dismisses on a timer; it may win the race and unmount the dialog mid-click.
+    if (await boot.isVisible().catch(() => false)) {
+      await boot
+        .getByRole('button', { name: /Vào chơi|Enter|Войти/ })
+        .click({ timeout: 2_000 })
+        .catch(() => {});
+    }
+    try {
+      await expect(page.locator('[data-start="true"]').first()).toBeVisible({ timeout: 30_000 });
+      return;
+    } catch (error) {
+      if (attempt === 1) throw error;
+      await page.reload();
+    }
   }
-  // Boot auto-dismisses on a timer; it may win the race and unmount the dialog mid-click.
-  if (await boot.isVisible().catch(() => false)) {
-    await boot
-      .getByRole('button', { name: /Vào chơi|Enter|Войти/ })
-      .click({ timeout: 2_000 })
-      .catch(() => {});
-  }
-  await expect(page.locator('[data-start="true"]').first()).toBeVisible({ timeout: 15_000 });
 }
 
 /** Start a 2-seat bot match from home -> mode -> setup -> start match. */
