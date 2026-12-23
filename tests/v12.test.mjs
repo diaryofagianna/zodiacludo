@@ -238,7 +238,7 @@ function playFourHumanMatch(code, accountIds) {
   }
   room.handleRawMessage(
     conns[0],
-    JSON.stringify({ v: 2, type: 'updatesettings', cmdId: 'set0', settings: { startingSeatMode: 0 } }),
+    JSON.stringify({ v: 2, type: 'updatesettings', cmdId: 'set0', settings: { startingSeatMode: 0, diceMode: 'one' } }),
     'ip0',
     t0 + 20,
   );
@@ -600,18 +600,25 @@ await check('test-unit-046 [req-be-011] ranking eligibility requires 4 logged-in
 
   const authedMatch = playFourHumanMatch('ELG7AC', ['a1', 'a2', 'a3', 'a4']);
   assert.equal(authedMatch.archive.match.rankingEligible, 1);
+  // Ván dùng seed ngẫu nhiên nên có thể đồng hạng: điểm phải theo đúng rank của từng ghế.
+  const pointsByRank = { 1: 3, 2: 2, 3: 1, 4: 0 };
   assert.deepEqual(
     authedMatch.archive.players.map((p) => p.pointsEarned).sort((a, b) => b - a),
-    [3, 2, 1, 0],
+    authedMatch.archive.players
+      .map((p) => pointsByRank[p.rank] ?? 0)
+      .sort((a, b) => b - a),
   );
   await flushArchiveToD1(db, authedMatch.archive);
   // Idempotent: flushing the same match again must not double-count.
   await flushArchiveToD1(db, authedMatch.archive);
   const rows = db.sqlite.prepare('SELECT account_id, points, games, wins FROM leaderboard ORDER BY points DESC').all();
   assert.equal(rows.length, 4);
-  assert.deepEqual(rows.map((r) => r.points), [3, 2, 1, 0]);
+  assert.deepEqual(rows.map((r) => r.points), authedMatch.archive.players.map((p) => pointsByRank[p.rank] ?? 0).sort((a, b) => b - a));
   assert.ok(rows.every((r) => r.games === 1));
-  assert.equal(rows.filter((r) => r.wins === 1).length, 1);
+  assert.equal(
+    rows.filter((r) => r.wins === 1).length,
+    authedMatch.archive.players.filter((p) => p.rank === 1).length,
+  );
   assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM pair_history').get().n, 6);
 });
 
