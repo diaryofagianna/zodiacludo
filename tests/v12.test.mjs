@@ -18,6 +18,7 @@ import {
   mergeGuestProfile,
   purgeDeletedAccounts,
   REFRESH_TOKEN_TTL_MS,
+  RETIRING_KEY_GRACE_MS,
 } from '../workers/room/auth.ts';
 import { RoomCore } from '../workers/room/core.ts';
 import { authClient } from '../src/game/authClient.ts';
@@ -541,11 +542,35 @@ await check('test-sec-019 [req-sec-008] access JWT is ES256 with 15-min TTL; sig
 
   // Rotate at day 91: k2 becomes active, k1 stays retiring for token overlap.
   const keyRow = db.sqlite.prepare("SELECT created_at FROM signing_keys WHERE kid = 'k1'").get();
-  const rotated = await ensureActiveSigningKey(db, env, keyRow.created_at + 91 * 24 * 60 * 60 * 1000);
+  const rotatedAt = keyRow.created_at + 91 * 24 * 60 * 60 * 1000;
+  const rotated = await ensureActiveSigningKey(db, env, rotatedAt);
   assert.equal(rotated.kid, 'k2');
   const statuses = db.sqlite.prepare('SELECT kid, status FROM signing_keys').all();
   assert.equal(statuses.find((s) => s.kid === 'k1').status, 'retiring');
   assert.equal(statuses.find((s) => s.kid === 'k2').status, 'active');
+
+  // After the overlap grace the retiring key can never verify again (cutoff in
+  // verifyAccessToken), so it must become `retired` for the cron sweep and must
+  // not be picked again for rotation.
+  await ensureActiveSigningKey(db, env, rotatedAt + RETIRING_KEY_GRACE_MS - 1);
+  assert.equal(
+    db.sqlite.prepare("SELECT status FROM signing_keys WHERE kid = 'k1'").get().status,
+    'retiring',
+    'still inside the grace window',
+  );
+  const afterGrace = await ensureActiveSigningKey(db, env, rotatedAt + RETIRING_KEY_GRACE_MS + 1);
+  assert.equal(afterGrace.kid, 'k2');
+  assert.equal(
+    db.sqlite.prepare("SELECT status FROM signing_keys WHERE kid = 'k1'").get().status,
+    'retired',
+    'retiring key is retired after the grace window',
+  );
+  const noFreshKey = await ensureActiveSigningKey(
+    db,
+    env,
+    rotatedAt + 91 * 24 * 60 * 60 * 1000,
+  );
+  assert.equal(noFreshKey.kid, 'k2', 'never rotates back into a retired key');
 });
 
 await check('test-sec-008 [req-sec-008] account deletion invalidates sessions, scrubs personal data in 30 days and keeps anonymous leaderboard', async () => {

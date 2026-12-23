@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.2 | 11, 30, 32 | adr-0005 | 2026-12-22 |
+| diaryofagianna | approved | v1.2 | 11, 30, 32 | adr-0005 | 2026-12-23 |
 
 > mục đích: định nghĩa dữ liệu được lưu lâu dài, lưu ở đâu và giữ bao lâu.
 > ngoài phạm vi: state tạm của phòng đang chơi (xem 32), bảo mật dữ liệu (xem 40).
@@ -212,7 +212,7 @@ create index idx_reports_status on reports(status, created_at);
 | `auth_exchange_codes`, `auth_ws_tickets` | TTL 60 giây | cron xoá bản hết hạn (theo `expires_at`) và bản đã dùng cũ hơn 90 ngày (`used_at`) |
 | `accounts` đã yêu cầu xoá | xoá mềm + làm ẩn danh ngay, xoá cứng trong 30 ngày | cron `purgeDeletedAccounts` xoá `accounts` cùng `auth_sessions`/`guest_account_links`/`auth_ws_tickets`/`auth_exchange_codes`; `leaderboard` và kết quả ván giữ dạng ẩn danh theo `account_id` |
 | `guest_account_links` | đến khi xoá tài khoản (bị xoá ngay); cron chỉ dọn bản ghi có `unlinked_at` quá 90 ngày (hiện chưa có luồng gỡ liên kết nên `unlinked_at` luôn `NULL`) | xoá ngay khi xoá tài khoản; cron chỉ khớp khi `unlinked_at` được set |
-| `signing_keys` | khoá cũ chuyển sang `retiring` sau 90 ngày và vẫn được giữ để xác minh; code hiện chưa chuyển `retiring` → `retired` | cron có lệnh xoá khoá `retired` quá 90 ngày nhưng hiện chưa khớp dòng nào; chỉ public JWK nằm ở D1, khoá riêng ở secrets store |
+| `signing_keys` | khoá cũ chuyển `retiring` sau 90 ngày, giữ 20 phút để xác minh token cũ rồi tự chuyển `retired`; cron xoá khoá `retired` quá 90 ngày | chỉ public JWK nằm ở D1, khoá riêng ở secrets store; `verifyAccessToken` từ chối mọi khoá đã quá grace dù trạng thái lưu là gì |
 | nội dung chat | không lưu | chỉ lưu bản sao tin bị báo cáo, trong `reports` |
 
 ## archive và replay
@@ -288,3 +288,4 @@ ván vượt ngưỡng vẫn được ghi vào `matches` và `match_players` nh�
 | 2026-12-22 | làm rõ retention theo code: bucket `RATE_SHARD` dùng IP băm/guest id thô và prune 24 giờ khi ghi; `guest_account_links.unlinked_at` và `signing_keys.retired` chưa được set trong code nên cron tương ứng chưa có dòng khớp | diaryofagianna |
 | 2026-12-23 | bỏ `account_id` và `database_id` khỏi `wrangler.toml`; CI lấy từ repo variable `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_D1_DATABASE_ID` và sinh config tạm bằng `scripts/render-wrangler-config.mjs` cho lệnh `--remote` | diaryofagianna |
 | 2026-12-23 | ghi nhận `CLOUDFLARE_API_TOKEN` có thêm quyền Workers Scripts Edit cho job `deploy-worker` | diaryofagianna |
+| 2026-12-23 | `signing_keys`: `retiring` tự chuyển `retired` sau grace 20 phút; `verifyAccessToken` từ chối khoá quá hạn dù trạng thái lưu | diaryofagianna |

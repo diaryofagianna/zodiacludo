@@ -52,6 +52,8 @@ import {
   sanitizeChatText,
   sanitizeDisplayName,
   timingSafeEqualHex,
+  type RateCheckResult,
+  type RateLimitRuleKey,
 } from './security.ts';
 import { RoomCoreGameplay } from './coreGameplay.ts';
 import {
@@ -159,6 +161,23 @@ export class RoomCore extends RoomCoreGameplay {
     return false;
   }
 
+  /**
+   * Rate limit by both the hashed client IP and, when present, the guest id
+   * (docs/40). The guest id comes from the client, so it must never *replace*
+   * the IP bucket: either bucket hitting its limit blocks the action.
+   */
+  private checkActorRate(
+    guestId: string | null | undefined,
+    clientIpKey: string,
+    rule: RateLimitRuleKey,
+    nowMs: number,
+  ): RateCheckResult {
+    const ipCheck = this.rateLimiter.check(clientIpKey, rule, nowMs);
+    if (!ipCheck.allowed) return ipCheck;
+    if (guestId) return this.rateLimiter.check(guestId, rule, nowMs);
+    return ipCheck;
+  }
+
   handleMessage(
     connectionId: string,
     msg: ClientToServerMessage,
@@ -256,11 +275,9 @@ export class RoomCore extends RoomCoreGameplay {
       };
     }
 
-    const actorRateKey = msg.guestId ?? clientIpKey;
-
     // Resume flow (token ONLY in hello payload, never URL).
     if (msg.resumeToken) {
-      const reconRate = this.rateLimiter.check(actorRateKey, 'reconnect_1m', nowMs);
+      const reconRate = this.checkActorRate(msg.guestId, clientIpKey, 'reconnect_1m', nowMs);
       if (!reconRate.allowed) {
         return {
           ...this.emptyOutcome(false),
@@ -338,14 +355,14 @@ export class RoomCore extends RoomCoreGameplay {
 
     // Create flow: DO writes nothing on rejection (room_exists, rate_limited).
     if (msg.intent === 'create') {
-      const r10 = this.rateLimiter.check(actorRateKey, 'create_10m', nowMs);
+      const r10 = this.checkActorRate(msg.guestId, clientIpKey, 'create_10m', nowMs);
       if (!r10.allowed) {
         return {
           ...this.emptyOutcome(false),
           direct: [makeError('rate_limited', 'Room creation limit reached', { retryAfter: r10.retryAfterSeconds })],
         };
       }
-      const rDay = this.rateLimiter.check(actorRateKey, 'create_day', nowMs);
+      const rDay = this.checkActorRate(msg.guestId, clientIpKey, 'create_day', nowMs);
       if (!rDay.allowed) {
         return {
           ...this.emptyOutcome(false),
@@ -422,7 +439,7 @@ export class RoomCore extends RoomCoreGameplay {
     }
 
     // Join flow: DO writes nothing on rejection (room_not_found, room_full, room_closed, rate_limited).
-    const joinRate = this.rateLimiter.check(actorRateKey, 'join_10m', nowMs);
+    const joinRate = this.checkActorRate(msg.guestId, clientIpKey, 'join_10m', nowMs);
     if (!joinRate.allowed) {
       return {
         ...this.emptyOutcome(false),

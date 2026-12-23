@@ -184,6 +184,34 @@ check('test-sec-010 [req-sec-010]: room-code probing is rate limited and creates
   );
   assert.equal(limited.direct[0].code, 'rate_limited');
   assert.equal(room.hasPersistedData(), false);
+
+  // Xoay guestId không mở bucket mới: guest id do client khai, nên bucket IP
+  // luôn được kiểm cùng (docs/40) và đã chạm ngưỡng thì vẫn bị chặn.
+  const rotating = new RoomCore('K7M2QX');
+  const hello = (conn, guestId, at) =>
+    rotating.handleRawMessage(
+      conn,
+      JSON.stringify({
+        v: 2,
+        type: 'hello',
+        roomCode: 'K7M2QX',
+        intent: 'join',
+        guestId,
+        clientVersion: '1.1.0',
+        rulesVersion: RULES_VERSION,
+      }),
+      'ip-rotating',
+      at,
+    );
+  for (let i = 0; i < 20; i++) {
+    assert.equal(hello(`rot-${i}`, `rot-${i}`, t0 + i * 10).direct[0].code, 'room_not_found');
+  }
+  const rotatedLimited = hello('rot-21', 'rot-fresh', t0 + 250);
+  assert.equal(
+    rotatedLimited.direct[0].code,
+    'rate_limited',
+    'fresh guestId on a capped IP is blocked',
+  );
 });
 
 check('test-sec-011 [req-sec-012]: client-supplied dice values and seeds are rejected', () => {

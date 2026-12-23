@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.1 | 01, 30, 32, 33 | adr-0006 | 2026-12-22 |
+| diaryofagianna | approved | v1.1 | 01, 30, 32, 33 | adr-0006 | 2026-12-23 |
 
 > mục đích: định nghĩa mối đe doạ, biên giới tin cậy, chống gian lận và dữ liệu cá nhân.
 > ngoài phạm vi: pipeline và giám sát (xem 41), cấu trúc backend (xem 32).
@@ -304,3 +304,4 @@ người chơi bấm báo cáo
 | 2026-12-22 | đồng bộ với v1.2.0: risk-012 cập nhật cờ replay bật nhưng participant-gated; leaderboard bật; ghi hiện trạng OIDC `providers: []`; bổ sung dữ liệu auth ở D1, 30 ván local, xoá tài khoản tự phục vụ + purge 30 ngày; checklist privacy v1.2 | diaryofagianna |
 | 2026-12-22 | ghi rõ bucket rate limit `RATE_SHARD` prune 24 giờ khi ghi, có thể dùng guest id thô làm khoá | diaryofagianna |
 | 2026-12-23 | siết `req-sec-002`: origin vòng lặp lại là cửa sau dev theo cờ `ALLOW_LOCALHOST_ORIGINS` (mặc định tắt) ở CORS, `redirect_uri` và `postMessage`; tra mã phòng phải kèm origin hợp lệ và bị giới hạn 60 lần mỗi phút theo ip băm (`test-sec-026/027/028`) | diaryofagianna |
+| 2026-12-23 | rate limit tạo/tham gia/reconnect kiểm cả bucket IP băm lẫn guest id; guest id không còn thay được bucket IP | diaryofagianna |

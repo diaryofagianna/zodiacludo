@@ -311,25 +311,62 @@ export async function ensureActiveSigningKey(
   const privateKeys = parsePrivateKeys(env);
   const preferredKid = env.AUTH_SIGNING_KEY_ID;
   const res = await db.prepare(`SELECT * FROM signing_keys ORDER BY created_at DESC`).all<SigningKeyRow>();
-  const active = res.results.find((r) => r.status === 'active');
-  const otherKids = Object.keys(privateKeys).filter((k) => k !== active?.kid);
-  const nextKid =
-    preferredKid && otherKids.includes(preferredKid)
-      ? preferredKid
-      : otherKids[0] ?? Object.keys(privateKeys)[0] ?? `k_${generateOpaqueId('')}`;
+  const rows = res.results;
 
-  if (!active || (active.rotate_at <= nowMs && nextKid !== active.kid)) {
+  // Housekeeping: past the token-overlap grace a retiring key can no longer verify
+  // (verifyAccessToken enforces the same cutoff), so mark it retired for the cron
+  // sweep. Without this transition the `retired` branch was dead.
+  for (const row of rows) {
+    if (
+      row.status === 'retiring' &&
+      row.retired_at !== null &&
+      row.retired_at + RETIRING_KEY_GRACE_MS < nowMs
+    ) {
+      await db
+        .prepare(`UPDATE signing_keys SET status = 'retired' WHERE kid = ? AND status = 'retiring'`)
+        .bind(row.kid)
+        .run();
+      row.status = 'retired';
+    }
+  }
+
+  const active = rows.find((r) => r.status === 'active');
+  // Never rotate back into a key that is retiring/retired: reuse would need a
+  // deliberate reactivation, and a stale retired_at would fail verification.
+  const usableKids = Object.keys(privateKeys).filter(
+    (k) => k !== active?.kid && !rows.some((r) => r.kid === k && r.status !== 'active')
+  );
+  const nextKid =
+    preferredKid && usableKids.includes(preferredKid)
+      ? preferredKid
+      : usableKids[0] ?? null;
+
+  if (active && active.rotate_at <= nowMs && nextKid) {
     const kid = nextKid;
     const privateJwk = privateKeys[kid];
     if (!privateJwk) return null; // Secrets store not provisioned: fail closed.
     const publicJwk = await publicJwkFromPrivate(privateJwk, kid);
     // Keep the previous key as `retiring` for at least one access-token TTL.
-    if (active) {
-      await db
-        .prepare(`UPDATE signing_keys SET status = 'retiring', retired_at = ? WHERE kid = ? AND status = 'active'`)
-        .bind(nowMs, active.kid)
-        .run();
-    }
+    await db
+      .prepare(`UPDATE signing_keys SET status = 'retiring', retired_at = ? WHERE kid = ? AND status = 'active'`)
+      .bind(nowMs, active.kid)
+      .run();
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO signing_keys (kid, status, public_jwk, created_at, rotate_at, retired_at)
+         VALUES (?, 'active', ?, ?, ?, NULL)`,
+      )
+      .bind(kid, JSON.stringify(publicJwk), nowMs, nowMs + SIGNING_KEY_ROTATE_MS)
+      .run();
+    return { kid, privateJwk, publicJwk };
+  }
+
+  if (!active) {
+    const kid = nextKid;
+    if (!kid) return null;
+    const privateJwk = privateKeys[kid];
+    if (!privateJwk) return null;
+    const publicJwk = await publicJwkFromPrivate(privateJwk, kid);
     await db
       .prepare(
         `INSERT OR IGNORE INTO signing_keys (kid, status, public_jwk, created_at, rotate_at, retired_at)
