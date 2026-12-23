@@ -26,6 +26,7 @@ flowchart LR
 
 - `ci.yml` tự động: job `verify` chạy trên mọi pr/push; job `deploy` chỉ chạy khi push lên main và deploy **GitHub Pages** qua `actions/deploy-pages` (`environment: github-pages`).
 - deploy Worker + migration D1 remote nằm ở job `deploy-worker`: **chỉ chạy khi `workflow_dispatch` trên main**, qua môi trường `production` có required reviewer. Push thường **không** deploy Worker.
+- biến CI liên quan (repo Settings → Secrets and variables → Actions): secret `CLOUDFLARE_API_TOKEN` (quyền D1 Edit cho backup; cần thêm quyền Workers Scripts Edit để job `deploy-worker`/deploy tay dùng được); variable `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `D1_BACKUP_AGE_RECIPIENT`.
 - đổi cờ hoặc xử lý sự cố vẫn dùng `wrangler` tay theo runbook dưới.
 - GitHub Pages deploy dùng OIDC của GitHub (`id-token: write`), không cần token Cloudflare. Workflow backup D1 dùng repo secret `CLOUDFLARE_API_TOKEN` (quyền D1 Edit, xem 33). Thao tác worker/migration tay dùng phiên `wrangler` của người vận hành hoặc token có quyền Workers Scripts Edit + D1 Edit.
 - gate bắt buộc: 0 lỗi typecheck, 100% fixture xanh, bundle trong ngân sách, e2e xanh, 0 vi phạm tiếp cận mức serious.
@@ -84,7 +85,7 @@ cờ là biến môi trường của worker; đổi cờ là một lần deploy 
 | `replay` | bật từ v1.2.0 (`PUBLIC_REPLAY_ENABLED = "true"`) | cổng bật endpoint `GET /api/matches/:id/replay`; **kể cả khi bật**, endpoint vẫn kiểm `Authorization` + `match_players.participant_token_hash` và trả `403 replay_forbidden` cho người ngoài ván (`test-sec-016`); archive `match_events` vẫn chạy | đã triển khai + bật ở v1.2.0 (`test-e2e-013`), SLO 24 giờ và cảnh báo P1 đã cập nhật (`risk-012`); tắt bằng `--var PUBLIC_REPLAY_ENABLED:false` |
 | auth (không có cờ) | tắt khi thiếu secret | `GET /api/auth/config` chỉ liệt kê provider khi có `OIDC_GOOGLE_*` / `OIDC_APPLE_*` và `AUTH_SIGNING_KEYS`; endpoint trả `503 auth_provider_unconfigured` / `503 auth_not_configured` thay vì lộ cấu hình | mã đã triển khai; trên prod v1.2.0 `AUTH_SIGNING_KEYS` đã đặt (`signingReady: true`) nhưng `providers: []` — cần đặt secret `OIDC_GOOGLE_*`/`OIDC_APPLE_*` trước khi người dùng thấy nút đăng nhập |
 
-đổi cờ: `wrangler deploy --var ONLINE_ENABLED:false`, `--var CHAT_ENABLED:false`, `--var LEADERBOARD_ENABLED:false`, `--var PUBLIC_REPLAY_ENABLED:false` (có thể gộp nhiều `--var` trong một lần deploy); `wrangler deploy` không kèm `--var` sẽ khôi phục toàn bộ giá trị trong `[vars]` (`wrangler.toml` hiện đặt `true` cho cả bốn cờ), không cần sửa mã. `isWorkerFlagEnabled` mặc định bật khi biến vắng mặt để deploy thiếu biến không tự tắt game; riêng `leaderboard` và `replay` mặc định tắt trong code (`defaultValue = false` / chỉ bật khi `PUBLIC_REPLAY_ENABLED === "true"`) vì là tính năng v1.2. Sau đổi cờ cần đợi ~10 giây để lan tới edge trước khi khẳng định kết quả.
+đổi cờ: `wrangler deploy --config /tmp/wrangler.ci.toml --var ONLINE_ENABLED:false`, `--var CHAT_ENABLED:false`, `--var LEADERBOARD_ENABLED:false`, `--var PUBLIC_REPLAY_ENABLED:false` (có thể gộp nhiều `--var` trong một lần deploy); `wrangler deploy` không kèm `--var` sẽ khôi phục toàn bộ giá trị trong `[vars]` (`wrangler.toml` hiện đặt `true` cho cả bốn cờ), không cần sửa mã. `isWorkerFlagEnabled` mặc định bật khi biến vắng mặt để deploy thiếu biến không tự tắt game; riêng `leaderboard` và `replay` mặc định tắt trong code (`defaultValue = false` / chỉ bật khi `PUBLIC_REPLAY_ENABLED === "true"`) vì là tính năng v1.2. Sau đổi cờ cần đợi ~10 giây để lan tới edge trước khi khẳng định kết quả.
 
 ## giám sát
 
@@ -119,8 +120,8 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng. ngư
 ### runbook p1 availability <a id="runbook-p1-availability"></a>
 
 1. **xác nhận (≤ 2 phút):** `curl -s https://zodiac-ludo-worker.diaryofagianna.workers.dev/health` phải trả `{"ok":true,"protocol":"zodiac-ludo.v2"}`. Thử một WS `/room/<mã>` với `Origin: https://diaryofagianna.github.io` (chờ `101`) và với origin lạ (chờ `403 {"error":"origin_not_allowed"}`). Nếu health tốt mà chỉ một region lỗi, chuyển sang [p3 reconnect](#runbook-p3-reconnect).
-2. **giảm thiểu (< 5 phút):** nếu lỗi diện rộng, tắt phòng online trước: `wrangler deploy --var ONLINE_ENABLED:false` (đo 12,5 s). `/health` vẫn sống để giám sát. **đợi ~10 giây** để cờ lan tới edge; probe ngay sau deploy có thể thấy cờ cũ.
-3. **rollback worker (< 2 phút):** liệt kê `wrangler deployments list --name zodiac-ludo-worker`, lấy version cuối tốt rồi `wrangler rollback <version-id>` (đo 4,4 s). Khôi phục cờ: `wrangler deploy --var ONLINE_ENABLED:true` rồi đợi 10 giây.
+2. **giảm thiểu (< 5 phút):** nếu lỗi diện rộng, tắt phòng online trước: `wrangler deploy --config /tmp/wrangler.ci.toml --var ONLINE_ENABLED:false` (đo 12,5 s). `/health` vẫn sống để giám sát. **đợi ~10 giây** để cờ lan tới edge; probe ngay sau deploy có thể thấy cờ cũ.
+3. **rollback worker (< 2 phút):** liệt kê `wrangler deployments list --name zodiac-ludo-worker`, lấy version cuối tốt rồi `wrangler rollback <version-id> --config /tmp/wrangler.ci.toml` (đo 4,4 s). Khôi phục cờ: `wrangler deploy --config /tmp/wrangler.ci.toml --var ONLINE_ENABLED:true` rồi đợi 10 giây.
 4. **xác nhận xong:** `/health` đúng, origin hợp lệ `101`, origin lạ `403`, `npm run test:e2e:online` 3/3 với Worker local cùng mã. Ván đang chơi không mất vì state nằm trong durable object — rollback **không** đụng DO/D1.
 5. **sau incident:** ghi thời điểm phát hiện/quyết định/khôi phục vào incident, postmortem không đổ lỗi trong 5 ngày, mỗi hành động có người và hạn.
 
@@ -129,7 +130,7 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng. ngư
 1. **dừng ghi tiếp:** rollback worker về version tốt; nếu nghi lỗi do migration thì tạm tắt `ONLINE_ENABLED` rồi điều tra. Không sửa file migration đã chạy — sửa tiến về phía trước bằng migration mới.
 2. **đo phạm vi (< 5 phút):** `wrangler d1 execute DB --remote --command "SELECT count(*) FROM matches WHERE ended_at > <t0>"`, tương tự cho `match_events`; `wrangler d1 migrations list DB --remote` phải báo không còn migration chờ.
 3. **export hiện trạng trước khi restore:** `wrangler d1 export DB --remote --output=/tmp/pre-restore-$(date +%F).sql` để có đường lui.
-4. **khôi phục ưu tiên:** `wrangler d1 time-travel restore DB --bookmark=<bookmark-trước-sự-cố>` (đo 3,1 s). Lệnh ghi đè dữ liệu sau bookmark. Nếu time travel không đủ, tải artifact còn hạn của workflow **D1 off-site backup** (Actions → chọn run → Artifacts → `d1-backup-<run_id>`), giải nén rồi giải mã `age -d -i d1-backup.key -o d1.sql d1.sql.age`, nạp bằng `wrangler d1 execute DB --remote --file=d1.sql`, rồi xoá `d1.sql` (RPO 24 h, RTO mục tiêu 4 h — chưa đo đầu-cuối; artifact chỉ giữ 30 ngày).
+4. **khôi phục ưu tiên:** `wrangler d1 time-travel restore DB --bookmark=<bookmark-trước-sự-cố> --config /tmp/wrangler.ci.toml` (đo 3,1 s). Lệnh ghi đè dữ liệu sau bookmark. Nếu time travel không đủ, tải artifact còn hạn của workflow **D1 off-site backup** (Actions → chọn run → Artifacts → `d1-backup-<run_id>`), giải nén rồi giải mã `age -d -i d1-backup.key -o d1.sql d1.sql.age`, nạp bằng `wrangler d1 execute DB --remote --file=d1.sql`, rồi xoá `d1.sql` (RPO 24 h, RTO mục tiêu 4 h — chưa đo đầu-cuối; artifact chỉ giữ 30 ngày).
 5. **xác nhận:** 13 bảng nghiệp vụ D1 nguyên vẹn (15 bảng nếu tính cả `d1_migrations` và `sqlite_sequence`), `matches`/`match_players`/`match_events` có số dòng kỳ vọng, resume một ván mẫu bằng `resumeToken` vẫn trả đúng `matchId`/`seq`. Nếu có ca mismatch, mở risk mới ở 61.
 6. p1 replay (SLO "có sẵn trong 24 giờ") áp dụng từ v1.2 theo [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md). Đo bằng `SELECT count(*) FROM matches m WHERE m.ended_at > now-24h AND m.replay_expires_at > now AND EXISTS (SELECT 1 FROM match_events e WHERE e.match_id = m.id)` chia cho số ván có `ended_at` trong cửa sổ; ván archive trước migration `0002` có `participant_token_hash = NULL` nên không tính vào tử số (đã ghi rõ trong release note). Nếu dưới 99%, làm lại từ bước 2 và báo p1 theo dòng cảnh báo tương ứng.
 
@@ -138,7 +139,7 @@ mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng. ngư
 | mức | điều kiện | thao tác đầu tiên | ngưỡng leo thang |
 | --- | --- | --- | --- |
 | p2 độ trễ | p95 > 800 ms trong 10 phút | so sánh `k6` p95 prod (baseline 19 ms); kiểm load REGION và `do_errors`; nếu > 1 giây hoặc reconnect > 20% thì mở sev-2 | > 1 giây trong 5 phút → áp [p1 availability](#runbook-p1-availability) |
-| p2 báo cáo | hàng đợi `reports_open` > 50 | tắt chat `wrangler deploy --var CHAT_ENABLED:false` (đã diễn tập), dọn hàng đợi, bật lại khi dưới 50 | quá 1 ngày chưa xử lý → sev-2 |
+| p2 báo cáo | hàng đợi `reports_open` > 50 | tắt chat `wrangler deploy --config /tmp/wrangler.ci.toml --var CHAT_ENABLED:false` (đã diễn tập), dọn hàng đợi, bật lại khi dưới 50 | quá 1 ngày chưa xử lý → sev-2 |
 | p3 reconnect | tỷ lệ reconnect > 10% trong 1 tuần | kiểm `ws_errors`, clock offset EWMA và `session_replaced`; nếu availability < 99% trong 5 phút → [p1 availability](#runbook-p1-availability) | > 20% → sev-2 |
 
 ## ứng phó sự cố
@@ -313,3 +314,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | thêm bộ chạy pc-001 (`playtest-pc-001.md`, `playtest-pc-001-template.json`) và mục cách chạy ở 41: 10 người × 5 ván 2 ghế với `smart`, ngưỡng ≥ 30/50 phiếu "vừa"/"khó" | diaryofagianna |
 | 2026-12-23 | đưa `account_id`/`database_id` ra biến CI (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`); `wrangler.toml` không ghi cứng id, workflow `d1-backup` sinh config tạm qua `scripts/render-wrangler-config.mjs` | diaryofagianna |
 | 2026-12-22 | thêm job `deploy-worker` (workflow_dispatch trên main) với môi trường `production` required reviewer: preflight Workers+D1, dry-run, migration remote, deploy, kiểm `/health`; Pages vẫn tự deploy khi push | diaryofagianna |
+| 2026-12-23 | mọi lệnh `wrangler` tay trong 41 (đổi cờ, tắt chat, rollback worker, time-travel D1) thêm `--config /tmp/wrangler.ci.toml` vì `wrangler.toml` không có id; ghi danh sách secret/variable CI | diaryofagianna |
