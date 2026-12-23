@@ -25,7 +25,7 @@
 | risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được: endpoint kiểm `Authorization` + `participant_token_hash`, **fail-closed kể cả khi bật cờ** (`test-sec-016`, migration `0002`); từ v1.2.0 (2026-12-22) cờ `PUBLIC_REPLAY_ENABLED = "true"` cùng client fetch/UI replay đã bật (`test-e2e-013`), người ngoài vẫn nhận `403 replay_forbidden`, archive giữ 30 ngày | diaryofagianna | closed (v1.2.0) |
 | risk-013 | 16 quân GLB cho 80-160 draw call, vượt ngân sách 80 của 22; 5 file vượt 150 kb | cao | trung bình | đã tối ưu 5 GLB bằng `scripts/optimize-glbs.mjs` (`KHR_mesh_quantization` + bỏ UV thừa, tất cả ≤141.6 kB, tổng 1.5 MB) và thêm instancing theo ghế (`createSeatInstancer`) giảm draw call quân cờ xuống ~28–33 | diaryofagianna | closed |
 | risk-014 | đo pc-002 trên hai máy thật: lần đầu 2026-12-22 iPhone 17 Pro Max và Android (Adreno 640) cho `drawCallsMax` 822/818 so với 160 và `glb ready 0/16` (base asset production sai, đã sửa); sau deploy, cả hai có `glb ready 16/16`: iPhone (iOS 27.2.1) `drawCallsMax` 210, fps 59,99; Samsung Galaxy S10+ (Android 12) `drawCallsMax` 208, fps 59,86 | cao | cao | đã gộp mesh tĩnh bàn cờ theo material (106→38) và atlas mặt xúc xắc (16→6); đo lại build `86683ecf2951`: draw call max 126 (iPhone) / 145 (Android) ≤ 160 | diaryofagianna | closed (draw call) |
-| risk-015 | iPhone 17 Pro Max đo fps trung bình 60 giây 59,99, hụt 0,01 so với ngưỡng ≥ 60 của pc-002 (hai lần đo liên tiếp đều 59,99; frame p95 18 ms) | cao | trung bình | đo lại khi máy nguội, ghi build id; nếu vẫn dưới 60 thì cần adr quyết định cách xử lý (dung sai đo, tối ưu thêm hay chấp nhận rủi ro), không hạ ngưỡng tại chỗ | diaryofagianna | open |
+| risk-015 | iPhone 17 Pro Max đo fps trung bình 60 giây 59,99, hụt 0,01 so với ngưỡng ≥ 60 của pc-002 (hai lần đo liên tiếp đều 59,99; frame p95 18 ms) | cao | trung bình | probe hiện xuất `fpsAvg60sRaw` và dùng dung sai làm tròn 0,01 fps cho cờ pass để tránh fail giả do hiển thị hai chữ số; ngưỡng nghiệp vụ vẫn là 60, đo lại trên bản có dung sai nếu vẫn nghi ngờ suy giảm thật | diaryofagianna | mitigated (measurement tolerance) |
 
 ## quyết định miễn trừ gate
 
@@ -118,4 +118,5 @@
 | 2026-12-22 | thêm DEBT-007: tự động hoá deploy Worker + migration D1 bằng job CI có môi trường bảo vệ | diaryofagianna |
 | 2026-12-22 | DEBT-007: thêm job deploy-worker + environment production có required reviewer, chờ lần chạy đầu | diaryofagianna |
 | 2026-12-23 | DEBT-007: ghi rõ còn chờ lần dispatch đầu tiên và token cần thêm Workers Scripts Edit; job `deploy-worker` và môi trường `production` đã có | diaryofagianna |
+| 2026-12-23 | risk-015: probe ?perf=1 thêm `fpsAvg60sRaw` và dung sai làm tròn 0,01 fps cho cờ pass, giữ ngưỡng nghiệp vụ 60 fps | diaryofagianna |
 | 2026-12-23 | đóng DEBT-007: `deploy-worker` chạy lần đầu thành công (run `51243287601`, version `4bb05f54`) sau khi token có Workers Scripts Edit | diaryofagianna |

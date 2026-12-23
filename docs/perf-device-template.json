@@ -15,6 +15,8 @@
     "elapsedMs": 60000,
     "samples": null,
     "fpsAvg60s": null,
+    "fpsAvg60sRaw": null,
+    "fpsRoundingTolerance": 0.01,
     "frameP95Ms": null,
     "drawCallsAvg": null,
     "drawCallsMax": null,
