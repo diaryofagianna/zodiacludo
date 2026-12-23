@@ -422,6 +422,13 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | — | — | r-adr-0046 | `src/hooks/useOnlineRoom.ts` | test-e2e-027 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
+| req-cli-006 | — | — | `src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
+| req-cli-006 | — | — | `src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
+| req-cli-006 | — | — | `src/perf/devicePerf.ts` | test-perf-002 | pass (CI) |
+| req-cli-006 | — | — | `src/perf/devicePerf.ts` | test-perf-002 | pass (CI) |
+| req-cli-006 | — | — | `src/perf/devicePerf.ts` | test-perf-002 | pass (CI) |
+| req-cli-006 | — | — | `src/perf/devicePerf.ts` | test-perf-002 | pass (CI) |
+| req-cli-006 | — | — | `src/perf/devicePerf.ts` | test-perf-002 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-000 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-001 | pass (CI) |
 | req-proto-002, req-proto-003, req-proto-004, req-sec-010 | — | — | `src/game/protocol.ts` | test-proto-002 | pass (CI) |

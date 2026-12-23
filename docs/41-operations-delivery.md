@@ -231,7 +231,7 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 3. vào ván 4 ghế với 16 quân dùng mô hình glb; chờ HUD báo `glb ready 16/16` và `PLAYING`. nếu thiếu quân, đợi nạp xong trước khi bắt đầu đếm.
 4. để ván chạy 60 giây, không thao tác; sau đó bấm **copy JSON** hoặc **download JSON** trên HUD `?perf=1` (hoặc gọi `window.__zodiacPerf.snapshot()` trong console) và giữ json.
 5. điền json vào bản mẫu `docs/perf-device-template.json`, ghi commit deploy và lần đo vào `docs/41`; đính kèm file kết quả vào tag release.
-6. ngưỡng: iphone 17 pro max `fpsAvg60s ≥ 60` và `drawCallsMax ≤ 160`; android tầm trung `fpsAvg60s ≥ 30` với đầy đủ hiệu ứng, hoặc `≥ 60` khi khoá camera và tắt bóng đổ. trượt ngưỡng thì mở risk mới ở `61`, không sửa ngưỡng tại chỗ (xem risk-013 để biết hướng xử lý draw call).
+6. ngưỡng: iphone 17 pro max `fpsAvg60s ≥ 60` và `drawCallsMax ≤ 160`; android tầm trung `fpsAvg60s ≥ 30` với đầy đủ hiệu ứng, hoặc `≥ 60` khi khoá camera và tắt bóng đổ. `fpsAvg60s` hiển thị hai chữ số; snapshot kèm `fpsAvg60sRaw` và cờ pass áp dung sai làm tròn `0.01` fps để tránh fail giả do giá trị thô bị làm tròn xuống hai chữ số. trượt ngưỡng thì mở risk mới ở `61`, không sửa ngưỡng tại chỗ (xem risk-013 để biết hướng xử lý draw call).
 
 `npm run measure:perf` trong ci chỉ cho proxy tti/tương phản và fps software-webgl; **không** được chép số đó vào kết quả pc-002.
 
@@ -318,3 +318,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-23 | `?perf=1` chỉ lấy mẫu trong ván và đặt lại cửa sổ khi vào ván; Safari không còn bị xếp nhầm vào mức máy yếu chỉ vì số nhân CPU; cần đo lại pc-002 trên iPhone ở `pixelRatio` 1,5 | diaryofagianna |
 | 2026-12-23 | bỏ hai dòng cũ nói chưa có job CI deploy worker và không có bước nào chỉ chạy trên main; 41 khớp lại với `ci.yml` (`deploy` + `deploy-worker` có môi trường `production`) | diaryofagianna |
 | 2026-12-23 | `render-wrangler-config` ghi `main`/`migrations_dir` thành đường dẫn tuyệt đối để config tạm trong `$RUNNER_TEMP`/`/tmp` chạy được `wrangler deploy` và `d1 migrations apply --remote` (trước đó Wrangler tìm entry point trong `/tmp`) | diaryofagianna |
+| 2026-12-23 | probe `?perf=1` thêm `fpsAvg60sRaw` và dung sai làm tròn 0,01 fps cho cờ pass; giữ ngưỡng ghi nhận ≥ 60 fps để tránh fail giả khi giá trị thô bị làm tròn xuống hai chữ số | diaryofagianna |

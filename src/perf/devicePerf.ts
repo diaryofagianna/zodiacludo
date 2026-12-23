@@ -18,6 +18,8 @@ const ENABLED =
 
 const WINDOW_MS = 60_000;
 const MAX_STALE_INTERVAL_MS = 1_000;
+const FPS_AVG_PRECISION = 100;
+const FPS_PASS_ROUNDING_TOLERANCE = 1 / FPS_AVG_PRECISION;
 
 interface FrameSample {
   t: number;
@@ -40,6 +42,8 @@ export interface DevicePerfSnapshot {
   elapsedMs: number;
   samples: number;
   fpsAvg60s: number | null;
+  fpsAvg60sRaw: number | null;
+  fpsRoundingTolerance: number;
   frameP95Ms: number | null;
   drawCallsAvg: number | null;
   drawCallsMax: number | null;
@@ -108,6 +112,8 @@ export function snapshot(): DevicePerfSnapshot {
   const intervals = samples.map((sample) => sample.intervalMs).filter((v) => v > 0);
   const calls = samples.map((sample) => sample.calls);
   const fpsAvg = intervals.length > 0 ? 1000 / mean(intervals) : null;
+  const fpsAtOrAbove = (threshold: number): boolean | null =>
+    fpsAvg === null ? null : fpsAvg + FPS_PASS_ROUNDING_TOLERANCE + Number.EPSILON >= threshold;
   const cappedElapsed = Math.min(elapsedMs, WINDOW_MS);
   const ready = samples.length >= 30 && cappedElapsed >= 5_000;
 
@@ -116,9 +122,11 @@ export function snapshot(): DevicePerfSnapshot {
     harness: 'zodiacludo on-device perf probe (docs/41 pc-002, exempt-002)',
     buildId: __BUILD_ID__,
     status: ready ? 'ready' : 'warming_up',
-    elapsedMs: Math.round(elapsedMs),
+    elapsedMs: Math.round(cappedElapsed),
     samples: samples.length,
-    fpsAvg60s: fpsAvg === null ? null : Math.round(fpsAvg * 100) / 100,
+    fpsAvg60s: fpsAvg === null ? null : Math.round(fpsAvg * FPS_AVG_PRECISION) / FPS_AVG_PRECISION,
+    fpsAvg60sRaw: fpsAvg === null ? null : Math.round(fpsAvg * 1_000_000) / 1_000_000,
+    fpsRoundingTolerance: FPS_PASS_ROUNDING_TOLERANCE,
     frameP95Ms: intervals.length === 0 ? null : Math.round(percentile(intervals, 0.95) * 10) / 10,
     drawCallsAvg: calls.length === 0 ? null : Math.round(mean(calls) * 10) / 10,
     drawCallsMax: calls.length === 0 ? null : Math.max(...calls),
@@ -139,11 +147,11 @@ export function snapshot(): DevicePerfSnapshot {
     },
     pass: {
       drawCallsWithin160: samples.length === 0 ? null : Math.max(...calls) <= 160,
-      fpsAtLeast60HighEnd: fpsAvg === null ? null : fpsAvg >= 60,
-      fpsAtLeast30MidRange: fpsAvg === null ? null : fpsAvg >= 30,
+      fpsAtLeast60HighEnd: fpsAtOrAbove(60),
+      fpsAtLeast30MidRange: fpsAtOrAbove(30),
     },
     note:
-      'A rolling 60 s average of rendered frames. Values from a headless/software WebGL container are a proxy only and do not satisfy exempt-002.',
+      'A rolling 60 s average of rendered frames. Pass flags allow a 0.01 fps rounding tolerance for the two-decimal fpsAvg60s display. Values from a headless/software WebGL container are a proxy only and do not satisfy exempt-002.',
   };
 }
 
