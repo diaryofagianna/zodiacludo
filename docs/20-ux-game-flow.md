@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 01, 03 | adr-0045, adr-0046 | 2026-12-22 |
+| diaryofagianna | approved | v1.0 | 01, 03 | adr-0045, adr-0046 | 2026-12-23 |
 
 > mục đích: mô tả người chơi đi qua sản phẩm thế nào, trên điện thoại trước tiên.
 > ngoài phạm vi: cấu trúc code (xem 21) và cảnh 3d (xem 22).
@@ -119,3 +119,5 @@ mã lỗi và cách client phản ứng ở 30.
 | 2026-12-22 | bước 2 ghi rõ xúc xắc lăn cả ở ván online (adr-0046) | diaryofagianna |
 | 2026-12-22 | sửa thời lượng xúc xắc lăn 700 ms → 0,34 s theo `diceModel.ts` (`animDuration`) | diaryofagianna |
 | 2026-12-22 | thiết lập đấu bot có thêm chọn ghế/màu của người chơi | diaryofagianna |
+| 2026-12-23 | HUD online nhận `connectionStatus`, nút `take_control`, sao chép link mời, đếm tin chat chưa đọc và nút báo cáo chat | diaryofagianna |
+| 2026-12-23 | HUD online nhận `connectionStatus`, nút `take_control`, sao chép link mời, đếm tin chat chưa đọc và nút báo cáo chat | diaryofagianna |

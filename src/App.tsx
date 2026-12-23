@@ -302,6 +302,54 @@ export const App: React.FC = () => {
     [online],
   );
 
+  const [copiedRoomLink, setCopiedRoomLink] = useState(false);
+  const [unreadChat, setUnreadChat] = useState(0);
+  const seenChatCountRef = useRef(0);
+
+  const handleTakeControl = useCallback(() => {
+    const epoch = online.room?.seats[online.mySeat ?? 0]?.controllerEpoch ?? 0;
+    online.send({ v: 2, type: 'take_control', cmdId: '', controllerEpoch: epoch });
+  }, [online]);
+
+  const handleCopyRoomLink = useCallback(() => {
+    const code = online.room?.roomCode;
+    if (!code) return;
+    const link = `${window.location.origin}${window.location.pathname}?room=${code}`;
+    const done = () => {
+      setCopiedRoomLink(true);
+      window.setTimeout(() => setCopiedRoomLink(false), 1600);
+    };
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(link).then(done).catch(() => {});
+      return;
+    }
+    try {
+      const area = document.createElement('textarea');
+      area.value = link;
+      document.body.appendChild(area);
+      area.select();
+      if (document.execCommand('copy')) done();
+      area.remove();
+    } catch {
+      // clipboard bị chặn: không hiện "đã sao chép"
+    }
+  }, [online.room?.roomCode]);
+
+  // Đếm tin chat mới khi khung chat đóng; mở chat thì reset.
+  useEffect(() => {
+    const chat = online.room?.chat ?? [];
+    if (chatOpen) {
+      seenChatCountRef.current = chat.length;
+      setUnreadChat(0);
+      return;
+    }
+    const fresh = Math.max(0, chat.length - seenChatCountRef.current);
+    if (fresh > 0) {
+      seenChatCountRef.current = chat.length;
+      setUnreadChat((count) => count + fresh);
+    }
+  }, [online.room?.chat, chatOpen]);
+
   const handleOnlineRoll = useCallback(() => {
     const epoch = online.room?.seats[online.mySeat ?? 0]?.controllerEpoch ?? 0;
     soundFx.unlock();
@@ -948,17 +996,19 @@ export const App: React.FC = () => {
             setSelectedDieFilter(val);
           }}
           wsReconnecting={online.status === 'reconnecting'}
+          connectionStatus={isOnlineMatch ? online.status : undefined}
           logOpen={logOpen}
           onToggleLog={() => setLogOpen((open) => !open)}
           chatOpen={chatOpen}
           onToggleChat={() => setChatOpen((prev) => !prev)}
-          unreadChat={0}
+          unreadChat={unreadChat}
           chatInput={onlineChatInput}
           onChangeChatInput={setOnlineChatInput}
           onSendChat={handleSendChat}
           onReportChat={isOnlineMatch ? handleReportChat : undefined}
-          copiedRoomLink={false}
-          onCopyRoomLink={noop}
+          onTakeControl={isOnlineMatch ? handleTakeControl : undefined}
+          copiedRoomLink={copiedRoomLink}
+          onCopyRoomLink={handleCopyRoomLink}
           muted={!soundOn}
           onToggleMute={toggleSound}
           onResetCamera={() => setCameraResetSignal((value) => value + 1)}
