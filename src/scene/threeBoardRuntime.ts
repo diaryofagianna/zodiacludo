@@ -18,6 +18,7 @@ import {
   type CharacterId,
 } from '../game/characters.ts';
 import { createSceneMaterials } from './materials.ts';
+import { isLowEndDevice } from './deviceTier.ts';
 import {
   createHorseSharedGeometries,
   type HorseMeshHandle,
@@ -114,9 +115,7 @@ export function mountThreeBoardScene(
     const isUltraLowMem =
       !isSoftwareGl && typeof deviceMemory === 'number' && deviceMemory <= 2;
     const isLowEndMobile =
-      !isSoftwareGl &&
-      ((typeof deviceMemory === 'number' && deviceMemory <= 3) ||
-        (isSmallViewport && typeof cpuCores === 'number' && cpuCores <= 4));
+      !isSoftwareGl && isLowEndDevice({ deviceMemory, cpuCores, isSmallViewport });
 
     let renderer: THREE.WebGLRenderer;
     try {

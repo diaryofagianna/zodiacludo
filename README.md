@@ -168,9 +168,9 @@ zodiacludo/
 ├── .github/workflows/      ci.yml (lint, node gates, trace, browser e2e, local worker + D1, build,
 │                           bundles, sim, pages deploy) and d1-backup.yml (daily age-encrypted export as artifact)
 ├── reports/                durable release evidence (rollback drills, flag continuity, anonymized migration)
-├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, v11 9,
+├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, perf 5, v11 9,
 │                           protocol 13 + timers 6, security 15, v12 14, fixtures 12, SSR 4, sim 4
-│                           (= 127 node checks) plus 22 browser e2e (smoke 3, a11y 3, i18n 16)
+│                           (= 132 node checks) plus 22 browser e2e (smoke 3, a11y 3, i18n 16)
 │                           and 9 online e2e (online 5, onlinev12 4)
 └── docs/                   19 specs + 47 adrs + privacy policy (source of truth)
 ```

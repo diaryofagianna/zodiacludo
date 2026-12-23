@@ -2,7 +2,8 @@
  * On-device measurement harness for docs/41 pc-002 and docs/50 quality goal 2
  * (exempt-002 in docs/61). Enable with `?perf=1` on the deployed URL, open the
  * same URL on the reference device, start a 4-seat match with 16 GLB pieces and
- * leave it running for 60 seconds. Read `window.__zodiacPerf.snapshot()` or tap
+ * leave it running for 60 seconds. The window restarts when the match starts.
+ * Read `window.__zodiacPerf.snapshot()` or tap
  * "copy JSON" / "download JSON" on the HUD.
  *
  * This module is inert unless the `perf` query parameter is present, so it has
@@ -74,6 +75,8 @@ let hudActionLabel: HTMLSpanElement | null = null;
 let hudUpdatedAt = 0;
 let stopped = false;
 let firstFrameAt = 0;
+/** Which match scene the current window measures; empty outside a match. */
+let sceneKey = '';
 
 function describeRenderer(renderer: THREE.WebGLRenderer): void {
   if (rendererLabel !== null) return;
@@ -100,8 +103,8 @@ function percentile(values: number[], fraction: number): number {
 }
 
 export function snapshot(): DevicePerfSnapshot {
-  const now = firstFrameAt > 0 ? performance.now() : 0;
-  const elapsedMs = firstFrameAt > 0 ? Math.max(0, now - firstFrameAt) : 0;
+  // Ends at the last sampled frame, so time spent outside the match is not counted.
+  const elapsedMs = firstFrameAt > 0 ? Math.max(0, lastFrameAt - firstFrameAt) : 0;
   const intervals = samples.map((sample) => sample.intervalMs).filter((v) => v > 0);
   const calls = samples.map((sample) => sample.calls);
   const fpsAvg = intervals.length > 0 ? 1000 / mean(intervals) : null;
@@ -287,6 +290,17 @@ export function recordPerfFrame(
   const now = performance.now();
   lastContext = context;
   describeRenderer(renderer);
+
+  // Start over when a match starts, or when its seats or loaded pieces change.
+  const key = context.playing ? `${context.seats}:${context.glbReadyPieces}` : '';
+  if (key !== sceneKey) {
+    sceneKey = key;
+    if (key) resetPerf();
+  }
+  if (!context.playing) {
+    updateHud(now);
+    return;
+  }
 
   if (firstFrameAt === 0) firstFrameAt = now;
   if (lastFrameAt > 0) {
