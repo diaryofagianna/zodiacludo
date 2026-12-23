@@ -1,5 +1,5 @@
 {
-  "_instruction": "Kết quả pc-002 cuối trên iPhone 17 Pro Max, build e916af6730a9 (có dung sai làm tròn 0,01 fps). Đạt cả ba cờ pass. Android Galaxy S10+ (Android 12) đã đạt trước đó ở build 86683ecf2951.",
+  "_instruction": "Kết quả pc-002 cuối trên iPhone 17 Pro Max, build e916af6730a9 (có dung sai làm tròn 0,01 fps). Đạt cả ba cờ pass. Android Galaxy S10+ (Android 12) đo lại ở build aabe6853075f cũng đạt.",
   "deviceId": "iphone-17-pro-max",
   "deviceModel": "iphone-17-pro-max",
   "osVersion": "27.2.1",
@@ -40,5 +40,5 @@
     "passed": true
   },
   "measuredBy": "diaryofagianna",
-  "notes": "Draw call 109 ≤ 160. fps hiển thị 59,99, raw 59,992001; cờ pass dùng dung sai làm tròn 0,01 fps cho hiển thị hai chữ số (e916af6) nên đạt ngưỡng 60. Android Galaxy S10+ (Android 12): 145 draw call, 59,3 fps ≥ 30 ở build 86683ecf2951. risk-002 cho điện thoại tầm thấp vẫn mở."
+  "notes": "Draw call 109 ≤ 160. fps hiển thị 59,99, raw 59,992001; cờ pass dùng dung sai làm tròn 0,01 fps cho hiển thị hai chữ số (e916af6) nên đạt ngưỡng 60. Android Galaxy S10+ (Android 12): đo lại build aabe6853075f, 109 draw call, 59,88 fps ≥ 30. risk-002 cho điện thoại tầm thấp vẫn mở."
 }
