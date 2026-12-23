@@ -47,7 +47,7 @@
 | DEBT-001 | `shared.ts` mà 12 module linh vật import chưa có trong repo | chưa cần để viết tài liệu | trước khi build client | closed: `zodiacludo/src/shared.ts` có `ZodiacSculptFn` và các kiểu kit, `tsc --strict` chạy sạch trên 12 module |
 | DEBT-002 | 12 file linh vật ở gốc repo, import `'../shared.ts'` không giải được | chưa ảnh hưởng tài liệu | trước khi build client | closed: đã chuyển vào `zodiacludo/src/mascots/` |
 | DEBT-005 | 12 file client mới ở gốc repo import những module chưa có (`characters.ts`, `horseModel.ts`, `characterAvatarSnapshots.ts`, `tapGesture.ts`, `cosmicVictory.ts`, `zodiac/shared.ts`, `zodiac/builders/<id>.ts`, `buildZodiacPiece`) | đã hoàn thiện toàn bộ module và đường dự phòng thủ tục | trước khi cần chế độ offline không có GLB | closed: `buildZodiacPiece` tại `src/scene/zodiac/shared.ts`, 12 wrapper tại `src/scene/zodiac/builders/`, các module cảnh đều có đủ và `tsc --noEmit` + `vite build` + 73 kiểm thử/check (45 `npm test` + 3 SSR + 9 v1.1 + 12 fixtures + 4 fairness/sim) đều đạt |
-| DEBT-007 | deploy Worker và migration D1 remote chạy tay | đã thêm job `deploy-worker` (`workflow_dispatch` trên main) và môi trường `production` có required reviewer ngày 2026-12-22; dùng secret `CLOUDFLARE_API_TOKEN` và variable `CLOUDFLARE_ACCOUNT_ID` | trước khi muốn phát hành Worker tự động | open: chờ lần chạy dispatch đầu tiên; token `CLOUDFLARE_API_TOKEN` cần thêm quyền Workers Scripts Edit (hiện chỉ D1 Edit) |
+| DEBT-007 | deploy Worker và migration D1 remote chạy tay | đã thêm job `deploy-worker` (`workflow_dispatch` trên main) và môi trường `production` có required reviewer ngày 2026-12-22; dùng secret `CLOUDFLARE_API_TOKEN` và variable `CLOUDFLARE_ACCOUNT_ID` | trước khi muốn phát hành Worker tự động | closed: token `CLOUDFLARE_API_TOKEN` thêm quyền Workers Scripts Edit; `deploy-worker` chạy lần đầu 2026-12-23 (run `51243287601`, duyệt `production`, version `4bb05f54-c19f-47f3-95d1-95b5cf541e15`, `/health` OK) |
 
 ## giả định
 
@@ -118,3 +118,4 @@
 | 2026-12-22 | thêm DEBT-007: tự động hoá deploy Worker + migration D1 bằng job CI có môi trường bảo vệ | diaryofagianna |
 | 2026-12-22 | DEBT-007: thêm job deploy-worker + environment production có required reviewer, chờ lần chạy đầu | diaryofagianna |
 | 2026-12-23 | DEBT-007: ghi rõ còn chờ lần dispatch đầu tiên và token cần thêm Workers Scripts Edit; job `deploy-worker` và môi trường `production` đã có | diaryofagianna |
+| 2026-12-23 | đóng DEBT-007: `deploy-worker` chạy lần đầu thành công (run `51243287601`, version `4bb05f54`) sau khi token có Workers Scripts Edit | diaryofagianna |
