@@ -33,8 +33,8 @@ flowchart LR
   - *trạng thái thực thi v1.0 (đã quyết):* typecheck, fixture, bundle, coverage, sim, `e2e` smoke, `axe` AA và `i18n 5×3` đã chạy trong CI (xem `50`). Mục tiêu 3 (p95 event online) được miễn trừ cho v1.0 theo `exempt-001` ở `61` vì thuộc backend v1.1; fps trên thiết bị thật theo `exempt-002` vẫn phải đo tay trước khi tag release.
   - *cập nhật v1.1 (2026-12-21):* `exempt-001` đã đóng — Worker `zodiac-ludo-worker.diaryofagianna.workers.dev` + D1 `c5da8cc0-…` đã deploy thật, migration 13 lệnh đạt, `k6` 100 phòng p95 **19 ms** ≤ 300 ms (10.410/10.410 check đạt; chi tiết `zodiacludo-v1.1-k6-prod.log`). `test:proto`/`test:sec`/`test:e2e:online` đã vào CI và `test:all`.
 - d1 migration: chỉ thêm cột hoặc bảng trong một release; xoá ở release sau (33).
-- mọi bước chạy trên pr trước khi merge; không có bước nào chỉ chạy trên main.
-- chưa có job CI deploy worker/migration; tự động hoá có môi trường bảo vệ là `DEBT-007` ở `61`.
+- mọi bước kiểm tra (`verify`, browser, online e2e, build) chạy trên pr trước khi merge; trên main chỉ có `deploy` (GitHub Pages, tự động) và `deploy-worker` (dispatch tay, duyệt `production`).
+- `DEBT-007` ở `61` vẫn mở chỉ vì chưa có lần dispatch `deploy-worker` đầu tiên và token `CLOUDFLARE_API_TOKEN` hiện mới có quyền D1 Edit (cần thêm Workers Scripts Edit); job và môi trường bảo vệ đã có.
 
 ### deploy worker và migration D1
 
@@ -316,3 +316,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | thêm job `deploy-worker` (workflow_dispatch trên main) với môi trường `production` required reviewer: preflight Workers+D1, dry-run, migration remote, deploy, kiểm `/health`; Pages vẫn tự deploy khi push | diaryofagianna |
 | 2026-12-23 | mọi lệnh `wrangler` tay trong 41 (đổi cờ, tắt chat, rollback worker, time-travel D1) thêm `--config /tmp/wrangler.ci.toml` vì `wrangler.toml` không có id; ghi danh sách secret/variable CI | diaryofagianna |
 | 2026-12-23 | `?perf=1` chỉ lấy mẫu trong ván và đặt lại cửa sổ khi vào ván; Safari không còn bị xếp nhầm vào mức máy yếu chỉ vì số nhân CPU; cần đo lại pc-002 trên iPhone ở `pixelRatio` 1,5 | diaryofagianna |
+| 2026-12-23 | bỏ hai dòng cũ nói chưa có job CI deploy worker và không có bước nào chỉ chạy trên main; 41 khớp lại với `ci.yml` (`deploy` + `deploy-worker` có môi trường `production`) | diaryofagianna |
