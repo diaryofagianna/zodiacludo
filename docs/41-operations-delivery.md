@@ -20,11 +20,13 @@ flowchart LR
     e --> f{"push lên main?"}
     f -->|có| g["deploy GitHub Pages (tự động, environment github-pages)"]
     f -->|chưa| h["dừng ở verify"]
-    g --> i["deploy Worker + migration D1 (thủ công, xem dưới)"]
+    g --> i["deploy Worker + migration D1 (workflow_dispatch + duyệt production)"]
+    i --> j["deploy tay khi đổi cờ / sự cố"]
 ```
 
-- `ci.yml` tự động: job `verify` chạy trên mọi pr/push; job `deploy` chỉ chạy khi push lên main và deploy **GitHub Pages** qua `actions/deploy-pages` (`environment: github-pages`). **Không có job deploy Worker hay apply migration D1 remote.**
-- deploy Worker và migration D1 remote là thao tác tay của người vận hành, theo runbook dưới.
+- `ci.yml` tự động: job `verify` chạy trên mọi pr/push; job `deploy` chỉ chạy khi push lên main và deploy **GitHub Pages** qua `actions/deploy-pages` (`environment: github-pages`).
+- deploy Worker + migration D1 remote nằm ở job `deploy-worker`: **chỉ chạy khi `workflow_dispatch` trên main**, qua môi trường `production` có required reviewer. Push thường **không** deploy Worker.
+- đổi cờ hoặc xử lý sự cố vẫn dùng `wrangler` tay theo runbook dưới.
 - GitHub Pages deploy dùng OIDC của GitHub (`id-token: write`), không cần token Cloudflare. Workflow backup D1 dùng repo secret `CLOUDFLARE_API_TOKEN` (quyền D1 Edit, xem 33). Thao tác worker/migration tay dùng phiên `wrangler` của người vận hành hoặc token có quyền Workers Scripts Edit + D1 Edit.
 - gate bắt buộc: 0 lỗi typecheck, 100% fixture xanh, bundle trong ngân sách, e2e xanh, 0 vi phạm tiếp cận mức serious.
   - *trạng thái thực thi v1.0 (đã quyết):* typecheck, fixture, bundle, coverage, sim, `e2e` smoke, `axe` AA và `i18n 5×3` đã chạy trong CI (xem `50`). Mục tiêu 3 (p95 event online) được miễn trừ cho v1.0 theo `exempt-001` ở `61` vì thuộc backend v1.1; fps trên thiết bị thật theo `exempt-002` vẫn phải đo tay trước khi tag release.
@@ -33,9 +35,12 @@ flowchart LR
 - mọi bước chạy trên pr trước khi merge; không có bước nào chỉ chạy trên main.
 - chưa có job CI deploy worker/migration; tự động hoá có môi trường bảo vệ là `DEBT-007` ở `61`.
 
-### deploy worker và migration D1 (thủ công)
+### deploy worker và migration D1
 
-`ci.yml` **không** deploy Worker và **không** chạy migration D1 remote. Người vận hành chạy tay trên đúng commit đã xanh CI:
+Có hai đường:
+
+- **tự động (khuyến nghị cho release):** Actions → chọn workflow **CI** → **Run workflow** trên nhánh `main`. Job `deploy-worker` chạy sau `verify`, chờ duyệt ở môi trường `production`, rồi preflight (Workers + D1), `wrangler deploy --dry-run`, `wrangler d1 migrations apply DB --remote`, `wrangler deploy`, kiểm `/health`. Không chạy khi push thường.
+- **tay (đổi cờ, sự cố, hoặc khi CI không dùng được):** các bước dưới, trên đúng commit đã xanh CI:
 
 1. **chuẩn bị:** `npx wrangler whoami` (đăng nhập bằng `wrangler login`, hoặc đặt `CLOUDFLARE_API_TOKEN` có quyền Workers Scripts Edit + D1 Edit; token của workflow backup chỉ có D1 Edit).
 2. **migration trước (nếu release có migration):** `npx wrangler d1 migrations apply DB --remote`, rồi `npx wrangler d1 migrations list DB --remote` phải không còn migration chờ. Làm trước khi deploy mã cần cột/bảng mới; migration chỉ thêm nên bản worker cũ vẫn chạy được (33).
@@ -307,3 +312,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-22 | sửa sơ đồ pipeline cho khớp `ci.yml`: chỉ verify + deploy GitHub Pages tự động; deploy Worker/migration D1 là thủ công, thêm runbook 6 bước và `DEBT-007` | diaryofagianna |
 | 2026-12-22 | thêm bộ chạy pc-001 (`playtest-pc-001.md`, `playtest-pc-001-template.json`) và mục cách chạy ở 41: 10 người × 5 ván 2 ghế với `smart`, ngưỡng ≥ 30/50 phiếu "vừa"/"khó" | diaryofagianna |
 | 2026-12-23 | đưa `account_id`/`database_id` ra biến CI (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`); `wrangler.toml` không ghi cứng id, workflow `d1-backup` sinh config tạm qua `scripts/render-wrangler-config.mjs` | diaryofagianna |
+| 2026-12-22 | thêm job `deploy-worker` (workflow_dispatch trên main) với môi trường `production` required reviewer: preflight Workers+D1, dry-run, migration remote, deploy, kiểm `/health`; Pages vẫn tự deploy khi push | diaryofagianna |
