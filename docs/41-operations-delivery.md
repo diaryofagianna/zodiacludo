@@ -317,3 +317,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-23 | mọi lệnh `wrangler` tay trong 41 (đổi cờ, tắt chat, rollback worker, time-travel D1) thêm `--config /tmp/wrangler.ci.toml` vì `wrangler.toml` không có id; ghi danh sách secret/variable CI | diaryofagianna |
 | 2026-12-23 | `?perf=1` chỉ lấy mẫu trong ván và đặt lại cửa sổ khi vào ván; Safari không còn bị xếp nhầm vào mức máy yếu chỉ vì số nhân CPU; cần đo lại pc-002 trên iPhone ở `pixelRatio` 1,5 | diaryofagianna |
 | 2026-12-23 | bỏ hai dòng cũ nói chưa có job CI deploy worker và không có bước nào chỉ chạy trên main; 41 khớp lại với `ci.yml` (`deploy` + `deploy-worker` có môi trường `production`) | diaryofagianna |
+| 2026-12-23 | `render-wrangler-config` ghi `main`/`migrations_dir` thành đường dẫn tuyệt đối để config tạm trong `$RUNNER_TEMP`/`/tmp` chạy được `wrangler deploy` và `d1 migrations apply --remote` (trước đó Wrangler tìm entry point trong `/tmp`) | diaryofagianna |
