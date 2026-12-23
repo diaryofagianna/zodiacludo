@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 02, 11 | adr-0001, adr-0045, adr-0046 | 2026-12-22 |
+| diaryofagianna | approved | v1.0 | 02, 11 | adr-0001, adr-0045, adr-0046 | 2026-12-23 |
 
 > mục đích: định nghĩa cấu trúc code client, ranh giới giữa ui, engine và 3d.
 > ngoài phạm vi: giao diện người dùng (xem 20), asset 3d (xem 22), message mạng (xem 30).
@@ -28,15 +28,15 @@ ràng buộc: chỉ web (không native); webgl2 bắt buộc; thiếu webgl2 th�
 | lớp | công nghệ | lý do |
 | --- | --- | --- |
 | build | vite + typescript strict | nhanh, esm, code splitting |
-| ui | react 18 | hệ sinh thái, concurrent rendering |
-| 3d | three.js + `@react-three/fiber` + `@react-three/drei` | khai báo, tái sử dụng, kiểm soát vòng lặp render |
-| animation | gsap | timeline cho quân, xúc xắc, chuyển cảnh |
-| state | zustand (immer cho apply event) | nhỏ, không re-render toàn cây |
-| i18n | `i18next` + `react-i18next` | vi/en/ru, namespace theo màn hình |
-| pwa | workbox qua `vite-plugin-pwa` | precache shell, mô hình, âm thanh |
-| test | vitest, playwright, axe, lighthouse ci | unit, e2e, a11y, hiệu năng |
-| data | tanstack query (rest) | cache, retry, dedupe |
-| styling | tailwind css + design tokens | nhất quán, bundle nhỏ |
+| ui | react 19 + tailwind css 4 | component đơn giản, style bằng utility |
+| 3d | three.js trực tiếp (`threeBoardRuntime.ts`) | một vòng lặp render, không thêm lớp reconciler |
+| icon | lucide-react | icon nhẹ, nhất quán |
+| font | `@fontsource/be-vietnam-pro`, `@fontsource/jetbrains-mono` | tự host, không phụ thuộc mạng |
+| i18n | module `src/i18n` tự viết | vi/en/ru, không cần thư viện |
+| state | react state trong `App`, `useGameSession`, `useOnlineRoom` | state ván nhỏ và đi qua một chiều |
+| pwa | workbox qua `vite-plugin-pwa` | precache shell và asset |
+| test | `node:test` kiểu tự viết + `@playwright/test`, `@axe-core/playwright` | unit, e2e, a11y |
+| transport | WebSocket + `fetch` (`netClient.ts`, `useOnlineRoom.ts`) | server-authoritative, không cần thư viện query |
 
 ## kiến trúc
 
@@ -55,9 +55,9 @@ flowchart TB
     end
     subgraph core["core"]
       t["transport: ws + rest"]
-      st["match store (zustand)"]
-      en["engine mirror (@zodiac/rules)"]
-      an["animation queue (gsap)"]
+      st["match state (react hooks)"]
+      en["engine (src/game/rules.ts)"]
+      an["three.js animation tracks"]
       of["offline engine (bot/local)"]
     end
     t -->|event / snapshot| st
@@ -75,7 +75,7 @@ nguyên tắc:
 1. một chiều: `transport → store → view`. view không gọi transport trực tiếp mà qua action.
 2. **server là chân lý**: store chỉ chứa state đã xác nhận; dự đoán nằm ở lớp animation, không ở store.
 3. engine mirror chỉ để đánh dấu nước hợp lệ và kiểm tra snapshot, không quyết định kết quả.
-4. chế độ bot và tại chỗ dùng **cùng** `@zodiac/rules` chạy trong web worker để không chặn ui.
+4. chế độ bot và tại chỗ dùng **cùng** `src/game/rules.ts`; hiện bot chạy trên main thread với `setTimeout` ngắn (chưa có web worker), engine thuần và nhanh nên không chặn ui đáng kể.
 5. không có business logic trong component.
 
 ## cấu trúc module
@@ -118,7 +118,7 @@ chiều phụ thuộc một hướng: ui và scene gọi engine, engine không g
 
 | state | nằm ở đâu | vòng đời |
 | --- | --- | --- |
-| trạng thái ván | `match store` (zustand), chỉ state đã xác nhận | từ `matchstarted` đến khi rời màn hình kết quả |
+| trạng thái ván | `match state` (react hooks trong `App`/`useOnlineRoom`), chỉ state đã xác nhận | từ `matchstarted` đến khi rời màn hình kết quả |
 | hàng đợi animation | lớp animation, không vào store | mỗi event một mục, tua nhanh nếu trễ |
 | trạng thái giao diện | store riêng của màn hình | theo màn hình |
 | cài đặt người dùng | `localStorage` | đến khi người dùng đổi |
@@ -170,8 +170,8 @@ function onEvent(e: ServerEvent) {
 
 ## chế độ bot và local
 
-- toàn bộ ván chạy trong web worker với `@zodiac/rules`; không gọi mạng.
-- bot đi theo mức đã chọn (12); độ trễ 600–900 ms, tắt trong test.
+- toàn bộ ván chạy cục bộ bằng `src/game/rules.ts` trên main thread; không gọi mạng.
+- bot đi theo mức đã chọn (12); độ trễ 620–880 ms, tắt trong test.
 - guest id là uuid v4 lưu trong `localStorage`.
 - lưu lịch sử 30 ván gần nhất và thành tích trên thiết bị; không đồng bộ lên server.
 - chuyển lượt trong ván tại chỗ không có đồng hồ và không có màn hình chờ.
@@ -223,7 +223,7 @@ lớp `net` chỉ tồn tại từ v1.1; message, `seq`, snapshot và reconnect 
 
 | id | yêu cầu | test |
 | --- | --- | --- |
-| req-cli-001 | stack react, typescript, vite, three, r3f, gsap, zustand, i18next | test-e2e-001 |
+| req-cli-001 | stack react, typescript, vite, three.js, tailwind css | test-e2e-001 |
 | req-cli-002 | deploy tĩnh trên github pages, không chứa secret | test-sec-001 |
 | req-cli-013 | chỉ dẫn nước hợp lệ; chặn nước sai kèm lý do từ engine | test-e2e-004 |
 | req-cli-014 | đi quân một chạm, không hỏi xác nhận | test-e2e-012 |
@@ -248,3 +248,4 @@ ngân sách bundle (shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình
 | 2026-12-22 | cập nhật hiện trạng client v1.2.0: lịch sử local tối đa 30 ván (`MAX_HISTORY`), danh sách đầy đủ khóa `localStorage` (`zodiacludo.guestId.v1`, `zodiacludo_characters`, `zodiacludo.online.resume.v1`, `zodiacludo_muted` thay tên cũ), access token trong bộ nhớ + refresh cookie `httpOnly` | diaryofagianna |
 | 2026-12-22 | `rollSignal` của ván online lấy từ `useOnlineRoom` (tăng khi snapshot cùng batch `rolled`), `App.tsx` chọn theo `isOnlineMatch`; xúc xắc 3d lăn ở phòng online (adr-0046) | diaryofagianna |
 | 2026-12-22 | tiếng lắc xúc xắc online do `useOnlineRoom.onEvent('rolled')` phát (`soundFx.playDiceRoll()`), `handleOnlineRoll` chỉ `unlock()`; âm khác của local chưa có ở online (adr-0046) | diaryofagianna |
+| 2026-12-23 | đồng bộ tài liệu với code: react 19 + tailwind, three.js trực tiếp (không r3f/drei/gsap/zustand/i18next/tanstack/vitest), engine là `src/game/rules.ts`, bot chạy main thread với setTimeout 620–880 ms | diaryofagianna |

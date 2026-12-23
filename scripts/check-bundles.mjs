@@ -12,10 +12,12 @@ if (!fs.existsSync(ASSETS_DIR)) {
 }
 
 const files = fs.readdirSync(ASSETS_DIR).filter((name) => name.endsWith('.js'));
+const allFiles = fs.readdirSync(ASSETS_DIR);
 const gzipSize = (fileName) => {
   const raw = fs.readFileSync(path.join(ASSETS_DIR, fileName));
   return zlib.gzipSync(raw, { level: 9 }).length;
 };
+const rawSize = (fileName) => fs.statSync(path.join(ASSETS_DIR, fileName)).size;
 
 const shellFiles = files.filter((name) => /^index-.*\.js$/.test(name));
 assert.equal(shellFiles.length, 1, `expected 1 main shell bundle, found: ${shellFiles.join(', ')}`);
@@ -32,6 +34,17 @@ for (const name of lazy3dFiles) {
   console.log(`  lazy 3D chunk ${name}: ${fmtKb(gzipSize(name))} gzip`);
 }
 console.log(`lazy 3D total: ${fmtKb(lazy3dGzip)} gzip (limit 400.00 kB)`);
+
+// Ngân sách 300/400 kB chỉ tính JS đã gzip. In thêm toàn bộ asset để không ai
+// đọc nhầm là tổng tải lần đầu (css + font + ảnh + glb nằm ngoài ngân sách này).
+const cssFiles = allFiles.filter((name) => name.endsWith('.css'));
+const fontFiles = allFiles.filter((name) => /\.(woff2?|ttf|otf)$/.test(name));
+const cssGzip = cssFiles.reduce((sum, name) => sum + gzipSize(name), 0);
+const fontBytes = fontFiles.reduce((sum, name) => sum + rawSize(name), 0);
+const allBytes = allFiles.reduce((sum, name) => sum + rawSize(name), 0);
+console.log(
+  `informational (không chặn): css ${fmtKb(cssGzip)} gzip · font ${fmtKb(fontBytes)} trên đĩa · toàn bộ dist/assets ${fmtKb(allBytes)}`
+);
 
 assert.ok(
   shellGzip <= SHELL_LIMIT_BYTES,

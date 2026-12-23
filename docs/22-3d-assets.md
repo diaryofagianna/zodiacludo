@@ -175,11 +175,11 @@ số đo dung lượng là kích thước file trên đĩa sau khi chạy `scrip
 hai điều cần biết từ bảng này:
 
 1. **dung lượng**: cả 12 file nằm dưới ngân sách 150 kb/file (lớn nhất `than` 141.6 kb), tổng 1,48 mib, dưới trần 2 mb; `tests/assets.test.mjs` kiểm tự động cả hai trần này trên mọi lần chạy `npm test`. Hai file `mui` và `tuat` vẫn giữ texture png nhúng, mỗi ảnh 2 296 byte. Chuyển ktx2 không còn mang lại lợi ích đo được sau khi đã nén geometry và tổng dung lượng đã đạt ngưỡng, nên nợ ktx2 được coi là đóng: điều kiện ngân sách của adr-0037 đã thỏa mãn bằng biện pháp khác.
-2. **draw call**: instancing theo ghế trong `ThreeBoardCanvas` (`createSeatInstancer`) đưa 16 quân xuống khoảng 28-33 draw call thay vì 80-160; risk-013 đã đóng. Số đo fps/draw call cuối cùng trên thiết bị thật đã ghi nhận và đóng `pc-002` ở 41 ngày 2026-12-23; `risk-002` cho phân khúc điện thoại tầm thấp vẫn mở.
+2. **draw call**: instancing theo ghế trong `ThreeBoardCanvas` (`createSeatInstancer`) đưa 16 quân xuống khoảng 28-33 draw call thay vì 80-160; risk-013 đã đóng. Đó là riêng quân cờ: sau khi gộp mesh tĩnh của bàn và atlas mặt xúc xắc/số làn đích, tổng cả cảnh đo trên thiết bị thật là **126 max** (iPhone 17 Pro Max) và **145 max** (Galaxy S10+), dưới ngưỡng 160; `pc-002` đóng ở 41 ngày 2026-12-23, `risk-002` cho phân khúc điện thoại tầm thấp vẫn mở.
 
 ### ảnh boot
 
-`BootScreen` dùng ba nguồn cho cùng một ảnh nền: `assets/boot-art-1080.avif`, `assets/boot-art-1080.webp` và một file `.jpg` dự phòng, đều lấy qua `import.meta.env.BASE_URL` để chạy đúng khi deploy dưới đường dẫn con của github pages.
+`BootScreen` không còn yêu cầu ảnh boot: ba file `boot-art-1080.avif`, `boot-art-1080.webp` và ảnh `.jpg` dự phòng không có trong `public/assets`, nên nền là gradient và cảnh 3D đất sét (trước đây mỗi lần mở gây ba lần 404 rồi rơi vào fallback).
 
 ## pipeline asset
 
@@ -299,3 +299,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-22 | ảnh chụp linh vật dùng cùng tone mapping, exposure và đèn/môi trường với bàn cờ để màu ảnh không bị tối hơn quân | diaryofagianna |
 | 2026-12-22 | sửa gốc asset GLB ở bản build production: đọc trực tiếp `import.meta.env.BASE_URL` thay vì gián tiếp để không rơi về `/` khi deploy dưới `/zodiacludo/` | diaryofagianna |
 | 2026-12-22 | gộp mesh tĩnh của bàn cờ theo material và dùng atlas cho mặt xúc xắc + số làn đích: draw call bàn 106→38, xúc xắc 16→6 (proxy software WebGL) | diaryofagianna |
+| 2026-12-23 | sửa mục draw call theo số đo thiết bị thật (126/145 max, ngưỡng 160); ghi rõ ngân sách 300/400 kB là JS gzip và `check:bundles` in thêm css/font/tổng asset; bỏ mô tả ảnh boot không tồn tại | diaryofagianna |
