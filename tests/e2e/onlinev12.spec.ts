@@ -7,11 +7,15 @@ import { expect, test, type Page } from '@playwright/test';
  */
 async function dismissBoot(page: Page): Promise<void> {
   const boot = page.getByRole('dialog');
-  await boot.waitFor({ state: 'visible' });
-  // Pressing Escape always dismisses the boot screen; clicking can be intercepted
-  // by the 3D canvas while the scene is still mounting.
-  await page.keyboard.press('Escape');
-  await boot.waitFor({ state: 'detached' });
+  const home = page.locator('[data-start="true"]').first();
+  // The boot screen auto-dismisses on a timer, so it can be gone (or unmounting)
+  // before we press anything; wait for boot or home, then dismiss only if still there.
+  await expect(boot.or(home)).toBeVisible({ timeout: 15_000 });
+  if (await boot.isVisible().catch(() => false)) {
+    await page.keyboard.press('Escape');
+  }
+  await expect(boot).toHaveCount(0, { timeout: 15_000 });
+  await expect(home).toBeVisible({ timeout: 15_000 });
 }
 
 async function enterOnlineV12(page: Page): Promise<void> {

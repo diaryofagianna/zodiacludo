@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { enterHome } from './helpers.ts';
 
 /**
  * Online E2E against a locally running Worker (docs/50: test-e2e-007, 016, 017, 021).
@@ -65,10 +66,8 @@ function findFullBotTurn(frames: ServerFrame[]): BotTurn | null {
 }
 
 async function enterOnline(page: Page): Promise<void> {
-  await page.goto('/');
-  const boot = page.getByRole('dialog');
-  await boot.waitFor({ state: 'visible' });
-  await boot.getByRole('button', { name: /Vào chơi|Enter|Войти/ }).click();
+  // Boot auto-dismisses on a timer; enterHome tolerates the dialog unmounting mid-click.
+  await enterHome(page);
   // Home -> online entry via the enabled button.
   await page.getByRole('button', { name: /Chơi với bạn bè|Play with friends|Играть с друзьями/ }).first().click();
   await expect(page.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ })).toBeVisible();
