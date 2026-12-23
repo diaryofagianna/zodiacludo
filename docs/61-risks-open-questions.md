@@ -24,7 +24,7 @@
 | risk-011 | cày điểm bằng phòng riêng giữa các tài khoản của cùng một người | trung bình | trung bình | 3 ván mỗi cặp mỗi tuần, tối thiểu 3 đối thủ, tối thiểu 10 ván đủ điều kiện, `pair_history` (33, adr-0008) | diaryofagianna | open |
 | risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được: endpoint kiểm `Authorization` + `participant_token_hash`, **fail-closed kể cả khi bật cờ** (`test-sec-016`, migration `0002`); từ v1.2.0 (2026-12-22) cờ `PUBLIC_REPLAY_ENABLED = "true"` cùng client fetch/UI replay đã bật (`test-e2e-013`), người ngoài vẫn nhận `403 replay_forbidden`, archive giữ 30 ngày | diaryofagianna | closed (v1.2.0) |
 | risk-013 | 16 quân GLB cho 80-160 draw call, vượt ngân sách 80 của 22; 5 file vượt 150 kb | cao | trung bình | đã tối ưu 5 GLB bằng `scripts/optimize-glbs.mjs` (`KHR_mesh_quantization` + bỏ UV thừa, tất cả ≤141.6 kB, tổng 1.5 MB) và thêm instancing theo ghế (`createSeatInstancer`) giảm draw call quân cờ xuống ~28–33 | diaryofagianna | closed |
-| risk-014 | đo pc-002 trên hai máy thật: lần đầu 2026-12-22 iPhone 17 Pro Max và Android (Adreno 640) cho `drawCallsMax` 822/818 so với 160 và `glb ready 0/16` (base asset production sai, đã sửa); sau deploy, cả hai có `glb ready 16/16`: iPhone (iOS 27.2.1) `drawCallsMax` 210, fps 59,99; Samsung Galaxy S10+ (Android 12) `drawCallsMax` 208, fps 59,86 | cao | cao | đã gộp mesh tĩnh bàn cờ theo material (106→38) và atlas mặt xúc xắc (16→6); đo lại build `86683ecf2951`: draw call max 126 (iPhone) / 145 (Android) ≤ 160 | diaryofagianna | closed (draw call) |
+| risk-014 | đo pc-002 trên hai máy thật: lần đầu 2026-12-22 iPhone 17 Pro Max và Android (Adreno 640) cho `drawCallsMax` 822/818 so với 160 và `glb ready 0/16` (base asset production sai, đã sửa); sau deploy, cả hai có `glb ready 16/16`: iPhone (iOS 27.2.1) `drawCallsMax` 210, fps 59,99; Samsung Galaxy S10+ (Android 12) `drawCallsMax` 208, fps 59,86 | cao | cao | đã gộp mesh tĩnh bàn cờ theo material (106→38) và atlas mặt xúc xắc (16→6); đo lại build `86683ecf2951`: draw call max 126 (iPhone) / 145 (Android) ≤ 160; build `e916af6730a9` đưa iPhone xuống 109 và cả ba cờ pass đạt | diaryofagianna | closed (2026-12-23) |
 | risk-015 | iPhone 17 Pro Max đo fps trung bình 60 giây 59,99, hụt 0,01 so với ngưỡng ≥ 60 của pc-002 (hai lần đo liên tiếp đều 59,99; frame p95 18 ms) | cao | trung bình | probe xuất `fpsAvg60sRaw` và dùng dung sai làm tròn 0,01 fps cho cờ pass; đo lại build `e916af6730a9` ngày 2026-12-23: raw 59,992001, cờ pass true, draw call 109 | diaryofagianna | closed (2026-12-23) |
 
 ## quyết định miễn trừ gate
@@ -36,9 +36,9 @@
 
 > đo cuối 2026-12-23 trên iPhone 17 Pro Max (build `e916af6730a9`): draw call max **109** ≤ 160, `fpsAvg60s` **59,99** (raw 59,992001, trong dung sai làm tròn 0,01) → **đạt**; Android Samsung Galaxy S10+ (Android 12) đạt trước đó ở build `86683ecf2951`: draw call max 145, fps 59,3 ≥ 30. `exempt-002` đóng; `risk-002` cho máy tầm thấp vẫn `open`. Ngưỡng giữ nguyên.
 
-> `exempt-002` được chấp nhận khi tag `v1.1.0` (2026-12-22) với người nhận `diaryofagianna` và hạn 2027-01-05; ngưỡng fps trong `41` giữ nguyên, `risk-002` vẫn `open` cho tới khi có số đo thiết bị thật. Không được chép số `measure:perf` của CI vào kết quả `pc-002`.
+> `exempt-002` được chấp nhận khi tag `v1.1.0` (2026-12-22) với người nhận `diaryofagianna` và hạn 2027-01-05; ngưỡng fps trong `41` giữ nguyên, `risk-002` vẫn `open` cho phân khúc điện thoại tầm thấp chưa có số đo. Không được chép số `measure:perf` của CI vào kết quả `pc-002`.
 
-> Cả hai là miễn trừ phạm vi, không phải miễn trừ chất lượng: `exempt-001` đã dời gate sang release có backend và **đã đóng 2026-12-21** sau khi đo p95 trên Worker/D1 thật (19 ms ≤ 300 ms); `exempt-002` vẫn dời phép đo fps sang thiết bị thật theo đúng ma trận `50`. Các gate E2E smoke, axe AA và i18n 5×3 **không** được miễn trừ — đã triển khai và chạy trong CI (xem `50`).
+> Cả hai là miễn trừ phạm vi, không phải miễn trừ chất lượng: `exempt-001` đã dời gate sang release có backend và **đã đóng 2026-12-21** sau khi đo p95 trên Worker/D1 thật (19 ms ≤ 300 ms); `exempt-002` đã dời phép đo fps sang thiết bị thật theo đúng ma trận `50` và đóng ngày 2026-12-23 sau khi `pc-002` đạt. Các gate E2E smoke, axe AA và i18n 5×3 **không** được miễn trừ — đã triển khai và chạy trong CI (xem `50`).
 
 ## nợ kỹ thuật
 
@@ -120,4 +120,4 @@
 | 2026-12-23 | DEBT-007: ghi rõ còn chờ lần dispatch đầu tiên và token cần thêm Workers Scripts Edit; job `deploy-worker` và môi trường `production` đã có | diaryofagianna |
 | 2026-12-23 | risk-015: probe ?perf=1 thêm `fpsAvg60sRaw` và dung sai làm tròn 0,01 fps cho cờ pass, giữ ngưỡng nghiệp vụ 60 fps | diaryofagianna |
 | 2026-12-23 | đóng DEBT-007: `deploy-worker` chạy lần đầu thành công (run `51243287601`, version `4bb05f54`) sau khi token có Workers Scripts Edit | diaryofagianna |
-| 2026-12-23 | pc-002 đạt trên build e916af6730a9 (iPhone 109 draw call, fps raw 59,992001 trong dung sai 0,01); đóng exempt-002 và risk-015, risk-002 cho máy tầm thấp vẫn mở | diaryofagianna |
+| 2026-12-23 | pc-002 đạt trên build e916af6730a9 (iPhone 109 draw call, fps raw 59,992001 trong dung sai 0,01); Android Galaxy S10+ đạt ở `86683ecf2951` (145 draw call, 59,3 fps); đóng exempt-002, risk-014 và risk-015; risk-002 cho máy tầm thấp vẫn mở | diaryofagianna |

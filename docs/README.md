@@ -62,7 +62,7 @@ thứ tự viết theo phụ thuộc, không theo số: 00 → 01 → 03 → 02 
 
 14 tài liệu gate v1.0, 4 gate v1.1, 1 gate v1.2. phần online chỉ cần từ v1.1.
 
-trạng thái hiện tại: cả 19 tài liệu đã có nội dung và đã gán chủ sở hữu (`diaryofagianna`, q-003 đã đóng), không còn mục `(điền)`. sổ quyết định có 47 adr. không còn câu hỏi mở trong 61; việc kiểm bằng người thật và thiết bị thật nằm ở 41, mục kiểm sau phát hành (pc-001, pc-002). cả 19 tài liệu đã được chủ sở hữu chuyển sang `approved` theo thứ tự phụ thuộc ở trên ngày 2026-12-21; pc-001 và pc-002 vẫn là kiểm sau phát hành, không chặn việc chốt tài liệu.
+trạng thái hiện tại: cả 19 tài liệu đã có nội dung và đã gán chủ sở hữu (`diaryofagianna`, q-003 đã đóng), không còn mục `(điền)`. sổ quyết định có 47 adr. không còn câu hỏi mở trong 61; việc kiểm bằng người thật và thiết bị thật nằm ở 41, mục kiểm sau phát hành (pc-001, pc-002). cả 19 tài liệu đã được chủ sở hữu chuyển sang `approved` theo thứ tự phụ thuộc ở trên ngày 2026-12-21; `pc-001` vẫn là kiểm sau phát hành, còn `pc-002` đã đo và đóng ngày 2026-12-23 theo `exempt-002`.
 
 ## quy ước
 
