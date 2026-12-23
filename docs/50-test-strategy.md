@@ -27,15 +27,15 @@
 
 | tầng | phạm vi | công cụ | chạy khi nào | gate |
 | --- | --- | --- | --- | --- |
-| `unit` | engine, tiện ích, quy tắc biên | vitest | mỗi push | v1.0 |
-| `prop` | bất biến của luật: 52 ô, không xuyên quân, không vượt trong đường đích | vitest và fast-check | mỗi push | v1.0 |
-| `sim` | simulation hàng loạt bot đấu bot | `@zodiac/sim` | nightly và trước release | v1.0 |
-| `proto` | envelope, seq, idempotency, reconnect, `controllerEpoch` | vitest với mock websocket | mỗi push | v1.1 |
+| `unit` | engine, tiện ích, quy tắc biên | node với `check()` tự viết | mỗi push | v1.0 |
+| `prop` | bất biến của luật: 52 ô, không xuyên quân, không vượt trong đường đích | node, seed cố định (không dùng fast-check) | mỗi push | v1.0 |
+| `sim` | simulation hàng loạt bot đấu bot | `tests/sim.test.mjs` | nightly và trước release | v1.0 |
+| `proto` | envelope, seq, idempotency, reconnect, `controllerEpoch` | node với `RoomCore`/mock websocket | mỗi push | v1.1 |
 | `e2e` | luồng người chơi, khoá camera, `take_control` | playwright | mỗi pr và trước release | v1.0 |
-| `perf` | ngân sách bundle và khung hình ở 22 | lighthouse ci và bài đo fps | mỗi pr | v1.0 |
-| `sec` | resume token, origin, rate limit | vitest và playwright | mỗi push | v1.1 |
-| `i18n` | 5 khung hình quy định, vi/en/ru | playwright screenshot | mỗi pr | v1.0 |
-| `a11y` | 44 px, tương phản, bàn phím | axe-core và kiểm tay | mỗi pr | v1.0 |
+| `perf` | ngân sách bundle và khung hình ở 22 | `measure:perf` (proxy) và HUD `?perf=1` trên thiết bị thật | mỗi pr (proxy); đo tay trước release | v1.0 |
+| `sec` | resume token, origin, rate limit | node và playwright | mỗi push | v1.1 |
+| `i18n` | 5 khung hình quy định, vi/en/ru | playwright | mỗi pr | v1.0 |
+| `a11y` | 44 px, tương phản, bàn phím | axe-core/playwright và kiểm tay | mỗi pr | v1.0 |
 | `load` | 100 phòng đồng thời, rate limit | k6 | trước release | v1.1 |
 
 tên test mang tầng và id: `test-<tầng>-NNN`, ví dụ `test-unit-011` cho luật xuất quân, `test-prop-002` cho bất biến không xuyên quân. id test được cấp một lần và không tái sử dụng.
@@ -145,6 +145,8 @@ pnpm --filter @zodiac/sim run -- \
 | lighthouse hiệu năng mobile | ≥ 85 | không, chỉ cảnh báo |
 
 ## danh mục test
+
+> Danh mục này là **bản đồ id dự kiến** theo yêu cầu, không phải danh sách test đã chạy: ngày 2026-12-23 có 65/114 id chưa xuất hiện trong `tests/`. Nguồn sự thật của test đang có là ma trận truy vết sinh tự động ở cuối tài liệu; đừng đọc danh mục này như coverage.
 
 ### unit
 
@@ -520,4 +522,5 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-22 | `test-e2e-027` chống flaky: ghi lịch sử `data-dice-rolling` bằng MutationObserver (không lọt animation 0,34 s), chờ về `null` tối đa 20 s vì ghế bot kế tiếp có thể tung tiếp — CI `main` từng fail ở `toBeNull()` sau 5 s | diaryofagianna |
 | 2026-12-22 | `test-e2e-027` thêm kiểm tiếng lắc online: đếm oscillator Web Audio sau khi bấm tung (tiếng `diceRoll` phát ở `onEvent('rolled')`, adr-0046) | diaryofagianna |
 | 2026-12-23 | đợt bảo mật 1/3: `test-sec-002` đổi thành mặc định từ chối origin vòng lặp, thêm `test-sec-026/027/028` (auth không vọng lại origin loopback, Room DO kiểm origin trước khi đọc trạng thái, tra phòng 60 lần/phút theo ip băm và không đánh thức DO) và `test-e2e-028` (ping không đổi trạng thái vẫn re-arm ô alarm duy nhất của DO); `test:sec` 15→18, `test:proto` 19→20, ma trận 131→142 dòng | diaryofagianna |
-| 2026-12-23 | nterHome chờ boot lâu hơn và tải lại một lần nếu [data-start] chưa hiện, để online e2e không đỏ vì race màn hình boot dưới tải CI | diaryofagianna |
+| 2026-12-23 | `enterHome` chờ boot lâu hơn và tải lại một lần nếu [data-start] chưa hiện, để online e2e không đỏ vì race màn hình boot dưới tải CI | diaryofagianna |
+| 2026-12-23 | sửa bảng công cụ test theo thực tế (node check tự viết, không vitest/fast-check/lighthouse) và ghi rõ danh mục id là kế hoạch: 65/114 id chưa có trong `tests/`, ma trận sinh tự động mới là nguồn sự thật | diaryofagianna |
