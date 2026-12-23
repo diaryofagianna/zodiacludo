@@ -1,6 +1,6 @@
 import { sha256Hex } from '../../src/game/crypto.ts';
 import type { D1DatabaseLike } from './db.ts';
-import { generateOpaqueId, sanitizeDisplayName } from './security.ts';
+import { generateOpaqueId, isDevLocalhostOrigin, isWorkerFlagEnabled, sanitizeDisplayName } from './security.ts';
 
 /**
  * v1.2 account / OAuth-OIDC authentication (docs/40 §xác thực, docs/33, ADR-0032).
@@ -54,6 +54,12 @@ export const OIDC_PROVIDERS: Record<OidcProviderId, OidcProviderConfig> = {
 export interface AuthEnv {
   DB: D1DatabaseLike;
   ALLOWED_ORIGINS?: string;
+  /**
+   * Dev-only escape hatch: when `"true"`, loopback origins (http://localhost:*) are
+   * accepted by CORS, `redirect_uri` and the postMessage target. Default-off, so a
+   * production deploy never trusts an origin the user's own machine controls (req-sec-002).
+   */
+  ALLOW_LOCALHOST_ORIGINS?: string;
   /** JSON map `{ [kid]: private ES256 JWK }`; private keys live only in secrets store. */
   AUTH_SIGNING_KEYS?: string;
   AUTH_SIGNING_KEY_ID?: string;
@@ -545,7 +551,9 @@ function corsHeaders(request: Request, env: AuthEnv, credentials = false): Recor
   if (origin) {
     const lower = origin.toLowerCase();
     if (allowed.includes(lower)) allowOrigin = origin;
-    else if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(lower)) allowOrigin = origin;
+    else if (isWorkerFlagEnabled(env.ALLOW_LOCALHOST_ORIGINS, false) && isDevLocalhostOrigin(lower)) {
+      allowOrigin = origin;
+    }
   }
   const headers: Record<string, string> = {
     'content-type': 'application/json; charset=utf-8',
@@ -652,7 +660,9 @@ function safeRedirect(raw: string | null, requestUrl: string, env: AuthEnv): str
     if (parsed.origin.toLowerCase() === origin.toLowerCase() || allowed.includes(parsed.origin.toLowerCase())) {
       return parsed.toString();
     }
-    if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(parsed.origin.toLowerCase())) return parsed.toString();
+    if (isWorkerFlagEnabled(env.ALLOW_LOCALHOST_ORIGINS, false) && isDevLocalhostOrigin(parsed.origin.toLowerCase())) {
+      return parsed.toString();
+    }
     return null;
   } catch {
     return null;
@@ -913,7 +923,8 @@ export async function handleAuthRequest(
     try {
       const parsed = new URL(to);
       const lower = parsed.origin.toLowerCase();
-      if (allowed.includes(lower) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(lower)) {
+      const allowLocalhost = isWorkerFlagEnabled(env.ALLOW_LOCALHOST_ORIGINS, false);
+      if (allowed.includes(lower) || (allowLocalhost && isDevLocalhostOrigin(lower))) {
         targetOrigin = parsed.origin;
       }
     } catch {

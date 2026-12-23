@@ -4,7 +4,9 @@ import { enterHome } from './helpers.ts';
 /**
  * Online E2E against a locally running Worker (docs/50: test-e2e-007, 016, 017, 021).
  * Seat-hold/take_control coverage lives in tests/roomTimers.test.mjs (008/009).
- * Requires `npx wrangler dev --local --port 8787` and `npm run test:e2e:online`.
+ * Requires `npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true`
+ * (the page runs on http://127.0.0.1:3000 and loopback origins are dev-only, req-sec-002)
+ * and `npm run test:e2e:online`.
  */
 const WORKER = 'http://127.0.0.1:8787';
 

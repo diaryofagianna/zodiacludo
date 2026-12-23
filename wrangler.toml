@@ -13,6 +13,12 @@ compatibility_date = "2026-12-01"
 [vars]
 # Comma-separated origin allowlist for WebSocket + API requests (req-sec-002).
 ALLOWED_ORIGINS = "https://diaryofagianna.github.io"
+# Dev-only escape hatch for loopback origins (http://localhost / http://127.0.0.1) in the
+# Worker CORS + origin gate and the OAuth redirect/postMessage checks. Must stay "false" on
+# production: a trusted loopback origin lets any local process on the player's machine read
+# credentialed /api/auth responses and receive the OIDC exchange code. Local runs and the
+# online E2E Worker opt in with `wrangler dev --var ALLOW_LOCALHOST_ORIGINS:true`.
+ALLOW_LOCALHOST_ORIGINS = "false"
 # Public replay access toggle (adr-0042). Enabled for v1.2; the endpoint still
 # requires an Authorization resume token matching match_players.participant_token_hash
 # and returns 403 replay_forbidden for non-participants. Set to "false" to close it.

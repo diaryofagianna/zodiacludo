@@ -20,6 +20,7 @@
 > - **đo trên prod v1.1 (2026-12-21):** Worker/D1 thật đã deploy (`zodiac-ludo-worker.diaryofagianna.workers.dev`), migration chạy 13 lệnh thành công. `k6` 100 phòng đồng thời: `zodiac_cmd_latency_ms` p95 **19 ms** (avg 13,08 ms, max 334 ms) ≤ 300 ms, 10.410/10.410 check `ws upgraded (101)` đạt; `exempt-001` đã đóng ở `61`. Origin sai bị từ chối 403, origin hợp lệ nâng cấp 101 — khớp `req-sec-002`. Evidence: `zodiacludo-v1.1-k6-prod.log`.
 > - **đã nối vào CI/`test:all` (2026-12-22, v1.2):** `npm run test:v12` dùng SQLite trong bộ nhớ nạp toàn bộ migration `0001`–`0004` để kiểm OIDC + PKCE, refresh rotation/reuse detection (`test-sec-018`), ES256/khoá ký 90 ngày (`test-sec-019`), xoá tài khoản 30 ngày (`test-sec-008`), đủ 7 điều kiện tính điểm (`test-unit-046`), chống cày `pair_history` (`test-unit-047`), ngưỡng 10 ván (`test-sec-020`), replay đầu-cuối (`test-e2e-013`, so khớp `reason`/`humanwinnerseat`/`rankingeligible`/`placement`/`progresspoints` với `matchended`) và chạm quân một đích đi ngay (`test-unit-063`, adr-0045). `test:e2e:online` có thêm `tests/e2e/onlinev12.spec.ts` (`test-e2e-023..026`: bảng tài khoản/leaderboard và các ca đăng nhập/refresh popup với API được stub). `tests/v12.test.mjs` hiện có 14 test (bổ sung `test-sec-021/022/023/025`, `test-unit-062/063`). Ma trận truy vết sinh lại có 131 dòng.
 > - **đã nối vào CI/`test:all` (2026-12-22):** `npm run test:proto` (13 check protocol + 6 check vòng đời ghế/rate limit trong `tests/roomTimers.test.mjs` = 19), `npm run test:sec` (15 test, gồm `test-sec-012` kill switch `online`, `test-sec-013` kill switch `chat`, `test-sec-014` cờ leaderboard mặc định tắt, `test-sec-016` replay fail-closed theo người trong ván, `test-sec-017` leaderboard `LIMIT 100`) và `npm run test:e2e:online` (9 test: 5 v1.1 `test-e2e-007/016/017/021/027` + 4 v1.2 `test-e2e-023..026`, chạy với Worker local sau khi apply migration D1 local). `test:browser` dùng `testIgnore` để tách riêng online E2E khỏi 22 gate v1.0. Ma trận truy vết có 131 dòng; các id `test-unit-020/021`, `test-proto-006`, `test-e2e-008/009`, `test-e2e-018..022`, `test-sec-015/016/017` và `test-proto-014/016/017/018/019` đã trỏ tới test có thật và đúng hành vi (xem lịch sử thay đổi).
+> - **đợt bảo mật 1/3 (2026-12-23):** origin vòng lặp không còn được tin mặc định ở CORS, `safeRedirect` và `postMessage` của luồng đăng nhập — cờ Worker mới `ALLOW_LOCALHOST_ORIGINS` mặc định tắt, CI bật cục bộ cho online E2E bằng `wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true`. `test-sec-002` đổi thành “từ chối localhost mặc định, chỉ nhận khi bật cờ”, thêm `test-sec-026` (route `/api/auth/*` không bao giờ vọng lại origin loopback khi cờ tắt), `test-sec-027` (Room DO chặn origin lạ **trước khi** đọc trạng thái — `GET /api/rooms/:code` không để lại lần đọc storage nào) và `test-sec-028` (60 lần tra mã phòng mỗi phút theo ip băm, lần 61 trả `429` + `retry-after` và **không đánh thức** room DO). Kèm `test-e2e-028`: batch không đổi trạng thái (vd `ping`) vẫn re-arm ô alarm duy nhất của Durable Object và alarm mới phải ở tương lai. `test:sec` 15→18, `test:proto` 19→20 (13 protocol + 7 roomTimers), ma trận truy vết 131→142 dòng.
 > - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn), đo FPS/draw call cho phân khúc điện thoại tầm thấp (`risk-002`; bản release có công cụ `?perf=1`, hướng dẫn ở `41`), và coverage toàn repo UI. `pc-002` trên iPhone 17 Pro Max build `e916af6730a9` và Samsung Galaxy S10+ build `aabe6853075f` đã đo xong, `exempt-002` đã đóng ngày 2026-12-23. `k6` load test, p95 online (`exempt-001`) và diễn tập rollback worker/d1/cờ trên prod **không còn** nằm ở đây — đã đo/diễn tập xong trên prod.
 
 ## chiến lược theo tầng
@@ -262,6 +263,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-e2e-016 | tạo phòng online, WebSocket mở và vào lobby | req-be-001, req-proto-002 |
 | test-e2e-017 | tham gia phòng bằng mã từ client thứ hai | req-be-002, req-proto-004 |
 | test-e2e-027 | phòng online: chủ phòng (ghế 0) tung, xúc xắc 3d lăn rồi dừng (`data-dice-rolling` qua MutationObserver, chờ 20 s) và tiếng lắc phát (oscillator Web Audio ≥ 4, adr-0046) | r-adr-0046 |
+| test-e2e-028 | ping không đổi trạng thái vẫn đặt lại (re-arm) ô alarm duy nhất của Room DO, lần đặt sau phải ở tương lai | req-be-007, req-seat-004 |
 
 ### security
 
@@ -420,6 +422,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-025 | pass (CI) |
 | req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-026 | pass (CI) |
 | — | — | r-adr-0046 | `src/hooks/useOnlineRoom.ts` | test-e2e-027 | pass (CI) |
+| req-be-007, req-seat-004 | — | — | `workers/room/core.ts` | test-e2e-028 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-cli-006 | — | — | `src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
@@ -465,6 +468,9 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-023 | pass (CI) |
 | req-sec-002 | — | — | `workers/room/security.ts` | test-sec-024 | pass (CI) |
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-025 | pass (CI) |
+| req-sec-002 | — | — | `workers/room/security.ts` | test-sec-026 | pass (CI) |
+| req-sec-002, req-be-009 | — | — | `workers/room/security.ts` | test-sec-027 | pass (CI) |
+| req-sec-002, req-sec-010, req-be-009 | — | — | `workers/room/security.ts` | test-sec-028 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
 | req-prod-004 | ac-04 | — | `workers/room/auth.ts` | test-unit-002 | pass (CI) |
 | req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | test-unit-020 | pass (CI) |
@@ -513,3 +519,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-22 | adr-0046: thêm `test-e2e-027` (phòng online, chủ phòng tung → xúc xắc 3d lăn rồi dừng, quan sát `data-dice-rolling`); `test:e2e:online` 8→9, ma trận 129→131 dòng | diaryofagianna |
 | 2026-12-22 | `test-e2e-027` chống flaky: ghi lịch sử `data-dice-rolling` bằng MutationObserver (không lọt animation 0,34 s), chờ về `null` tối đa 20 s vì ghế bot kế tiếp có thể tung tiếp — CI `main` từng fail ở `toBeNull()` sau 5 s | diaryofagianna |
 | 2026-12-22 | `test-e2e-027` thêm kiểm tiếng lắc online: đếm oscillator Web Audio sau khi bấm tung (tiếng `diceRoll` phát ở `onEvent('rolled')`, adr-0046) | diaryofagianna |
+| 2026-12-23 | đợt bảo mật 1/3: `test-sec-002` đổi thành mặc định từ chối origin vòng lặp, thêm `test-sec-026/027/028` (auth không vọng lại origin loopback, Room DO kiểm origin trước khi đọc trạng thái, tra phòng 60 lần/phút theo ip băm và không đánh thức DO) và `test-e2e-028` (ping không đổi trạng thái vẫn re-arm ô alarm duy nhất của DO); `test:sec` 15→18, `test:proto` 19→20, ma trận 131→142 dòng | diaryofagianna |

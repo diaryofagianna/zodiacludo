@@ -122,6 +122,9 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
           headers: { Accept: 'application/json' },
         });
         if (!res.ok) {
+          // 429 means the per-IP lookup budget ran out, not that the room is gone; keep the
+          // previous (empty) state so the UI never claims a room does not exist.
+          if (res.status === 429) return;
           if (!controller.signal.aborted) {
             setRoomLookup({ code: clean, exists: false });
           }

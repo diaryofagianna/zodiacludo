@@ -178,6 +178,8 @@ một alarm tại một thời điểm, đặt bằng `min` của:
 
 alarm handler **must** idempotent: kiểm tra `expectedSeq` và `controllerEpoch` trước khi áp dụng timeout hoặc chuyển bot.
 
+Mỗi batch xử lý xong **must** đặt lại alarm (`setAlarm`), kể cả batch không ghi đè (`ping`, `requestsnapshot`): durable object chỉ có **một** ô alarm, nên nếu bỏ bước này object ngủ theo alarm cũ và hạn `turn.deadlineAt` / `lastContactAt + 45s` / `seatHoldDeadlineAt` không còn ai đánh thức (`test-e2e-028`). Batch có ghi (`mutated`) được phép đặt alarm tại `now` vì ghế bot chơi ngay; batch chỉ đọc chỉ đặt khi hạn lớn hơn `now`, để chuỗi heartbeat không biến object thành vòng lặp nóng.
+
 ### hibernation
 
 - bật websocket hibernation api.
@@ -374,3 +376,4 @@ bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. nh�
 | 2026-12-22 | replay fail-closed theo `participant_token_hash` (`0002`) ngay cả khi bật cờ;leaderboard `LIMIT 100` khớp `32`/`33`; `test-sec-016/017` | diaryofagianna |
 | 2026-12-22 | đồng bộ v1.2.0: replay đã bật cờ cùng client/UI nhưng vẫn participant-gated; ghi nhận trạng thái OIDC prod (`providers: []`, chờ secret) | diaryofagianna |
 | 2026-12-22 | làm rõ retention shard rate limit: prune bucket 24 giờ khi ghi, khoá có thể là guest id thô | diaryofagianna |
+| 2026-12-23 | alarm: mọi batch phòng còn sống đều `setAlarm` (batch chỉ đọc chỉ đặt khi hạn lớn hơn `now`); `GET /api/rooms/:code` chặn origin trước khi đọc trạng thái và giới hạn theo ip băm (`lookup_1m`) | diaryofagianna |

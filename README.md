@@ -60,8 +60,8 @@ npm run preview         # serve the production build
 # gates used by CI and the v1.2.0 release
 npm test                # 50 core rules/assets/pregame/retry tests (node >= 22)
 npm run test:v11        # 9 v1.1 engine/command/commit-reveal tests
-npm run test:proto      # 13 protocol checks + 6 seat-hold/take_control timer checks
-npm run test:sec        # 15 origin/CSP/token/chat/rate-limit/flag checks
+npm run test:proto      # 13 protocol checks + 7 seat-hold/timer/alarm checks
+npm run test:sec        # 18 origin/CSP/token/chat/rate-limit/flag checks
 npm run test:v12        # 14 v1.2 auth/account/scoring/replay/board-tap checks (in-memory SQLite D1)
 npm run test:fixtures   # 12 canonical json rule fixtures
 npm run test:standings  # 4 VictoryOverlay ssr tests
@@ -72,7 +72,7 @@ npm run check:bundles   # verify docs/22 gzip bundle limits after build
 npm run test:all        # every local gate above + 22 browser e2e (playwright)
 ```
 
-Online E2E needs a local Worker: `npx wrangler dev --local --port 8787` then `npm run test:e2e:online` (9 tests: 5 online, 4 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
+Online E2E needs a local Worker: `npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true` (loopback origins are trusted only while that flag is on, req-sec-002) then `npm run test:e2e:online` (9 tests: 5 online, 4 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
 
 `wrangler.toml` carries no Cloudflare ids: `account_id` and the D1 `database_id` come from the CI variables `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_D1_DATABASE_ID`. Remote commands render a config copy with `npm run wrangler:config -- --out <path>` (then `--config <path>`); local `--local` dev resolves the database by name.
 
@@ -169,8 +169,8 @@ zodiacludo/
 │                           bundles, sim, pages deploy) and d1-backup.yml (daily age-encrypted export as artifact)
 ├── reports/                durable release evidence (rollback drills, flag continuity, anonymized migration)
 ├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, perf 5, v11 9,
-│                           protocol 13 + timers 6, security 15, v12 14, fixtures 12, SSR 4, sim 4
-│                           (= 132 node checks) plus 22 browser e2e (smoke 3, a11y 3, i18n 16)
+│                           protocol 13 + timers 7, security 18, v12 14, fixtures 12, SSR 4, sim 4
+│                           (= 136 node checks) plus 22 browser e2e (smoke 3, a11y 3, i18n 16)
 │                           and 9 online e2e (online 5, onlinev12 4)
 └── docs/                   19 specs + 47 adrs + privacy policy (source of truth)
 ```

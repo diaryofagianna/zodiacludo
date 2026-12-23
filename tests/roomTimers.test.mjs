@@ -536,4 +536,98 @@ await check('test-e2e-022 [req-be-007] Durable Object wake-up keeps an open sock
   assert.equal(strangerSent[0].code, 'invalid_token');
 });
 
+await check('test-e2e-028 [req-be-007][req-seat-004] a non-mutating ping still re-arms the single Durable Object alarm slot', async () => {
+  const code = 'PNG28A';
+  const store = new Map();
+  const alarms = [];
+  const state = {
+    storage: {
+      get: async (key) => store.get(key),
+      put: async (key, value) => {
+        store.set(key, value);
+      },
+      deleteAll: async () => store.clear(),
+      setAlarm: async (at) => {
+        alarms.push(at);
+      },
+    },
+    blockConcurrencyWhile: async (fn) => fn(),
+  };
+  const env = {
+    CHAT_ENABLED: 'true',
+    DB: {
+      prepare: () => ({
+        bind() {
+          return this;
+        },
+        run: async () => ({}),
+        all: async () => ({ results: [] }),
+      }),
+      batch: async () => [],
+    },
+  };
+  const room = new RoomDurableObject(state, env);
+  const openSocket = (name, sent) => ({
+    send: (data) => sent.push(JSON.parse(data)),
+    close: () => {},
+    deserializeAttachment: () => ({ connectionId: `conn-${name}`, roomCode: code, clientIpKey: `ip_${name}` }),
+  });
+  const hostSent = [];
+  const guestSent = [];
+  const host = openSocket('host', hostSent);
+  const guest = openSocket('guest', guestSent);
+  const send = async (ws, payload) => {
+    await room.webSocketMessage(ws, JSON.stringify({ v: 2, ...payload }));
+  };
+
+  await send(host, {
+    type: 'hello',
+    roomCode: code,
+    intent: 'create',
+    guestId: 'g-host',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'Host',
+  });
+  await send(guest, {
+    type: 'hello',
+    roomCode: code,
+    intent: 'join',
+    guestId: 'g-guest',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'Guest',
+  });
+  await send(host, { type: 'ready', cmdId: 'rd-1', characterId: 'ty' });
+  await send(guest, { type: 'ready', cmdId: 'rd-2', characterId: 'dan' });
+  await send(host, { type: 'updatesettings', cmdId: 'set-1', settings: { startingSeatMode: 0 } });
+  await send(host, { type: 'startmatch', cmdId: 'st-1' });
+  assert.ok(
+    hostSent.some((m) => m.type === 'matchstarted'),
+    'two human seats started the match, so no bot-driven immediate alarm candidate exists',
+  );
+
+  const armedAfterStart = alarms.length;
+  await send(host, { type: 'ping', t: Date.now() });
+  assert.ok(
+    hostSent.some((m) => m.type === 'pong'),
+    'the ping is answered',
+  );
+  assert.ok(
+    alarms.length > armedAfterStart,
+    'a read-only ping re-arms the alarm; otherwise the turn and heartbeat deadlines sleep with the object',
+  );
+  const armed = alarms[alarms.length - 1];
+  assert.ok(armed > Date.now(), `the re-armed alarm waits for a real deadline (+${armed - Date.now()}ms)`);
+
+  // Repeated heartbeats must not turn the object into a busy loop.
+  const beforeRepeat = alarms.length;
+  for (let i = 0; i < 3; i++) await send(host, { type: 'ping', t: Date.now() });
+  assert.equal(alarms.length, beforeRepeat + 3, 'each ping refreshes the armed deadline once');
+  assert.ok(
+    alarms.slice(beforeRepeat).every((at) => at > Date.now()),
+    'no read-only batch arms an alarm in the past',
+  );
+});
+
 console.log(`\nroomTimers.test.mjs: ${passed} passed`);

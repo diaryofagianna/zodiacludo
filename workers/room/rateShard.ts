@@ -20,11 +20,12 @@ import {
 
 const STORAGE_KEY_RATE_SHARD = 'rate_shard_v1';
 
-export type GlobalRateLimitKind = 'create' | 'join';
+export type GlobalRateLimitKind = 'create' | 'join' | 'lookup';
 
 export const GLOBAL_RATE_LIMIT_RULES: Record<GlobalRateLimitKind, readonly RateLimitRuleKey[]> = {
   create: ['create_10m', 'create_day'],
   join: ['join_10m'],
+  lookup: ['lookup_1m'],
 };
 
 export interface RateShardStorageLike {
@@ -88,7 +89,7 @@ export class RateLimitShardDurableObject {
       return json({ allowed: false, retryAfterSeconds: 1 }, 400);
     }
     const actorKey = typeof body.actorKey === 'string' ? body.actorKey.trim() : '';
-    const kind = body.kind === 'create' || body.kind === 'join' ? body.kind : null;
+    const kind = body.kind === 'create' || body.kind === 'join' || body.kind === 'lookup' ? body.kind : null;
     if (actorKey === '' || !kind) {
       return json({ allowed: false, retryAfterSeconds: 1 }, 400);
     }

@@ -5,7 +5,7 @@ import { buildRoomWebSocketUrl } from '../src/game/netClient.ts';
 import { MAX_CHAT_LENGTH } from '../src/game/protocol.ts';
 import { RULES_VERSION } from '../src/game/rules.ts';
 import { RoomCore } from '../workers/room/core.ts';
-import worker from '../workers/room/index.ts';
+import worker, { RoomDurableObject } from '../workers/room/index.ts';
 import { RateLimitShardDurableObject } from '../workers/room/rateShard.ts';
 import {
   RateLimiter,
@@ -14,6 +14,7 @@ import {
   hashIpForRateLimit,
   hashResumeToken,
   isAllowedOrigin,
+  isDevLocalhostOrigin,
   isWorkerFlagEnabled,
   normalizeRoomCode,
   redactForLog,
@@ -56,14 +57,21 @@ check('test-sec-001 [req-sec-001][req-cli-002]: production bundle has no obvious
   walk(distDir);
 });
 
-check('test-sec-002 [req-sec-002]: WebSocket origin allowlist enforces exact origin + dev localhost', () => {
+check('test-sec-002 [req-sec-002]: WebSocket origin allowlist enforces exact origin, localhost only when opted in', () => {
   const allow = ['https://diaryofagianna.github.io'];
-  assert.equal(isAllowedOrigin('https://diaryofagianna.github.io', allow, false), true);
-  assert.equal(isAllowedOrigin('https://evil.example', allow, false), false);
-  assert.equal(isAllowedOrigin('https://diaryofagianna.github.io.evil.example', allow, false), false);
+  assert.equal(isAllowedOrigin('https://diaryofagianna.github.io', allow), true);
+  assert.equal(isAllowedOrigin('https://evil.example', allow), false);
+  assert.equal(isAllowedOrigin('https://diaryofagianna.github.io.evil.example', allow), false);
   assert.equal(isAllowedOrigin(null, allow, true), false);
+  // The dev bypass is opt-in and the default is the production-safe one (P0-1).
+  assert.equal(isAllowedOrigin('http://localhost:3000', allow), false);
+  assert.equal(isAllowedOrigin('http://127.0.0.1:8787', allow), false);
   assert.equal(isAllowedOrigin('http://localhost:3000', allow, true), true);
-  assert.equal(isAllowedOrigin('http://localhost:3000', allow, false), false);
+  assert.equal(isWorkerFlagEnabled(undefined, false), false, 'missing ALLOW_LOCALHOST_ORIGINS means off');
+  assert.equal(isWorkerFlagEnabled('true', false), true);
+  assert.equal(isDevLocalhostOrigin('http://localhost:4173'), true);
+  assert.equal(isDevLocalhostOrigin('https://localhost:4173'), false);
+  assert.equal(isDevLocalhostOrigin('http://localhost.evil.example'), false);
 });
 
 check('test-sec-003 [req-sec-003]: CSP validator rejects unsafe-eval and unsafe-inline script-src', () => {
@@ -476,6 +484,151 @@ await check('test-sec-024 [req-sec-002]: CORS preflight from the Pages origin al
   const foreign = await preflight('/api/auth/token', 'https://evil.example');
   assert.equal(foreign.status, 403, 'unknown origin preflight is rejected');
   assert.equal(foreign.headers.get('access-control-allow-origin'), null);
+});
+
+/** Durable Object state whose storage reads are counted, to prove the origin gate runs first. */
+function lookupState(store = new Map()) {
+  const reads = [];
+  return {
+    reads,
+    state: {
+      storage: {
+        get: async (key) => {
+          reads.push(key);
+          return store.get(key);
+        },
+        put: async (key, value) => {
+          store.set(key, value);
+        },
+        deleteAll: async () => store.clear(),
+        setAlarm: async () => {},
+      },
+      blockConcurrencyWhile: async (fn) => fn(),
+    },
+  };
+}
+
+await check('test-sec-027 [req-sec-002][req-be-009]: room lookup is origin-gated before any state read and loopback needs the dev flag', async () => {
+  const baseEnv = { ALLOWED_ORIGINS: 'https://diaryofagianna.github.io' };
+  const lookup = (env, origin) => {
+    const { reads, state } = lookupState();
+    const room = new RoomDurableObject(state, { ...baseEnv, ...env });
+    const request = new Request('https://api.zodiac.example/api/rooms/AB23CD', {
+      headers: origin ? { origin } : {},
+    });
+    return room.fetch(request).then(async (res) => ({ status: res.status, body: await res.json(), reads }));
+  };
+
+  const pages = await lookup({}, 'https://diaryofagianna.github.io');
+  assert.equal(pages.status, 200);
+  assert.equal(pages.body.exists, false);
+
+  // The lookup branch used to answer before the origin check ran (P0-1); now nothing is read.
+  for (const origin of [null, 'https://evil.example', 'http://localhost:3000']) {
+    const denied = await lookup({}, origin);
+    assert.equal(denied.status, 403, `${origin} must be rejected`);
+    assert.equal(denied.body.error, 'origin_not_allowed');
+    assert.deepEqual(denied.reads, [], 'rejected lookup reads no room state');
+  }
+
+  // Same loopback origin, explicitly opted in for a local Worker (dev + online E2E).
+  const dev = await lookup({ ALLOW_LOCALHOST_ORIGINS: 'true' }, 'http://localhost:3000');
+  assert.equal(dev.status, 200, 'ALLOW_LOCALHOST_ORIGINS=true trusts loopback');
+});
+
+await check('test-sec-028 [req-sec-002][req-sec-010][req-be-009]: room lookup is capped per hashed IP without waking the room object', async () => {
+  const shardStores = new Map();
+  let roomFetches = 0;
+  const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const codeFor = (i) => `AB${CODE_ALPHABET[i % 32]}${CODE_ALPHABET[Math.floor(i / 32) % 32]}CD`;
+  const env = {
+    ALLOWED_ORIGINS: 'https://diaryofagianna.github.io',
+    RATE_SHARD: {
+      idFromName: (name) => ({ toString: () => name }),
+      get: (id) => ({
+        fetch: async (request) => {
+          const key = id.toString();
+          const store = shardStores.get(key) ?? new Map();
+          shardStores.set(key, store);
+          const state = {
+            storage: {
+              get: async (k) => store.get(k),
+              put: async (k, v) => {
+                store.set(k, v);
+              },
+              delete: async (k) => {
+                store.delete(k);
+              },
+            },
+            blockConcurrencyWhile: async (fn) => fn(),
+          };
+          return new RateLimitShardDurableObject(state).fetch(request);
+        },
+      }),
+    },
+    ROOM: {
+      idFromName: (name) => ({ toString: () => name }),
+      get: () => ({
+        fetch: async () => {
+          roomFetches += 1;
+          return new Response(JSON.stringify({ exists: false }), {
+            status: 404,
+            headers: { 'content-type': 'application/json' },
+          });
+        },
+      }),
+    },
+  };
+  const probe = (ip, index) =>
+    worker.fetch(
+      new Request(`https://api.zodiac.example/api/rooms/${codeFor(index)}`, {
+        headers: { origin: 'https://diaryofagianna.github.io', 'cf-connecting-ip': ip },
+      }),
+      env,
+    );
+
+  for (let i = 0; i < 60; i++) {
+    const res = await probe('203.0.113.7', i);
+    assert.equal(res.status, 404, `lookup ${i + 1} stays inside the per-IP budget`);
+  }
+  assert.equal(roomFetches, 60);
+
+  const blocked = await probe('203.0.113.7', 60);
+  assert.equal(blocked.status, 429, 'the 61st lookup from one IP is refused');
+  assert.equal((await blocked.json()).error, 'rate_limited');
+  assert.ok(Number(blocked.headers.get('retry-after')) > 0, '429 carries Retry-After');
+  assert.equal(roomFetches, 60, 'a refused lookup never instantiates the room object');
+
+  // Sweeping fresh codes on the capped address stays capped: the bucket is per IP, not per room.
+  const stillBlocked = await probe('203.0.113.7', 61);
+  assert.equal(stillBlocked.status, 429, 'a new room code does not reset the budget');
+
+  // The ceiling is per IP, so an unrelated client on another address is unaffected.
+  const otherIp = await probe('203.0.113.8', 0);
+  assert.equal(otherIp.status, 404, 'a fresh IP keeps its own budget');
+});
+
+await check('test-sec-026 [req-sec-002]: auth routes never echo a loopback origin unless the dev flag is on', async () => {
+  const baseEnv = { ALLOWED_ORIGINS: 'https://diaryofagianna.github.io' };
+  const config = (env, origin) =>
+    worker.fetch(new Request('https://api.zodiac.example/api/auth/config', { headers: { origin } }), {
+      ...baseEnv,
+      ...env,
+    });
+
+  const prod = await config({}, 'http://localhost:3000');
+  assert.equal(prod.status, 200);
+  assert.equal(
+    prod.headers.get('access-control-allow-origin'),
+    null,
+    'production must not grant CORS to an origin the user own machine controls',
+  );
+
+  const dev = await config({ ALLOW_LOCALHOST_ORIGINS: 'true' }, 'http://127.0.0.1:3000');
+  assert.equal(dev.headers.get('access-control-allow-origin'), 'http://127.0.0.1:3000');
+
+  const pages = await config({}, 'https://diaryofagianna.github.io');
+  assert.equal(pages.headers.get('access-control-allow-origin'), 'https://diaryofagianna.github.io');
 });
 
 console.log(`\nsec.test.mjs: ${passed} passed`);

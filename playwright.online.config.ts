@@ -2,8 +2,10 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Online E2E (v1.1): runs the Vite client with ONLINE_ENABLED against a locally
- * running Worker (`wrangler dev --local --port 8787`). Start the Worker first:
- *   npx wrangler dev --local --port 8787
+ * running Worker (`wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true`).
+ * The extra var is required because the page runs on http://127.0.0.1:3000 and loopback
+ * origins are dev-only (req-sec-002). Start the Worker first:
+ *   npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true
  * Then: npm run test:e2e:online
  */
 const chromePath = process.env.CHROME_PATH;

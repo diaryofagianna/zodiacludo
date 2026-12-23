@@ -36,6 +36,9 @@ export const RATE_LIMIT_RULES = {
   reaction_10s: { limit: 10, windowMs: 10 * 1000 },
   snapshot_1m: { limit: 30, windowMs: 60 * 1000 },
   reconnect_1m: { limit: 30, windowMs: 60 * 1000 },
+  // `GET /api/rooms/:code` is unauthenticated and wakes a Durable Object, so it needs a
+  // per-actor ceiling or room codes can be enumerated cheaply (docs/30, docs/40).
+  lookup_1m: { limit: 60, windowMs: 60 * 1000 },
 } as const;
 
 export type RateLimitRuleKey = keyof typeof RATE_LIMIT_RULES;
@@ -50,11 +53,18 @@ export function normalizeRoomCode(raw: unknown): string | null {
   return ROOM_CODE_STRICT_RE.test(upper) ? upper : null;
 }
 
-/** Check Origin header against configured allowlist plus localhost/127.0.0.1 in dev (req-sec-002). */
+/**
+ * Check Origin header against the configured allowlist (req-sec-002).
+ *
+ * The localhost/127.0.0.1 bypass is a development convenience only and is opt-in:
+ * `allowLocalhost` defaults to false so a production deploy that forgets the variable
+ * never trusts a loopback origin, which would hand CORS + redirect targets to any local
+ * process on the user's machine. Call `isWorkerFlagEnabled(env.ALLOW_LOCALHOST_ORIGINS, false)`.
+ */
 export function isAllowedOrigin(
   originHeader: string | null,
   allowedOrigins: readonly string[],
-  allowLocalhost = true,
+  allowLocalhost = false,
 ): boolean {
   if (!originHeader || originHeader.trim() === '') return false;
   let parsed: URL;
@@ -78,6 +88,15 @@ export function isAllowedOrigin(
     }
   }
   return false;
+}
+
+/**
+ * Loopback origins accepted only while `ALLOW_LOCALHOST_ORIGINS` is enabled — used by the
+ * OAuth CORS, redirect_uri and postMessage target checks in auth.ts, which cannot reuse
+ * `isAllowedOrigin` because they compare against a plain origin string.
+ */
+export function isDevLocalhostOrigin(origin: string): boolean {
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin.toLowerCase());
 }
 
 export function parseAllowedOrigins(envValue: string | undefined): string[] {

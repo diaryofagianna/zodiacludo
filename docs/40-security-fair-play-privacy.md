@@ -65,7 +65,7 @@ các rủi ro về state hỏng, chi phí, hiệu năng và dữ liệu guest �
 
 ## origin, csp, xss
 
-- websocket **must** kiểm tra `origin` theo allowlist: domain github pages và `localhost` khi dev.
+- websocket và **mọi** route phòng (kể cả tra mã phòng `GET /api/rooms/:code`) **must** kiểm tra `origin` theo allowlist `ALLOWED_ORIGINS`; origin `localhost`/`127.0.0.1` chỉ được chấp nhận khi bật biến `ALLOW_LOCALHOST_ORIGINS` (mặc định **tắt**), vì origin vòng lặp lại do máy người chơi kiểm soát: tin tưởng nó trên prod sẽ cho mọi tiến trình cục bộ đọc phản hồi có cookie và nhận mã đổi quyền (`test-sec-002/026/027`).
 - csp đặt bằng thẻ meta vì pages không cho custom header:
 
 ```
@@ -96,10 +96,11 @@ theo ip và guest id:
 | reaction | 10 lần mỗi 10 giây |
 | yêu cầu snapshot | 30 lần mỗi phút |
 | kết nối lại | 30 lần mỗi phút |
+| tra phòng `GET /api/rooms/:code` | 60 lần mỗi phút theo ip băm |
 
 - vượt → `rate_limited` kèm `retryAfter`.
 - tái phạm nhiều lần → tạm chặn ip hoặc guest id 15 phút.
-- bộ đếm tạo/tham gia phòng lưu ở durable object **shard theo actor** (khoá là băm của ip, và bucket guest id khi có; một trong hai chạm ngưỡng là chặn) để giới hạn đúng trên nhiều mã phòng; bucket quá 24 giờ bị prune khi ghi; các bộ đếm còn lại (chat, reaction, snapshot, reconnect) lưu trong durable object theo phòng; **must not** dùng kv ([adr-0043](adr/ADR-0043-global-rate-limit-shard.md)).
+- bộ đếm tạo/tham gia phòng và tra phòng lưu ở durable object **shard theo actor** (khoá là băm của ip, và bucket guest id khi có; một trong hai chạm ngưỡng là chặn) để giới hạn đúng trên nhiều mã phòng; bucket quá 24 giờ bị prune khi ghi; các bộ đếm còn lại (chat, reaction, snapshot, reconnect) lưu trong durable object theo phòng; **must not** dùng kv ([adr-0043](adr/ADR-0043-global-rate-limit-shard.md)).
 - khoá ip **must** là băm ổn định của `cf-connecting-ip`, không phải giá trị sinh theo kết nối; ip thô không lưu ở đâu.
 
 ## xác thực và phân quyền
@@ -262,7 +263,7 @@ người chơi bấm báo cáo
 | id | yêu cầu | test |
 | --- | --- | --- |
 | req-sec-001 | frontend không chứa secret; ci quét `dist/` | test-sec-001 |
-| req-sec-002 | kiểm tra `origin` cho websocket | test-sec-002 |
+| req-sec-002 | kiểm tra `origin` cho websocket và mọi route phòng; vòng lặp lại chỉ khi bật cờ dev | test-sec-002, test-sec-024, test-sec-026, test-sec-027 |
 | req-sec-003 | csp đúng, không `unsafe-eval` | test-sec-003 |
 | req-sec-004 | chat và tên hiển thị được làm sạch, không html | test-sec-005 |
 | req-sec-005 | rate limit theo bảng ở trên | test-load-004 |
@@ -270,7 +271,7 @@ người chơi bấm báo cáo
 | req-sec-007 | ip xoá sau 24 giờ, log không có ip thô | test-sec-007 |
 | req-sec-008 | xoá tài khoản trong 30 ngày | test-sec-008 |
 | req-sec-009 | danh mục dữ liệu cá nhân đúng, không thừa | test-sec-009 |
-| req-sec-010 | dò mã phòng bị giới hạn, không tạo dữ liệu rác | test-sec-010 |
+| req-sec-010 | dò mã phòng bị giới hạn, không tạo dữ liệu rác | test-sec-010, test-sec-028 |
 | req-sec-011 | resume token không lộ trong url, chat hay log | test-sec-004 |
 | req-sec-012 | client không gửi và không quyết định giá trị xúc xắc | test-sec-011 |
 
@@ -302,3 +303,4 @@ người chơi bấm báo cáo
 | 2026-12-22 | làm rõ ws ticket: ghế dùng resume token; ticket tài khoản v1.2 dùng một lần ttl 60 s qua `hello.accountTicket` | diaryofagianna |
 | 2026-12-22 | đồng bộ với v1.2.0: risk-012 cập nhật cờ replay bật nhưng participant-gated; leaderboard bật; ghi hiện trạng OIDC `providers: []`; bổ sung dữ liệu auth ở D1, 30 ván local, xoá tài khoản tự phục vụ + purge 30 ngày; checklist privacy v1.2 | diaryofagianna |
 | 2026-12-22 | ghi rõ bucket rate limit `RATE_SHARD` prune 24 giờ khi ghi, có thể dùng guest id thô làm khoá | diaryofagianna |
+| 2026-12-23 | siết `req-sec-002`: origin vòng lặp lại là cửa sau dev theo cờ `ALLOW_LOCALHOST_ORIGINS` (mặc định tắt) ở CORS, `redirect_uri` và `postMessage`; tra mã phòng phải kèm origin hợp lệ và bị giới hạn 60 lần mỗi phút theo ip băm (`test-sec-026/027/028`) | diaryofagianna |

@@ -29,7 +29,9 @@ import {
  *
  * - Routes every room request directly via `env.ROOM.idFromName(roomCode)` (never KV or D1).
  * - Rejects resume tokens in URL query strings (`q-009`, `req-sec-011`).
- * - Validates WebSocket Origin against `ALLOWED_ORIGINS` (+ localhost in dev).
+ * - Validates every room route (WebSocket upgrade + public lookup) against `ALLOWED_ORIGINS`;
+ *   loopback origins only while `ALLOW_LOCALHOST_ORIGINS` is set (dev/E2E).
+ * - Rate limits `GET /api/rooms/:code` per hashed IP so room codes cannot be enumerated cheaply.
  * - Persists finished matches and event logs to D1 in parameterized batches <= 100 rows.
  */
 
@@ -86,6 +88,15 @@ export interface Env extends AuthEnv {
 const STORAGE_KEY_ROOM = 'room_state_v2';
 
 /**
+ * Loopback origins are trusted only while `ALLOW_LOCALHOST_ORIGINS` is explicitly enabled
+ * (local `wrangler dev` + the online E2E worker). Default-off: on production the only
+ * accepted origins are the ones listed in `ALLOWED_ORIGINS` (req-sec-002).
+ */
+function isDevLocalhostEnabled(env: Env): boolean {
+  return isWorkerFlagEnabled(env.ALLOW_LOCALHOST_ORIGINS, false);
+}
+
+/**
  * Verify that the caller of GET /api/matches/:id/replay is a participant in that
  * match (risk-012, ADR-0042, q-009): the resume token arrives in the Authorization
  * header as `Bearer <token>`, is hashed, and is compared with the hash archived in
@@ -108,10 +119,16 @@ async function isReplayParticipant(
   return res.results.length > 0;
 }
 
-function jsonResponse(body: unknown, status = 200, corsOrigin?: string | null): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  corsOrigin?: string | null,
+  extraHeaders?: Record<string, string>,
+): Response {
   const headers: Record<string, string> = {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
+    ...(extraHeaders ?? {}),
   };
   if (corsOrigin) {
     headers['access-control-allow-origin'] = corsOrigin;
@@ -146,13 +163,20 @@ export class RoomDurableObject {
     outcome: ReturnType<RoomCore['handleRawMessage']>,
   ): Promise<void> {
     // Persist BEFORE broadcasting (docs/32: never broadcast uncommitted state).
-    if (outcome.mutated) {
-      if (core.getLifecycle() === 'expired') {
-        await this.state.storage.deleteAll();
-      } else {
+    if (core.getLifecycle() === 'expired') {
+      await this.state.storage.deleteAll();
+    } else {
+      if (outcome.mutated) {
         await this.state.storage.put(STORAGE_KEY_ROOM, core.serialize());
       }
-      if (outcome.nextAlarmAt !== null) {
+      // A Durable Object has one storage alarm slot, so every batch that leaves the room alive
+      // must re-arm it. Non-mutating handlers (a `ping` refreshing `lastContactAt`, a snapshot
+      // read) used to skip this: the object then slept on an alarm that no longer matched the
+      // live deadlines, and the turn timer, heartbeat timeout, seat hold and bot steps stalled.
+      // Mutating batches may arm at `now` on purpose (a bot seat plays immediately); read-only
+      // batches only arm a strictly-future deadline so a ping cannot wake the object in a loop.
+      const nowMs = Date.now();
+      if (outcome.nextAlarmAt !== null && (outcome.mutated || outcome.nextAlarmAt > nowMs)) {
         await this.state.storage.setAlarm(outcome.nextAlarmAt);
       }
     }
@@ -231,7 +255,12 @@ export class RoomDurableObject {
 
     const origin = request.headers.get('origin');
     const allowedOrigins = parseAllowedOrigins(this.env.ALLOWED_ORIGINS);
-    const corsOrigin = origin && isAllowedOrigin(origin, allowedOrigins) ? origin : null;
+    // req-sec-002 covers every room route, so the gate runs before any branch that reads
+    // room state: `GET /api/rooms/:code` used to answer foreign origins (docs/30, docs/40).
+    if (!isAllowedOrigin(origin, allowedOrigins, isDevLocalhostEnabled(this.env))) {
+      return jsonResponse({ error: 'origin_not_allowed' }, 403);
+    }
+    const corsOrigin = origin;
 
     if (url.pathname.startsWith('/api/rooms/')) {
       const core = await this.ensureCore(roomCode);
@@ -241,9 +270,6 @@ export class RoomDurableObject {
     // Reject WebSocket upgrade carrying resume tokens in URL (q-009, req-sec-011).
     if (urlContainsForbiddenTokenParam(request.url)) {
       return jsonResponse({ error: 'token_in_url_forbidden' }, 400, corsOrigin);
-    }
-    if (!isAllowedOrigin(origin, allowedOrigins)) {
-      return jsonResponse({ error: 'origin_not_allowed' }, 403);
     }
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
       return jsonResponse({ error: 'expected_websocket' }, 426, corsOrigin);
@@ -445,7 +471,8 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get('origin');
     const allowedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS);
-    const corsOrigin = origin && isAllowedOrigin(origin, allowedOrigins) ? origin : null;
+    const corsOrigin =
+      origin && isAllowedOrigin(origin, allowedOrigins, isDevLocalhostEnabled(env)) ? origin : null;
 
     if (request.method === 'OPTIONS') {
       if (!corsOrigin) return new Response(null, { status: 403 });
@@ -538,6 +565,24 @@ export default {
       const roomCode = normalizeRoomCode(roomMatch[1]);
       if (!roomCode) {
         return jsonResponse({ error: 'invalid_room_code' }, 400, corsOrigin);
+      }
+      // Room enumeration defence (req-sec-002, req-be-009): `GET /api/rooms/:code` is
+      // unauthenticated and every hit wakes a Durable Object, so cap it per hashed client IP
+      // in the global shard (ADR-0043) before routing. Keyed by IP rather than guestId
+      // because a lookup carries no guest identity, and checked in the Worker rather than
+      // the room object so a sweep does not pay for the objects it probes.
+      if (request.method === 'GET' && url.pathname.startsWith('/api/rooms/')) {
+        const actorKey = hashIpForRateLimit(request.headers.get('cf-connecting-ip'));
+        const decision = await checkGlobalRateLimit(env, actorKey, 'lookup');
+        if (!decision.allowed) {
+          const retryAfter = Math.max(1, decision.retryAfterSeconds);
+          return jsonResponse(
+            { error: 'rate_limited', message: 'Too many room lookups', retryAfter },
+            429,
+            corsOrigin,
+            { 'retry-after': String(retryAfter) },
+          );
+        }
       }
       const id = env.ROOM.idFromName(roomCode);
       const stub = env.ROOM.get(id);
