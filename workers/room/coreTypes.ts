@@ -80,8 +80,21 @@ export interface RoomActionOutcome {
   mutated: boolean;
   /** Match archive ready to flush asynchronously to D1 once `matchended` occurs. */
   archiveReady?: MatchArchivePayload | null;
+  /** Moderation row ready to insert into D1 `reports` after a chat report. */
+  reportReady?: ReportRowPayload | null;
   /** Next alarm timestamp in unix ms (or null to clear). */
   nextAlarmAt: number | null;
+}
+
+export interface ReportRowPayload {
+  id: string;
+  reporterId: string | null;
+  targetId: string | null;
+  matchId: string | null;
+  messageSeq: number;
+  messageText: string;
+  category: string;
+  createdAt: number;
 }
 
 export interface MatchArchivePayload {

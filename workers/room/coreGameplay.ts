@@ -471,13 +471,48 @@ export class RoomCoreGameplay extends RoomCoreState {
   ): RoomActionOutcome {
     const cached = this.getDedupe(msg.cmdId, nowMs);
     if (cached) return { ...this.emptyOutcome(false), direct: cached };
+
+    // Chỉ báo cáo được tin chat của người khác trong ván này (docs/40).
+    const chatMsg = this.chat.find((m) => m.seq === msg.seq);
+    if (!chatMsg || chatMsg.seat === ctx.seat) {
+      return {
+        ...this.emptyOutcome(false),
+        direct: [makeError('invalid_command', 'Report target not found')],
+      };
+    }
+
+    const rate = this.checkActorRate(ctx.guestId, ctx.clientIpKey, 'report_1m', nowMs);
+    if (!rate.allowed) {
+      return {
+        ...this.emptyOutcome(false),
+        direct: [makeError('rate_limited', 'Too many reports', { retryAfter: rate.retryAfterSeconds })],
+      };
+    }
+
     const seq = this.nextSeq();
     this.recordEvent(seq, 'report', nowMs, ctx.guestId ?? `seat:${ctx.seat}`, {
       reportedSeq: msg.seq,
-      reason: sanitizeDisplayName(msg.reason, 'report'),
+      reason: sanitizeDisplayName(msg.reason ?? 'chat', 'chat'),
     });
     this.storeDedupe(msg.cmdId, [], nowMs);
-    return { direct: [], broadcast: [], mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
+    return {
+      direct: [],
+      broadcast: [],
+      mutated: true,
+      nextAlarmAt: this.getNextAlarmAt(nowMs),
+      // Hàng đợi kiểm duyệt ở D1 (90 ngày sau khi đóng): người báo, người bị báo,
+      // ván, seq + bản sao nội dung tin, thời điểm. Không lộ danh tính người báo.
+      reportReady: {
+        id: generateOpaqueId('rep'),
+        reporterId: this.seats[ctx.seat].accountId,
+        targetId: this.seats[chatMsg.seat].accountId,
+        matchId: this.matchId,
+        messageSeq: chatMsg.seq,
+        messageText: chatMsg.text,
+        category: 'chat',
+        createdAt: nowMs,
+      },
+    };
   }
 
   /** Alarm tick handler: 45s disconnect detect, 60s seat hold → bot, turn timeout → casual bot, lobby/retention expiry. */

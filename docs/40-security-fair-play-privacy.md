@@ -94,6 +94,7 @@ theo ip và guest id:
 | tham gia phòng | 20 lần mỗi 10 phút |
 | chat | 5 tin mỗi 10 giây, tối đa 120 ký tự |
 | reaction | 10 lần mỗi 10 giây |
+| báo cáo chat | 10 lần mỗi phút |
 | yêu cầu snapshot | 30 lần mỗi phút |
 | kết nối lại | 30 lần mỗi phút |
 | tra phòng `GET /api/rooms/:code` | 60 lần mỗi phút theo ip băm |
@@ -306,3 +307,4 @@ người chơi bấm báo cáo
 | 2026-12-23 | siết `req-sec-002`: origin vòng lặp lại là cửa sau dev theo cờ `ALLOW_LOCALHOST_ORIGINS` (mặc định tắt) ở CORS, `redirect_uri` và `postMessage`; tra mã phòng phải kèm origin hợp lệ và bị giới hạn 60 lần mỗi phút theo ip băm (`test-sec-026/027/028`) | diaryofagianna |
 | 2026-12-23 | rate limit tạo/tham gia/reconnect kiểm cả bucket IP băm lẫn guest id; guest id không còn thay được bucket IP | diaryofagianna |
 | 2026-12-23 | rate limit tạo/tham gia/reconnect kiểm cả bucket IP băm lẫn guest id; guest id không còn thay được bucket IP | diaryofagianna |
+| 2026-12-23 | báo cáo chat ghi hàng đợi `reports` ở D1 (người báo, người bị báo, ván, seq + bản sao tin, 90 ngày), có rate limit 10/phút; HUD online gửi `report` và nút emoji gửi đúng nội dung | diaryofagianna |

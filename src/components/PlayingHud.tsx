@@ -59,7 +59,7 @@ interface PlayingHudProps {
   chatInput: string;
   onChangeChatInput: (val: string) => void;
   onSendChat: (text: string, isReaction?: boolean) => void;
-  onReportChat?: (messageId: string) => void;
+  onReportChat?: (messageSeq: number) => void;
   onTakeControl?: () => void;
   copiedRoomLink: boolean;
   onCopyRoomLink: () => void;
@@ -533,10 +533,10 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
                     <div className="min-w-0 break-words">
                       <strong>{msg.sender}:</strong> {msg.text}
                     </div>
-                    {onReportChat && msg.seat !== null && msg.seat !== mySeat && (
+                    {onReportChat && msg.seat !== null && msg.seat !== mySeat && msg.seq !== undefined && (
                       <button
                         type="button"
-                        onClick={() => onReportChat(msg.id)}
+                        onClick={() => onReportChat(msg.seq as number)}
                         aria-label={t.chatReportAria}
                         title={t.chatReportAria}
                         className="shrink-0 p-1 rounded text-[#5B4435] hover:text-[#E5484D] hover:bg-[#FAB4B4]/35 cursor-pointer"

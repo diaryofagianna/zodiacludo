@@ -34,6 +34,7 @@ export const RATE_LIMIT_RULES = {
   join_10m: { limit: 20, windowMs: 10 * 60 * 1000 },
   chat_10s: { limit: 5, windowMs: 10 * 1000 },
   reaction_10s: { limit: 10, windowMs: 10 * 1000 },
+  report_1m: { limit: 10, windowMs: 60 * 1000 },
   snapshot_1m: { limit: 30, windowMs: 60 * 1000 },
   reconnect_1m: { limit: 30, windowMs: 60 * 1000 },
   // `GET /api/rooms/:code` is unauthenticated and wakes a Durable Object, so it needs a

@@ -285,13 +285,23 @@ export const App: React.FC = () => {
     setOnlineGame(null);
     setScreen('home');
   }, [online]);
-  const handleSendChat = useCallback(() => {
-    const text = onlineChatInput.trim();
-    if (!text) return;
-    online.send({ v: 2, type: 'chat', cmdId: '', text });
-    setOnlineChat((prev) => [...prev.slice(-29), text]);
-    setOnlineChatInput('');
-  }, [online, onlineChatInput]);
+  const handleSendChat = useCallback(
+    (textArg?: string, quick = false) => {
+      const text = (textArg ?? onlineChatInput).trim();
+      if (!text) return;
+      online.send({ v: 2, type: 'chat', cmdId: '', text });
+      setOnlineChat((prev) => [...prev.slice(-29), text]);
+      if (!quick) setOnlineChatInput('');
+    },
+    [online, onlineChatInput],
+  );
+
+  const handleReportChat = useCallback(
+    (messageSeq: number) => {
+      online.send({ v: 2, type: 'report', cmdId: '', seq: messageSeq, reason: 'chat' });
+    },
+    [online],
+  );
 
   const handleOnlineRoll = useCallback(() => {
     const epoch = online.room?.seats[online.mySeat ?? 0]?.controllerEpoch ?? 0;
@@ -947,6 +957,7 @@ export const App: React.FC = () => {
           chatInput={onlineChatInput}
           onChangeChatInput={setOnlineChatInput}
           onSendChat={handleSendChat}
+          onReportChat={isOnlineMatch ? handleReportChat : undefined}
           copiedRoomLink={false}
           onCopyRoomLink={noop}
           muted={!soundOn}

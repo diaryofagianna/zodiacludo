@@ -236,6 +236,36 @@ export class RoomDurableObject {
         );
       }
     }
+
+    if (outcome.reportReady) {
+      try {
+        await this.env.DB.prepare(
+          `INSERT INTO reports (id, reporter_id, target_id, match_id, message_seq, message_text, category, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
+        )
+          .bind(
+            outcome.reportReady.id,
+            outcome.reportReady.reporterId,
+            outcome.reportReady.targetId,
+            outcome.reportReady.matchId,
+            outcome.reportReady.messageSeq,
+            outcome.reportReady.messageText,
+            outcome.reportReady.category,
+            outcome.reportReady.createdAt,
+          )
+          .run();
+      } catch (err) {
+        console.error(
+          JSON.stringify(
+            redactForLog({
+              event: 'd1_report_failed',
+              reportId: outcome.reportReady.id,
+              error: err instanceof Error ? err.message : 'unknown',
+            }),
+          ),
+        );
+      }
+    }
   }
 
   private getActiveSockets(): WebSocketLike[] {

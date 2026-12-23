@@ -119,6 +119,54 @@ check('test-sec-005 / 006 [req-sec-005][req-sec-006][req-proto-010]: chat saniti
   assert.ok(blocked.retryAfterSeconds > 0);
   // After 10s window expires, allowed again
   assert.equal(limiter.check('guest-1', 'chat_10s', t0 + 10_500).allowed, true);
+
+  // Báo cáo tin chat tạo hàng đợi kiểm duyệt ở D1 (docs/40, req-sec-006).
+  const room = new RoomCore('RPT234');
+  const t = 1_700_000_000_000;
+  const hello = (conn, intent, guestId, at) =>
+    room.handleRawMessage(
+      conn,
+      JSON.stringify({
+        v: 2,
+        type: 'hello',
+        roomCode: 'RPT234',
+        intent,
+        guestId,
+        clientVersion: '1.1.0',
+        rulesVersion: RULES_VERSION,
+      }),
+      `ip-${guestId}`,
+      at,
+    );
+  hello('c0', 'create', 'g0', t);
+  hello('c1', 'join', 'g1', t + 1);
+  const chatted = room.handleRawMessage(
+    'c0',
+    JSON.stringify({ v: 2, type: 'chat', cmdId: 'chat-1', text: 'xin chào' }),
+    'ip-g0',
+    t + 2,
+  );
+  const chatEvent = chatted.broadcast.find((m) => m.type === 'chat');
+  assert.ok(chatEvent, 'chat is broadcast');
+  const reported = room.handleRawMessage(
+    'c1',
+    JSON.stringify({ v: 2, type: 'report', cmdId: 'rep-1', seq: chatEvent.seq, reason: 'spam' }),
+    'ip-g1',
+    t + 3,
+  );
+  assert.equal(reported.direct.length, 0, 'report does not reveal the reporter');
+  assert.ok(reported.reportReady, 'report row is handed to the Durable Object for D1');
+  assert.equal(reported.reportReady.messageSeq, chatEvent.seq);
+  assert.equal(reported.reportReady.messageText, 'xin chào');
+  assert.equal(reported.reportReady.category, 'chat');
+  assert.match(reported.reportReady.matchId, /^m/);
+  const selfReport = room.handleRawMessage(
+    'c0',
+    JSON.stringify({ v: 2, type: 'report', cmdId: 'rep-2', seq: chatEvent.seq }),
+    'ip-g0',
+    t + 4,
+  );
+  assert.equal(selfReport.direct[0].code, 'invalid_command', 'cannot report your own message');
 });
 
 check('test-sec-009 [req-sec-007][req-sec-009]: log redactor strips tokens, seed, email, raw IP, and chat text', () => {
