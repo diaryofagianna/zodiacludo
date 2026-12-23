@@ -118,7 +118,11 @@ export function useOnlineRoom({
   useEffect(() => () => clientRef.current?.disconnect(), []);
 
   const open = useCallback(
-    async (roomCode: string, intent: 'create' | 'join') => {
+    async (
+      roomCode: string,
+      intent: 'create' | 'join',
+      options?: { diceMode?: DiceMode; characters?: Partial<Record<SeatIndex, CharacterId>> },
+    ) => {
       clientRef.current?.disconnect();
       setError(null);
       setConnecting(true);
@@ -162,7 +166,21 @@ export function useOnlineRoom({
           setResumableRoom(roomCode);
           // Create/join intent lives in `hello`; settings commands follow once connected.
           if (intent === 'create') {
-            client.sendCommand({ v: 2, type: 'updatesettings', cmdId: createCommandId(), settings: {} });
+            client.sendCommand({
+              v: 2,
+              type: 'updatesettings',
+              cmdId: createCommandId(),
+              settings: options?.diceMode ? { diceMode: options.diceMode } : {},
+            });
+            for (const [seat, characterId] of Object.entries(options?.characters ?? {})) {
+              client.sendCommand({
+                v: 2,
+                type: 'setcharacter',
+                cmdId: createCommandId(),
+                seat: Number(seat) as SeatIndex,
+                characterId,
+              });
+            }
           }
         },
         onSnapshot: (snapshot) => {
@@ -213,11 +231,8 @@ export function useOnlineRoom({
   const createRoom = useCallback(
     (diceMode: DiceMode, characters?: Partial<Record<SeatIndex, CharacterId>>) => {
       const roomCode = generateRoomCode();
-      void open(roomCode, 'create');
-      // diceMode/characters are applied via updatesettings/set ready once welcome arrives;
-      // kept in the signature so the UI can pass setup without breaking protocol v2.
-      void diceMode;
-      void characters;
+      // Thiết lập đã chọn được gửi ngay sau welcome (updatesettings + setcharacter).
+      void open(roomCode, 'create', { diceMode, characters });
       return roomCode;
     },
     [open]

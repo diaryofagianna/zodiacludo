@@ -121,3 +121,4 @@ mã lỗi và cách client phản ứng ở 30.
 | 2026-12-22 | thiết lập đấu bot có thêm chọn ghế/màu của người chơi | diaryofagianna |
 | 2026-12-23 | HUD online nhận `connectionStatus`, nút `take_control`, sao chép link mời, đếm tin chat chưa đọc và nút báo cáo chat | diaryofagianna |
 | 2026-12-23 | HUD online nhận `connectionStatus`, nút `take_control`, sao chép link mời, đếm tin chat chưa đọc và nút báo cáo chat | diaryofagianna |
+| 2026-12-23 | lobby online: chọn ghế trống và đổi linh vật có hiệu lực; tạo phòng áp dụng chế độ xúc xắc đã chọn; nút sẵn sàng gửi linh vật thật thay vì `classic` | diaryofagianna |

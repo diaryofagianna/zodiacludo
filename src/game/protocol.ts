@@ -177,6 +177,17 @@ export type ClientToServerMessage =
       characterId: CharacterId | 'classic';
     })
   | (EnvelopeBase & {
+      type: 'setcharacter';
+      cmdId: string;
+      seat: SeatIndex;
+      characterId: CharacterId | 'classic';
+    })
+  | (EnvelopeBase & {
+      type: 'claimseat';
+      cmdId: string;
+      seat: SeatIndex;
+    })
+  | (EnvelopeBase & {
       type: 'startmatch';
       cmdId: string;
     })
@@ -362,6 +373,8 @@ const CLIENT_TYPES = new Set<ClientToServerMessage['type']>([
   'move',
   'take_control',
   'ready',
+  'setcharacter',
+  'claimseat',
   'startmatch',
   'updatesettings',
   'leave',
@@ -450,6 +463,19 @@ export function parseClientEnvelope(raw: unknown): ClientToServerMessage | null 
       break;
     case 'ready':
       if (!isNonEmptyString(raw.cmdId) || !isNonEmptyString(raw.characterId)) return null;
+      break;
+    case 'setcharacter':
+      if (
+        !isNonEmptyString(raw.cmdId) ||
+        !isNonNegativeInt(raw.seat) ||
+        raw.seat > 3 ||
+        !isNonEmptyString(raw.characterId)
+      ) {
+        return null;
+      }
+      break;
+    case 'claimseat':
+      if (!isNonEmptyString(raw.cmdId) || !isNonNegativeInt(raw.seat) || raw.seat > 3) return null;
       break;
     case 'startmatch':
     case 'leave':

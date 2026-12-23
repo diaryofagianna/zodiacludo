@@ -965,11 +965,28 @@ check('test-proto-018 [req-proto-015]: lobby state changes push a snapshot so se
   assert.equal(joinSnap.room.seats[1].control, 'human');
   assert.equal(joinSnap.room.seats[1].connected, true);
 
-  const left = send('c2', { type: 'leave', cmdId: 'lv-1' }, t0 + 4);
+  const setChar = send(
+    'c2',
+    { type: 'setcharacter', cmdId: 'ch-1', seat: 1, characterId: 'dan' },
+    t0 + 31,
+  );
+  assert.equal(setChar.broadcast[0].type, 'playerjoined');
+  const setCharSnap = assertSnapshot(setChar, 'setcharacter');
+  assert.equal(setCharSnap.room.seats[1].character, 'dan');
+
+  const claimed = send('c2', { type: 'claimseat', cmdId: 'cs-1', seat: 2 }, t0 + 32);
+  assert.equal(claimed.broadcast[0].type, 'playerleft');
+  assert.equal(claimed.broadcast[1].type, 'playerjoined');
+  const claimedSnap = assertSnapshot(claimed, 'claimseat');
+  assert.equal(claimedSnap.room.seats[1].occupantClientId, null, 'old seat released');
+  assert.equal(claimedSnap.room.seats[2].occupantClientId, 'g-second', 'player moved to seat 2');
+  assert.equal(claimedSnap.room.seats[2].character, 'dan', 'character moved with the player');
+
+  const left = send('c2', { type: 'leave', cmdId: 'lv-1' }, t0 + 33);
   assert.equal(left.broadcast[0].type, 'playerleft');
   const leftSnap = assertSnapshot(left, 'leave');
-  assert.equal(leftSnap.room.seats[1].control, 'bot');
-  assert.equal(leftSnap.room.seats[1].occupantClientId, null);
+  assert.equal(leftSnap.room.seats[2].control, 'bot');
+  assert.equal(leftSnap.room.seats[2].occupantClientId, null);
 });
 
 check('test-proto-019 [req-proto-015][req-proto-006]: seat 1 move command carries pieceId (seat*4+horseId) and is accepted', () => {

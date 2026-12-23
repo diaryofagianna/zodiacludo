@@ -102,6 +102,8 @@ resume token **must not** xuất hiện trong url, chat, log hay referral. token
 | `move` | `rollId`, `controllerEpoch`, `pieceId`, `die` (`1`, `2`, `"sum"`) | từ chối nếu `rollId` không phải phiên hiện hành hoặc nước đi không thuộc chuỗi cực đại |
 | `take_control` | `controllerEpoch` | lấy lại quyền từ bot; từ chối nếu ghế đã `forfeited` |
 | `ready` | `characterId` | phòng chờ; do từ chối nếu ghế khác đã giữ con giáp đó (adr-0039), trừ `classic` |
+| `setcharacter` | `seat`, `characterId` | phòng chờ; ghế mình, hoặc mọi ghế nếu là host; không đổi trạng thái sẵn sàng |
+| `claimseat` | `seat` | phòng chờ; chuyển sang ghế trống (bot), ghế cũ trở lại bot, quyền host đi theo nếu là host |
 | `startmatch` | — | chỉ host, chỉ khi mọi người thật đã sẵn sàng và mọi ghế đã được lấp |
 | `updatesettings` | thiết lập phòng | chỉ host, chỉ trong phòng chờ |
 | `leave` | — | rời trận chủ động, không hoàn tác |
@@ -380,3 +382,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-22 | cập nhật trạng thái v1.2.0: cờ `PUBLIC_REPLAY_ENABLED = "true"`, client fetch/dựng replay và `test-e2e-013` đã bật; endpoint vẫn chỉ cho người trong ván | diaryofagianna |
 | 2026-12-22 | thêm skipped cho `rolled` và kind/toZone/finishes cho `moved` để client online phát đủ âm thanh của ván (hop, deploy, kick, finishSlot, noMoves) như ván local | diaryofagianna |
 | 2026-12-23 | browser client giữ resume token trong cookie HttpOnly `zl_resume` (server đọc ở upgrade); `hello.resumeToken` vẫn hợp lệ cho client cũ/test | diaryofagianna |
+| 2026-12-23 | thêm `setcharacter` và `claimseat` cho lobby: đổi linh vật ghế mình (host đổi mọi ghế) và chuyển sang ghế trống | diaryofagianna |

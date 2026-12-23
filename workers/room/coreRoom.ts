@@ -230,6 +230,10 @@ export class RoomCore extends RoomCoreGameplay {
       }
       case 'ready':
         return this.handleReady(ctx, msg, nowMs);
+      case 'setcharacter':
+        return this.handleSetCharacter(ctx, msg, nowMs);
+      case 'claimseat':
+        return this.handleClaimSeat(ctx, msg, nowMs);
       case 'updatesettings':
         return this.handleUpdateSettings(ctx, msg, nowMs);
       case 'startmatch':
@@ -592,6 +596,136 @@ export class RoomCore extends RoomCoreGameplay {
         seat: ctx.seat,
         displayName: seat.name,
         characterId: seat.character,
+      },
+    ];
+    this.pushGameSnapshot(broadcast);
+    this.storeDedupe(msg.cmdId, broadcast, nowMs);
+    return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
+  }
+
+  /** Đổi linh vật của ghế mình, hoặc ghế bất kỳ nếu là host, trong lobby (ADR-0039). */
+  protected handleSetCharacter(
+    ctx: ConnectionContext,
+    msg: Extract<ClientToServerMessage, { type: 'setcharacter' }>,
+    nowMs: number,
+  ): RoomActionOutcome {
+    const cached = this.getDedupe(msg.cmdId, nowMs);
+    if (cached) return { ...this.emptyOutcome(false), direct: cached };
+    if (this.lifecycle !== 'waiting' && this.lifecycle !== 'ready') {
+      return {
+        ...this.emptyOutcome(false),
+        direct: [makeError('room_closed', 'Cannot change character after match starts')],
+      };
+    }
+    if (msg.seat !== ctx.seat && ctx.seat !== this.hostSeat) {
+      return {
+        ...this.emptyOutcome(false),
+        direct: [makeError('not_your_turn', 'Only the host can change another seat')],
+      };
+    }
+    if (msg.characterId !== 'classic') {
+      const taken = SEATS.some(
+        (s) => s !== msg.seat && this.seats[s].character === msg.characterId,
+      );
+      if (taken) {
+        return {
+          ...this.emptyOutcome(false),
+          direct: [makeError('character_taken', 'Selected character is already taken')],
+        };
+      }
+    }
+
+    const seat = this.seats[msg.seat];
+    seat.character = msg.characterId;
+    const seq = this.nextSeq();
+    this.recordEvent(seq, 'playerjoined', nowMs, ctx.guestId ?? `seat:${ctx.seat}`, {
+      seat: msg.seat,
+      characterId: seat.character,
+    });
+    const broadcast: ServerToClientMessage[] = [
+      {
+        v: PROTOCOL_VERSION,
+        type: 'playerjoined',
+        seq,
+        seat: msg.seat,
+        displayName: seat.name,
+        characterId: seat.character,
+      },
+    ];
+    this.pushGameSnapshot(broadcast);
+    this.storeDedupe(msg.cmdId, broadcast, nowMs);
+    return { direct: [], broadcast, mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
+  }
+
+  /**
+   * Chuyển người chơi sang một ghế trống trong lobby, giữ tên/linh vật/quyền resume.
+   * Ghế cũ trở lại thành ghế bot; nếu là host thì quyền host đi theo.
+   */
+  protected handleClaimSeat(
+    ctx: ConnectionContext,
+    msg: Extract<ClientToServerMessage, { type: 'claimseat' }>,
+    nowMs: number,
+  ): RoomActionOutcome {
+    const cached = this.getDedupe(msg.cmdId, nowMs);
+    if (cached) return { ...this.emptyOutcome(false), direct: cached };
+    if (this.lifecycle !== 'waiting' && this.lifecycle !== 'ready') {
+      return {
+        ...this.emptyOutcome(false),
+        direct: [makeError('room_closed', 'Cannot change seat after match starts')],
+      };
+    }
+    if (msg.seat === ctx.seat) return this.emptyOutcome(false);
+    const target = this.seats[msg.seat];
+    if (target.seatType === 'human') {
+      return {
+        ...this.emptyOutcome(false),
+        direct: [makeError('invalid_command', 'Seat is taken')],
+      };
+    }
+
+    const source = this.seats[ctx.seat];
+    const moved = { ...source };
+    Object.assign(source, emptySeat(ctx.seat));
+    Object.assign(target, moved, {
+      seat: msg.seat,
+      seatType: 'human',
+      controller: 'human',
+      humanStatus: 'connected',
+      botReason: undefined,
+      connectionId: ctx.connectionId,
+      lastContactAt: nowMs,
+      seatHoldDeadlineAt: null,
+      controllerEpoch: target.controllerEpoch + 1,
+    });
+    if (this.hostSeat === ctx.seat) this.hostSeat = msg.seat;
+    const connection = this.connections.get(ctx.connectionId);
+    if (connection) connection.seat = msg.seat;
+    this.updateLobbyLifecycle();
+
+    const leftSeq = this.nextSeq();
+    this.recordEvent(leftSeq, 'playerleft', nowMs, source.guestId ?? `seat:${ctx.seat}`, {
+      seat: ctx.seat,
+    });
+    const joinedSeq = this.nextSeq();
+    this.recordEvent(joinedSeq, 'playerjoined', nowMs, target.guestId ?? `seat:${msg.seat}`, {
+      seat: msg.seat,
+      characterId: target.character,
+    });
+    const broadcast: ServerToClientMessage[] = [
+      {
+        v: PROTOCOL_VERSION,
+        type: 'playerleft',
+        seq: leftSeq,
+        seat: ctx.seat,
+        displayName: source.name,
+      },
+      {
+        v: PROTOCOL_VERSION,
+        type: 'playerjoined',
+        seq: joinedSeq,
+        seat: msg.seat,
+        displayName: target.name,
+        characterId: target.character,
       },
     ];
     this.pushGameSnapshot(broadcast);

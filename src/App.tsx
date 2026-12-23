@@ -246,14 +246,24 @@ export const App: React.FC = () => {
 
   const handleClaimSeat = useCallback(
     (seat: SeatIndex) => {
-      void seat;
+      online.send({ v: 2, type: 'claimseat', cmdId: '', seat });
     },
-    []
+    [online]
   );
   const handleSetReady = useCallback(
     (ready: boolean) => {
       void ready;
-      online.send({ v: 2, type: 'ready', cmdId: '', characterId: 'classic' });
+      const mySeat = online.mySeat ?? 0;
+      const character =
+        online.room?.seats[mySeat]?.character ?? seatCharacters[mySeat] ?? 'classic';
+      online.send({ v: 2, type: 'ready', cmdId: '', characterId: character });
+    },
+    [online, seatCharacters]
+  );
+  const handleSetRoomSeatCharacter = useCallback(
+    (seat: SeatIndex, character: CharacterId) => {
+      setSeatCharacters((prev) => ({ ...prev, [seat]: character }));
+      online.send({ v: 2, type: 'setcharacter', cmdId: '', seat, characterId: character });
     },
     [online]
   );
@@ -952,7 +962,7 @@ export const App: React.FC = () => {
           onLeaveRoom={handleLeaveRoom}
           onClaimSeat={handleClaimSeat}
           onConfigureRoomSeat={noop}
-          onSetRoomSeatCharacter={noop}
+          onSetRoomSeatCharacter={handleSetRoomSeatCharacter}
           onSetRoomDiceMode={handleSetRoomDiceMode}
           onSetRoomSettings={handleSetRoomSettings}
           onSetRoomReady={handleSetReady}
