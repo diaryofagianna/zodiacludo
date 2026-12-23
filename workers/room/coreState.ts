@@ -9,9 +9,11 @@ import {
   type RoomSeatInfo,
   type RoomSnapshot,
   type ServerToClientMessage,
+  type StartingSeatMode,
+  type TurnTimerSeconds,
 } from '../../src/game/protocol.ts';
-import { RULES_VERSION, assertInvariants, legalMoves, type GameState } from '../../src/game/rules.ts';
-import { RateLimiter, hashResumeToken, normalizeRoomCode, timingSafeEqualHex } from './security.ts';
+import { RULES_VERSION, assertInvariants, legalMoves, type DiceMode, type GameState } from '../../src/game/rules.ts';
+import { RateLimiter, hashResumeToken, normalizeRoomCode, timingSafeEqualHex, type RateCheckResult, type RateLimitRuleKey } from './security.ts';
 import {
   LOBBY_TTL_MS,
   SEATS,

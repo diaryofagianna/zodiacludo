@@ -52,8 +52,6 @@ import {
   sanitizeChatText,
   sanitizeDisplayName,
   timingSafeEqualHex,
-  type RateCheckResult,
-  type RateLimitRuleKey,
 } from './security.ts';
 import { RoomCoreGameplay } from './coreGameplay.ts';
 import {
@@ -160,23 +158,6 @@ export class RoomCore extends RoomCoreGameplay {
       return true;
     }
     return false;
-  }
-
-  /**
-   * Rate limit by both the hashed client IP and, when present, the guest id
-   * (docs/40). The guest id comes from the client, so it must never *replace*
-   * the IP bucket: either bucket hitting its limit blocks the action.
-   */
-  private checkActorRate(
-    guestId: string | null | undefined,
-    clientIpKey: string,
-    rule: RateLimitRuleKey,
-    nowMs: number,
-  ): RateCheckResult {
-    const ipCheck = this.rateLimiter.check(clientIpKey, rule, nowMs);
-    if (!ipCheck.allowed) return ipCheck;
-    if (guestId) return this.rateLimiter.check(guestId, rule, nowMs);
-    return ipCheck;
   }
 
   handleMessage(
@@ -679,7 +660,7 @@ export class RoomCore extends RoomCoreGameplay {
     if (target.seatType === 'human') {
       return {
         ...this.emptyOutcome(false),
-        direct: [makeError('invalid_command', 'Seat is taken')],
+        direct: [makeError('room_full', 'Seat is taken')],
       };
     }
 

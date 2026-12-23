@@ -52,6 +52,8 @@ import {
   sanitizeChatText,
   sanitizeDisplayName,
   timingSafeEqualHex,
+  type RateCheckResult,
+  type RateLimitRuleKey,
 } from './security.ts';
 import { RoomCoreState } from './coreState.ts';
 import {
@@ -73,6 +75,23 @@ import {
 } from './coreTypes.ts';
 
 export class RoomCoreGameplay extends RoomCoreState {
+  /**
+   * Rate limit by both the hashed client IP and, when present, the guest id
+   * (docs/40). The guest id comes from the client, so it must never *replace*
+   * the IP bucket: either bucket hitting its limit blocks the action.
+   */
+  protected checkActorRate(
+    guestId: string | null | undefined,
+    clientIpKey: string,
+    rule: RateLimitRuleKey,
+    nowMs: number,
+  ): RateCheckResult {
+    const ipCheck = this.rateLimiter.check(clientIpKey, rule, nowMs);
+    if (!ipCheck.allowed) return ipCheck;
+    if (guestId) return this.rateLimiter.check(guestId, rule, nowMs);
+    return ipCheck;
+  }
+
   protected handleRoll(
     ctx: ConnectionContext,
     msg: Extract<ClientToServerMessage, { type: 'roll' }>,
@@ -477,7 +496,7 @@ export class RoomCoreGameplay extends RoomCoreState {
     if (!chatMsg || chatMsg.seat === ctx.seat) {
       return {
         ...this.emptyOutcome(false),
-        direct: [makeError('invalid_command', 'Report target not found')],
+        direct: [makeError('illegal_move', 'Report target not found')],
       };
     }
 

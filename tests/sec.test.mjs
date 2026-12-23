@@ -166,7 +166,7 @@ check('test-sec-005 / 006 [req-sec-005][req-sec-006][req-proto-010]: chat saniti
     'ip-g0',
     t + 4,
   );
-  assert.equal(selfReport.direct[0].code, 'invalid_command', 'cannot report your own message');
+  assert.equal(selfReport.direct[0].code, 'illegal_move', 'cannot report your own message');
 });
 
 check('test-sec-009 [req-sec-007][req-sec-009]: log redactor strips tokens, seed, email, raw IP, and chat text', () => {

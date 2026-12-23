@@ -328,7 +328,7 @@ export type ServerToClientMessage =
   | (EnvelopeBase & {
       type: 'matchended';
       seq: number;
-      reason: 'finished' | 'turn_cap' | 'remaining_human_wins' | 'no_human_remaining';
+      reason: 'finished' | 'human_finished' | 'turn_cap' | 'remaining_human_wins' | 'no_human_remaining';
       firstFinishedSeat: SeatIndex | null;
       humanWinnerSeat: SeatIndex | null;
       winnerSeat: SeatIndex | null;

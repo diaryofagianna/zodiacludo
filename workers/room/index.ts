@@ -10,7 +10,7 @@ import {
   type AuthEnv,
 } from './auth.ts';
 import { RoomCore, type PersistedRoomState } from './core.ts';
-import { D1_BATCH_LIMIT, LEADERBOARD_MIN_GAMES, flushArchiveToD1, isoWeekKey } from './db.ts';
+import { D1_BATCH_LIMIT, LEADERBOARD_MIN_GAMES, flushArchiveToD1, isoWeekKey, type D1DatabaseLike } from './db.ts';
 import {
   checkGlobalRateLimit,
   type GlobalRateLimitKind,
