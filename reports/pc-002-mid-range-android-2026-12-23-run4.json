@@ -1,0 +1,44 @@
+{
+  "_instruction": "Kết quả pc-002 đo lại trên Android Samsung Galaxy S10+ (Android 12, Chrome) ở build aabe6853075f. Đạt ngưỡng áp dụng cho máy tầm trung: draw call ≤ 160 và fps ≥ 30.",
+  "deviceId": "samsung-galaxy-s10-plus-sm-g9750",
+  "deviceModel": "mid-range-android",
+  "osVersion": "android-12",
+  "browser": "chrome",
+  "deployedUrl": "https://diaryofagianna.github.io/zodiacludo/",
+  "deployCommit": "aabe6853075f",
+  "buildId": "aabe6853075f",
+  "quality": "cao",
+  "scene": "4 seats / 16 GLB pieces, PLAYING",
+  "harness": "?perf=1 on the deployed URL, window.__zodiacPerf.snapshot() after 60 s",
+  "measurement": {
+    "measuredAt": "2026-12-23T05:15:05.547Z",
+    "status": "ready",
+    "elapsedMs": 60000,
+    "samples": 3593,
+    "fpsAvg60s": 59.88,
+    "fpsAvg60sRaw": 59.882834,
+    "fpsRoundingTolerance": 0.01,
+    "frameP95Ms": 18.4,
+    "drawCallsAvg": 109,
+    "drawCallsMax": 109,
+    "trianglesAvg": 294608,
+    "pixelRatio": 1.5,
+    "renderer": "ANGLE (Qualcomm, Adreno (TM) 640, OpenGL ES 3.2)",
+    "softwareWebGL": false,
+    "playing": true,
+    "seats": 4,
+    "glbReadyPieces": 16
+  },
+  "thresholds": {
+    "drawCallsMax": 160,
+    "fpsAvgMinIPhone17ProMaxSafari": 60,
+    "fpsAvgMinMidRangeAndroidChrome": 30
+  },
+  "result": {
+    "drawCallsWithin160": true,
+    "fpsPass": true,
+    "passed": true
+  },
+  "measuredBy": "diaryofagianna",
+  "notes": "Samsung Galaxy S10+ (SM-G9750), Android 12, Chrome, Adreno 640. buildId khớp aabe6853075f. drawCallsMax 109 ≤ 160 và fpsAvg60s 59,88 ≥ 30: đạt ngưỡng Android tầm trung. Cờ fpsAtLeast60HighEnd = false không áp dụng cho thiết bị tham chiếu Android này."
+}

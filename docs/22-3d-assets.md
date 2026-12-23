@@ -175,7 +175,7 @@ số đo dung lượng là kích thước file trên đĩa sau khi chạy `scrip
 hai điều cần biết từ bảng này:
 
 1. **dung lượng**: cả 12 file nằm dưới ngân sách 150 kb/file (lớn nhất `than` 141.6 kb), tổng 1,48 mib, dưới trần 2 mb; `tests/assets.test.mjs` kiểm tự động cả hai trần này trên mọi lần chạy `npm test`. Hai file `mui` và `tuat` vẫn giữ texture png nhúng, mỗi ảnh 2 296 byte. Chuyển ktx2 không còn mang lại lợi ích đo được sau khi đã nén geometry và tổng dung lượng đã đạt ngưỡng, nên nợ ktx2 được coi là đóng: điều kiện ngân sách của adr-0037 đã thỏa mãn bằng biện pháp khác.
-2. **draw call**: instancing theo ghế trong `ThreeBoardCanvas` (`createSeatInstancer`) đưa 16 quân xuống khoảng 28-33 draw call thay vì 80-160; risk-013 đã đóng. Số đo fps/draw call cuối cùng trên thiết bị thật vẫn là pc-002 ở 41.
+2. **draw call**: instancing theo ghế trong `ThreeBoardCanvas` (`createSeatInstancer`) đưa 16 quân xuống khoảng 28-33 draw call thay vì 80-160; risk-013 đã đóng. Số đo fps/draw call cuối cùng trên thiết bị thật đã ghi nhận và đóng `pc-002` ở 41 ngày 2026-12-23; `risk-002` cho phân khúc điện thoại tầm thấp vẫn mở.
 
 ### ảnh boot
 

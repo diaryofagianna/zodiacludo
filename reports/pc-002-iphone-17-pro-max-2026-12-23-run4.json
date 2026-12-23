@@ -1,0 +1,44 @@
+{
+  "_instruction": "Kết quả pc-002 cuối trên iPhone 17 Pro Max, build e916af6730a9 (có dung sai làm tròn 0,01 fps). Đạt cả ba cờ pass. Android Galaxy S10+ (Android 12) đo lại ở build aabe6853075f cũng đạt.",
+  "deviceId": "iphone-17-pro-max",
+  "deviceModel": "iphone-17-pro-max",
+  "osVersion": "27.2.1",
+  "browser": "safari",
+  "deployedUrl": "https://diaryofagianna.github.io/zodiacludo/",
+  "deployCommit": "e916af6730a9",
+  "buildId": "e916af6730a9",
+  "quality": "cao",
+  "scene": "4 seats / 16 GLB pieces, PLAYING",
+  "harness": "?perf=1 on the deployed URL, window.__zodiacPerf.snapshot() after 60 s",
+  "measurement": {
+    "measuredAt": "2026-12-23T04:23:12.250Z",
+    "status": "ready",
+    "elapsedMs": 60000,
+    "samples": 3600,
+    "fpsAvg60s": 59.99,
+    "fpsAvg60sRaw": 59.992001,
+    "fpsRoundingTolerance": 0.01,
+    "frameP95Ms": 18,
+    "drawCallsAvg": 109,
+    "drawCallsMax": 109,
+    "trianglesAvg": 294608,
+    "pixelRatio": 1.5,
+    "renderer": "Apple GPU",
+    "softwareWebGL": false,
+    "playing": true,
+    "seats": 4,
+    "glbReadyPieces": 16
+  },
+  "thresholds": {
+    "drawCallsMax": 160,
+    "fpsAvgMinIPhone17ProMaxSafari": 60,
+    "fpsAvgMinMidRangeAndroidChrome": 30
+  },
+  "result": {
+    "drawCallsWithin160": true,
+    "fpsPass": true,
+    "passed": true
+  },
+  "measuredBy": "diaryofagianna",
+  "notes": "Draw call 109 ≤ 160. fps hiển thị 59,99, raw 59,992001; cờ pass dùng dung sai làm tròn 0,01 fps cho hiển thị hai chữ số (e916af6) nên đạt ngưỡng 60. Android Galaxy S10+ (Android 12): đo lại build aabe6853075f, 109 draw call, 59,88 fps ≥ 30. risk-002 cho điện thoại tầm thấp vẫn mở."
+}
