@@ -199,13 +199,13 @@ export function isEngineErrorCode(err: unknown): err is EngineError {
 }
 
 export function isRankedEligible(state: GameState, seats: Record<SeatIndex, StoredSeatRecord>): boolean {
-  // Seven product conditions (docs/01 §6.3, docs/32 §điều kiện tính điểm):
-  // server-managed (this DO), no native-bot seat, >= 2 human seats, every human
-  // logged in before start, not abandoned, not a turn-cap draw, not won by a
-  // forfeited seat. A bot that took over a human seat still counts as eligible.
+  // Product conditions (docs/01 §6.3, docs/32 §điều kiện tính điểm):
+  // server-managed (this DO), >= 2 human seats, every human logged in before
+  // start, not abandoned, not a turn-cap draw, not won by a forfeited seat.
+  // Bot-filled empty seats are allowed and never count as humans; a bot that
+  // took over a human seat still counts as eligible.
   const humanSeats = SEATS.filter((s) => seats[s].seatType === 'human');
   if (humanSeats.length < 2) return false;
-  if (humanSeats.length !== SEATS.length) return false;
   const allLoggedIn = humanSeats.every((s) => Boolean(seats[s].accountId));
   if (!allLoggedIn) return false;
   if (state.endDetail === 'no_human_remaining') return false;

@@ -21,6 +21,7 @@ import {
   RETIRING_KEY_GRACE_MS,
 } from '../workers/room/auth.ts';
 import { RoomCore } from '../workers/room/core.ts';
+import { isRankedEligible } from '../workers/room/coreTypes.ts';
 import { authClient } from '../src/game/authClient.ts';
 import { flushArchiveToD1, isoWeekKey, passesAntiFarmingGate } from '../workers/room/db.ts';
 import worker from '../workers/room/index.ts';
@@ -617,7 +618,7 @@ await check('test-sec-008 [req-sec-008] account deletion invalidates sessions, s
 // Ranking pipeline + anti-farming
 // ---------------------------------------------------------------------------
 
-await check('test-unit-046 [req-be-011] ranking eligibility requires 4 logged-in human seats and rejects turn-cap draws', async () => {
+await check('test-unit-046 [req-be-011] ranking eligibility requires at least 2 logged-in human seats and rejects turn-cap draws', async () => {
   const db = createMemoryD1();
   const guestMatch = playFourHumanMatch('ELG7AB', [null, null, null, null]);
   assert.equal(guestMatch.archive.match.rankingEligible, 0);
@@ -625,6 +626,26 @@ await check('test-unit-046 [req-be-011] ranking eligibility requires 4 logged-in
 
   const authedMatch = playFourHumanMatch('ELG7AC', ['a1', 'a2', 'a3', 'a4']);
   assert.equal(authedMatch.archive.match.rankingEligible, 1);
+  // Ghế trống do bot lấp không loại ván: chỉ cần >= 2 người thật đã đăng nhập.
+  const seatRecord = (seatType, accountId) => ({ seatType, accountId, humanStatus: 'connected' });
+  const baseState = { endDetail: null, endReason: 'finished', winner: 0 };
+  const twoHumansTwoBots = {
+    0: seatRecord('human', 'a1'),
+    1: seatRecord('human', 'a2'),
+    2: seatRecord('native-bot', null),
+    3: seatRecord('native-bot', null),
+  };
+  assert.equal(isRankedEligible(baseState, twoHumansTwoBots), true, '2 humans + 2 bots is eligible');
+  assert.equal(
+    isRankedEligible(baseState, { ...twoHumansTwoBots, 1: seatRecord('native-bot', null) }),
+    false,
+    '1 human is not enough',
+  );
+  assert.equal(
+    isRankedEligible({ ...baseState, endReason: 'turn_cap', winner: null }, twoHumansTwoBots),
+    false,
+    'turn-cap draw is rejected',
+  );
   // Ván dùng seed ngẫu nhiên nên có thể đồng hạng: điểm phải theo đúng rank của từng ghế.
   const pointsByRank = { 1: 3, 2: 2, 3: 1, 4: 0 };
   assert.deepEqual(

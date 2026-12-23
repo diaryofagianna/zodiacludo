@@ -151,7 +151,7 @@ ngưỡng cảnh báo để xem xét thủ công: thắng trên 70% trong 50 vá
 
 ## bảng xếp hạng và chống lạm dụng
 
-điều kiện tính điểm (bảy điều kiện ở 01 §6.3, hàm ở 32) và giới hạn chống cày điểm (3 ván mỗi cặp mỗi tuần, 3 đối thủ, 10 ván, `pair_history`) ở 33. điểm theo thứ hạng, không elo: [adr-0008](adr/ADR-0008-leaderboard-scoring.md).
+điều kiện tính điểm (sáu điều kiện ở 01 §6.3, hàm ở 32) và giới hạn chống cày điểm (3 ván mỗi cặp mỗi tuần, 3 đối thủ, 10 ván, `pair_history`) ở 33. điểm theo thứ hạng, không elo: [adr-0008](adr/ADR-0008-leaderboard-scoring.md).
 
 - guest không xuất hiện trên bảng xếp hạng.
 - ván có ghế bot tiếp quản vẫn tính; ghế `forfeited` xếp cuối nhưng ván vẫn tính cho người còn lại.
@@ -304,4 +304,5 @@ người chơi bấm báo cáo
 | 2026-12-22 | đồng bộ với v1.2.0: risk-012 cập nhật cờ replay bật nhưng participant-gated; leaderboard bật; ghi hiện trạng OIDC `providers: []`; bổ sung dữ liệu auth ở D1, 30 ván local, xoá tài khoản tự phục vụ + purge 30 ngày; checklist privacy v1.2 | diaryofagianna |
 | 2026-12-22 | ghi rõ bucket rate limit `RATE_SHARD` prune 24 giờ khi ghi, có thể dùng guest id thô làm khoá | diaryofagianna |
 | 2026-12-23 | siết `req-sec-002`: origin vòng lặp lại là cửa sau dev theo cờ `ALLOW_LOCALHOST_ORIGINS` (mặc định tắt) ở CORS, `redirect_uri` và `postMessage`; tra mã phòng phải kèm origin hợp lệ và bị giới hạn 60 lần mỗi phút theo ip băm (`test-sec-026/027/028`) | diaryofagianna |
+| 2026-12-23 | rate limit tạo/tham gia/reconnect kiểm cả bucket IP băm lẫn guest id; guest id không còn thay được bucket IP | diaryofagianna |
 | 2026-12-23 | rate limit tạo/tham gia/reconnect kiểm cả bucket IP băm lẫn guest id; guest id không còn thay được bucket IP | diaryofagianna |

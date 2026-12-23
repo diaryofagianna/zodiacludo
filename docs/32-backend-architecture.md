@@ -250,7 +250,6 @@ schema, migration, retention và cách chép event log sang d1 thuộc 33.
 ```
 function isRankedEligible(m: Match): boolean {
   return m.serverManaged
-    && m.seatTypes.every(t => t !== "native-bot")
     && m.humanSeats >= 2
     && m.allHumansLoggedInBeforeStart
     && !m.abandoned                       // không phải mọi ghế human đều forfeited
@@ -262,7 +261,7 @@ function isRankedEligible(m: Match): boolean {
 - ván có ghế bot tiếp quản vẫn đủ điều kiện.
 - ghế `forfeited` xếp cuối nhưng ván vẫn tính cho người còn lại.
 - ván chạm trần có người thắng theo bảng xếp hạng (adr-0041) vẫn đủ điều kiện; chỉ ván chạm trần hoà (`winner === null`) bị loại.
-- bảy điều kiện sản phẩm ở 01 §6.3; điểm số theo [adr-0008](adr/ADR-0008-leaderboard-scoring.md); chống cày điểm và bảng điểm ở 33.
+- sáu điều kiện sản phẩm ở 01 §6.3; điểm số theo [adr-0008](adr/ADR-0008-leaderboard-scoring.md); chống cày điểm và bảng điểm ở 33.
 
 ## replay
 
@@ -276,7 +275,7 @@ function isRankedEligible(m: Match): boolean {
 ### tài khoản v1.2
 
 - `/api/auth/*` (worker stateless) thực hiện authorization code + PKCE cho google/apple, đổi code lấy access JWT ES256 15 phút (chỉ trong bộ nhớ) và refresh opaque 30 ngày (cookie `httpOnly`/`secure`/`sameSite=lax` (hoặc `sameSite=none` khi frontend và worker khác site), xoay theo họ + phát hiện dùng lại).
-- WebSocket không gửi được `Authorization`: client xin `POST /api/auth/ws-ticket` (ticket dùng một lần, 60 giây) rồi đưa vào `hello.accountTicket`; worker đổi ticket lấy `accountId` và gắn vào ghế trước khi trận bắt đầu — đây là một trong bảy điều kiện tính điểm.
+- WebSocket không gửi được `Authorization`: client xin `POST /api/auth/ws-ticket` (ticket dùng một lần, 60 giây) rồi đưa vào `hello.accountTicket`; worker đổi ticket lấy `accountId` và gắn vào ghế trước khi trận bắt đầu — đây là một trong các điều kiện tính điểm.
 - Khoá ký xoay 90 ngày, hai khoá song song `active`/`retiring`; phần riêng chỉ ở secrets store, phần công khai ở `signing_keys`.
 - `POST /api/auth/delete` ghi `delete_requested_at`, thu hồi session, xoá liên kết guest và làm ẩn danh tên/`provider_sub`; cron xoá cứng sau 30 ngày mà không xoá `leaderboard`/`match_players` (kết quả ván vẫn ẩn danh). Trên prod v1.2.0, `AUTH_SIGNING_KEYS` đã cấu hình (`signingReady: true`) nhưng `OIDC_GOOGLE_*`/`OIDC_APPLE_*` chưa đặt nên `/api/auth/config` trả `providers: []`; đăng nhập chỉ hoạt động sau khi đặt secret OIDC.
 
