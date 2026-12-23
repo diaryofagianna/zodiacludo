@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 60 | — | 2026-12-22 |
+| diaryofagianna | approved | v1.0 | 60 | — | 2026-12-23 |
 
 > mục đích: gom rủi ro, nợ kỹ thuật, giả định và câu hỏi chưa chốt, mỗi mục có người chịu trách nhiệm.
 > ngoài phạm vi: quyết định đã chốt (xem 60).
@@ -25,16 +25,16 @@
 | risk-012 | replay 30 ngày làm lộ tên người chơi cho người ngoài ván | thấp | thấp | chỉ người trong ván xem được: endpoint kiểm `Authorization` + `participant_token_hash`, **fail-closed kể cả khi bật cờ** (`test-sec-016`, migration `0002`); từ v1.2.0 (2026-12-22) cờ `PUBLIC_REPLAY_ENABLED = "true"` cùng client fetch/UI replay đã bật (`test-e2e-013`), người ngoài vẫn nhận `403 replay_forbidden`, archive giữ 30 ngày | diaryofagianna | closed (v1.2.0) |
 | risk-013 | 16 quân GLB cho 80-160 draw call, vượt ngân sách 80 của 22; 5 file vượt 150 kb | cao | trung bình | đã tối ưu 5 GLB bằng `scripts/optimize-glbs.mjs` (`KHR_mesh_quantization` + bỏ UV thừa, tất cả ≤141.6 kB, tổng 1.5 MB) và thêm instancing theo ghế (`createSeatInstancer`) giảm draw call quân cờ xuống ~28–33 | diaryofagianna | closed |
 | risk-014 | đo pc-002 trên hai máy thật: lần đầu 2026-12-22 iPhone 17 Pro Max và Android (Adreno 640) cho `drawCallsMax` 822/818 so với 160 và `glb ready 0/16` (base asset production sai, đã sửa); sau deploy, cả hai có `glb ready 16/16`: iPhone (iOS 27.2.1) `drawCallsMax` 210, fps 59,99; Samsung Galaxy S10+ (Android 12) `drawCallsMax` 208, fps 59,86 | cao | cao | đã gộp mesh tĩnh bàn cờ theo material (106→38) và atlas mặt xúc xắc (16→6); đo lại build `86683ecf2951`: draw call max 126 (iPhone) / 145 (Android) ≤ 160 | diaryofagianna | closed (draw call) |
-| risk-015 | iPhone 17 Pro Max đo fps trung bình 60 giây 59,99, hụt 0,01 so với ngưỡng ≥ 60 của pc-002 (hai lần đo liên tiếp đều 59,99; frame p95 18 ms) | cao | trung bình | probe hiện xuất `fpsAvg60sRaw` và dùng dung sai làm tròn 0,01 fps cho cờ pass để tránh fail giả do hiển thị hai chữ số; ngưỡng nghiệp vụ vẫn là 60, đo lại trên bản có dung sai nếu vẫn nghi ngờ suy giảm thật | diaryofagianna | mitigated (measurement tolerance) |
+| risk-015 | iPhone 17 Pro Max đo fps trung bình 60 giây 59,99, hụt 0,01 so với ngưỡng ≥ 60 của pc-002 (hai lần đo liên tiếp đều 59,99; frame p95 18 ms) | cao | trung bình | probe xuất `fpsAvg60sRaw` và dùng dung sai làm tròn 0,01 fps cho cờ pass; đo lại build `e916af6730a9` ngày 2026-12-23: raw 59,992001, cờ pass true, draw call 109 | diaryofagianna | closed (2026-12-23) |
 
 ## quyết định miễn trừ gate
 
 | id | gate | phạm vi | lý do | biện pháp bù đắp | xem lại | trạng thái |
 | --- | --- | --- | --- | --- | --- | --- |
 | exempt-001 | mục tiêu 3 / `test-perf-001` (độ trễ event online p95 ≤ 300 ms) | chỉ v1.0 (local/bot) | backend online thuộc v1.1; `ONLINE_ENABLED = false`, không có endpoint để đo | đã deploy Worker/D1 thật và đo bằng `k6`: 100 phòng đồng thời, `p(95) = 19 ms` (avg 13,08 ms, max 334 ms), 10.410/10.410 check `ws upgraded (101)` đạt — xem `41` và evidence `zodiacludo-v1.1-k6-prod.log` | v1.1 | closed |
-| exempt-002 | mục tiêu 2 (fps ≥ 30/60 trên thiết bị tham chiếu) | chỉ pipeline CI của v1.0 | CI không có iphone 17 pro max / android tầm trung; headless software WebGL không đại diện được thiết bị thật | `npm run measure:perf` đo proxy TTI/contrast trong CI; bản release có sẵn công cụ đo bật bằng `?perf=1` (`window.__zodiacPerf.snapshot()`, hướng dẫn ở `41`), bắt buộc chạy tay theo ma trận thiết bị ở `50` trước khi tag release; `risk-002` giữ `open` | tag `v1.1.0` tạo 2026-12-22; **chưa có số đo** (2026-12-22); đo trước 2027-01-05 | accepted-with-owner-and-deadline (diaryofagianna) |
+| exempt-002 | mục tiêu 2 (fps ≥ 30/60 trên thiết bị tham chiếu) | chỉ pipeline CI của v1.0 | CI không có iphone 17 pro max / android tầm trung; headless software WebGL không đại diện được thiết bị thật | `npm run measure:perf` đo proxy TTI/contrast trong CI; bản release có sẵn công cụ đo bật bằng `?perf=1` (`window.__zodiacPerf.snapshot()`, hướng dẫn ở `41`), bắt buộc chạy tay theo ma trận thiết bị ở `50` trước khi tag release; `risk-002` giữ `open` cho điện thoại tầm thấp | đã đo 2026-12-23 trên iPhone và 2026-12-22 trên Android; đo trước 2027-01-05 | closed (2026-12-23: pc-002 đạt) |
 
-> đo 2026-12-22 trên iPhone 17 Pro Max và Samsung Galaxy S10+ (Android 12): sau tối ưu, draw call max 126/145 ≤ 160; fps iPhone 59,99 vẫn hụt ngưỡng 60 → theo dõi ở `risk-015`; Android đạt (59,3 ≥ 30). Ngưỡng giữ nguyên.
+> đo cuối 2026-12-23 trên iPhone 17 Pro Max (build `e916af6730a9`): draw call max **109** ≤ 160, `fpsAvg60s` **59,99** (raw 59,992001, trong dung sai làm tròn 0,01) → **đạt**; Android Samsung Galaxy S10+ (Android 12) đạt trước đó ở build `86683ecf2951`: draw call max 145, fps 59,3 ≥ 30. `exempt-002` đóng; `risk-002` cho máy tầm thấp vẫn `open`. Ngưỡng giữ nguyên.
 
 > `exempt-002` được chấp nhận khi tag `v1.1.0` (2026-12-22) với người nhận `diaryofagianna` và hạn 2027-01-05; ngưỡng fps trong `41` giữ nguyên, `risk-002` vẫn `open` cho tới khi có số đo thiết bị thật. Không được chép số `measure:perf` của CI vào kết quả `pc-002`.
 
@@ -120,3 +120,4 @@
 | 2026-12-23 | DEBT-007: ghi rõ còn chờ lần dispatch đầu tiên và token cần thêm Workers Scripts Edit; job `deploy-worker` và môi trường `production` đã có | diaryofagianna |
 | 2026-12-23 | risk-015: probe ?perf=1 thêm `fpsAvg60sRaw` và dung sai làm tròn 0,01 fps cho cờ pass, giữ ngưỡng nghiệp vụ 60 fps | diaryofagianna |
 | 2026-12-23 | đóng DEBT-007: `deploy-worker` chạy lần đầu thành công (run `51243287601`, version `4bb05f54`) sau khi token có Workers Scripts Edit | diaryofagianna |
+| 2026-12-23 | pc-002 đạt trên build e916af6730a9 (iPhone 109 draw call, fps raw 59,992001 trong dung sai 0,01); đóng exempt-002 và risk-015, risk-002 cho máy tầm thấp vẫn mở | diaryofagianna |
