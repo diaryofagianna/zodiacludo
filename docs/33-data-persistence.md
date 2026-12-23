@@ -219,7 +219,7 @@ create index idx_reports_status on reports(status, created_at);
 
 - nguồn: bảng `events` trong durable object (32), chép sang `match_events` khi `matchended`, batch ≤ 100 dòng mỗi transaction.
 - định dạng: một dòng mỗi event, `{ seq, type, at, v, actor, payload }`; danh sách này cộng `seed` và `rulesVersion` là đủ để dựng lại ván (11).
-- truy xuất: `GET /api/matches/{matchId}/replay` (30) đọc `match_events`, kiểm `replay_expires_at` và **bắt buộc** xác thực người trong ván qua `Authorization: Bearer <resumeToken>` so với `match_players.participant_token_hash` (migration `0002`, `adr-0042`, `risk-012`); ván archive trước `0002` có cột `NULL` nên không truy xuất được. Từ v1.2.0 (2026-12-22), cờ `PUBLIC_REPLAY_ENABLED = "true"` đã bật cùng client fetch + dựng `ReplayEvent[]`; cờ chỉ là cổng bật tính năng, không mở quyền cho người ngoài ván.
+- truy xuất: `GET /api/matches/{matchId}/replay` (30) đọc `match_events`, kiểm `replay_expires_at` và **bắt buộc** xác thực người trong ván qua cookie `zl_resume` (hoặc `Authorization: Bearer <resumeToken>` cho client cũ) so với `match_players.participant_token_hash` (migration `0002`, `adr-0042`, `risk-012`); ván archive trước `0002` có cột `NULL` nên không truy xuất được. Từ v1.2.0 (2026-12-22), cờ `PUBLIC_REPLAY_ENABLED = "true"` đã bật cùng client fetch + dựng `ReplayEvent[]`; cờ chỉ là cổng bật tính năng, không mở quyền cho người ngoài ván.
 - replay **must** dựng lại bằng cùng `rulesVersion`; thiếu version → `replay_unavailable`.
 - idempotent theo `matchId`: chép lại không tạo dòng trùng.
 
@@ -289,3 +289,4 @@ ván vượt ngưỡng vẫn được ghi vào `matches` và `match_players` nh�
 | 2026-12-23 | bỏ `account_id` và `database_id` khỏi `wrangler.toml`; CI lấy từ repo variable `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_D1_DATABASE_ID` và sinh config tạm bằng `scripts/render-wrangler-config.mjs` cho lệnh `--remote` | diaryofagianna |
 | 2026-12-23 | ghi nhận `CLOUDFLARE_API_TOKEN` có thêm quyền Workers Scripts Edit cho job `deploy-worker` | diaryofagianna |
 | 2026-12-23 | `signing_keys`: `retiring` tự chuyển `retired` sau grace 20 phút; `verifyAccessToken` từ chối khoá quá hạn dù trạng thái lưu | diaryofagianna |
+| 2026-12-23 | resume token phòng online chuyển sang cookie HttpOnly `zl_resume` (risk-016); replay xác thực bằng cookie hoặc Bearer cũ | diaryofagianna |

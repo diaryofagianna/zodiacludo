@@ -197,9 +197,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!online.lastMatchEnded || !ONLINE_API_BASE) return;
     const matchId = online.getMatchId();
-    const resumeToken = online.getResumeToken();
-    if (!matchId || !resumeToken) return;
-    void fetchOnlineReplay(ONLINE_API_BASE, matchId, resumeToken).then((data) => {
+    if (!matchId) return;
+    void fetchOnlineReplay(ONLINE_API_BASE, matchId).then((data) => {
       if (!data) return;
       const rebuilt = buildOnlineReplay(data.match, data.events, online.mySeat);
       if (rebuilt?.verified) setReplayMatch(rebuilt.record);

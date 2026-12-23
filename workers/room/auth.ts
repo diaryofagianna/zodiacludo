@@ -638,6 +638,32 @@ function refreshCookie(request: Request, token: string, maxAgeSeconds: number): 
   return `${REFRESH_COOKIE}=${token}; HttpOnly; Secure; SameSite=${sameSite}; Path=/api/auth; Max-Age=${maxAgeSeconds}`;
 }
 
+export const RESUME_COOKIE = 'zl_resume';
+export const RESUME_COOKIE_MAX_AGE_S = 30 * 24 * 60 * 60;
+
+/**
+ * HttpOnly cookie giữ resume token của phòng online (risk-016): JS không bao giờ
+ * đọc được token, kể cả khi có XSS trong trang. Cross-site Pages → workers.dev
+ * cần SameSite=None (giống refresh cookie).
+ */
+export function resumeCookie(
+  request: Request,
+  token: string,
+  maxAgeSeconds = RESUME_COOKIE_MAX_AGE_S,
+): string {
+  const sameSite = isCrossSiteRequest(request) ? 'None' : 'Lax';
+  return `${RESUME_COOKIE}=${token}; HttpOnly; Secure; SameSite=${sameSite}; Path=/; Max-Age=${maxAgeSeconds}`;
+}
+
+export function readResumeCookie(request: Request): string | null {
+  const header = request.headers.get('cookie') ?? '';
+  for (const part of header.split(';')) {
+    const [name, ...rest] = part.trim().split('=');
+    if (name === RESUME_COOKIE) return rest.join('=') || null;
+  }
+  return null;
+}
+
 function clearedRefreshCookie(request: Request): string {
   const sameSite = isCrossSiteRequest(request) ? 'None' : 'Lax';
   return `${REFRESH_COOKIE}=; HttpOnly; Secure; SameSite=${sameSite}; Path=/api/auth; Max-Age=0`;

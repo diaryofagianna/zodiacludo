@@ -238,6 +238,7 @@ end
 ### quy tắc
 
 - resume thành công **không** tự chuyển `controller` từ bot về human.
+- từ risk-016 (2026-12-23), browser client giữ resume token trong cookie HttpOnly `zl_resume`; server đọc cookie ở lúc upgrade. Trường `hello.resumeToken` vẫn được chấp nhận cho client cũ và test.
 - nếu `controller = bot` và `humanStatus != forfeited`, client hiện nút "lấy lại quyền điều khiển" và gửi `take_control`.
 - một resume token chỉ có một kết nối hoạt động; kết nối mới đóng kết nối cũ với `session_replaced`.
 - resume token hiệu lực đến khi ván kết thúc, trừ khi người chơi `leave`.
@@ -378,3 +379,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-22 | ghi rõ replay xác thực qua `Authorization` + `participant_token_hash` (migration `0002`), fail-closed kể cả khi bật cờ | diaryofagianna |
 | 2026-12-22 | cập nhật trạng thái v1.2.0: cờ `PUBLIC_REPLAY_ENABLED = "true"`, client fetch/dựng replay và `test-e2e-013` đã bật; endpoint vẫn chỉ cho người trong ván | diaryofagianna |
 | 2026-12-22 | thêm skipped cho `rolled` và kind/toZone/finishes cho `moved` để client online phát đủ âm thanh của ván (hop, deploy, kick, finishSlot, noMoves) như ván local | diaryofagianna |
+| 2026-12-23 | browser client giữ resume token trong cookie HttpOnly `zl_resume` (server đọc ở upgrade); `hello.resumeToken` vẫn hợp lệ cho client cũ/test | diaryofagianna |

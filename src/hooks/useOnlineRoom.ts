@@ -25,22 +25,23 @@ const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 interface StoredResume {
   roomCode: string;
-  resumeToken: string;
 }
 
+/**
+ * Chỉ mã phòng nằm ở localStorage (risk-016): resume token do Worker giữ trong
+ * cookie HttpOnly, JavaScript không bao giờ đọc được. Bản ghi cũ có token bị
+ * viết đè ngay khi đọc để không còn token nằm trong storage.
+ */
 function readResume(): StoredResume | null {
   try {
     const raw = window.localStorage.getItem(RESUME_KEY);
     if (!raw) return null;
-    const value = JSON.parse(raw) as Partial<StoredResume>;
-    if (
-      typeof value.roomCode === 'string' &&
-      /^[A-Z0-9]{6}$/.test(value.roomCode) &&
-      typeof value.resumeToken === 'string' &&
-      value.resumeToken.length > 0
-    ) {
-      return { roomCode: value.roomCode, resumeToken: value.resumeToken };
+    const value = JSON.parse(raw) as { roomCode?: unknown; resumeToken?: unknown };
+    if (typeof value.roomCode !== 'string' || !/^[A-Z0-9]{6}$/.test(value.roomCode)) return null;
+    if ('resumeToken' in value) {
+      window.localStorage.setItem(RESUME_KEY, JSON.stringify({ roomCode: value.roomCode }));
     }
+    return { roomCode: value.roomCode };
   } catch {
     /* ignore malformed storage */
   }
@@ -117,13 +118,25 @@ export function useOnlineRoom({
   useEffect(() => () => clientRef.current?.disconnect(), []);
 
   const open = useCallback(
-    async (roomCode: string, intent: 'create' | 'join', resumeToken?: string | null) => {
+    async (roomCode: string, intent: 'create' | 'join') => {
       clientRef.current?.disconnect();
       setError(null);
       setConnecting(true);
       setLastMatchEnded(null);
       const guestId = loadOrCreateGuestId();
       setClientId(guestId);
+      // Đặt resume token vào cookie HttpOnly trước khi mở WebSocket (risk-016):
+      // token không bao giờ đi qua JavaScript, và browser tự gửi cookie ở handshake.
+      if (apiBaseUrl) {
+        try {
+          await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/resume-session`, {
+            method: 'POST',
+            credentials: 'include',
+          });
+        } catch {
+          // Cookie bị chặn: server vẫn mint token lúc upgrade và trả qua welcome (legacy).
+        }
+      }
       // v1.2: obtain a single-use account ticket (browser WS cannot send Authorization).
       const accountTicket = apiBaseUrl ? await authClient.getWsTicket() : null;
       if (authClient.getState().account) void authClient.linkGuest(guestId);
@@ -135,7 +148,6 @@ export function useOnlineRoom({
         rulesVersion: RULES_VERSION,
         guestId,
         displayName: playerName,
-        resumeToken: resumeToken ?? null,
         accountTicket,
         webSocketFactory,
         onStatusChange: (next) => {
@@ -145,7 +157,8 @@ export function useOnlineRoom({
         onWelcome: (msg) => {
           setMySeat(msg.seat);
           if (msg.room) setRoom(msg.room);
-          if (msg.resumeToken) writeResume({ roomCode, resumeToken: msg.resumeToken });
+          // Chỉ lưu mã phòng; token nằm trong cookie HttpOnly.
+          writeResume({ roomCode });
           setResumableRoom(roomCode);
           // Create/join intent lives in `hello`; settings commands follow once connected.
           if (intent === 'create') {
@@ -190,7 +203,6 @@ export function useOnlineRoom({
           }
         },
         onError: (msg) => setError(msg.message),
-        onResumeToken: (token) => writeResume({ roomCode, resumeToken: token }),
       });
       clientRef.current = client;
       client.connect();
@@ -212,13 +224,13 @@ export function useOnlineRoom({
   );
 
   const joinRoom = useCallback(
-    (roomCode: string, resumeToken?: string | null) => void open(roomCode, 'join', resumeToken),
+    (roomCode: string) => void open(roomCode, 'join'),
     [open]
   );
 
   const resumeRoom = useCallback(() => {
     const saved = readResume();
-    if (saved) void open(saved.roomCode, 'join', saved.resumeToken);
+    if (saved) void open(saved.roomCode, 'join');
   }, [open]);
 
   const clearResumableRoom = useCallback((code?: string) => {
@@ -255,7 +267,6 @@ export function useOnlineRoom({
     resumableRoom,
     lastMatchEnded,
     rollSignal,
-    getResumeToken: () => clientRef.current?.getResumeToken() ?? readResume()?.resumeToken ?? null,
     getMatchId: () => clientRef.current?.getMatchId() ?? null,
     isHost: room !== null && clientId !== '' && room.hostClientId === clientId,
     wsUrl: (code: string) => buildRoomWebSocketUrl(wsBaseUrl, code),

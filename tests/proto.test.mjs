@@ -549,6 +549,28 @@ check('test-proto-006 [ac-25][req-proto-007] reconnect bằng resume token nhậ
   assert.equal(resumed.replaceConnectionId, 'c1');
   assert.deepEqual(resumed.direct[0].snapshot, serverSnapshot);
 
+  // risk-016: token from the HttpOnly cookie (6th arg) instead of the payload;
+  // welcome must not echo it back to JavaScript.
+  const cookieResumed = room.handleRawMessage(
+    'c5',
+    JSON.stringify({
+      v: 2,
+      type: 'hello',
+      roomCode: 'RS6QX2',
+      intent: 'join',
+      clientVersion: '1.1.0',
+      rulesVersion: RULES_VERSION,
+    }),
+    'ip1',
+    t0 + 70,
+    null,
+    token,
+  );
+  assert.equal(cookieResumed.direct[0].type, 'welcome');
+  assert.equal(cookieResumed.direct[0].seat, 0);
+  assert.equal(cookieResumed.direct[0].resumeToken, undefined, 'cookie token never reaches JS');
+  assert.equal(cookieResumed.replaceConnectionId, 'c3');
+
   // A forged token must not disclose any snapshot (req-proto-007 / risk-012).
   const forged = room.handleRawMessage(
     'c4',

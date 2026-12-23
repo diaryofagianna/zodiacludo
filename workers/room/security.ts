@@ -178,6 +178,11 @@ export function hashResumeToken(token: string): string {
   return sha256Hex(token);
 }
 
+/** Hình dạng resume token do `generateResumeToken` sinh (base64url của 32 byte). */
+export function isResumeToken(value: string | null | undefined): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(value);
+}
+
 /**
  * Derive the stable, non-reversible actor key used for rate limiting from the raw
  * `cf-connecting-ip` header (docs/40: IP is stored only as a hash, never raw).

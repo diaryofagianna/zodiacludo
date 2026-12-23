@@ -79,6 +79,7 @@ export class RoomCore extends RoomCoreGameplay {
     clientIpKey: string,
     nowMs: number,
     accountId: string | null = null,
+    resumeToken: string | null = null,
   ): RoomActionOutcome {
     const byteLength = new TextEncoder().encode(rawText).byteLength;
     if (byteLength > MAX_MESSAGE_BYTES) {
@@ -133,7 +134,7 @@ export class RoomCore extends RoomCoreGameplay {
       };
     }
 
-    return this.handleMessage(connectionId, message, clientIpKey, nowMs, accountId);
+    return this.handleMessage(connectionId, message, clientIpKey, nowMs, accountId, resumeToken);
   }
 
   /**
@@ -184,9 +185,10 @@ export class RoomCore extends RoomCoreGameplay {
     clientIpKey: string,
     nowMs: number,
     accountId: string | null = null,
+    resumeToken: string | null = null,
   ): RoomActionOutcome {
     if (msg.type === 'hello') {
-      return this.handleHello(connectionId, msg, clientIpKey, nowMs, accountId);
+      return this.handleHello(connectionId, msg, clientIpKey, nowMs, accountId, resumeToken);
     }
 
     const ctx = this.connections.get(connectionId);
@@ -260,6 +262,7 @@ export class RoomCore extends RoomCoreGameplay {
     clientIpKey: string,
     nowMs: number,
     accountId: string | null = null,
+    resumeTokenOverride: string | null = null,
   ): RoomActionOutcome {
     const normalizedCode = normalizeRoomCode(msg.roomCode);
     if (!normalizedCode || normalizedCode !== this.roomCode) {
@@ -275,8 +278,20 @@ export class RoomCore extends RoomCoreGameplay {
       };
     }
 
-    // Resume flow (token ONLY in hello payload, never URL).
-    if (msg.resumeToken) {
+    // Resume flow. The HttpOnly cookie is ambient (sent on every connection), so it
+    // only resumes when it matches a seat of THIS room; otherwise the hello continues
+    // as a normal create/join. An explicit `hello.resumeToken` stays strict: invalid
+    // means invalid_token. The token never appears in the URL.
+    const cookieSeat = resumeTokenOverride ? this.findSeatByToken(resumeTokenOverride) : null;
+    const payloadSeat = msg.resumeToken ? this.findSeatByToken(msg.resumeToken) : null;
+    if (msg.resumeToken && !payloadSeat) {
+      return {
+        ...this.emptyOutcome(false),
+        direct: [makeError('invalid_token', 'Resume token is invalid or revoked')],
+      };
+    }
+    const resumeSeat = payloadSeat ?? cookieSeat;
+    if (resumeSeat) {
       const reconRate = this.checkActorRate(msg.guestId, clientIpKey, 'reconnect_1m', nowMs);
       if (!reconRate.allowed) {
         return {
@@ -290,8 +305,8 @@ export class RoomCore extends RoomCoreGameplay {
           direct: [makeError('room_closed', 'Room is closed')],
         };
       }
-      const seat = this.findSeatByToken(msg.resumeToken);
-      if (!seat || seat.humanStatus === 'forfeited') {
+      const seat = resumeSeat;
+      if (seat.humanStatus === 'forfeited') {
         return {
           ...this.emptyOutcome(false),
           direct: [makeError('invalid_token', 'Resume token is invalid or revoked')],
@@ -387,7 +402,7 @@ export class RoomCore extends RoomCoreGameplay {
       this.dedupe.clear();
       this.gameState = null;
 
-      const resumeToken = generateResumeToken();
+      const issuedResumeToken = resumeTokenOverride ?? generateResumeToken();
       const seat0 = this.seats[0];
       seat0.seatType = 'human';
       seat0.controller = 'human';
@@ -398,7 +413,7 @@ export class RoomCore extends RoomCoreGameplay {
       seat0.ready = false;
       seat0.guestId = msg.guestId ?? generateOpaqueId('g');
       seat0.accountId = accountId;
-      seat0.resumeHash = hashResumeToken(resumeToken);
+      seat0.resumeHash = hashResumeToken(issuedResumeToken);
       seat0.controllerEpoch = 0;
       seat0.lastContactAt = nowMs;
       seat0.seatHoldDeadlineAt = null;
@@ -427,7 +442,7 @@ export class RoomCore extends RoomCoreGameplay {
             matchId: this.matchId,
             seat: 0,
             seq: this.seq,
-            resumeToken,
+            ...(resumeTokenOverride ? {} : { resumeToken: issuedResumeToken }),
             room: this.buildRoomSnapshot(),
             availableCharacters: this.getAvailableCharacters(),
           },
@@ -467,7 +482,7 @@ export class RoomCore extends RoomCoreGameplay {
       };
     }
 
-    const resumeToken = generateResumeToken();
+    const issuedResumeToken = resumeTokenOverride ?? generateResumeToken();
     const seat = this.seats[openSeatIndex];
     this.joinSeq += 1;
     seat.seatType = 'human';
@@ -479,7 +494,7 @@ export class RoomCore extends RoomCoreGameplay {
     seat.ready = false;
     seat.guestId = msg.guestId ?? generateOpaqueId('g');
     seat.accountId = accountId;
-    seat.resumeHash = hashResumeToken(resumeToken);
+    seat.resumeHash = hashResumeToken(issuedResumeToken);
     seat.controllerEpoch = 0;
     seat.lastContactAt = nowMs;
     seat.seatHoldDeadlineAt = null;
@@ -520,7 +535,7 @@ export class RoomCore extends RoomCoreGameplay {
           matchId: this.matchId ?? `m_lobby_${this.roomCode}`,
           seat: openSeatIndex,
           seq: this.seq,
-          resumeToken,
+          ...(resumeTokenOverride ? {} : { resumeToken: issuedResumeToken }),
           room: this.buildRoomSnapshot(),
           availableCharacters: this.getAvailableCharacters(),
         },

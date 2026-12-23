@@ -307,11 +307,11 @@ export function buildOnlineReplay(
 export async function fetchOnlineReplay(
   apiBaseUrl: string,
   matchId: string,
-  resumeToken: string,
 ): Promise<{ match: OnlineMatchRow; events: OnlineEventRow[] } | null> {
   try {
+    // risk-016: resume token nằm trong cookie HttpOnly, không gửi qua header/JS.
     const res = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/matches/${encodeURIComponent(matchId)}/replay`, {
-      headers: { authorization: `Bearer ${resumeToken}` },
+      credentials: 'include',
     });
     if (!res.ok) return null;
     const body = (await res.json()) as { match?: OnlineMatchRow; events?: OnlineEventRow[] };

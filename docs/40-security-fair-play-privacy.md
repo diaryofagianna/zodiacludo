@@ -131,7 +131,7 @@ quyền:
 | xoá dữ liệu của mình | có | có | có |
 
 - bảng `auth_sessions` (migration `0002`) lưu **hash** của refresh token theo họ `family_id` với `rotated_at`/`revoked_at`/`replaced_by`: mỗi lần dùng xoay token, phát hiện dùng lại token cũ thì thu hồi cả họ và buộc đăng nhập lại; bảng `guest_account_links` lưu hash guest id → account id; cron xoá `auth_sessions` quá hạn 30 ngày.
-- replay chỉ truy xuất được qua `Authorization: Bearer <resumeToken>` khớp `match_players.participant_token_hash`; cờ `PUBLIC_REPLAY_ENABLED` không bao giờ mở quyền cho người ngoài ván (`risk-012`, `adr-0042`, `test-sec-016`). Client gửi token trong header, không đưa vào URL/chat/log. Ticket tài khoản cho WebSocket cũng dùng một lần, TTL 60 giây (`hello.accountTicket`), để access token không bao giờ đi qua URL hay WebSocket frame.
+- replay chỉ truy xuất được khi caller trình được resume token của ghế qua cookie `zl_resume` (`httpOnly`, hoặc header `Authorization: Bearer <resumeToken>` cho client cũ) khớp `match_players.participant_token_hash`; cờ `PUBLIC_REPLAY_ENABLED` không bao giờ mở quyền cho người ngoài ván (`risk-012`, `adr-0042`, `test-sec-016`). Token không bao giờ vào URL/chat/log. Ticket tài khoản cho WebSocket cũng dùng một lần, TTL 60 giây (`hello.accountTicket`), để access token không bao giờ đi qua URL hay WebSocket frame.
 - `v1.2` đã triển khai toàn bộ bảng xác thực ở trên tại `workers/room/auth.ts`: `/api/auth/start|callback|token|me|link-guest|ws-ticket|delete|logout`; endpoint fail-closed khi thiếu secrets OIDC hoặc khoá ký, `GET /api/auth/config` chỉ liệt kê provider thật sự được cấu hình. Trên prod v1.2.0, `signingReady: true` nhưng `providers: []` (chưa đặt `OIDC_GOOGLE_*` / `OIDC_APPLE_*`), nên đăng nhập chỉ hoạt động sau khi đặt secret OIDC; guest vẫn chơi mọi chế độ nhưng không xuất hiện trên bảng xếp hạng.
 - kiểm tra quyền ở worker hoặc do, không ở client.
 - mỗi command kiểm tra người gửi có sở hữu ghế không.
@@ -206,7 +206,7 @@ người chơi bấm báo cáo
 ### dữ liệu trên thiết bị
 
 - guest id, cài đặt, 30 ván gần nhất, thành tích guest (21).
-- resume token trong `localStorage` của trình duyệt (`zodiacludo.online.resume.v1`), không trong url và không trong chat.
+- resume token phòng online trong cookie `zl_resume` (`httpOnly`, `secure`, do Worker đặt; JavaScript không đọc được), không trong url và không trong chat; `localStorage` chỉ giữ mã phòng đã chơi gần nhất.
 - refresh token tài khoản trong cookie `httpOnly`/`secure` (`zl_refresh`); access token chỉ trong bộ nhớ, không vào `localStorage`.
 
 ### ip
@@ -308,3 +308,4 @@ người chơi bấm báo cáo
 | 2026-12-23 | rate limit tạo/tham gia/reconnect kiểm cả bucket IP băm lẫn guest id; guest id không còn thay được bucket IP | diaryofagianna |
 | 2026-12-23 | rate limit tạo/tham gia/reconnect kiểm cả bucket IP băm lẫn guest id; guest id không còn thay được bucket IP | diaryofagianna |
 | 2026-12-23 | báo cáo chat ghi hàng đợi `reports` ở D1 (người báo, người bị báo, ván, seq + bản sao tin, 90 ngày), có rate limit 10/phút; HUD online gửi `report` và nút emoji gửi đúng nội dung | diaryofagianna |
+| 2026-12-23 | resume token phòng online chuyển sang cookie HttpOnly `zl_resume`; replay nhận cookie hoặc Bearer cũ (risk-016) | diaryofagianna |

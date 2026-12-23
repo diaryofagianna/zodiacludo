@@ -1,8 +1,11 @@
 import { PROTOCOL_SUBPROTOCOL, PROTOCOL_VERSION, type ServerToClientMessage } from '../../src/game/protocol.ts';
 import {
+  RESUME_COOKIE_MAX_AGE_S,
   consumeWsTicket,
   handleAuthRequest,
   purgeDeletedAccounts,
+  readResumeCookie,
+  resumeCookie,
   verifyAccessToken,
   type AuthEnv,
 } from './auth.ts';
@@ -14,9 +17,11 @@ import {
   type RateShardNamespaceLike,
 } from './rateShard.ts';
 import {
+  generateResumeToken,
   hashIpForRateLimit,
   hashResumeToken,
   isAllowedOrigin,
+  isResumeToken,
   isWorkerFlagEnabled,
   normalizeRoomCode,
   parseAllowedOrigins,
@@ -98,20 +103,24 @@ function isDevLocalhostEnabled(env: Env): boolean {
 
 /**
  * Verify that the caller of GET /api/matches/:id/replay is a participant in that
- * match (risk-012, ADR-0042, q-009): the resume token arrives in the Authorization
- * header as `Bearer <token>`, is hashed, and is compared with the hash archived in
- * `match_players.participant_token_hash`. The raw token never enters a URL or log.
- * Used by older match archives where the column is NULL, so nobody can view them.
+ * match (risk-012, ADR-0042, q-009): the resume token arrives as `Bearer <token>`
+ * or in the HttpOnly resume cookie (risk-016), is hashed, and is compared with the
+ * hash archived in `match_players.participant_token_hash`. The raw token never
+ * enters a URL or log. Used by older match archives where the column is NULL, so
+ * nobody can view them.
  */
 async function isReplayParticipant(
   db: D1DatabaseLike,
   matchId: string,
   authorization: string | null,
+  cookieResumeToken: string | null = null,
 ): Promise<boolean> {
-  if (!authorization) return false;
-  const match = /^Bearer\s+([A-Za-z0-9_-]{20,})$/i.exec(authorization.trim());
-  if (!match) return false;
-  const tokenHash = hashResumeToken(match[1]);
+  const bearer = authorization
+    ? /^Bearer\s+([A-Za-z0-9_-]{20,})$/i.exec(authorization.trim())?.[1] ?? null
+    : null;
+  const presented = bearer ?? cookieResumeToken;
+  if (!presented) return false;
+  const tokenHash = hashResumeToken(presented);
   const res = await db
     .prepare(`SELECT 1 FROM match_players WHERE match_id = ? AND participant_token_hash = ? LIMIT 1`)
     .bind(matchId, tokenHash)
@@ -331,6 +340,11 @@ export class RoomDurableObject {
       return jsonResponse({ error: 'websocket_unavailable' }, 500);
     }
 
+    // Resume token (risk-016): the browser sends the HttpOnly cookie set by
+    // POST /api/resume-session; mint one here as a fallback for direct clients.
+    const cookieResumeToken = readResumeCookie(request);
+    const resumeToken = isResumeToken(cookieResumeToken) ? cookieResumeToken : generateResumeToken();
+
     const pair = new pairCtor();
     const client = pair[0];
     const server = pair[1];
@@ -343,7 +357,7 @@ export class RoomDurableObject {
     this.sockets.set(connectionId, server);
     if (this.state.acceptWebSocket) {
       this.state.acceptWebSocket(server, [connectionId]);
-      server.serializeAttachment?.({ connectionId, roomCode, clientIpKey: ipHash, accountId });
+      server.serializeAttachment?.({ connectionId, roomCode, clientIpKey: ipHash, accountId, resumeToken });
     } else {
       server.accept?.();
     }
@@ -352,6 +366,9 @@ export class RoomDurableObject {
       status: 101,
       headers: {
         'sec-websocket-protocol': PROTOCOL_SUBPROTOCOL,
+        // Refresh the cookie on every connect; ignored by browsers that refuse
+        // cookies on a 101, since POST /api/resume-session already set it.
+        'set-cookie': resumeCookie(request, resumeToken),
       },
       // @ts-expect-error Cloudflare Workers runtime extension.
       webSocket: client,
@@ -364,10 +381,12 @@ export class RoomDurableObject {
       roomCode?: string;
       clientIpKey?: string;
       accountId?: string | null;
+      resumeToken?: string | null;
     };
     const roomCode = attachment.roomCode ?? 'AAAAAA';
     const connectionId = attachment.connectionId ?? 'unknown';
     const clientIpKey = attachment.clientIpKey ?? 'anon';
+    const resumeToken = isResumeToken(attachment.resumeToken) ? attachment.resumeToken : null;
     let accountId: string | null = attachment.accountId ?? null;
     this.sockets.set(connectionId, ws);
 
@@ -415,7 +434,7 @@ export class RoomDurableObject {
       // registry while the client's socket is still open; rebuild the link from the
       // persisted seat <-> connectionId pair so commands keep working.
       core.rehydrateConnection(connectionId, clientIpKey);
-      const outcome = core.handleRawMessage(connectionId, text, clientIpKey, Date.now(), accountId);
+      const outcome = core.handleRawMessage(connectionId, text, clientIpKey, Date.now(), accountId, resumeToken);
       await this.commitAndDispatch(core, ws, outcome);
     });
   }
@@ -527,6 +546,25 @@ export default {
       return jsonResponse({ ok: true, protocol: PROTOCOL_SUBPROTOCOL }, 200, corsOrigin);
     }
 
+    // Mint/refresh the HttpOnly resume cookie (risk-016). The static Pages app
+    // cannot set a cookie for the Worker origin, so it calls this once before
+    // opening the room WebSocket; the token never reaches JavaScript.
+    if (url.pathname === '/api/resume-session' && request.method === 'POST') {
+      if (!corsOrigin) return jsonResponse({ error: 'origin_not_allowed' }, 403);
+      const existing = readResumeCookie(request);
+      const token = isResumeToken(existing) ? existing : generateResumeToken();
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'set-cookie': resumeCookie(request, token, RESUME_COOKIE_MAX_AGE_S),
+          'access-control-allow-origin': corsOrigin,
+          'access-control-allow-credentials': 'true',
+          'cache-control': 'no-store',
+          vary: 'Origin',
+        },
+      });
+    }
+
     // v1.2 account / OIDC routes (docs/40).
     const authResponse = await handleAuthRequest(request, url, env);
     if (authResponse) return authResponse;
@@ -536,12 +574,13 @@ export default {
     // endpoint stays fail-closed unless the caller proves membership via Authorization.
     const replayMatch = url.pathname.match(/^\/api\/matches\/([a-zA-Z0-9_-]+)\/replay$/);
     if (replayMatch && request.method === 'GET') {
+      const replayCors = corsOrigin ? { 'access-control-allow-credentials': 'true' } : undefined;
       if (env.PUBLIC_REPLAY_ENABLED !== 'true') {
-        return jsonResponse({ error: 'replay_forbidden' }, 403, corsOrigin);
+        return jsonResponse({ error: 'replay_forbidden' }, 403, corsOrigin, replayCors);
       }
       const matchId = replayMatch[1];
-      if (!(await isReplayParticipant(env.DB, matchId, request.headers.get('authorization')))) {
-        return jsonResponse({ error: 'replay_forbidden' }, 403, corsOrigin);
+      if (!(await isReplayParticipant(env.DB, matchId, request.headers.get('authorization'), readResumeCookie(request)))) {
+        return jsonResponse({ error: 'replay_forbidden' }, 403, corsOrigin, replayCors);
       }
       const matchRes = await env.DB.prepare(
         `SELECT id, room_code, dice_mode, rules_version, started_at, ended_at, reason, human_winner_seat, ranking_eligible, replay_expires_at
@@ -555,14 +594,14 @@ export default {
         }>();
       const row = matchRes.results[0];
       if (!row || (row.replay_expires_at !== null && row.replay_expires_at < Date.now())) {
-        return jsonResponse({ error: 'replay_unavailable' }, 404, corsOrigin);
+        return jsonResponse({ error: 'replay_unavailable' }, 404, corsOrigin, replayCors);
       }
       const eventsRes = await env.DB.prepare(
         `SELECT seq, type, at, v, actor, payload FROM match_events WHERE match_id = ? ORDER BY seq ASC`,
       )
         .bind(matchId)
         .all();
-      return jsonResponse({ match: row, events: eventsRes.results }, 200, corsOrigin);
+      return jsonResponse({ match: row, events: eventsRes.results }, 200, corsOrigin, replayCors);
     }
 
     // Leaderboard is a v1.2 read model behind a Worker var (docs/41); default off.

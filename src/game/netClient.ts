@@ -170,6 +170,8 @@ export class ZodiacNetClient {
   private status: ConnectionStatus = 'disconnected';
   private seat: SeatIndex | null = null;
   private resumeToken: string | null;
+  /** Đã nhận welcome ít nhất một lần: cho phép reconnect dù không còn token trong JS. */
+  private seatJoined = false;
   /** Single-use ticket; consumed by the first `hello` and never reused on reconnect. */
   private accountTicket: string | null;
   private matchId: string | null = null;
@@ -400,6 +402,7 @@ export class ZodiacNetClient {
         this.lastReceivedSeq = msg.seq;
       }
       this.matchId = msg.matchId;
+      this.seatJoined = true;
       this.setStatus('connected');
       this.opts.onWelcome?.(msg);
       return;
@@ -436,7 +439,9 @@ export class ZodiacNetClient {
   }
 
   private scheduleReconnect(): void {
-    if (!this.resumeToken) {
+    // With the HttpOnly resume cookie the client no longer holds a token, so a
+    // seat that was joined once is enough to attempt a reconnect.
+    if (!this.resumeToken && !this.seatJoined) {
       this.setStatus('disconnected');
       return;
     }
