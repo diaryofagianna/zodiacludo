@@ -14,6 +14,11 @@
  * Reads `wrangler.toml`, replaces the two id lines (commented placeholders in
  * the source) with the values from the environment, and writes the result.
  * Exits non-zero when a variable is missing so CI fails before any remote call.
+ *
+ * Wrangler resolves relative paths (`main`, `migrations_dir`) against the
+ * directory of the config file, so a rendered config written to `/tmp` or
+ * `$RUNNER_TEMP` would look for the Worker entry point in `/tmp`. Those two
+ * fields are therefore rewritten to absolute paths rooted at the repository.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -53,5 +58,13 @@ if (withAccount === toml || withDatabase === withAccount) {
   process.exit(1);
 }
 
-writeFileSync(out, withDatabase, 'utf8');
+let rendered = withDatabase;
+for (const key of ['main', 'migrations_dir']) {
+  const field = new RegExp(`^(${key}\\s*=\\s*")([^"]+)(")`, 'm');
+  rendered = rendered.replace(field, (_, pre, value, post) =>
+    `${pre}${path.isAbsolute(value) ? value : path.resolve(root, value)}${post}`,
+  );
+}
+
+writeFileSync(out, rendered, 'utf8');
 console.log(`rendered ${path.relative(root, out)} (account ${accountId.slice(0, 8)}..., database ${databaseId.slice(0, 8)}...)`);
