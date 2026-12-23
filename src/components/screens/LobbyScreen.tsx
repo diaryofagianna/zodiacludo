@@ -171,7 +171,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
               type="button"
               onClick={handleNativeShare}
               aria-label={t.shareInviteNative}
-              className="h-11 px-3.5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] text-xs font-bold flex items-center gap-1.5 hover:bg-[#DF4E46] cursor-pointer whitespace-nowrap"
+              className="h-11 px-3.5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] text-xs font-bold flex items-center gap-1.5 hover:bg-[#A93229] cursor-pointer whitespace-nowrap"
             >
               <Share2 className="w-3.5 h-3.5" />
               {t.shareInviteNative}
@@ -218,7 +218,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-sm font-bold text-[#321E14] min-w-0">
                     <SeatShapeBadge seat={seat} size={12} />
-                    <span className="truncate">
+                    <span className="truncate normal-case">
                       {info.name} {isMine ? t.youTag : ''}
                       {isSeatHost ? ` · ${t.hostTag}` : ''}
                     </span>
@@ -408,7 +408,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
             type="button"
             data-start="true"
             onClick={onStartOnline}
-            className="w-full h-14 px-6 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-base flex items-center justify-center gap-2 hover:bg-[#DF4E46] cursor-pointer whitespace-nowrap"
+            className="w-full h-14 px-6 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-base flex items-center justify-center gap-2 hover:bg-[#A93229] cursor-pointer whitespace-nowrap"
           >
             <Play className="w-5 h-5 fill-current" />
             {t.startMatch}
@@ -455,7 +455,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
               className={`h-12 px-5 rounded-2xl border-2 font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
                 myReady
                   ? 'bg-[#C3DCCA] border-[#227D6B] text-[#321E14]'
-                  : 'bg-[#F15F57] border-[#321E14] text-[#FAF0DC] hover:bg-[#DF4E46]'
+                  : 'bg-[#F15F57] border-[#321E14] text-[#FAF0DC] hover:bg-[#A93229]'
               }`}
             >
               <Check className="w-4 h-4" />

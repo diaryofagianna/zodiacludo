@@ -1093,7 +1093,7 @@ export const App: React.FC = () => {
             <button
               type="button"
               onClick={clearHandoff}
-              className="w-full h-12 px-5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-extrabold text-sm hover:bg-[#DF4E46] cursor-pointer"
+              className="w-full h-12 px-5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-extrabold text-sm hover:bg-[#A93229] cursor-pointer"
             >
               {t.turnHandoffReadyBtn}
             </button>

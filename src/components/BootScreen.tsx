@@ -14,17 +14,11 @@ interface BootScreenProps {
   onComplete: () => void;
 }
 
-export const BOOT_ART_AVIF_SRC = `${import.meta.env.BASE_URL}assets/boot-art-1080.avif`;
-export const BOOT_ART_WEBP_SRC = `${import.meta.env.BASE_URL}assets/boot-art-1080.webp`;
-export const BOOT_ART_SRC = `${import.meta.env.BASE_URL}assets/aistudio/676219257353061.6ad8e40927ef1_58b09215.jpg`;
-
 export const BootArtBackdrop: React.FC<{
   alt: string;
   parallaxRef?: React.RefObject<HTMLDivElement | null>;
   leaving?: boolean;
-}> = ({ alt, parallaxRef, leaving = false }) => {
-  const [imgFailed, setImgFailed] = useState(false);
-
+}> = ({ parallaxRef, leaving = false }) => {
   return (
     <div
       className={`absolute inset-0 pointer-events-none overflow-hidden transition-opacity duration-500 ${
@@ -39,23 +33,7 @@ export const BootArtBackdrop: React.FC<{
         ref={parallaxRef}
         className="w-full h-full transition-transform duration-200 ease-out"
         style={{ transform: 'perspective(1200px) rotateX(0deg) rotateY(0deg)' }}
-      >
-        {!imgFailed && (
-          <picture className="block w-full h-full">
-            <source srcSet={BOOT_ART_AVIF_SRC} type="image/avif" />
-            <source srcSet={BOOT_ART_WEBP_SRC} type="image/webp" />
-            <img
-              src={BOOT_ART_SRC}
-              alt={alt}
-              decoding="async"
-              fetchPriority="high"
-              referrerPolicy="no-referrer"
-              onError={() => setImgFailed(true)}
-              className="w-full h-full object-cover object-center animate-boot-drift select-none"
-            />
-          </picture>
-        )}
-      </div>
+      />
       <div className="absolute inset-0 bg-gradient-to-t from-[#080617]/80 via-[#080617]/10 to-[#080617]/30" />
     </div>
   );
@@ -303,7 +281,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({
           <button
             type="button"
             onClick={dismiss}
-            className="min-h-[44px] px-4 sm:px-5 py-2 rounded-2xl bg-[#F15F57] hover:bg-[#DF4E46] active:scale-[0.98] border border-[#321E14] text-[#FAF0DC] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 shadow-md transition-transform duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#321E14]"
+            className="min-h-[44px] px-4 sm:px-5 py-2 rounded-2xl bg-[#F15F57] hover:bg-[#A93229] active:scale-[0.98] border border-[#321E14] text-[#FAF0DC] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 shadow-md transition-transform duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#321E14]"
           >
             <span>{t.bootEnter}</span>
             <ArrowRight className="w-4 h-4" />

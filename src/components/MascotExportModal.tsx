@@ -349,7 +349,7 @@ export const MascotExportModal: React.FC<MascotExportModalProps> = ({
               type="button"
               disabled={!hasAnyImage || loading || exporting}
               onClick={handleDownloadAll}
-              className="h-10 px-4 rounded-xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-bold text-xs inline-flex items-center gap-1.5 hover:bg-[#DF4E46] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              className="h-10 px-4 rounded-xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-bold text-xs inline-flex items-center gap-1.5 hover:bg-[#A93229] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
             >
               <Download className="w-4 h-4" />
               <span>{t.mascotExportAll}</span>

@@ -312,7 +312,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
                       setPlaying((p) => !p);
                     }
                   }}
-                  className="h-11 px-5 rounded-xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] text-xs font-extrabold inline-flex items-center gap-1.5 hover:bg-[#DF4E46] cursor-pointer"
+                  className="h-11 px-5 rounded-xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] text-xs font-extrabold inline-flex items-center gap-1.5 hover:bg-[#A93229] cursor-pointer"
                 >
                   {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
                   {playing ? t.replayPause : t.replayPlay}

@@ -185,9 +185,21 @@
     text-transform: lowercase;
   }
 
+  /* Giữ đúng chữ người dùng nhập/gõ lại: mã phòng là bảng 32 ký tự in hoa. */
+  input,
+  select,
+  textarea {
+    text-transform: none;
+  }
+
   input::placeholder,
   textarea::placeholder {
     text-transform: lowercase;
+  }
+
+  /* Mã phòng, số và nhãn kỹ thuật dùng font mono: không ép lowercase. */
+  .font-mono {
+    text-transform: none;
   }
 
   button {

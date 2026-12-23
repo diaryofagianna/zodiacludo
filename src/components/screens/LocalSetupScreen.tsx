@@ -223,7 +223,7 @@ export const LocalSetupScreen: React.FC<LocalSetupScreenProps> = ({
       </div>
 
       {activeLocalCount < 2 && (
-        <p className="text-xs font-semibold text-[#F15F57]">{t.needTwoTeams}</p>
+        <p className="text-xs font-semibold text-[#C43C34]">{t.needTwoTeams}</p>
       )}
 
       <button
@@ -231,7 +231,7 @@ export const LocalSetupScreen: React.FC<LocalSetupScreenProps> = ({
         data-start="true"
         disabled={activeLocalCount < 2}
         onClick={onStartLocalCustom}
-        className="w-full h-13 sm:h-14 px-6 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-base flex items-center justify-center gap-2 hover:bg-[#DF4E46] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+        className="w-full h-13 sm:h-14 px-6 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-base flex items-center justify-center gap-2 hover:bg-[#A93229] disabled:opacity-45 cursor-pointer whitespace-nowrap"
       >
         <Play className="w-5 h-5 fill-current" />
         {t.enter3dBoard}

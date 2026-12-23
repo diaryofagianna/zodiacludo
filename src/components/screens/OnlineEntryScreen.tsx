@@ -307,7 +307,7 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
           type="button"
           disabled={wsConnecting}
           onClick={onCreateRoom}
-          className="h-12 sm:h-14 px-5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-[#DF4E46] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          className="h-12 sm:h-14 px-5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-[#A93229] disabled:opacity-50 cursor-pointer whitespace-nowrap"
         >
           {wsConnecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Users className="w-4 h-4" />}
           {t.createRoom}

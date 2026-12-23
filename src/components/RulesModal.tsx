@@ -53,7 +53,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, lang, onClose }) =
           <button
             type="button"
             onClick={onClose}
-            className="h-11 px-6 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-bold text-sm hover:bg-[#DF4E46] transition-colors cursor-pointer whitespace-nowrap"
+            className="h-11 px-6 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-bold text-sm hover:bg-[#A93229] transition-colors cursor-pointer whitespace-nowrap"
           >
             {t.rulesAcknowledge}
           </button>

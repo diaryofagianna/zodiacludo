@@ -221,7 +221,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
                   </span>
                 )}
               </div>
-              <div className="font-display text-xs sm:text-base font-extrabold text-[#321E14] truncate max-w-full sm:max-w-[200px]">
+              <div className="font-display text-xs sm:text-base font-extrabold text-[#321E14] truncate max-w-full sm:max-w-[200px] normal-case">
                 {currentPlayer.name}
                 {isOnline && mySeat === activeGameState.currentSeat ? ` ${t.youTag}` : ''}
               </div>
@@ -480,7 +480,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
               <button
                 type="button"
                 onClick={onOpenRules}
-                className="sm:hidden min-h-[36px] px-2 py-1 text-xs font-bold text-[#F15F57] cursor-pointer"
+                className="sm:hidden min-h-[36px] px-2 py-1 text-xs font-bold text-[#C43C34] cursor-pointer"
               >
                 {t.rulesButton}
               </button>
@@ -531,7 +531,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
                 {room.chat.slice(-6).map((msg) => (
                   <div key={msg.id} className="flex items-start justify-between gap-2">
                     <div className="min-w-0 break-words">
-                      <strong>{msg.sender}:</strong> {msg.text}
+                      <strong className="normal-case">{msg.sender}:</strong> {msg.text}
                     </div>
                     {onReportChat && msg.seat !== null && msg.seat !== mySeat && msg.seq !== undefined && (
                       <button
@@ -623,7 +623,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
                 type="button"
                 onClick={onRoll}
                 disabled={rollingAnim}
-                className="h-10 px-3.5 rounded-xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 hover:bg-[#DF4E46] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="h-10 px-3.5 rounded-xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 hover:bg-[#A93229] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Dices className="w-4 h-4 shrink-0" />
                 {t.rollDiceBtn}
