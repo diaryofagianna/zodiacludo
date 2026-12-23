@@ -42,12 +42,12 @@ Có hai đường:
 - **tự động (khuyến nghị cho release):** Actions → chọn workflow **CI** → **Run workflow** trên nhánh `main`. Job `deploy-worker` chạy sau `verify`, chờ duyệt ở môi trường `production`, rồi preflight (Workers + D1), `wrangler deploy --dry-run`, `wrangler d1 migrations apply DB --remote`, `wrangler deploy`, kiểm `/health`. Không chạy khi push thường.
 - **tay (đổi cờ, sự cố, hoặc khi CI không dùng được):** các bước dưới, trên đúng commit đã xanh CI:
 
-1. **chuẩn bị:** `npx wrangler whoami` (đăng nhập bằng `wrangler login`, hoặc đặt `CLOUDFLARE_API_TOKEN` có quyền Workers Scripts Edit + D1 Edit; token của workflow backup chỉ có D1 Edit).
-2. **migration trước (nếu release có migration):** `npx wrangler d1 migrations apply DB --remote`, rồi `npx wrangler d1 migrations list DB --remote` phải không còn migration chờ. Làm trước khi deploy mã cần cột/bảng mới; migration chỉ thêm nên bản worker cũ vẫn chạy được (33).
-3. **deploy worker:** `npx wrangler deploy` (thêm `--var TEN_CỜ:giá-trị` nếu đổi cờ; deploy không kèm `--var` khôi phục `[vars]` trong `wrangler.toml`).
-4. **xác minh:** `curl -fsS https://zodiac-ludo-worker.diaryofagianna.workers.dev/health`; `npx wrangler deployments list --name zodiac-ludo-worker`; probe cờ sau ~10 giây (độ lan edge).
+1. **chuẩn bị:** `npx wrangler whoami` (đăng nhập bằng `wrangler login`, hoặc đặt `CLOUDFLARE_API_TOKEN` có quyền Workers Scripts Edit + D1 Edit; token của workflow backup chỉ có D1 Edit). Đặt `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_D1_DATABASE_ID`, rồi `npm run wrangler:config -- --out /tmp/wrangler.ci.toml`; mọi lệnh `--remote` dưới đây thêm `--config /tmp/wrangler.ci.toml` vì `wrangler.toml` không chứa id.
+2. **migration trước (nếu release có migration):** `npx wrangler d1 migrations apply DB --remote --config /tmp/wrangler.ci.toml`, rồi `npx wrangler d1 migrations list DB --remote --config /tmp/wrangler.ci.toml` phải không còn migration chờ. Làm trước khi deploy mã cần cột/bảng mới; migration chỉ thêm nên bản worker cũ vẫn chạy được (33).
+3. **deploy worker:** `npx wrangler deploy --config /tmp/wrangler.ci.toml` (thêm `--var TEN_CỜ:giá-trị` nếu đổi cờ; deploy không kèm `--var` khôi phục `[vars]` trong `wrangler.toml`).
+4. **xác minh:** `curl -fsS https://zodiac-ludo-worker.diaryofagianna.workers.dev/health`; `npx wrangler deployments list --name zodiac-ludo-worker --config /tmp/wrangler.ci.toml`; probe cờ sau ~10 giây (độ lan edge).
 5. **ghi lại:** version id worker, commit deploy và migration đã apply vào changelog tài liệu này.
-6. **rollback:** `npx wrangler rollback <version-id>` cho worker; D1 không tự rollback migration, dùng time travel/backup ở mục sự cố nếu cần.
+6. **rollback:** `npx wrangler rollback <version-id> --config /tmp/wrangler.ci.toml` cho worker; D1 không tự rollback migration, dùng time travel/backup ở mục sự cố nếu cần.
 
 GitHub Pages tự deploy từ main; Worker thì không.
 
