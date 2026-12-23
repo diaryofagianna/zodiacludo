@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Camera,
   Check,
@@ -19,6 +19,7 @@ import {
   type GameState,
 } from '../game/rules.ts';
 import { I18N, type Lang } from '../i18n.ts';
+import { useFocusTrap } from '../hooks/useFocusTrap.ts';
 import { HorsePiece } from './HorsePiece.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { SeatShapeBadge } from './SeatShapeBadge.tsx';
@@ -50,6 +51,8 @@ export const PauseModal: React.FC<PauseModalProps> = ({
 }) => {
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [exported, setExported] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(open, containerRef);
   if (!open) return null;
   const t = I18N[lang];
 
@@ -58,6 +61,8 @@ export const PauseModal: React.FC<PauseModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="pause-title"
+      ref={containerRef}
+      tabIndex={-1}
       className="absolute inset-0 z-50 flex items-center justify-center safe-frame bg-[#321E14]/55 pointer-events-auto"
     >
       <div className="w-full max-w-sm max-h-full overflow-y-auto custom-scrollbar bg-[#FAF0DC] border-2 border-[#321E14] rounded-3xl shadow-2xl p-5 sm:p-6 text-center text-[#321E14]">
@@ -197,6 +202,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   onOpenReplay,
 }) => {
   const [shared, setShared] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(gameState.phase === 'ENDED', containerRef);
 
   if (gameState.phase !== 'ENDED') return null;
   const t = I18N[lang];
@@ -244,6 +251,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="victory-title"
+      ref={containerRef}
+      tabIndex={-1}
       className="absolute inset-0 z-40 flex flex-col items-center justify-between safe-frame pointer-events-none"
     >
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Film,
@@ -16,6 +16,7 @@ import {
 } from '../game/playerProfile.ts';
 import type { BotDifficulty } from '../game/rules.ts';
 import { I18N, type Lang } from '../i18n.ts';
+import { useFocusTrap } from '../hooks/useFocusTrap.ts';
 import { fetchLeaderboard, type LeaderboardEntryLite } from '../game/onlineReplay.ts';
 import { HorsePiece } from './HorsePiece.tsx';
 
@@ -73,6 +74,9 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
     };
   }, [open, tab, apiBaseUrl]);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(open, containerRef);
+
   if (!open) return null;
 
   const rate = calcWinRate(playerProfile);
@@ -99,6 +103,8 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="records-modal-title"
+      ref={containerRef}
+      tabIndex={-1}
       className="absolute inset-0 z-50 flex items-center justify-center safe-frame bg-[#321E14]/55 pointer-events-auto"
       onClick={onClose}
     >

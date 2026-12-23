@@ -14,6 +14,7 @@ import { authClient } from './game/authClient.ts';
 import { buildOnlineReplay, fetchOnlineReplay } from './game/onlineReplay.ts';
 import { ONLINE_API_BASE, ONLINE_ENABLED, ONLINE_WS_BASE } from './game/onlineConfig.ts';
 import { useOnlineRoom } from './hooks/useOnlineRoom.ts';
+import { useFocusTrap } from './hooks/useFocusTrap.ts';
 import { buildOnlineMoveMessage } from './game/onlineCommands.ts';
 import type { GameState } from './game/rules.ts';
 import type { ProtocolSnapshotPayload } from './game/protocol.ts';
@@ -166,6 +167,11 @@ export const App: React.FC = () => {
     handleExecuteMove: localHandleExecuteMove,
     handleAmbiguousMove: localHandleAmbiguousMove,
   } = session;
+
+  const handoffRef = useRef<HTMLDivElement>(null);
+  const dicePickerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(screen === 'playing' && handoffPendingSeat !== null, handoffRef);
+  useFocusTrap(ambiguousMoves !== null, dicePickerRef);
 
   // --- online (v1.1) -------------------------------------------------------
   const [onlineGame, setOnlineGame] = useState<GameState | null>(null);
@@ -1062,6 +1068,8 @@ export const App: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
+          ref={handoffRef}
+          tabIndex={-1}
           className="absolute inset-0 z-40 flex items-center justify-center safe-frame bg-[#321E14]/95 p-4"
         >
           <div className="w-full max-w-sm bg-[#FAF0DC] border-2 border-[#321E14] rounded-3xl shadow-2xl p-6 text-center text-[#321E14] space-y-4">
@@ -1148,9 +1156,16 @@ export const App: React.FC = () => {
       />
 
       {ambiguousMoves && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#080E24]/55 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dice-picker-title"
+          ref={dicePickerRef}
+          tabIndex={-1}
+          className="absolute inset-0 z-50 flex items-center justify-center bg-[#080E24]/55 p-4"
+        >
           <div className="w-full max-w-xs animate-pop-in rounded-3xl border-2 border-[#321E14] bg-[#FAF0DC] p-4 shadow-toy">
-            <h3 className="font-display text-base font-black text-[#321E14]">
+            <h3 id="dice-picker-title" className="font-display text-base font-black text-[#321E14]">
               {t.pickDieTitle}
             </h3>
             <div className="mt-3 flex flex-col gap-2">

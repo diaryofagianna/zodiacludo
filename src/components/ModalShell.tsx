@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { X } from 'lucide-react';
+import { useFocusTrap } from '../hooks/useFocusTrap.ts';
 
 interface ModalShellProps {
   title: string;
@@ -20,6 +21,8 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   icon,
   children,
 }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, containerRef);
   return (
     <div
       className="absolute inset-0 z-50 flex items-center justify-center bg-[#080E24]/60 p-3 sm:p-4"
@@ -31,6 +34,8 @@ export const ModalShell: React.FC<ModalShellProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        ref={containerRef}
+        tabIndex={-1}
         className="flex max-h-[86vh] w-full max-w-lg animate-pop-in flex-col overflow-hidden rounded-3xl border-2 border-[#321E14] bg-[#FAF0DC] shadow-toy"
       >
         <header className="flex items-center justify-between gap-2 border-b-2 border-[#321E14]/12 px-4 py-3">

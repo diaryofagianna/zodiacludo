@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, Grid2x2, Loader2, X } from 'lucide-react';
 import { SEAT_THEMES, type SeatIndex } from '../game/boardGeometry.ts';
 import { CHARACTER_IDS, type CharacterId } from '../game/characters.ts';
 import { I18N, type Lang } from '../i18n.ts';
+import { useFocusTrap } from '../hooks/useFocusTrap.ts';
 
 const DISPLAY_SEATS: SeatIndex[] = [3, 2, 0, 1];
 const EXPORT_SIZES = [256, 512, 1024] as const;
@@ -116,6 +117,9 @@ export const MascotExportModal: React.FC<MascotExportModalProps> = ({
     };
   }, [open, seat, size]);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(open, containerRef);
+
   if (!open) return null;
 
   const seatSlug = t.seatShortNames[seat].replace(/\s+/g, '-');
@@ -201,6 +205,8 @@ export const MascotExportModal: React.FC<MascotExportModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="mascot-export-title"
+      ref={containerRef}
+      tabIndex={-1}
       className="absolute inset-0 z-50 flex items-center justify-center safe-frame bg-[#321E14]/55 pointer-events-auto"
       onClick={onClose}
     >

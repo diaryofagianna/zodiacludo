@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { SEAT_THEMES, type SeatIndex } from '../game/boardGeometry.ts';
 import { CHARACTER_IDS, type CharacterId } from '../game/characters.ts';
 import { I18N, type Lang } from '../i18n.ts';
 import { loadSeatCharacterGallery3D } from '../scene/avatarSnapshotClient.ts';
+import { useFocusTrap } from '../hooks/useFocusTrap.ts';
 import { HorsePiece } from './HorsePiece.tsx';
 
 // Display order matching the 4 seat tabs: Blue (3), Yellow (2), Red (0), Green (1)
@@ -25,6 +26,8 @@ export const CharacterSelector: React.FC<CharacterSelectorProps> = ({
   disabledCharacters,
 }) => {
   const [activeTab, setActiveTab] = useState<SeatIndex | null>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(activeTab !== null, pickerRef);
   const [galleries, setGalleries] = useState<
     Partial<Record<SeatIndex, Record<CharacterId, string>>>
   >({});
@@ -60,6 +63,8 @@ export const CharacterSelector: React.FC<CharacterSelectorProps> = ({
       {/* Opened 12-Zodiac + Classic Horse Picker Panel */}
       {activeTab !== null && (
         <div
+          ref={pickerRef}
+          tabIndex={-1}
           role="dialog"
           aria-label={t.characterPickerTitle(t.seatShortNames[activeTab])}
           className="mb-2 bg-[#FAF0DC]/98 border-2 border-[#321E14] rounded-3xl p-2.5 sm:p-4 [@media(max-height:500px)]:p-2.5 shadow-2xl text-[#321E14]"

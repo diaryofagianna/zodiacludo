@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import {
   CLOCKWISE_SEATS,
@@ -13,6 +13,7 @@ import {
   type ReplayEvent,
 } from '../game/playerProfile.ts';
 import { I18N, type Lang } from '../i18n.ts';
+import { useFocusTrap } from '../hooks/useFocusTrap.ts';
 import { SeatShapeBadge } from './SeatShapeBadge.tsx';
 
 interface ReplayModalProps {
@@ -67,6 +68,9 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
     return () => window.clearTimeout(timer);
   }, [open, playing, stepIdx, events.length]);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(open && Boolean(match), containerRef);
+
   if (!open || !match) return null;
 
   const current = events[stepIdx] ?? null;
@@ -116,6 +120,8 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="replay-modal-title"
+      ref={containerRef}
+      tabIndex={-1}
       className="absolute inset-0 z-50 flex items-center justify-center safe-frame bg-[#321E14]/60 pointer-events-auto"
       onClick={onClose}
     >

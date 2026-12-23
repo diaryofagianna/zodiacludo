@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { X } from 'lucide-react';
 import { I18N, type Lang } from '../i18n.ts';
+import { useFocusTrap } from '../hooks/useFocusTrap.ts';
 
 interface RulesModalProps {
   open: boolean;
@@ -9,11 +10,15 @@ interface RulesModalProps {
 }
 
 export const RulesModal: React.FC<RulesModalProps> = ({ open, lang, onClose }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(open, containerRef);
   if (!open) return null;
   const t = I18N[lang];
 
   return (
     <div
+      ref={containerRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="rules-title"

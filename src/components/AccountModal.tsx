@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { LogIn, LogOut, Trash2, UserRound, X } from 'lucide-react';
 import { authClient, type AuthConfig, type AuthErrorCode, type AuthProvider, type AuthState } from '../game/authClient.ts';
 import { I18N, type I18nStrings, type Lang } from '../i18n.ts';
+import { useFocusTrap } from '../hooks/useFocusTrap.ts';
 
 function authErrorText(t: I18nStrings, code: AuthErrorCode): string {
   switch (code) {
@@ -49,6 +50,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({ open, lang, onClose,
     };
   }, [open, onAccountChange]);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(open, containerRef);
+
   if (!open) return null;
 
   const login = async (provider: AuthProvider) => {
@@ -88,6 +92,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({ open, lang, onClose,
       role="dialog"
       aria-modal="true"
       aria-labelledby="account-modal-title"
+      ref={containerRef}
+      tabIndex={-1}
       className="absolute inset-0 z-50 flex items-center justify-center safe-frame bg-[#321E14]/60 pointer-events-auto"
       onClick={onClose}
     >
