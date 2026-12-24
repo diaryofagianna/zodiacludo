@@ -707,4 +707,108 @@ await check('test-sec-026 [req-sec-002]: auth routes never echo a loopback origi
   assert.equal(pages.headers.get('access-control-allow-origin'), 'https://diaryofagianna.github.io');
 });
 
+await check('test-sec-029 [req-sec-002]: OAuth redirect + complete postMessage never trust loopback unless the dev flag is on', async () => {
+  // P0-1 follow-up: the origin gate was fixed in 1a317d3; this locks the two
+  // redirect sinks (`safeRedirect` and `/api/auth/complete`'s postMessage target)
+  // so a production Worker cannot hand the one-time exchange code to a loopback page.
+  const wranglerToml = fs.readFileSync(path.resolve('wrangler.toml'), 'utf8');
+  assert.match(
+    wranglerToml,
+    /^\s*ALLOW_LOCALHOST_ORIGINS\s*=\s*"false"\s*$/m,
+    'production wrangler.toml must keep ALLOW_LOCALHOST_ORIGINS="false"',
+  );
+
+  const PAGES = 'https://diaryofagianna.github.io';
+  const WORKER_ORIGIN = 'https://api.zodiac.example';
+  const pendingInserts = [];
+  const stubDb = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          if (/INSERT INTO auth_pending/i.test(sql)) pendingInserts.push(values);
+          return {
+            run: async () => ({ success: true }),
+            all: async () => ({ results: [] }),
+          };
+        },
+      };
+    },
+  };
+  const baseEnv = {
+    ALLOWED_ORIGINS: PAGES,
+    OIDC_GOOGLE_CLIENT_ID: 'test-google-client-id',
+    OIDC_GOOGLE_CLIENT_SECRET: 'test-google-client-secret',
+    DB: stubDb,
+  };
+  const start = (env, redirect) => {
+    const url = `${WORKER_ORIGIN}/api/auth/start?provider=google&redirect=${encodeURIComponent(redirect)}`;
+    return worker.fetch(new Request(url, { headers: { origin: PAGES } }), { ...baseEnv, ...env });
+  };
+  const complete = (env, to, code = 'exchange_code_0123456789abcdef') =>
+    worker.fetch(
+      new Request(`${WORKER_ORIGIN}/api/auth/complete?code=${encodeURIComponent(code)}&to=${encodeURIComponent(to)}`, {
+        headers: { origin: PAGES },
+      }),
+      { ...baseEnv, ...env },
+    );
+
+  // Production: loopback and foreign redirect targets are rejected before any DB write.
+  for (const bad of [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'https://localhost:3000',
+    'http://localhost.evil.example',
+    'https://evil.example',
+    'https://diaryofagianna.github.io.evil.example',
+  ]) {
+    const res = await start({}, bad);
+    assert.equal(res.status, 400, `redirect ${bad} must be rejected`);
+    assert.equal((await res.json()).error, 'invalid_redirect');
+  }
+  const explicitOff = await start({ ALLOW_LOCALHOST_ORIGINS: 'false' }, 'http://localhost:3000');
+  assert.equal(explicitOff.status, 400, 'even an explicit "false" flag stays closed');
+  assert.equal(pendingInserts.length, 0, 'rejected redirects never reach auth_pending');
+
+  // Allowed targets: the Pages origin, the Worker's own origin, and (dev only) loopback.
+  const pagesStart = await start({}, PAGES);
+  assert.equal(pagesStart.status, 302);
+  assert.ok(pagesStart.headers.get('location').startsWith('https://accounts.google.com/'));
+  assert.equal(pendingInserts.length, 1);
+  assert.equal(pendingInserts[0].at(-3), `${PAGES}/`, 'stored redirect_uri is the allowlisted Pages origin');
+
+  const sameOrigin = await start({}, `${WORKER_ORIGIN}/play`);
+  assert.equal(sameOrigin.status, 302, 'same-origin redirect stays allowed');
+
+  const devStart = await start({ ALLOW_LOCALHOST_ORIGINS: 'true' }, 'http://localhost:3000');
+  assert.equal(devStart.status, 302, 'dev flag opts loopback redirects in');
+  assert.equal(pendingInserts.at(-1).at(-3), 'http://localhost:3000/');
+
+  // `/api/auth/complete`: the postMessage target is strict-origin validated.
+  const prodLoopback = await complete({}, 'http://localhost:3000');
+  assert.equal(prodLoopback.status, 200);
+  const prodLoopbackHtml = await prodLoopback.text();
+  assert.ok(prodLoopbackHtml.includes('target=""'), 'production loopback target must collapse to empty');
+  assert.equal(prodLoopbackHtml.includes('localhost:3000'), false, 'loopback target never reaches the page script');
+
+  const prodPages = await complete({}, `${PAGES}/some/path?x=1`);
+  const prodPagesHtml = await prodPages.text();
+  assert.ok(prodPagesHtml.includes(`target=${JSON.stringify(PAGES)}`), 'Pages origin is allowed');
+  assert.equal(prodPagesHtml.includes('/some/path'), false, 'only the origin survives, not the path');
+
+  for (const bad of ['https://evil.example', 'https://diaryofagianna.github.io.evil.example', 'http://127.0.0.1:8787']) {
+    const body = await (await complete({}, bad)).text();
+    assert.ok(body.includes('target=""'), `${bad} must not become a postMessage target`);
+  }
+
+  const devComplete = await complete({ ALLOW_LOCALHOST_ORIGINS: 'true' }, 'http://localhost:3000/play');
+  const devHtml = await devComplete.text();
+  assert.ok(devHtml.includes('target="http://localhost:3000"'), 'dev flag opts loopback postMessage in');
+
+  // The exchange code is regex-validated, so a crafted value cannot break out of the script.
+  const badCode = await complete({}, PAGES, '");alert(1);//');
+  const badCodeHtml = await badCode.text();
+  assert.ok(badCodeHtml.includes('code=""'), 'non-matching code collapses to empty');
+  assert.equal(badCodeHtml.includes('alert(1)'), false, 'crafted code is not reflected');
+});
+
 console.log(`\nsec.test.mjs: ${passed} passed`);

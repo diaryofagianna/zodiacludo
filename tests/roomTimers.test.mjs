@@ -630,4 +630,207 @@ await check('test-e2e-028 [req-be-007][req-seat-004] a non-mutating ping still r
   );
 });
 
+/** Storage that clones on put/get like a real DO serialising to disk (in-memory references must not leak). */
+function clonedStore() {
+  const store = new Map();
+  const state = () => ({
+    storage: {
+      get: async (key) => {
+        const value = store.get(key);
+        return value === undefined ? undefined : structuredClone(value);
+      },
+      put: async (key, value) => {
+        store.set(key, structuredClone(value));
+      },
+      deleteAll: async () => store.clear(),
+      setAlarm: async () => {},
+    },
+    blockConcurrencyWhile: async (fn) => fn(),
+  });
+  const env = {
+    CHAT_ENABLED: 'true',
+    DB: {
+      prepare: () => ({
+        bind() {
+          return this;
+        },
+        run: async () => ({}),
+        all: async () => ({ results: [] }),
+      }),
+      batch: async () => [],
+    },
+  };
+  return { store, state, env };
+}
+
+function timerSocket(connectionId, roomCode, sent, resumeToken = null) {
+  return {
+    send: (data) => sent.push(JSON.parse(data)),
+    close: () => {},
+    deserializeAttachment: () => ({
+      connectionId,
+      roomCode,
+      clientIpKey: `ip-${connectionId}`,
+      ...(resumeToken ? { resumeToken } : {}),
+    }),
+  };
+}
+
+/** Host + guest in a started match through a real RoomDurableObject at deterministic timestamps. */
+async function startedDurableRoom(code, store, state, env, nowRef) {
+  const hostSent = [];
+  const guestSent = [];
+  const room = new RoomDurableObject(state(), env);
+  const hostToken = 'HOST_RESUME_TOKEN_0123456789abcdefghijklmnopqrstuvwxyz';
+  const host = timerSocket('conn-host', code, hostSent, hostToken);
+  const guest = timerSocket('conn-guest', code, guestSent);
+  const t0 = 1_700_000_000_000;
+  const at = (offset) => {
+    nowRef.now = t0 + offset;
+  };
+  const send = (ws, payload) => room.webSocketMessage(ws, JSON.stringify({ v: 2, ...payload }));
+
+  at(0);
+  await send(host, {
+    type: 'hello',
+    roomCode: code,
+    intent: 'create',
+    guestId: 'g-host',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'Host',
+  });
+  assert.equal(hostSent[0]?.type, 'welcome', 'create welcome reaches the host');
+  at(1_000);
+  await send(guest, {
+    type: 'hello',
+    roomCode: code,
+    intent: 'join',
+    guestId: 'g-guest',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'Guest',
+  });
+  at(2_000);
+  await send(host, { type: 'ready', cmdId: 'rd-h', characterId: 'ty' });
+  at(3_000);
+  await send(guest, { type: 'ready', cmdId: 'rd-g', characterId: 'dan' });
+  at(4_000);
+  await send(host, { type: 'updatesettings', cmdId: 'set-1', settings: { startingSeatMode: 0 } });
+  at(5_000);
+  await send(host, { type: 'startmatch', cmdId: 'st-1' });
+  assert.ok(hostSent.some((m) => m.type === 'matchstarted'), 'match started');
+  return { room, host, guest, hostSent, guestSent, hostToken, t0, send };
+}
+
+await check('test-e2e-029 [req-be-007][req-seat-004]: ping and requestsnapshot persist lastContactAt so an evicted room does not disconnect an active seat', async () => {
+  const code = 'PST29A';
+  const { store, state, env } = clonedStore();
+  const nowRef = { now: 0 };
+  const realNow = Date.now;
+  Date.now = () => nowRef.now;
+  try {
+    const { guest, guestSent, t0, send } = await startedDurableRoom(code, store, state, env, nowRef);
+    assert.equal(
+      store.get('room_state_v2').seats[1].lastContactAt,
+      t0 + 3_000,
+      'guest contact starts at its last mutating frame (ready)',
+    );
+
+    // A connected guest keeps heartbeating: ping, then snapshot. Both used to return
+    // mutated=false, so the refreshed lastContactAt only lived in memory.
+    nowRef.now = t0 + 25_000;
+    await send(guest, { type: 'ping', t: nowRef.now });
+    assert.equal(guestSent.at(-1).type, 'pong');
+    assert.equal(store.get('room_state_v2').seats[1].lastContactAt, t0 + 25_000, 'ping persists lastContactAt');
+
+    nowRef.now = t0 + 30_000;
+    await send(guest, { type: 'requestsnapshot', fromSeq: 0 });
+    assert.equal(guestSent.at(-1).type, 'snapshot');
+    assert.equal(
+      store.get('room_state_v2').seats[1].lastContactAt,
+      t0 + 30_000,
+      'requestsnapshot persists lastContactAt',
+    );
+
+    // Evict the DO and fire the alarm at t0+49s. The host's last frame is 44s old
+    // (inside 45s). The guest's durable contact is 19s old; the stale pre-P0-2 value
+    // (t0+3s) would be 46s old and the alarm would mark the active guest disconnected,
+    // handing its seat to a bot after the 60s hold.
+    nowRef.now = t0 + 49_000;
+    const woken = new RoomDurableObject(state(), env);
+    await woken.alarm();
+    const saved = store.get('room_state_v2');
+    assert.equal(saved.seats[1].humanStatus, 'connected', 'actively heartbeating guest stays connected after eviction + alarm');
+    assert.equal(saved.seats[0].humanStatus, 'connected', 'host within 45s stays connected');
+
+    // The same alarm still disconnects a seat that really goes silent past 45s.
+    nowRef.now = t0 + 75_001;
+    const wokenAgain = new RoomDurableObject(state(), env);
+    await wokenAgain.alarm();
+    assert.equal(store.get('room_state_v2').seats[1].humanStatus, 'disconnected', 'silent seat still times out at 45s');
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+await check('test-e2e-030 [req-be-007][req-seat-004]: resume on a still-connected seat persists the new connectionId across eviction', async () => {
+  const code = 'RSN3XA';
+  const { store, state, env } = clonedStore();
+  const nowRef = { now: 0 };
+  const realNow = Date.now;
+  Date.now = () => nowRef.now;
+  try {
+    const { room, hostSent, hostToken, t0 } = await startedDurableRoom(code, store, state, env, nowRef);
+    assert.equal(store.get('room_state_v2').seats[0].connectionId, 'conn-host', 'host connection persisted at start');
+
+    // A new socket resumes the host while the old socket has not been noticed as gone
+    // (e.g. mobile network switch). The seat was never marked disconnected.
+    nowRef.now = t0 + 6_000;
+    const newHostSent = [];
+    const newHost = timerSocket('conn-host-new', code, newHostSent);
+    await room.webSocketMessage(
+      newHost,
+      JSON.stringify({
+        v: 2,
+        type: 'hello',
+        roomCode: code,
+        intent: 'join',
+        resumeToken: hostToken,
+        clientVersion: '1.1.0',
+        rulesVersion: RULES_VERSION,
+      }),
+    );
+    assert.equal(newHostSent[0]?.type, 'welcome', 'resume returns a welcome to the new socket');
+    assert.equal(newHostSent[0].seat, 0);
+    assert.ok(
+      hostSent.some((m) => m.type === 'error' && m.code === 'session_replaced'),
+      'old socket is told it was replaced',
+    );
+    assert.equal(
+      store.get('room_state_v2').seats[0].connectionId,
+      'conn-host-new',
+      'new connectionId is persisted even though the seat was not disconnected',
+    );
+    assert.equal(store.get('room_state_v2').seats[0].lastContactAt, t0 + 6_000);
+
+    // Evict, wake from storage, and use the resumed socket without another handshake.
+    nowRef.now = t0 + 7_000;
+    const wokenSent = [];
+    const woken = new RoomDurableObject(state(), env);
+    await woken.webSocketMessage(
+      timerSocket('conn-host-new', code, wokenSent),
+      JSON.stringify({ v: 2, type: 'requestsnapshot', fromSeq: 0 }),
+    );
+    assert.equal(wokenSent[0]?.type, 'snapshot', 'resumed socket is rehydrated after eviction');
+    assert.equal(
+      wokenSent.some((m) => m.type === 'error' && m.code === 'invalid_token'),
+      false,
+      'no invalid_token after eviction',
+    );
+  } finally {
+    Date.now = realNow;
+  }
+});
+
 console.log(`\nroomTimers.test.mjs: ${passed} passed`);

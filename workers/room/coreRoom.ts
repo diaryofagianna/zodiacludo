@@ -181,12 +181,16 @@ export class RoomCore extends RoomCoreGameplay {
     }
 
     const seat = this.seats[ctx.seat];
+    const previousLastContactAt = seat.lastContactAt;
     seat.lastContactAt = nowMs;
 
     switch (msg.type) {
       case 'ping':
+        // A heartbeat from a live seat is real progress: persist it so an eviction
+        // between pings cannot resurrect a stale `lastContactAt` and let the alarm
+        // mark an actively pinging player as disconnected (P0-2).
         return {
-          ...this.emptyOutcome(false),
+          ...this.emptyOutcome(previousLastContactAt !== nowMs),
           direct: [{ v: PROTOCOL_VERSION, type: 'pong', t: msg.t, serverTime: nowMs }],
         };
       case 'requestsnapshot': {
@@ -198,7 +202,7 @@ export class RoomCore extends RoomCoreGameplay {
           };
         }
         return {
-          ...this.emptyOutcome(false),
+          ...this.emptyOutcome(previousLastContactAt !== nowMs),
           direct: [
             {
               v: PROTOCOL_VERSION,
@@ -298,7 +302,10 @@ export class RoomCore extends RoomCoreGameplay {
         };
       }
 
-      const replaceConnectionId = seat.connectionId && seat.connectionId !== connectionId ? seat.connectionId : null;
+      const previousConnectionId = seat.connectionId;
+      const previousLastContactAt = seat.lastContactAt;
+      const previousAccountId = seat.accountId;
+      const replaceConnectionId = previousConnectionId && previousConnectionId !== connectionId ? previousConnectionId : null;
       if (replaceConnectionId) {
         this.connections.delete(replaceConnectionId);
       }
@@ -312,6 +319,15 @@ export class RoomCore extends RoomCoreGameplay {
         seat.seatHoldDeadlineAt = null;
         this.syncSeatToGameState(seat.seat);
       }
+      // Re-hello on a seat that is still marked connected also changes durable state
+      // (new `connectionId`, refreshed contact time, bound account). Returning
+      // `wasDisconnected` alone skipped the storage write, so after an eviction the
+      // new socket failed `rehydrateConnection` with `invalid_token` (P0-2).
+      const mutated =
+        wasDisconnected ||
+        previousConnectionId !== connectionId ||
+        previousLastContactAt !== nowMs ||
+        previousAccountId !== seat.accountId;
       this.connections.set(connectionId, {
         connectionId,
         seat: seat.seat,
@@ -348,7 +364,7 @@ export class RoomCore extends RoomCoreGameplay {
         ],
         broadcast,
         replaceConnectionId,
-        mutated: wasDisconnected,
+        mutated,
         nextAlarmAt: this.getNextAlarmAt(nowMs),
       };
     }
