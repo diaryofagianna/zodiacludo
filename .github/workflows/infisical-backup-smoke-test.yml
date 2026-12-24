@@ -1,0 +1,41 @@
+name: Infisical backup OIDC smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    # Reuse the existing GitHub Environment so its OIDC subject policy matches
+    # the identity already used by .github/workflows/d1-backup.yml.
+    environment: backup
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Fetch smoke-test secret from Infisical
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          export-type: env
+          identity-id: ${{ vars.INFISICAL_BACKUP_IDENTITY_ID }}
+          oidc-audience: https://github.com/diaryofagianna
+          project-id: ${{ vars.INFISICAL_BACKUP_PROJECT_ID }}
+          env-slug: dev
+          secret-path: /
+          secret-name: BACKUP_OIDC_SMOKE_TEST
+          recursive: false
+          include-imports: false
+
+      - name: Verify secret access without printing its value
+        shell: bash
+        run: |
+          if [[ "${BACKUP_OIDC_SMOKE_TEST:-}" != "ok" ]]; then
+            echo "::error::Infisical OIDC smoke-test secret is missing or does not match."
+            exit 1
+          fi
+          echo "Infisical OIDC authentication and read access verified."
