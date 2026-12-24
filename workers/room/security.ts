@@ -109,6 +109,19 @@ export function parseAllowedOrigins(envValue: string | undefined): string[] {
 }
 
 /**
+ * Worker routes whose handling wakes a Room object or reads D1, so a disallowed browser
+ * Origin must be refused before routing there (req-sec-002, req-be-009). `/health` is absent
+ * so monitors keep observing a disabled Worker, and `/api/auth/*` is absent because
+ * `/api/auth/config` answers every Origin by design and the OIDC routes carry their own checks.
+ */
+const WORKER_ORIGIN_GATE_RE =
+  /^(?:\/api\/rooms\/[^/]+|\/room\/[^/]+|\/api\/matches\/[a-zA-Z0-9_-]+\/replay|\/api\/leaderboard)$/;
+
+export function isWorkerOriginGatedRoute(pathname: string): boolean {
+  return WORKER_ORIGIN_GATE_RE.test(pathname);
+}
+
+/**
  * Runtime feature flags are Worker environment variables (docs/41), never KV (docs/32).
  * Default-on so a missing variable cannot silently disable the game on a partial deploy.
  */

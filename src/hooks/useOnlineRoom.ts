@@ -289,7 +289,6 @@ export function useOnlineRoom({
     lastMatchEnded,
     rollSignal,
     getMatchId: () => clientRef.current?.getMatchId() ?? null,
-    isHost: room !== null && clientId !== '' && room.hostClientId === clientId,
     wsUrl: (code: string) => buildRoomWebSocketUrl(wsBaseUrl, code),
     createRoom,
     joinRoom,

@@ -250,13 +250,8 @@ export interface I18nStrings {
   zoomOut: string;
   cameraLock: string;
 
-  victoryTitle: (winner: string) => string;
-  victoryBotTitle: string;
-  rankingTitle: string;
   rankRow: (seat: string, character: string, done: number, points: number) => string;
   playAgain: string;
-  backHome: string;
-  drawTitle: string;
   victoryFinishedRoomNote: string;
 
   leaveConfirmTitle: string;
@@ -277,7 +272,6 @@ export interface I18nStrings {
   pauseLocalNote: string;
   resumeGame: string;
   restartGame: string;
-  backToLobby: string;
   backToHome: string;
   exportBoardTitle: string;
   exportBoardSaved: string;

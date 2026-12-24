@@ -16,6 +16,7 @@ import {
   isAllowedOrigin,
   isDevLocalhostOrigin,
   isWorkerFlagEnabled,
+  isWorkerOriginGatedRoute,
   normalizeRoomCode,
   redactForLog,
   sanitizeChatText,
@@ -72,6 +73,14 @@ check('test-sec-002 [req-sec-002]: WebSocket origin allowlist enforces exact ori
   assert.equal(isDevLocalhostOrigin('http://localhost:4173'), true);
   assert.equal(isDevLocalhostOrigin('https://localhost:4173'), false);
   assert.equal(isDevLocalhostOrigin('http://localhost.evil.example'), false);
+
+  // Which paths the Worker-level origin gate covers (test-sec-030 proves the behaviour).
+  assert.equal(isWorkerOriginGatedRoute('/api/rooms/AB23CD'), true);
+  assert.equal(isWorkerOriginGatedRoute('/room/AB23CD'), true);
+  assert.equal(isWorkerOriginGatedRoute('/api/matches/m-1/replay'), true);
+  assert.equal(isWorkerOriginGatedRoute('/api/leaderboard'), true);
+  assert.equal(isWorkerOriginGatedRoute('/health'), false, 'monitors must keep polling');
+  assert.equal(isWorkerOriginGatedRoute('/api/auth/config'), false, 'auth routes carry their own checks');
 });
 
 check('test-sec-003 [req-sec-003]: CSP validator rejects unsafe-eval and unsafe-inline script-src', () => {
@@ -809,6 +818,96 @@ await check('test-sec-029 [req-sec-002]: OAuth redirect + complete postMessage n
   const badCodeHtml = await badCode.text();
   assert.ok(badCodeHtml.includes('code=""'), 'non-matching code collapses to empty');
   assert.equal(badCodeHtml.includes('alert(1)'), false, 'crafted code is not reflected');
+});
+
+await check('test-sec-030 [req-sec-002][req-be-009]: the Worker refuses a foreign origin before waking a room object or reading D1', async () => {
+  const PAGES = 'https://diaryofagianna.github.io';
+  const EVIL = 'https://evil.example';
+  let roomWakeups = 0;
+  let shardFetches = 0;
+  let prepares = 0;
+  const env = {
+    ALLOWED_ORIGINS: PAGES,
+    PUBLIC_REPLAY_ENABLED: 'true',
+    LEADERBOARD_ENABLED: 'true',
+    DB: {
+      prepare() {
+        prepares += 1;
+        return {
+          bind() {
+            return { all: async () => ({ results: [] }), run: async () => ({ success: true }) };
+          },
+        };
+      },
+    },
+    RATE_SHARD: {
+      idFromName: (name) => ({ toString: () => name }),
+      get: () => ({
+        fetch: async () => {
+          shardFetches += 1;
+          return new Response(JSON.stringify({ allowed: true, retryAfterSeconds: 0 }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        },
+      }),
+    },
+    ROOM: {
+      idFromName: (name) => ({ toString: () => name }),
+      get: () => ({
+        fetch: async () => {
+          roomWakeups += 1;
+          return new Response(JSON.stringify({ error: 'room_reached' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        },
+      }),
+    },
+  };
+  const call = (pathname, origin) =>
+    worker.fetch(
+      new Request(`https://api.zodiac.example${pathname}`, {
+        headers: origin === undefined ? {} : { origin },
+      }),
+      env,
+    );
+
+  // Room lookup, room upgrade, replay and leaderboard all answered from D1 or a Room object
+  // for a foreign origin; now the router itself closes them.
+  for (const pathname of ['/api/rooms/AB23CD', '/room/AB23CD', '/api/matches/m1/replay', '/api/leaderboard']) {
+    const res = await call(pathname, EVIL);
+    assert.equal(res.status, 403, `${pathname} must be refused at the edge`);
+    assert.equal((await res.json()).error, 'origin_not_allowed');
+    assert.equal(res.headers.get('access-control-allow-origin'), null, `${pathname} must not grant CORS`);
+  }
+  assert.equal(roomWakeups, 0, 'a foreign origin never instantiates a Room object');
+  assert.equal(shardFetches, 0, 'a foreign origin never pays for a rate-limit shard either');
+  assert.equal(prepares, 0, 'a foreign origin never reaches D1');
+
+  // The gate is route-scoped: /health stays observable and the public auth config still
+  // answers every origin (the CORS header is what test-sec-026 locks).
+  const health = await call('/health', EVIL);
+  assert.equal(health.status, 200, '/health must stay reachable for monitors');
+  assert.equal((await call('/api/auth/config', EVIL)).status, 200, 'auth routes keep their own checks');
+  assert.equal(roomWakeups, 0);
+
+  // An allowed origin is unaffected. The room response is forwarded verbatim, so the room
+  // object owns its CORS header; the Worker-built routes show it directly.
+  const allowed = await call('/room/AB23CD', PAGES);
+  assert.equal(allowed.status, 200, 'an allowed origin still reaches the room object');
+  assert.equal(roomWakeups, 1);
+
+  const board = await call('/api/leaderboard', PAGES);
+  assert.equal(board.status, 200, 'an allowed origin still reads the leaderboard');
+  assert.equal(board.headers.get('access-control-allow-origin'), PAGES);
+  assert.equal(prepares, 1, 'the D1 read runs for an allowed origin');
+
+  // A request with no Origin header (non-browser tooling) is not newly refused by the hoist:
+  // it still falls through to the room object, which keeps its own check (test-sec-027).
+  await call('/api/rooms/AB23CD', undefined);
+  assert.equal(roomWakeups, 2, 'a missing Origin still reaches the room object gate');
+  assert.equal(shardFetches, 1, 'the unauthenticated lookup is still rate limited');
 });
 
 console.log(`\nsec.test.mjs: ${passed} passed`);

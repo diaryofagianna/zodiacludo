@@ -8,7 +8,6 @@ import {
   RotateCcw,
   Share2,
   Trophy,
-  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -30,10 +29,8 @@ interface PauseModalProps {
   lang: Lang;
   onChangeLang: (lang: Lang) => void;
   isOnline: boolean;
-  isHost: boolean;
   onResume: () => void;
   onRestart: () => void;
-  onBackToLobby?: () => void;
   onExportBoard?: () => void;
   onQuitToTitle: () => void;
 }
@@ -43,10 +40,8 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   lang,
   onChangeLang,
   isOnline,
-  isHost,
   onResume,
   onRestart,
-  onBackToLobby,
   onExportBoard,
   onQuitToTitle,
 }) => {
@@ -98,17 +93,6 @@ export const PauseModal: React.FC<PauseModalProps> = ({
             >
               <RotateCcw className="w-4 h-4" />
               {t.restartGame}
-            </button>
-          )}
-
-          {isOnline && isHost && onBackToLobby && (
-            <button
-              type="button"
-              onClick={onBackToLobby}
-              className="w-full h-12 px-4 rounded-2xl bg-[#C3DCCA] border border-[#321E14]/40 text-[#321E14] font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#B2D3BC] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Users className="w-4 h-4" />
-              {t.backToLobby}
             </button>
           )}
 
@@ -185,11 +169,9 @@ interface VictoryModalProps {
   /** Local-session tally only; an online match has no client-side kick counter to show. */
   kicksBySeat?: Partial<Record<SeatIndex, number>> | null;
   isOnline: boolean;
-  isHost: boolean;
   muted: boolean;
   onToggleMute: () => void;
   onPlayAgain: () => void;
-  onBackToLobby?: () => void;
   onQuitToTitle: () => void;
   canReplay?: boolean;
   onOpenReplay?: () => void;
@@ -202,11 +184,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   serverStandings = null,
   kicksBySeat = null,
   isOnline,
-  isHost,
   muted,
   onToggleMute,
   onPlayAgain,
-  onBackToLobby,
   onQuitToTitle,
   canReplay = false,
   onOpenReplay,
@@ -468,16 +448,6 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             >
               <RotateCcw className="w-4 h-4" />
               {t.playAgain}
-            </button>
-          )}
-          {isOnline && isHost && onBackToLobby && (
-            <button
-              type="button"
-              onClick={onBackToLobby}
-              className="h-12 px-4 rounded-2xl bg-[#C3DCCA] border border-[#321E14]/45 text-[#321E14] font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#B2D3BC] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Users className="w-4 h-4" />
-              {t.backToLobby}
             </button>
           )}
           {canReplay && onOpenReplay && (

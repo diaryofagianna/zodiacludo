@@ -246,13 +246,8 @@ export const ru: I18nStrings = {
   zoomOut: 'Отдалить',
   cameraLock: 'Заблокировать вращение',
 
-  victoryTitle: (winner) => `${winner} побеждает!`,
-  victoryBotTitle: 'Бот побеждает!',
-  rankingTitle: 'Итоги',
   rankRow: (seat, character, done, points) => `${seat} · ${character} — ${done}/4 дома · ${points} очк.`,
   playAgain: 'Ещё раз',
-  backHome: 'В главное меню',
-  drawTitle: `Лимит ходов — ничья на первом месте`,
   victoryFinishedRoomNote: 'Комната завершила партию — создайте новую, чтобы сыграть снова.',
 
   leaveConfirmTitle: 'Выйти из матча?',
@@ -272,7 +267,6 @@ export const ru: I18nStrings = {
   pauseLocalNote: 'Можно продолжить, начать заново или сохранить снимок поля.',
   resumeGame: 'Продолжить',
   restartGame: 'Заново',
-  backToLobby: 'В лобби',
   backToHome: 'На главную',
   exportBoardTitle: 'Сохранить фото поля',
   exportBoardSaved: 'Сохранено!',

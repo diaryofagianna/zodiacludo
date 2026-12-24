@@ -19,7 +19,7 @@ const modulesForFile = {
   'fixtures.test.mjs': 'src/game/rules.ts',
   'pregame.test.mjs': 'src/game/guestId.ts',
   'roomEntryRetry.test.mjs': 'src/game/roomEntryRetry.ts',
-  'standings.test.tsx': 'src/components/VictoryOverlay.tsx',
+  'standings.test.tsx': 'src/components/GameModals.tsx',
   'smoke.spec.ts': 'src/App.tsx',
   'a11y.spec.ts': 'src/App.tsx',
   'i18n.spec.ts': 'src/i18n.ts',

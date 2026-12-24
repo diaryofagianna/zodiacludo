@@ -66,6 +66,7 @@ các rủi ro về state hỏng, chi phí, hiệu năng và dữ liệu guest �
 ## origin, csp, xss
 
 - websocket và **mọi** route phòng (kể cả tra mã phòng `GET /api/rooms/:code`) **must** kiểm tra `origin` theo allowlist `ALLOWED_ORIGINS`; origin `localhost`/`127.0.0.1` chỉ được chấp nhận khi bật biến `ALLOW_LOCALHOST_ORIGINS` (mặc định **tắt**), vì origin vòng lặp lại do máy người chơi kiểm soát: tin tưởng nó trên prod sẽ cho mọi tiến trình cục bộ đọc phản hồi có cookie và nhận mã đổi quyền (`test-sec-002/026/027`).
+- cửa origin nằm ở **Worker**, không chỉ ở room object: `workers/room/security.ts` liệt kê các route đánh thức Durable Object hoặc đọc D1 (`/api/rooms/:code`, `/room/:code`, `/api/matches/:id/replay`, `/api/leaderboard`) và Worker trả `403 origin_not_allowed` ngay khi `origin` có mặt mà không nằm trong allowlist (`isWorkerOriginGatedRoute`). Room DO vẫn giữ nguyên kiểm tra của nó — hai lớp, phòng khi gọi thẳng object hoặc thêm route mới mà quên khai báo. `/health` và `/api/auth/*` **không** nằm trong danh sách: monitor phải xem được Worker khi tính năng online bị tắt, còn `/api/auth/config` là route công khai (`test-sec-030`). Request không có header `origin` (tooling ngoài trình duyệt, `k6`) vẫn đi xuống lớp cũ nên hành vi không đổi.
 - csp đặt bằng thẻ meta vì pages không cho custom header:
 
 ```
@@ -266,7 +267,7 @@ người chơi bấm báo cáo
 | id | yêu cầu | test |
 | --- | --- | --- |
 | req-sec-001 | frontend không chứa secret; ci quét `dist/` | test-sec-001 |
-| req-sec-002 | kiểm tra `origin` cho websocket và mọi route phòng; vòng lặp lại chỉ khi bật cờ dev | test-sec-002, test-sec-024, test-sec-026, test-sec-027 |
+| req-sec-002 | kiểm tra `origin` cho websocket và mọi route phòng; vòng lặp lại chỉ khi bật cờ dev; cửa origin nằm ở Worker trước khi đánh thức DO/đọc D1 | test-sec-002, test-sec-024, test-sec-026, test-sec-027, test-sec-030 |
 | req-sec-003 | csp đúng, không `unsafe-eval` | test-sec-003 |
 | req-sec-004 | chat và tên hiển thị được làm sạch, không html | test-sec-005 |
 | req-sec-005 | rate limit theo bảng ở trên | test-load-004 |
@@ -312,3 +313,4 @@ người chơi bấm báo cáo
 | 2026-12-23 | báo cáo chat ghi hàng đợi `reports` ở D1 (người báo, người bị báo, ván, seq + bản sao tin, 90 ngày), có rate limit 10/phút; HUD online gửi `report` và nút emoji gửi đúng nội dung | diaryofagianna |
 | 2026-12-23 | resume token phòng online chuyển sang cookie HttpOnly `zl_resume`; replay nhận cookie hoặc Bearer cũ (risk-016) | diaryofagianna |
 | 2026-12-24 | ghi biên giới tin cậy cho hai bề mặt client mới: bàn 2d chỉ tái hiển thị `legalMoves` của chính ghế, màn kết quả online chỉ hiển thị dữ liệu đã broadcast trong `matchended` | diaryofagianna |
+| 2026-12-24 | `req-sec-002` dời cửa origin vào Worker: `isWorkerOriginGatedRoute` khớp `/api/rooms/:code`, `/room/:code`, `/api/matches/:id/replay`, `/api/leaderboard`; origin lạ nhận 403 ngay ở router nên không đánh thức room DO, không gọi `RATE_SHARD` và không chạm D1; `/health` và `/api/auth/*` giữ nguyên, room DO vẫn kiểm lại (`test-sec-030`) | diaryofagianna |

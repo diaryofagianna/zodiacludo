@@ -246,13 +246,8 @@ export const vn: I18nStrings = {
   zoomOut: 'Thu nhỏ',
   cameraLock: 'Khóa xoay bàn',
 
-  victoryTitle: (winner) => `${winner} chiến thắng!`,
-  victoryBotTitle: 'Bot chiến thắng!',
-  rankingTitle: 'Xếp hạng',
   rankRow: (seat, character, done, points) => `${seat} · ${character} — ${done}/4 quân · ${points} điểm`,
   playAgain: 'Chơi lại',
-  backHome: 'Về màn hình chính',
-  drawTitle: `Hết ${TURN_CAP} lượt — đầu bảng hoà nhau`,
   victoryFinishedRoomNote: 'Phòng đã kết thúc ván — tạo phòng mới để chơi tiếp.',
 
   leaveConfirmTitle: 'Rời ván đấu?',
@@ -272,7 +267,6 @@ export const vn: I18nStrings = {
   pauseLocalNote: 'Bạn có thể tiếp tục, chơi lại hoặc lưu ảnh bàn cờ.',
   resumeGame: 'Tiếp tục',
   restartGame: 'Chơi lại',
-  backToLobby: 'Về phòng chờ',
   backToHome: 'Về trang chủ',
   exportBoardTitle: 'Lưu ảnh bàn cờ',
   exportBoardSaved: 'Đã lưu ảnh',

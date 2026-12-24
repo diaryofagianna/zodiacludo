@@ -58,13 +58,13 @@ npm run build           # tsc --noEmit && vite build → dist/
 npm run preview         # serve the production build
 
 # gates used by CI and the v1.2.0 release
-npm test                # 50 core rules/assets/pregame/retry tests (node >= 22)
+npm test                # 57 core rules/assets/pregame/retry/perf tests (node >= 22)
 npm run test:v11        # 9 v1.1 engine/command/commit-reveal tests
-npm run test:proto      # 13 protocol checks + 7 seat-hold/timer/alarm checks
-npm run test:sec        # 18 origin/CSP/token/chat/rate-limit/flag checks
+npm run test:proto      # 14 protocol checks + 9 seat-hold/timer/alarm checks
+npm run test:sec        # 20 origin/CSP/token/chat/rate-limit/flag checks
 npm run test:v12        # 14 v1.2 auth/account/scoring/replay/board-tap checks (in-memory SQLite D1)
 npm run test:fixtures   # 12 canonical json rule fixtures
-npm run test:standings  # 7 ssr tests: VictoryOverlay, online results from matchended, BoardFallback
+npm run test:standings  # 7 ssr tests: VictoryModal, online results from matchended, BoardFallback
 npm run test:coverage   # hard line/branch thresholds on rules.ts, guestId.ts, bot.ts, crypto.ts
 npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games
 npm run check:trace     # AC/req → test matrix in docs/50 must match test tags

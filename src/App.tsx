@@ -1109,7 +1109,6 @@ export const App: React.FC = () => {
           gameState={game}
           kicksBySeat={kicksBySeat}
           isOnline={false}
-          isHost
           muted={!soundOn}
           onToggleMute={toggleSound}
           onPlayAgain={restartCurrentMatch}
@@ -1128,7 +1127,6 @@ export const App: React.FC = () => {
           gameState={onlineGame}
           serverStandings={onlineEndRows}
           isOnline
-          isHost={online.isHost}
           muted={!soundOn}
           onToggleMute={toggleSound}
           onPlayAgain={noop}
@@ -1224,7 +1222,6 @@ export const App: React.FC = () => {
         lang={lang}
         onChangeLang={handleChangeLang}
         isOnline={isOnlineMatch}
-        isHost={online.isHost}
         onResume={() => setPauseOpen(false)}
         onRestart={restartCurrentMatch}
         onExportBoard={sceneControls.onExportBoard}

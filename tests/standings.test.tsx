@@ -4,7 +4,6 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BoardFallback } from '../src/components/BoardFallback.tsx';
 import { VictoryModal } from '../src/components/GameModals.tsx';
-import { VictoryOverlay } from '../src/components/VictoryOverlay.tsx';
 import { serverStandingsToRows } from '../src/game/onlineStandings.ts';
 import type { SeatEndSummary } from '../src/game/protocol.ts';
 import {
@@ -48,7 +47,6 @@ test('[req-rule-017][req-rule-018][ac-17][ac-18] VictoryModal renders competitiv
       onChangeLang: noop,
       gameState: ended,
       isOnline: false,
-      isHost: true,
       muted: false,
       onToggleMute: noop,
       onPlayAgain: noop,
@@ -103,7 +101,6 @@ test('[req-rule-016][req-rule-018][ac-16] VictoryModal explains bot win and mark
       onChangeLang: noop,
       gameState: ended,
       isOnline: false,
-      isHost: true,
       muted: false,
       onToggleMute: noop,
       onPlayAgain: noop,
@@ -121,19 +118,6 @@ test('[req-rule-016][req-rule-018][ac-16] VictoryModal explains bot win and mark
   assert.match(html, /data-seat="1" data-rank="excluded"/);
   assert.match(html, /Finished first/);
   assert.match(html, /4\/4/);
-
-  const overlayHtml = renderToStaticMarkup(
-    React.createElement(VictoryOverlay, {
-      lang: 'en',
-      game: ended,
-      onPlayAgain: noop,
-      onHome: noop,
-    })
-  );
-  assert.match(overlayHtml, /Bot won the race — excluded from player rankings/);
-  assert.match(overlayHtml, /data-seat="0" data-rank="1"/);
-  assert.match(overlayHtml, /data-seat="1" data-rank="excluded"/);
-  assert.match(overlayHtml, /Finished first/);
 });
 
 test('[req-rule-018][ac-18] VictoryModal renders forfeited human seats in group b after group a', () => {
@@ -165,7 +149,6 @@ test('[req-rule-018][ac-18] VictoryModal renders forfeited human seats in group 
       onChangeLang: noop,
       gameState: ended,
       isOnline: false,
-      isHost: true,
       muted: false,
       onToggleMute: noop,
       onPlayAgain: noop,
@@ -179,7 +162,7 @@ test('[req-rule-018][ac-18] VictoryModal renders forfeited human seats in group 
   assert.match(html, /data-seat="1" data-rank="excluded"/);
 });
 
-test('[req-rule-017][ac-17] VictoryOverlay names the standings leader at the turn cap and shows a draw only on a tie', () => {
+test('[req-rule-017][ac-17] VictoryModal in src/components/GameModals.tsx names the standings leader at the turn cap and shows a draw only on a tie', () => {
   const make = (human: number, bot: number): GameState => {
     const s = createGame({
       diceMode: 'one',
@@ -204,21 +187,32 @@ test('[req-rule-017][ac-17] VictoryOverlay names the standings leader at the tur
       ranking: rankSeats(s),
     };
   };
-  const render = (game: GameState) =>
+  const render = (gameState: GameState) =>
     renderToStaticMarkup(
-      React.createElement(VictoryOverlay, { lang: 'en', game, onPlayAgain: noop, onHome: noop })
+      React.createElement(VictoryModal, {
+        lang: 'en',
+        onChangeLang: noop,
+        gameState,
+        isOnline: false,
+        muted: false,
+        onToggleMute: noop,
+        onPlayAgain: noop,
+        onQuitToTitle: noop,
+      })
     );
 
+  const drawCopy = /Draw — turn limit reached/;
   const humanLeads = render(make(30, 10));
-  assert.match(humanLeads, /wins!/);
-  assert.doesNotMatch(humanLeads, /tied at the top/);
+  assert.match(humanLeads, /Alice wins!/);
+  assert.doesNotMatch(humanLeads, drawCopy);
 
   const botLeads = render(make(10, 30));
-  assert.match(botLeads, /The bot wins!/);
-  assert.doesNotMatch(botLeads, /tied at the top/);
+  assert.match(botLeads, /Bot Green wins!/);
+  assert.match(botLeads, /excluded from player rankings/);
+  assert.doesNotMatch(botLeads, drawCopy);
 
   const tied = render(make(10, 10));
-  assert.match(tied, /tied at the top/);
+  assert.match(tied, drawCopy);
 });
 
 test('[req-proto-016] serverStandingsToRows in src/game/onlineStandings.ts keeps the server rank, group and seat metadata', () => {
@@ -296,7 +290,6 @@ test('[req-proto-016][req-seat-011][ac-31] online results in src/components/Game
       gameState: ended,
       serverStandings: rows,
       isOnline: true,
-      isHost: true,
       muted: false,
       onToggleMute: noop,
       onPlayAgain: noop,

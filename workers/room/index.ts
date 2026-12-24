@@ -23,6 +23,7 @@ import {
   isAllowedOrigin,
   isResumeToken,
   isWorkerFlagEnabled,
+  isWorkerOriginGatedRoute,
   normalizeRoomCode,
   parseAllowedOrigins,
   redactForLog,
@@ -35,7 +36,9 @@ import {
  * - Routes every room request directly via `env.ROOM.idFromName(roomCode)` (never KV or D1).
  * - Rejects resume tokens in URL query strings (`q-009`, `req-sec-011`).
  * - Validates every room route (WebSocket upgrade + public lookup) against `ALLOWED_ORIGINS`;
- *   loopback origins only while `ALLOW_LOCALHOST_ORIGINS` is set (dev/E2E).
+ *   loopback origins only while `ALLOW_LOCALHOST_ORIGINS` is set (dev/E2E). The room, replay
+ *   and leaderboard routes are refused in the Worker itself so a foreign Origin never wakes a
+ *   Room object or reaches D1.
  * - Rate limits `GET /api/rooms/:code` per hashed IP so room codes cannot be enumerated cheaply.
  * - Persists finished matches and event logs to D1 in parameterized batches <= 100 rows.
  */
@@ -296,6 +299,8 @@ export class RoomDurableObject {
     const allowedOrigins = parseAllowedOrigins(this.env.ALLOWED_ORIGINS);
     // req-sec-002 covers every room route, so the gate runs before any branch that reads
     // room state: `GET /api/rooms/:code` used to answer foreign origins (docs/30, docs/40).
+    // The Worker now refuses the same request earlier (isWorkerOriginGatedRoute); this check
+    // stays as defence in depth for a direct call and for a route the Worker gate misses.
     if (!isAllowedOrigin(origin, allowedOrigins, isDevLocalhostEnabled(this.env))) {
       return jsonResponse({ error: 'origin_not_allowed' }, 403);
     }
@@ -544,6 +549,15 @@ export default {
     // Health check endpoint.
     if (url.pathname === '/health') {
       return jsonResponse({ ok: true, protocol: PROTOCOL_SUBPROTOCOL }, 200, corsOrigin);
+    }
+
+    // Origin gate hoist (req-sec-002, req-be-009): the Room object already refuses a
+    // disallowed Origin before reading state, but reaching it instantiates the object, and
+    // the replay/leaderboard routes only ever reached D1. A request that carries an Origin
+    // the Worker rejects is answered here instead; a request with no Origin (non-browser
+    // tooling) still falls through to the existing checks so nothing new is refused.
+    if (origin && !corsOrigin && isWorkerOriginGatedRoute(url.pathname)) {
+      return jsonResponse({ error: 'origin_not_allowed' }, 403);
     }
 
     // Mint/refresh the HttpOnly resume cookie (risk-016). The static Pages app

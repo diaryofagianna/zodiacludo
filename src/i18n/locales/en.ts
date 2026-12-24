@@ -246,13 +246,8 @@ export const en: I18nStrings = {
   zoomOut: 'Zoom out',
   cameraLock: 'Lock rotation',
 
-  victoryTitle: (winner) => `${winner} wins!`,
-  victoryBotTitle: 'The bot wins!',
-  rankingTitle: 'Final standings',
   rankRow: (seat, character, done, points) => `${seat} · ${character} — ${done}/4 home · ${points} pts`,
   playAgain: 'Play again',
-  backHome: 'Main menu',
-  drawTitle: `Turn cap reached — tied at the top`,
   victoryFinishedRoomNote: 'This room has finished its match — open a new room to play again.',
 
   leaveConfirmTitle: 'Leave the match?',
@@ -272,7 +267,6 @@ export const en: I18nStrings = {
   pauseLocalNote: 'Resume, restart, or save a snapshot of the board.',
   resumeGame: 'Resume',
   restartGame: 'Restart',
-  backToLobby: 'Back to lobby',
   backToHome: 'Back to home',
   exportBoardTitle: 'Save board photo',
   exportBoardSaved: 'Saved!',
