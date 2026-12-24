@@ -269,7 +269,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-e2e-017 | tham gia phòng bằng mã từ client thứ hai | req-be-002, req-proto-004 |
 | test-e2e-027 | phòng online: chủ phòng (ghế 0) tung, xúc xắc 3d lăn rồi dừng (`data-dice-rolling` qua MutationObserver, chờ 20 s) và tiếng lắc phát (oscillator Web Audio ≥ 4, adr-0046) | r-adr-0046 |
 | test-e2e-028 | ping không đổi trạng thái vẫn đặt lại (re-arm) ô alarm duy nhất của Room DO, lần đặt sau phải ở tương lai | req-be-007, req-seat-004 |
-| test-e2e-031 | hai người thật vào ván, ghế sau rời qua menu tạm → `remaining_human_wins`, ghế còn lại thấy đúng bảng hạng của `matchended` (hạng 1/2, nhãn bỏ cuộc, bot bị loại) và không có nút chơi lại | req-proto-016, req-seat-011, ac-31 |
+| test-e2e-031 | hai người thật vào ván, ghế sau rời qua menu tạm → `remaining_human_wins`, ghế còn lại thấy đúng bảng hạng của `matchended` (hạng 1/2, nhãn bỏ cuộc, bot bị loại), không có nút chơi lại và bấm "Xem lại" mở được replay archive của ván | req-proto-016, req-seat-011, ac-31, r-adr-0042 |
 | test-e2e-032 | ép mất WebGL context giữa ván bot → bàn 2d `BoardFallback` thay thế, tung và đi được, nút thử lại 3d dựng lại cảnh | req-cli-018, ac-32 |
 
 ### security
@@ -344,78 +344,125 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 
 ## ma trận truy vết
 
-*sinh từ tag trong test (rule id trong tên test), không điền tay.*
+*sinh từ tag trong test (rule id trong tên test) qua `npm run gen:trace`, không điền tay; cột `kết quả` chỉ nhận `pass (CI)` khi có id `test-*` chạy được.*
 
 <!-- TRACE:START -->
 | req | ac | luật | module | test | kết quả |
 | --- | --- | --- | --- | --- | --- |
-| — | — | r-adr-0046 | `src/hooks/useOnlineRoom.ts` | — | pass (CI) |
-| — | — | r-adr-0032 | `src/game/rules.ts` | — | pass (CI) |
-| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
-| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
-| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
-| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
-| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | pass (CI) |
-| req-be-001, req-proto-002 | — | — | `src/hooks/useOnlineRoom.ts` | — | pass (CI) |
-| req-cli-004 | — | r-adr-0037 | `public/assets/zodiac` | — | pass (CI) |
-| req-cli-004 | — | r-adr-0037 | `public/assets/zodiac` | — | pass (CI) |
-| req-cli-004 | — | r-adr-0037 | `public/assets/zodiac` | — | pass (CI) |
-| req-cli-012, req-prod-005 | ac-05 | — | `src/i18n.ts` | — | pass (CI) |
-| req-cli-018 | ac-32 | — | `src/components/BoardFallback.tsx` | — | pass (CI) |
-| req-dice-001 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-dice-001, req-eng-004 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-dice-004, req-dice-011 | — | r-adr-0014, r-adr-0040 | `src/game/rules.ts` | — | pass (CI) |
-| req-dice-004, req-dice-011 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-dice-005 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-dice-008, req-eng-008 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-dice-011 | — | r-adr-0040 | `src/game/rules.ts` | — | pass (CI) |
-| req-eng-001 | — | r-adr-0002 | `src/game/rules.ts` | — | pass (CI) |
-| req-eng-002 | — | r-adr-0002 | `src/game/rules.ts` | — | pass (CI) |
-| req-eng-002 | — | r-adr-0002 | `src/game/rules.ts` | — | pass (CI) |
-| req-eng-005 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-eng-005 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-eng-005, req-rule-022 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-eng-005, req-rule-022, req-eng-007, req-eng-008 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-eng-006 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-eng-008 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-eng-010, req-rule-018 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-ops-008 | ac-28 | r-adr-0037 | `public/assets/zodiac` | — | pass (CI) |
-| req-prod-005, req-cli-011 | — | — | `src/game/guestId.ts` | — | pass (CI) |
-| req-prod-005, req-prod-010 | — | — | `src/game/guestId.ts` | — | pass (CI) |
-| req-prod-005, req-prod-010 | — | — | `src/game/guestId.ts` | — | pass (CI) |
-| req-prod-011 | — | — | `src/game/guestId.ts` | — | pass (CI) |
-| req-prod-011 | — | r-adr-0024 | `src/game/guestId.ts` | — | pass (CI) |
-| req-proto-008, req-proto-009, req-seat-002 | ac-22 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-proto-016 | — | — | `src/hooks/useOnlineRoom.ts` | — | pass (CI) |
-| req-proto-016 | — | — | `src/game/onlineStandings.ts` | — | pass (CI) |
-| req-proto-016, req-seat-011 | ac-31 | — | `src/components/GameModals.tsx` | — | pass (CI) |
-| req-rule-003, req-rule-017, req-rule-018, req-eng-005 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-005, req-rule-006, req-rule-010, req-dice-011 | ac-10, ac-12 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-006 | ac-10 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-008, req-rule-012 | ac-11, ac-13 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-012, req-rule-013, req-dice-010 | ac-13, ac-14, ac-21 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-013, req-rule-014, req-dice-006 | ac-14 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-016, req-rule-018 | ac-16 | — | `src/components/GameModals.tsx` | — | pass (CI) |
-| req-rule-017 | ac-17 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-017 | ac-17 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-017 | ac-17 | — | `src/components/GameModals.tsx` | — | pass (CI) |
-| req-rule-017, req-dice-011 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-017, req-dice-011 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-017, req-dice-011 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/components/GameModals.tsx` | — | pass (CI) |
-| req-rule-018 | ac-18 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-rule-018 | ac-18 | — | `src/components/GameModals.tsx` | — | pass (CI) |
-| req-seat-006, req-rule-004 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-seat-006, req-rule-018 | ac-18 | — | `src/game/rules.ts` | — | pass (CI) |
-| req-seat-006, req-rule-018 | — | — | `src/game/rules.ts` | — | pass (CI) |
-| req-seat-008 | — | — | `src/game/rules.ts` | — | pass (CI) |
+| — | — | r-adr-0046 | `src/hooks/useOnlineRoom.ts` | — | tag trong mã nguồn (chưa có test) |
+| — | — | r-adr-0032 | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-be-001, req-proto-002 | — | — | `src/hooks/useOnlineRoom.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-be-003 | — | — | `—` | — | chưa có test |
+| req-be-005 | — | — | `—` | — | chưa có test |
+| req-be-008 | — | — | `—` | — | chưa có test |
+| req-be-010 | — | — | `—` | — | chưa có test |
+| req-cli-001 | — | — | `—` | — | chưa có test |
+| req-cli-004 | — | r-adr-0037 | `public/assets/zodiac` | — | tag trong mã nguồn (chưa có test) |
+| req-cli-004 | — | — | `—` | — | chưa có test |
+| req-cli-005 | — | — | `—` | — | chưa có test |
+| req-cli-009 | — | — | `—` | — | chưa có test |
+| req-cli-010 | — | — | `—` | — | chưa có test |
+| req-cli-012, req-prod-005 | ac-05 | — | `src/i18n.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-cli-014 | — | — | `—` | — | chưa có test |
+| req-cli-015 | — | — | `—` | — | chưa có test |
+| req-cli-017 | — | — | `—` | — | chưa có test |
+| req-cli-018 | ac-32 | — | `src/components/BoardFallback.tsx` | — | tag trong mã nguồn (chưa có test) |
+| req-dice-001 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-dice-001, req-eng-004 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-dice-002 | — | — | `—` | — | chưa có test |
+| req-dice-004 | — | — | `—` | — | chưa có test |
+| req-dice-004, req-dice-011 | — | r-adr-0014, r-adr-0040 | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-dice-004, req-dice-011 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-dice-005 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-dice-005 | — | — | `—` | — | chưa có test |
+| req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-dice-007 | — | — | `—` | — | chưa có test |
+| req-dice-008, req-eng-008 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-dice-009 | — | — | `—` | — | chưa có test |
+| req-dice-011 | — | r-adr-0040 | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-dice-011 | — | — | `—` | — | chưa có test |
+| req-dice-011, req-rule-017 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-eng-001 | — | r-adr-0002 | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-eng-001 | — | — | `—` | — | chưa có test |
+| req-eng-002 | — | r-adr-0002 | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-eng-002 | — | — | `—` | — | chưa có test |
+| req-eng-003 | — | — | `—` | — | chưa có test |
+| req-eng-004 | — | — | `—` | — | chưa có test |
+| req-eng-005 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-eng-005, req-rule-022 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-eng-005, req-rule-022, req-eng-007, req-eng-008 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-eng-006 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-eng-008 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-eng-008 | — | — | `—` | — | chưa có test |
+| req-eng-009 | — | — | `—` | — | chưa có test |
+| req-eng-010 | — | — | `—` | — | chưa có test |
+| req-eng-010, req-rule-018 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-ops-001 | — | — | `—` | — | chưa có test |
+| req-ops-002 | — | — | `—` | — | chưa có test |
+| req-ops-003 | — | — | `—` | — | chưa có test |
+| req-ops-004 | — | — | `—` | — | chưa có test |
+| req-ops-006 | — | — | `—` | — | chưa có test |
+| req-ops-007 | — | — | `—` | — | chưa có test |
+| req-ops-008 | ac-28 | r-adr-0037 | `public/assets/zodiac` | — | tag trong mã nguồn (chưa có test) |
+| req-ops-008 | — | — | `—` | — | chưa có test |
+| req-prod-005, req-cli-011 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-prod-005, req-prod-010 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-prod-007 | — | — | `—` | — | chưa có test |
+| req-prod-008 | — | — | `—` | — | chưa có test |
+| req-prod-010 | — | — | `—` | — | chưa có test |
+| req-prod-011 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-prod-011 | — | r-adr-0024 | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-prod-011 | — | — | `—` | — | chưa có test |
+| req-proto-008, req-proto-009, req-seat-002 | ac-22 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-proto-016 | — | — | `src/hooks/useOnlineRoom.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-proto-016 | — | — | `src/game/onlineStandings.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-proto-016, req-seat-011 | ac-31 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-001 | — | — | `—` | — | chưa có test |
+| req-rule-002 | — | — | `—` | — | chưa có test |
+| req-rule-003 | — | — | `—` | — | chưa có test |
+| req-rule-003, req-rule-017, req-rule-018, req-eng-005 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-004 | — | — | `—` | — | chưa có test |
+| req-rule-005 | — | — | `—` | — | chưa có test |
+| req-rule-005, req-rule-006, req-rule-010, req-dice-011 | ac-10, ac-12 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-006 | ac-10 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-006 | — | — | `—` | — | chưa có test |
+| req-rule-007 | — | — | `—` | — | chưa có test |
+| req-rule-008 | — | — | `—` | — | chưa có test |
+| req-rule-008, req-rule-012 | ac-11, ac-13 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-009 | — | — | `—` | — | chưa có test |
+| req-rule-010 | — | — | `—` | — | chưa có test |
+| req-rule-011 | — | — | `—` | — | chưa có test |
+| req-rule-012 | — | — | `—` | — | chưa có test |
+| req-rule-012, req-rule-013, req-dice-010 | ac-13, ac-14, ac-21 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-013 | — | — | `—` | — | chưa có test |
+| req-rule-013, req-rule-014, req-dice-006 | ac-14 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-014 | — | — | `—` | — | chưa có test |
+| req-rule-015 | — | — | `—` | — | chưa có test |
+| req-rule-016 | — | — | `—` | — | chưa có test |
+| req-rule-016, req-rule-018 | ac-16 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-017 | ac-17 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-017 | ac-17 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-017 | — | — | `—` | — | chưa có test |
+| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-018 | ac-18 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-018 | ac-18 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
+| req-rule-018 | — | — | `—` | — | chưa có test |
+| req-rule-019 | — | — | `—` | — | chưa có test |
+| req-rule-020 | — | — | `—` | — | chưa có test |
+| req-rule-021 | — | — | `—` | — | chưa có test |
+| req-rule-022 | — | — | `—` | — | chưa có test |
+| req-seat-001 | — | — | `—` | — | chưa có test |
+| req-seat-005 | — | — | `—` | — | chưa có test |
+| req-seat-006 | — | — | `—` | — | chưa có test |
+| req-seat-006, req-rule-004 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-seat-006, req-rule-018 | ac-18 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-seat-006, req-rule-018 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-seat-008 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
+| req-seat-009 | — | — | `—` | — | chưa có test |
+| req-seat-010 | — | — | `—` | — | chưa có test |
 | req-cli-008, req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
-| req-cli-008, req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
-| req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
 | req-prod-001 | ac-01 | — | `src/App.tsx` | test-e2e-001 | pass (CI) |
 | req-cli-013 | — | — | `src/App.tsx` | test-e2e-004 | pass (CI) |
 | req-cli-003 | ac-07 | — | `src/App.tsx` | test-e2e-006 | pass (CI) |
@@ -442,13 +489,8 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-018 | ac-32 | — | `src/components/BoardFallback.tsx` | test-e2e-032 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
-| req-cli-006 | — | — | `src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
-| req-cli-006 | — | — | `src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
-| req-cli-006 | — | — | `src/perf/devicePerf.ts` | test-perf-002 | pass (CI) |
-| req-cli-006 | — | — | `src/perf/devicePerf.ts` | test-perf-002 | pass (CI) |
-| req-cli-006 | — | — | `src/perf/devicePerf.ts` | test-perf-002 | pass (CI) |
-| req-cli-006 | — | — | `src/perf/devicePerf.ts` | test-perf-002 | pass (CI) |
-| req-cli-006 | — | — | `src/perf/devicePerf.ts` | test-perf-002 | pass (CI) |
+| req-cli-006 | — | — | `src/perf/devicePerf.ts, src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
+| req-dice-001 | — | — | `src/game/bot.ts` | test-prop-004 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-000 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-001 | pass (CI) |
 | req-proto-002, req-proto-003, req-proto-004, req-sec-010 | — | — | `src/game/protocol.ts` | test-proto-002 | pass (CI) |
@@ -491,6 +533,8 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-002, req-sec-010, req-be-009 | — | — | `workers/room/security.ts` | test-sec-028 | pass (CI) |
 | req-sec-002 | — | — | `workers/room/security.ts` | test-sec-029 | pass (CI) |
 | req-sec-002, req-be-009 | — | — | `workers/room/security.ts` | test-sec-030 | pass (CI) |
+| req-eng-005 | — | — | `src/game/bot.ts` | test-sim-001 | pass (CI) |
+| — | — | r-adr-0038, r-adr-0041 | `src/game/bot.ts` | test-sim-002 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
 | req-prod-004 | ac-04 | — | `workers/room/auth.ts` | test-unit-002 | pass (CI) |
 | req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | test-unit-020 | pass (CI) |
@@ -502,9 +546,10 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-seat-003 | — | — | `src/game/rules.ts` | test-unit-054 | pass (CI) |
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-unit-062 | pass (CI) |
 | req-cli-013 | — | — | `src/hooks/useGameSession.ts` | test-unit-063 | pass (CI) |
+| req-be-004 | — | r-adr-0042 | `src/components/GameModals.tsx` | test-unit-064 | pass (CI) |
 <!-- TRACE:END -->
 
-script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. test không có tag `req`/`ac`/`r` không xuất hiện trong ma trận và được báo cáo là thiếu truy vết. `npm run check:trace` chặn CI nếu bảng lỗi thời; số test chưa gắn tag được cảnh báo và bổ sung dần.
+script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. Quy ước cột `kết quả` (DIA-178/179/180): chỉ dòng có id `test-<tầng>-NNN` mới ghi `pass (CI)`; dòng chỉ có tag trong mã nguồn ghi `tag trong mã nguồn (chưa có test)`; mã `req-*` trong danh mục chưa có test được liệt kê riêng với `chưa có test`. Các dòng trùng id test được gộp thành một dòng (hợp nhất req/ac/luật/module) để mỗi id chỉ xuất hiện một lần. `npm run check:trace` chặn CI nếu bảng lỗi thời, có id trùng, thiếu `test-prop-004`/`test-sim-001`/`test-sim-002`, hoặc dòng không có test mà ghi `pass (CI)`; test không có tag `req`/`ac`/`r` chỉ được cảnh báo.
 
 ## lịch sử thay đổi
 
@@ -547,3 +592,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-24 | đồng bộ câu chữ ngân sách với gate: bundle 300/400 kb là JS gzip (01, 21, 22, 41, 50); `test-perf-002` và ngưỡng draw call trong 22 ghi ≤ 160 đang áp dụng thay cho ≤ 80 cũ | diaryofagianna |
 | 2026-12-24 | đợt 2: thêm `test-e2e-031` (kết quả online theo `matchended`, không chơi lại) và `test-e2e-032` (bàn 2d khi mất WebGL context), `test:standings` 4→7, `test:browser` 22→23, `test:e2e:online` 9→10, ma trận 146→152 dòng | diaryofagianna |
 | 2026-12-24 | đợt 3: xoá `VictoryOverlay.tsx` (192 dòng chết) + nhánh `onBackToLobby`/`isHost` ngủ đông + 6 khoá i18n chỉ màn đó dùng; 4 test SSR chuyển sang `VictoryModal` nên `ac-16/17/18` vẫn được gate; `isWorkerOriginGatedRoute` đưa cửa origin vào router Worker (DO không còn bị đánh thức, D1 không bị chạm), thêm `test-sec-030`, `test:sec` 19→20, ma trận 152→153 dòng | diaryofagianna |
+| 2026-12-24 | đợt 4 (nhóm đóng sớm): `fetchOnlineReplay` phân biệt 403/404/dữ liệu kém, kết quả online hiện `replayOnlineUnavailable` và dùng `replayOnlineTitle`, thêm `test-unit-064`, mở rộng `test-e2e-031` để kiểm nút replay online (và SSR kiểm thông báo 403); xoá `GameHud.tsx` và 36 khoá i18n chết (còn 303/key ngôn ngữ); generator ma trận gộp id trùng, đưa `test-prop-004`/`test-sim-001/002` vào ma trận, chỉ ghi `pass (CI)` cho dòng có `test-*` và liệt kê mã `req-*` danh mục chưa có test (`chưa có test`) — ma trận 153→200 dòng, 87 id duy nhất | diaryofagianna |

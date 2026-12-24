@@ -16,6 +16,14 @@ function percentile(sorted, p) {
   return sorted[idx];
 }
 
+// Tagged runner so gen:traceability sees the sim/property gates (scripts/gen-traceability.mjs).
+// The tag lives in the title; this helper only executes the block and prints its status.
+function check(title, fn) {
+  const started = Date.now();
+  fn();
+  console.log(`ok  - ${title} (${Date.now() - started} ms)`);
+}
+
 function playBotGame(diceMode, matchId, seed, levels) {
   let state = createGame({
     diceMode,
@@ -110,7 +118,7 @@ function runSmartVsCasual(label, diceMode, games) {
 }
 
 // 1. Dice fairness (test-prop-004): >= 1,000,000 PCG32 rolls, chi-square alpha=0.01 (df=5, crit=15.086)
-{
+check('[req-dice-001] test-prop-004: xúc xắc trong [1,6] và phân phối đều (chi-square α=0.01)', () => {
   const ROLLS = 1_000_000;
   const counts = [0, 0, 0, 0, 0, 0];
   let rng = createRngState('fairness-seed-2026', 'test-prop-004');
@@ -122,13 +130,11 @@ function runSmartVsCasual(label, diceMode, games) {
   const expected = ROLLS / 6;
   const chiSquare = counts.reduce((sum, obs) => sum + ((obs - expected) ** 2) / expected, 0);
   assert.ok(chiSquare < 15.086, `chi-square ${chiSquare.toFixed(3)} exceeded critical value 15.086`);
-  console.log(
-    `ok  - test-prop-004: ${ROLLS} PCG32 rolls chi2=${chiSquare.toFixed(3)} (< 15.086) counts=[${counts.join(', ')}]`
-  );
-}
+  console.log(`     ${ROLLS} PCG32 rolls chi2=${chiSquare.toFixed(3)} (< 15.086) counts=[${counts.join(', ')}]`);
+});
 
 // 2. test-sim-001: 200 4-seat casual games terminate with zero invariant violations
-{
+check('[req-eng-005] test-sim-001: 200 ván casual 4 người kết thúc 100%, 0 vi phạm bất biến', () => {
   const GAMES = 200;
   const turns = [];
   let turnCaps = 0;
@@ -145,10 +151,12 @@ function runSmartVsCasual(label, diceMode, games) {
   }
   turns.sort((a, b) => a - b);
   console.log(
-    `ok  - test-sim-001: ${GAMES} casual games, 0 invariant errors, p50=${percentile(turns, 0.5)} p75=${percentile(turns, 0.75)} p95=${percentile(turns, 0.95)} turnCaps=${turnCaps}`
+    `     ${GAMES} casual games, 0 invariant errors, p50=${percentile(turns, 0.5)} p75=${percentile(turns, 0.75)} p95=${percentile(turns, 0.95)} turnCaps=${turnCaps}`
   );
-}
+});
 
 // 3. test-sim-002: 1,000 games (1 smart + 3 casual, rotating seat) in one-die and two-dice modes
-runSmartVsCasual('test-sim-002-one', 'one', 1000);
-runSmartVsCasual('test-sim-002-two', 'two', 1000);
+check('[r-adr-0038][r-adr-0041] test-sim-002: 1000 ván 1 smart + 3 casual, tỷ lệ thắng smart trong dải 35–55% (adr-0038)', () => {
+  runSmartVsCasual('test-sim-002-one', 'one', 1000);
+  runSmartVsCasual('test-sim-002-two', 'two', 1000);
+});

@@ -2,6 +2,14 @@
  * Generate the traceability matrix in docs/50 from tags embedded in test titles.
  * Tags: [req-xxx], [ac-xx], [r-xxx or rule id]. Test id: test-<layer>-<n>.
  * Usage: node scripts/gen-traceability.mjs [--check]
+ *
+ * Rules (DIA-178/179/180):
+ * - Only rows with a runnable `test-<layer>-<n>` id claim `pass (CI)`. Tagged
+ *   declarations without such an id are marked as source tags, not test results.
+ * - Rows sharing one test id are merged into a single row (union of tags and
+ *   modules), so every test id appears exactly once in the matrix.
+ * - Every `req-*` code in the catalog (docs/50 §danh mục test) gets a row;
+ *   codes with no tagged test are listed explicitly as `chưa có test`.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -43,7 +51,14 @@ function walk(dir) {
   return files;
 }
 
-const rows = [];
+function union(values, sep = ', ') {
+  const merged = Array.from(
+    new Set(values.flatMap((v) => (v === '—' ? [] : v.split(sep).map((s) => s.trim()).filter(Boolean))))
+  ).sort();
+  return merged.length ? merged.join(sep) : '—';
+}
+
+const rawRows = [];
 const untagged = [];
 for (const file of walk(testsDir)) {
   const text = readFileSync(file, 'utf8');
@@ -66,21 +81,54 @@ for (const file of walk(testsDir)) {
       untagged.push(`${relFile} :: ${title}`);
       continue;
     }
-    rows.push({ req, ac, rule, moduleName, testId });
+    rawRows.push({ req, ac, rule, moduleName, testId });
   }
 }
 
-rows.sort((a, b) => a.testId.localeCompare(b.testId) || a.req.localeCompare(b.req));
+// Merge rows that share a runnable test id (DIA-179: one id, one matrix row).
+// Source-only tags (testId === '—') stay separate because they reference different files.
+const byId = new Map();
+for (const r of rawRows) {
+  const key = r.testId === '—' ? `src:${r.moduleName}:${r.req}:${r.ac}:${r.rule}` : r.testId;
+  const prev = byId.get(key);
+  if (!prev) {
+    byId.set(key, { ...r });
+  } else {
+    prev.req = union([prev.req, r.req]);
+    prev.ac = union([prev.ac, r.ac]);
+    prev.rule = union([prev.rule, r.rule]);
+    prev.moduleName = union([prev.moduleName, r.moduleName]);
+  }
+}
+const rows = Array.from(byId.values());
+
+const doc = readFileSync(docPath, 'utf8');
+const catalogText = doc.slice(doc.indexOf('## danh mục test'), doc.indexOf('## client'));
+const catalogReqs = Array.from(new Set(catalogText.match(/\breq-[a-z]+-\d+\b/g) ?? [])).sort();
+const coveredReqs = new Set(
+  rows.filter((r) => r.testId !== '—').flatMap((r) => r.req.split(', ').filter((s) => s.startsWith('req-')))
+);
+for (const req of catalogReqs) {
+  if (!coveredReqs.has(req)) {
+    rows.push({ req, ac: '—', rule: '—', moduleName: '—', testId: '—', status: 'chưa có test' });
+  }
+}
+
+rows.sort(
+  (a, b) =>
+    a.testId.localeCompare(b.testId) ||
+    a.req.localeCompare(b.req) ||
+    (a.status ?? '').localeCompare(b.status ?? '')
+);
 const lines = [
   '| req | ac | luật | module | test | kết quả |',
   '| --- | --- | --- | --- | --- | --- |',
-  ...rows.map(
-    (r) =>
-      `| ${r.req} | ${r.ac} | ${r.rule} | \`${r.moduleName}\` | ${r.testId} | pass (CI) |`
-  ),
+  ...rows.map((r) => {
+    const status = r.status ?? (r.testId === '—' ? 'tag trong mã nguồn (chưa có test)' : 'pass (CI)');
+    return `| ${r.req} | ${r.ac} | ${r.rule} | \`${r.moduleName}\` | ${r.testId} | ${status} |`;
+  }),
 ];
 
-const doc = readFileSync(docPath, 'utf8');
 const sectionRe = new RegExp(`${startMarker}[\\s\\S]*?${endMarker}`);
 if (!sectionRe.test(doc)) {
   console.error(`Missing trace markers in ${path.relative(root, docPath)}`);
@@ -93,12 +141,26 @@ if (checkOnly) {
     console.error('Traceability matrix is stale. Run: npm run gen:trace');
     process.exit(1);
   }
-  // Untagged legacy tests are reported, not fatal: the gate enforces that the
-  // generated matrix matches the tags actually present in the test sources.
+  const ids = rows.filter((r) => r.testId !== '—').map((r) => r.testId);
+  const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
+  if (duplicates.length) {
+    console.error(`Duplicate test ids in matrix: ${Array.from(new Set(duplicates)).join(', ')}`);
+    process.exit(1);
+  }
+  for (const required of ['test-prop-004', 'test-sim-001', 'test-sim-002']) {
+    if (!ids.includes(required)) {
+      console.error(`Missing simulation/property gate in matrix: ${required}`);
+      process.exit(1);
+    }
+  }
+  if (rows.some((r) => r.testId === '—' && (r.status ?? '').includes('pass (CI)'))) {
+    console.error('Source-only tag rows must not claim pass (CI)');
+    process.exit(1);
+  }
   if (untagged.length) {
     console.warn(`Traceability: ${untagged.length} test(s) still lack req/ac/r tags (reported, not blocking).`);
   }
-  console.log(`Traceability matrix up to date (${rows.length} tagged tests).`);
+  console.log(`Traceability matrix up to date (${rows.length} rows, ${ids.length} unique test ids, ${catalogReqs.length - coveredReqs.size} catalog reqs without a test).`);
 } else {
   writeFileSync(docPath, updated);
   console.log(`Wrote ${rows.length} traceability rows to ${path.relative(root, docPath)}.`);
