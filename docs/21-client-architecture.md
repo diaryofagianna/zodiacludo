@@ -212,7 +212,7 @@ trong bản hiện tại của repo, các khóa `localStorage` thực tế đang
 
 - build tĩnh, deploy bằng github actions lên `gh-pages` hoặc artifact pages (41).
 - `base` của vite theo tên repo; mọi asset dùng đường dẫn tương đối.
-- spa fallback: hash router hoặc bản sao `index.html` thành `404.html`.
+- spa fallback: `public/404.html` + `public/spa-fallback.js` chuyển deep link về gốc `/zodiacludo/` giữ `?room=` và hash (`test-e2e-034`, risk-004).
 - `apiBase` và `wsBase` lấy từ biến build (`VITE_API_BASE`, `VITE_WS_BASE`); đây không phải secret.
 - github pages **must not** chứa: khóa ký, client secret, service token, thư mục `key/`.
 - csp: pages không cho custom header, nên dùng `<meta http-equiv="content-security-policy">` với `default-src 'self'`, `connect-src` tới worker, `img-src` và `media-src` cho asset. giới hạn của cách này (không bảo vệ được `frame-ancestors`, không áp cho response không phải html) ghi ở 40.

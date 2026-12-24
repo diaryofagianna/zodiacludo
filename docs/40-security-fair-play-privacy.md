@@ -254,7 +254,7 @@ người chơi bấm báo cáo
 
 ## checklist tuân thủ
 
-- [ ] không secret trong repo; `gitleaks` chạy trong ci.
+- [x] không secret trong repo; CI chạy `gitleaks detect --source . --no-git --redact` (ngoại lệ duy nhất: tên khoá localStorage `GUEST_ID_STORAGE_KEY` trong `.gitleaksignore`) và `npm run test:sec` **sau build**, quét `dist/` rồi fail nếu thiếu artifact (`scripts/scan-secrets.mjs`, `test-sec-001`).
 - [ ] phụ thuộc không có lỗ hổng high hoặc critical chưa xử lý.
 - [ ] csp chặt, `script-src` không có `unsafe-inline` và `unsafe-eval`.
 - [ ] cookie `httpOnly`, `secure`, `sameSite`.

@@ -317,12 +317,25 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 
 ## release gate
 
-- [ ] mọi cổng chất lượng ở trên xanh.
-- [ ] không adr `open` nào được bật trong bản phát hành; `proposed` chỉ chạy sau cờ, mặc định tắt.
-- [ ] ma trận truy vết đã cập nhật cho mọi `req` mới.
-- [ ] simulation 200 ván và 1000 ván `smart`/`casual` đã chạy trên commit sẽ phát hành.
-- [ ] load 100 phòng với p95 ≤ 300 ms.
-- [x] replay dựng lại khớp `matchended`: ở tầng engine (`command-log replay` trong `tests/engine.test.mjs`) và đầu-cuối online (`test-e2e-013`, v1.2.0; endpoint participant-gated qua `Authorization` + `participant_token_hash`, cờ `PUBLIC_REPLAY_ENABLED = "true"`, archive 30 ngày).
+Đối chiếu trực tiếp với `.github/workflows/ci.yml` (DIA-167): mục **tự động** chạy trên mọi push/PR `main`, mục **chạy tay** không nằm trong CI thì ghi rõ để không tick nhầm.
+
+| mục | nguồn | trạng thái CI |
+| --- | --- | --- |
+| `lint`/`typecheck`, `test`, `test:v11`, `test:proto`, `test:v12`, `test:fixtures`, `test:standings`, `test:coverage` | job `verify` | tự động |
+| `npm run build` + `npm run check:bundles` (ngân sách `docs/22`) | job `verify`, trước scan | tự động |
+| `npm run test:sec` + `scripts/scan-secrets.mjs` (fail nếu thiếu `dist/`) và `gitleaks detect --no-git --redact` | job `verify`, **sau build** | tự động |
+| `npm run check:trace` | job `verify` | tự động |
+| `npm run test:browser` (smoke, axe AA, i18n 5×3; upload artifact khi fail) | job `verify` | tự động |
+| `npm run test:e2e:online` trên Worker local (v1.1 + v1.2, gồm `test-e2e-031`) | job `verify` | tự động |
+| `simulation` 200 ván + 1000 ván `smart`/`casual` trên đúng commit phát hành | job `simulation` | tự động |
+| deploy GitHub Pages (`actions/deploy-pages`, kèm `dist/404.html`) | job `deploy` (push `main`) | tự động |
+| deploy Worker + migration D1 từ Infisical OIDC | job `deploy-worker` (`workflow_dispatch`, duyệt `production`) | thủ công |
+| không ADR `open` được bật; `proposed` chỉ sau cờ, mặc định tắt | kiểm tay (ADR-0029 / DIA-139 đang chờ owner) | chạy tay |
+| load 100 phòng p95 ≤ 300 ms (`npm run load:online`, bằng chứng v1.1 `k6` prod) | không có job k6 trong CI | chạy tay |
+| Lighthouse mobile ≥ 85, đo FPS thiết bị thật, visual screenshot 5×3 | `measure:perf` chỉ mang tính thông tin; không có gate | chạy tay |
+
+- [x] replay dựng lại khớp `matchended`: ở tầng engine (`command-log replay` trong `tests/engine.test.mjs`) và đầu-cuối online (`test-e2e-013`, `test-e2e-031`, `test-unit-064`; endpoint participant-gated qua `Authorization` + `participant_token_hash`, cờ `PUBLIC_REPLAY_ENABLED = "true"`, archive 30 ngày).
+- [ ] mọi dòng **tự động** ở bảng trên xanh trên commit sẽ phát hành, và các mục **chạy tay** đã được đối chiếu riêng.
 - [ ] i18n 5 khung hình nhân 3 ngôn ngữ.
 - [ ] bundle và draw call trong ngân sách.
 - [ ] hàng đợi báo cáo dưới 50 trước khi mở chat.
@@ -399,7 +412,6 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-eng-010 | — | — | `—` | — | chưa có test |
 | req-eng-010, req-rule-018 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-ops-001 | — | — | `—` | — | chưa có test |
-| req-ops-002 | — | — | `—` | — | chưa có test |
 | req-ops-003 | — | — | `—` | — | chưa có test |
 | req-ops-004 | — | — | `—` | — | chưa có test |
 | req-ops-006 | — | — | `—` | — | chưa có test |
@@ -488,6 +500,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-proto-016, req-seat-011 | ac-31 | — | `src/components/GameModals.tsx` | test-e2e-031 | pass (CI) |
 | req-cli-018 | ac-32 | — | `src/components/BoardFallback.tsx` | test-e2e-032 | pass (CI) |
 | req-be-007, req-sec-005 | — | — | `workers/room/core.ts` | test-e2e-033 | pass (CI) |
+| req-cli-002, req-ops-002 | — | — | `src/App.tsx` | test-e2e-034 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-cli-006 | — | — | `src/perf/devicePerf.ts, src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
@@ -536,6 +549,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-002, req-be-009 | — | — | `workers/room/security.ts` | test-sec-030 | pass (CI) |
 | req-sec-005, req-sec-007, req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-031 | pass (CI) |
 | req-sec-002, req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-032 | pass (CI) |
+| req-sec-001, req-sec-003, req-cli-002 | — | — | `workers/room/security.ts` | test-sec-033 | pass (CI) |
 | req-eng-005 | — | — | `src/game/bot.ts` | test-sim-001 | pass (CI) |
 | — | — | r-adr-0038, r-adr-0041 | `src/game/bot.ts` | test-sim-002 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
@@ -597,3 +611,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-24 | đợt 3: xoá `VictoryOverlay.tsx` (192 dòng chết) + nhánh `onBackToLobby`/`isHost` ngủ đông + 6 khoá i18n chỉ màn đó dùng; 4 test SSR chuyển sang `VictoryModal` nên `ac-16/17/18` vẫn được gate; `isWorkerOriginGatedRoute` đưa cửa origin vào router Worker (DO không còn bị đánh thức, D1 không bị chạm), thêm `test-sec-030`, `test:sec` 19→20, ma trận 152→153 dòng | diaryofagianna |
 | 2026-12-24 | đợt 4 (nhóm đóng sớm): `fetchOnlineReplay` phân biệt 403/404/dữ liệu kém, kết quả online hiện `replayOnlineUnavailable` và dùng `replayOnlineTitle`, thêm `test-unit-064`, mở rộng `test-e2e-031` để kiểm nút replay online (và SSR kiểm thông báo 403); xoá `GameHud.tsx` và 36 khoá i18n chết (còn 303/key ngôn ngữ); generator ma trận gộp id trùng, đưa `test-prop-004`/`test-sim-001/002` vào ma trận, chỉ ghi `pass (CI)` cho dòng có `test-*` và liệt kê mã `req-*` danh mục chưa có test (`chưa có test`) — ma trận 153→200 dòng, 87 id duy nhất | diaryofagianna |
 | 2026-12-24 | đợt 5 (P1 bảo mật): `GET /api/auth/start` qua shard `auth_start` (10/10 phút + 30/ngày) trước khi ghi `auth_pending`, POST `/api/auth/*` đổi phiên bắt buộc `application/json`, bot lỗi lùi alarm 250 ms→30 s và dừng sau 6 lần; thêm `test-sec-031/032`, `test-e2e-033` (v12 14→16, proto 9→10, sec 20 giữ nguyên), ma trận 200→201 dòng | diaryofagianna |
+| 2026-12-24 | đợt 6 (CI/Pages): dời `test:sec` xuống sau build, `test-sec-001` fail nếu thiếu `dist/` + `scripts/scan-secrets.mjs` + `gitleaks` 8.24.2; thêm `public/404.html` & `spa-fallback.js` (`test-sec-033`, `test-e2e-034`, đóng risk-004/010); bật video/trace + upload artifact khi browser E2E fail; đối chiếu release gate với `ci.yml` | diaryofagianna |

@@ -103,3 +103,23 @@ test('test-e2e-032 [req-cli-018][ac-32] losing the WebGL context swaps in the pl
   await expect(page.getByTestId('three-board-canvas')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('board-fallback')).toHaveCount(0);
 });
+
+test('test-e2e-034 [req-cli-002][req-ops-002] direct deep link and Pages 404.html fallback boot the SPA', async ({
+  page,
+}) => {
+  // risk-004 / DIA-171: invitation links (?room=...) and nested paths must not
+  // dead-end on GitHub Pages.
+  const response = await page.goto('/?room=AB23CD');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByText(/Zodiac/i).first()).toBeVisible({ timeout: 30_000 });
+  expect(new URL(page.url()).searchParams.get('room')).toBe('AB23CD');
+
+  const fallbackRes = await page.request.get('/404.html');
+  expect(fallbackRes.status()).toBe(200);
+  const fallbackHtml = await fallbackRes.text();
+  expect(fallbackHtml).toMatch(/<base href="\/zodiacludo\/"\s*\/?>/);
+  expect(fallbackHtml).toContain('spa-fallback.js');
+  const scriptRes = await page.request.get('/spa-fallback.js');
+  expect(scriptRes.status()).toBe(200);
+  expect(await scriptRes.text()).toContain('location.replace');
+});

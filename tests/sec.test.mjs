@@ -39,10 +39,16 @@ function check(name, fn) {
   return undefined;
 }
 
-check('test-sec-001 [req-sec-001][req-cli-002]: production bundle has no obvious hardcoded secret patterns when dist exists', () => {
+check('test-sec-001 [req-sec-001][req-cli-002]: production bundle exists and has no hardcoded secret patterns', () => {
   const distDir = path.resolve('dist');
-  if (!fs.existsSync(distDir)) return;
-  const patterns = [/sk-[a-zA-Z0-9]{24,}/, /ghp_[a-zA-Z0-9]{30,}/, /AIza[0-9A-Za-z_-]{35}/];
+  assert.equal(fs.existsSync(path.join(distDir, 'index.html')), true, 'dist/index.html must exist — build before test:sec');
+  const patterns = [
+    /sk-[a-zA-Z0-9]{24,}/,
+    /gh[pousr]_[A-Za-z0-9]{30,}/,
+    /github_pat_[A-Za-z0-9_]{20,}/,
+    /AIza[0-9A-Za-z_-]{35}/,
+    /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
+  ];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
@@ -908,6 +914,22 @@ await check('test-sec-030 [req-sec-002][req-be-009]: the Worker refuses a foreig
   await call('/api/rooms/AB23CD', undefined);
   assert.equal(roomWakeups, 2, 'a missing Origin still reaches the room object gate');
   assert.equal(shardFetches, 1, 'the unauthenticated lookup is still rate limited');
+});
+
+check('test-sec-033 [req-sec-001][req-sec-003][req-cli-002]: GitHub Pages SPA fallback 404.html is built with base-aware CSP-safe redirect', () => {
+  const fallback = path.resolve('public/404.html');
+  const script = path.resolve('public/spa-fallback.js');
+  const built = path.resolve('dist/404.html');
+  assert.equal(fs.existsSync(fallback), true, 'public/404.html exists for GitHub Pages deep links');
+  assert.equal(fs.existsSync(script), true, 'public/spa-fallback.js exists');
+  const html = fs.readFileSync(fallback, 'utf8');
+  assert.match(html, /<base href="\/zodiacludo\/"\s*\/?>/, 'fallback resolves relative assets from the Pages root');
+  assert.ok(html.includes('http-equiv="Content-Security-Policy"'), 'fallback carries strict CSP meta');
+  assert.ok(!/'unsafe-inline'/.test(html.match(/Content-Security-Policy"\s+content="([^"]+)"/)?.[1] ?? ''), 'fallback CSP does not allow inline scripts');
+  assert.equal(fs.existsSync(built), true, 'Vite copies 404.html into dist/');
+  assert.equal(fs.readFileSync(built, 'utf8'), html, 'built fallback matches source');
+  const js = fs.readFileSync(script, 'utf8');
+  assert.ok(js.includes('location.replace') && js.includes('location.search'), 'redirect preserves deep-link query');
 });
 
 console.log(`\nsec.test.mjs: ${passed} passed`);

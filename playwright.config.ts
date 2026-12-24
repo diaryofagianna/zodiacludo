@@ -35,6 +35,7 @@ export default defineConfig({
     },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
   },
   webServer: {
     // Gate on the production artifact, not the dev server (docs/50).

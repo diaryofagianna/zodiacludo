@@ -19,6 +19,9 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [['list'], ['json', { outputFile: 'reports/e2e-online-results.json' }]],
   use: {
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
     baseURL: 'http://127.0.0.1:3000',
     ...devices['Desktop Chrome'],
     launchOptions: {

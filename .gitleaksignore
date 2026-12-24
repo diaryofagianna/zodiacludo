@@ -1,0 +1,2 @@
+# Key name for browser localStorage guest identity (not a credential).
+src/game/guestId.ts:generic-api-key:9

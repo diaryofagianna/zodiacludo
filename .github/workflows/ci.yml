@@ -32,9 +32,6 @@ jobs:
       - name: Protocol v2 tests
         run: npm run test:proto
 
-      - name: Security / fairness tests
-        run: npm run test:sec
-
       - name: v1.2 account / scoring / replay tests
         run: npm run test:v12
 
@@ -91,9 +88,33 @@ jobs:
       - name: Verify bundle budgets (docs/22)
         run: npm run check:bundles
 
+      # Secret scan runs on the built artifact (DIA-170 / risk-010): test:sec fails
+      # when dist/ is missing, so an absent build can never turn the scan into a no-op.
+      - name: Security / fairness tests + dist secret scan
+        run: npm run test:sec
+
+      - name: Secret scan (gitleaks, source tree)
+        run: |
+          version=8.24.2
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks detect --source . --no-git --redact --exit-code 1
+
       - name: Measure TTI / contrast proxy (informational)
         run: npm run measure:perf
         continue-on-error: true
+
+      - name: Upload browser failure artifacts (DIA-166)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-artifacts
+          path: |
+            test-results/
+            reports/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload GitHub Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
