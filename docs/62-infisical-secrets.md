@@ -54,20 +54,17 @@ Repeat this procedure once for each production identity:
 
 Use the identity names with the `gh-` prefix above. These are the canonical names for this repository's runbook; do not substitute project slugs for identity names. The project role **Viewer** is intentional: it permits reading the secret but not managing project resources.
 
-### Pre-merge OIDC smoke test
+### Production OIDC validation (no separate smoke test)
 
-Never use either production identity to test a pull-request branch. For a pre-merge test, create a temporary project `zodiacludo-infisical-smoke`, environment `ci`, and a single harmless root secret such as `INFISICAL_SMOKE_MARKER=smoke-ok`. Create a separate identity `gh-zodiacludo-infisical-smoke` with organization role **No Access**, OIDC Auth, and project role **Viewer** only in that smoke project.
+Do not create a temporary test project, identity, secret, GitHub environment, or pull-request workflow. The first OIDC exchange is validated by the real production workflows after this PR is merged.
 
-Configure its OIDC trust as follows:
+1. Before merging, verify that both production Machine Identities have the exact OIDC issuer, audience, and immutable subject above; each identity must have organization role **No Access** and **Viewer** only on its matching project.
+2. Confirm that the GitHub repository variables and the `production` / `backup` environments are configured as described below. Keep `production` restricted to `main` with its required reviewer; restrict `backup` to `main`.
+3. After merge, run the Worker deployment workflow from `main` and approve the `production` environment. Confirm that the Infisical action completes, the deployment succeeds, and the Worker health endpoint responds successfully.
+4. Run the D1 backup workflow. Confirm that the Infisical action completes, the encrypted backup artifact is produced, and the artifact can be decrypted with the separately held age private key.
+5. If either workflow fails during OIDC authentication or secret retrieval, keep the old GitHub repository secret in place. Check the exact identity ID, project slug, project Viewer assignment, environment name, issuer, audience, and subject. Do not print or paste secret values into logs, PR comments, or chat.
 
-- Discovery URL and issuer: `https://token.actions.githubusercontent.com`
-- Subject: `repo:diaryofagianna@204512277/zodiacludo@1503170752:environment:infisical-smoke`
-- Audience: `https://github.com/diaryofagianna`
-- CA Certificate and Claims: leave empty.
-
-Use a dedicated pull-request smoke job with GitHub environment `infisical-smoke`, `permissions: id-token: write`, and the pinned Infisical action. Fetch only the smoke project's root `ci` environment, with recursive fetch and imports disabled. The job must only assert that `INFISICAL_SMOKE_MARKER` is present; it must not print the value, run application scripts, deploy, or access Cloudflare. Restrict the `infisical-smoke` GitHub environment to the intended repository branch/PR workflow. After a successful test, remove the temporary identity, project, and smoke secret. A smoke test is not a production credential test.
-
-The current pilot workflows do not yet contain this dedicated smoke job. Do not report pre-merge OIDC as passed until that job has been added and a successful run is visible on the PR.
+Because there is no pre-merge OIDC test, the first real workflow run is the first integration verification. Do not describe OIDC as verified until the corresponding production workflow has succeeded.
 
 ## 4. GitHub configuration
 
@@ -128,12 +125,12 @@ Limitations: Agent Vault proxy supports HTTP/1.1, not WebSocket or HTTP/2-only t
 
 1. Create the two Secrets Management projects, their `prod` environments, and distinct least-privilege Cloudflare tokens.
 2. Create the two production Machine Identities exactly as described above; assign each only to its matching project as **Viewer** and remove Universal Auth.
-3. For pre-merge validation, create the temporary smoke project/identity and add the dedicated smoke job. Confirm a successful OIDC exchange without exposing the marker value. Delete the smoke resources after the test.
-4. Set GitHub Actions repository variables and create the `backup` environment. Keep `production` restricted to `main` with the existing required reviewer; restrict `backup` to `main`.
-5. Review the draft PR; verify project slugs, identity IDs, environments, action pin, and exact OIDC subjects. Never paste secret values into PR comments or chat.
-6. Run PR CI. The ordinary `verify` job must remain secret-free; the smoke job may read only its harmless smoke marker.
-7. After merge, dispatch CI on `main`, approve `production`, and verify Worker deploy plus `/health`.
-8. Run D1 backup manually. Confirm encrypted artifact and test decryption with the separately held age private key. Never upload the private key to Infisical, GitHub, or this repository.
+3. Set GitHub Actions repository variables and create the `backup` environment. Keep `production` restricted to `main` with the existing required reviewer; restrict `backup` to `main`.
+4. Review the draft PR; verify project slugs, identity IDs, environments, action pin, and exact OIDC subjects. Never paste secret values into PR comments or chat.
+5. Run PR CI. The ordinary `verify` job must remain secret-free; PR CI does not authenticate to production Infisical.
+6. After merge, dispatch the Worker deployment workflow from `main`, approve `production`, and verify that Infisical secret retrieval, deployment, and the `/health` endpoint all succeed.
+7. Run the D1 backup workflow and verify that Infisical secret retrieval succeeds, an encrypted artifact is produced, and it can be decrypted with the separately held age private key. Never upload the private key to Infisical, GitHub, or this repository.
+8. If either production workflow fails, retain the old GitHub repository secret `CLOUDFLARE_API_TOKEN` and troubleshoot OIDC / Infisical configuration before retrying.
 9. Only after both production paths pass, remove the old GitHub repository secret `CLOUDFLARE_API_TOKEN`, after checking for remaining references.
 10. Preserve the production reviewer gate, backup schedule, retention, and encryption.
 
