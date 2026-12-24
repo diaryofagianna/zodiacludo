@@ -39,6 +39,36 @@ For each identity: set organization role to **No Access**; add only to its match
 
 The repository was created after GitHub's 2026-07-15 immutable-subject rollout. The numeric IDs above were read from GitHub metadata. Subject values are case-sensitive; update them if repository or environment identity changes. Never leave Subject or Audiences blank.
 
+### Machine Identity UI runbook
+
+Repeat this procedure once for each production identity:
+
+1. In the Infisical organization, open **Access Control → Machine Identities → Create**.
+2. For the deployment identity, use the name `gh-zodiacludo-worker-deploy`; for backup, use `gh-zodiacludo-d1-backup`.
+3. Set the organization role to **No Access**. Create the identity.
+4. Open the identity's **Authentication** section. Remove the default **Universal Auth** method, then add **OIDC Auth**.
+5. Enter the discovery URL and issuer above. Leave **CA Certificate** empty for GitHub Actions. Paste the matching immutable Subject exactly as listed above. Add the Audience exactly as listed above. Leave **Claims** empty unless a separately reviewed claim restriction is introduced.
+6. Save the OIDC configuration. Do not create or retain a Universal Auth client secret for these CI identities.
+7. Open the matching Secrets Management project → **Access Control → Machine Identities → Add Machine Identity to Project → Assign Existing**. Add only its corresponding identity and assign project role **Viewer**.
+8. In each project, create/verify the environment slug `prod`; store exactly one root secret named `CLOUDFLARE_API_TOKEN`. Use a different least-privilege Cloudflare token in each project.
+
+Use the identity names with the `gh-` prefix above. These are the canonical names for this repository's runbook; do not substitute project slugs for identity names. The project role **Viewer** is intentional: it permits reading the secret but not managing project resources.
+
+### Pre-merge OIDC smoke test
+
+Never use either production identity to test a pull-request branch. For a pre-merge test, create a temporary project `zodiacludo-infisical-smoke`, environment `ci`, and a single harmless root secret such as `INFISICAL_SMOKE_MARKER=smoke-ok`. Create a separate identity `gh-zodiacludo-infisical-smoke` with organization role **No Access**, OIDC Auth, and project role **Viewer** only in that smoke project.
+
+Configure its OIDC trust as follows:
+
+- Discovery URL and issuer: `https://token.actions.githubusercontent.com`
+- Subject: `repo:diaryofagianna@204512277/zodiacludo@1503170752:environment:infisical-smoke`
+- Audience: `https://github.com/diaryofagianna`
+- CA Certificate and Claims: leave empty.
+
+Use a dedicated pull-request smoke job with GitHub environment `infisical-smoke`, `permissions: id-token: write`, and the pinned Infisical action. Fetch only the smoke project's root `ci` environment, with recursive fetch and imports disabled. The job must only assert that `INFISICAL_SMOKE_MARKER` is present; it must not print the value, run application scripts, deploy, or access Cloudflare. Restrict the `infisical-smoke` GitHub environment to the intended repository branch/PR workflow. After a successful test, remove the temporary identity, project, and smoke secret. A smoke test is not a production credential test.
+
+The current pilot workflows do not yet contain this dedicated smoke job. Do not report pre-merge OIDC as passed until that job has been added and a successful run is visible on the PR.
+
 ## 4. GitHub configuration
 
 At Settings → Environments, keep `production` restricted to `main` with its existing required reviewer. Create `backup`, restrict it to `main`, and do not require a reviewer if unattended scheduled backups are intended.
@@ -96,14 +126,16 @@ Limitations: Agent Vault proxy supports HTTP/1.1, not WebSocket or HTTP/2-only t
 
 ## 7. Cutover and verification
 
-1. Create the two Secrets Management projects, `prod` environments, distinct Cloudflare tokens, identities, Viewer roles, and OIDC trust. Remove Universal Auth from both identities.
-2. Set GitHub Actions variables and create the `backup` environment.
-3. Review the draft PR; verify project slugs, identity IDs, environments, and OIDC subjects. Never paste secret values into PR comments or chat.
-4. Run PR CI; `verify` must remain secret-free.
-5. After merge, dispatch CI on `main`, approve `production`, and verify Worker deploy plus `/health`.
-6. Run D1 backup manually. Confirm encrypted artifact and test decryption with the separately held age private key. Never upload the private key to Infisical, GitHub, or this repository.
-7. Only after both paths pass, remove the old GitHub repository secret `CLOUDFLARE_API_TOKEN`, after checking for remaining references.
-8. Preserve the production reviewer gate, backup schedule, retention, and encryption.
+1. Create the two Secrets Management projects, their `prod` environments, and distinct least-privilege Cloudflare tokens.
+2. Create the two production Machine Identities exactly as described above; assign each only to its matching project as **Viewer** and remove Universal Auth.
+3. For pre-merge validation, create the temporary smoke project/identity and add the dedicated smoke job. Confirm a successful OIDC exchange without exposing the marker value. Delete the smoke resources after the test.
+4. Set GitHub Actions repository variables and create the `backup` environment. Keep `production` restricted to `main` with the existing required reviewer; restrict `backup` to `main`.
+5. Review the draft PR; verify project slugs, identity IDs, environments, action pin, and exact OIDC subjects. Never paste secret values into PR comments or chat.
+6. Run PR CI. The ordinary `verify` job must remain secret-free; the smoke job may read only its harmless smoke marker.
+7. After merge, dispatch CI on `main`, approve `production`, and verify Worker deploy plus `/health`.
+8. Run D1 backup manually. Confirm encrypted artifact and test decryption with the separately held age private key. Never upload the private key to Infisical, GitHub, or this repository.
+9. Only after both production paths pass, remove the old GitHub repository secret `CLOUDFLARE_API_TOKEN`, after checking for remaining references.
+10. Preserve the production reviewer gate, backup schedule, retention, and encryption.
 
 ## 8. Rollout beyond this repository
 
