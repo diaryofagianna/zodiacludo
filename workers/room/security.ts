@@ -40,7 +40,18 @@ export const RATE_LIMIT_RULES = {
   // `GET /api/rooms/:code` is unauthenticated and wakes a Durable Object, so it needs a
   // per-actor ceiling or room codes can be enumerated cheaply (docs/30, docs/40).
   lookup_1m: { limit: 60, windowMs: 60 * 1000 },
+  // `GET /api/auth/start` writes a row into `auth_pending` for every unauthenticated
+  // call; cap it per hashed IP via the global shard before any D1 write (DIA-142).
+  auth_start_10m: { limit: 10, windowMs: 10 * 60 * 1000 },
+  auth_start_day: { limit: 30, windowMs: 24 * 60 * 60 * 1000 },
 } as const;
+
+/** Exact `application/json` media type (parameters such as `charset` allowed). */
+export function hasJsonContentType(request: Request): boolean {
+  const raw = request.headers.get('content-type');
+  if (!raw) return false;
+  return raw.split(';', 1)[0].trim().toLowerCase() === 'application/json';
+}
 
 export type RateLimitRuleKey = keyof typeof RATE_LIMIT_RULES;
 

@@ -211,6 +211,7 @@ for (const actorKey of keys) {
 | --- | --- | --- |
 | tạo phòng 5/10 phút, 20/ngày | shard theo actor | kiểm trước khi phòng ghi gì; từ chối → `rate_limited` + `retryAfter` |
 | tham gia phòng 20/10 phút | shard theo actor | chặn dò mã phòng bằng nhiều mã khác nhau |
+| tra phòng 60/phút, bắt đầu đăng nhập 10/10 phút + 30/ngày | shard theo actor | tra phòng không đánh thức room DO; `/api/auth/start` chặn trước khi ghi `auth_pending` vào D1 |
 | chat, reaction, snapshot, reconnect | room do (theo phòng) | như cũ, `rate` trong state phòng |
 | resume (`hello` có `resumeToken`) | không qua shard | đã có `reconnect_1m` trong phòng |
 

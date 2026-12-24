@@ -11,11 +11,7 @@ import {
 } from './auth.ts';
 import { RoomCore, type PersistedRoomState } from './core.ts';
 import { D1_BATCH_LIMIT, LEADERBOARD_MIN_GAMES, flushArchiveToD1, isoWeekKey, type D1DatabaseLike } from './db.ts';
-import {
-  checkGlobalRateLimit,
-  type GlobalRateLimitKind,
-  type RateShardNamespaceLike,
-} from './rateShard.ts';
+import { checkGlobalRateLimit, type GlobalRateLimitKind } from './rateShard.ts';
 import {
   generateResumeToken,
   hashIpForRateLimit,
@@ -82,8 +78,6 @@ interface DurableObjectStateLike {
 
 export interface Env extends AuthEnv {
   ROOM: DurableObjectNamespaceLike;
-  /** Global rate-limit shard keyed by actor (ADR-0043). Optional so older deploys still boot. */
-  RATE_SHARD?: RateShardNamespaceLike;
   PUBLIC_REPLAY_ENABLED?: string;
   /** Kill switch for online rooms (docs/41); default-on when absent. */
   ONLINE_ENABLED?: string;

@@ -41,4 +41,6 @@ Thêm một durable object thứ hai, `RateLimitShardDurableObject`, đánh đ�
 - Chi phí: mỗi actor có hoạt động tạo/join giữ một do nhỏ với một khoá storage; bộ đếm tự cũ đi và bị `prune` theo cửa sổ 24 giờ khi ghi.
 - `docs/32` thêm mục "rate-limit shard durable object"; `docs/40` sửa câu "bộ đếm lưu trong do theo phòng" thành hai tầng: shard theo actor cho create/join, theo phòng cho phần còn lại.
 
+- **2026-12-24 (mở rộng phạm vi):** shard cũng nhận `lookup` (60/phút cho `GET /api/rooms/:code`) và `auth_start` (10/10 phút + 30/ngày cho `GET /api/auth/start`, khoá băm `cf-connecting-ip`, kiểm trước khi ghi `auth_pending` vào D1). Không đổi binding hay migration; `test-sec-028`, `test-sec-031`.
+
 liên kết: 30 §lỗi; 32 §rate-limit shard; 40 §rate limit; 41 §deploy; req-sec-005; req-sec-007; req-be-009; test-sec-015; test-e2e-020.

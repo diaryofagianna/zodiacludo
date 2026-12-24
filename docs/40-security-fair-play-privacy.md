@@ -99,10 +99,12 @@ theo ip và guest id:
 | yêu cầu snapshot | 30 lần mỗi phút |
 | kết nối lại | 30 lần mỗi phút |
 | tra phòng `GET /api/rooms/:code` | 60 lần mỗi phút theo ip băm |
+| bắt đầu đăng nhập `GET /api/auth/start` | 10 lần mỗi 10 phút, 30 lần mỗi ngày theo ip băm |
 
 - vượt → `rate_limited` kèm `retryAfter`.
 - tái phạm nhiều lần → tạm chặn ip hoặc guest id 15 phút.
-- bộ đếm tạo/tham gia phòng và tra phòng lưu ở durable object **shard theo actor** (khoá là băm của ip, và bucket guest id khi có; một trong hai chạm ngưỡng là chặn) để giới hạn đúng trên nhiều mã phòng; bucket quá 24 giờ bị prune khi ghi; các bộ đếm còn lại (chat, reaction, snapshot, reconnect) lưu trong durable object theo phòng; **must not** dùng kv ([adr-0043](adr/ADR-0043-global-rate-limit-shard.md)).
+- bộ đếm tạo/tham gia phòng, tra phòng và bắt đầu đăng nhập lưu ở durable object **shard theo actor** (khoá là băm của ip, và bucket guest id khi có; một trong hai chạm ngưỡng là chặn) để giới hạn đúng trên nhiều mã phòng và trước khi `auth_pending` bị ghi vào D1; bucket quá 24 giờ bị prune khi ghi; các bộ đếm còn lại (chat, reaction, snapshot, reconnect) lưu trong durable object theo phòng; **must not** dùng kv ([adr-0043](adr/ADR-0043-global-rate-limit-shard.md)).
+- mọi POST `/api/auth/*` làm đổi cookie/phiên (`token`, `logout`, `link-guest`, `ws-ticket`, `delete`) **must** có `Content-Type: application/json` (không cho `text/plain` hay form); đây là header không nằm trong danh sách CORS-safelisted nên buộc trình duyệt preflight — CORS chặn đọc không tự chặn CSRF.
 - khoá ip **must** là băm ổn định của `cf-connecting-ip`, không phải giá trị sinh theo kết nối; ip thô không lưu ở đâu.
 
 ## xác thực và phân quyền
@@ -313,3 +315,4 @@ người chơi bấm báo cáo
 | 2026-12-23 | resume token phòng online chuyển sang cookie HttpOnly `zl_resume`; replay nhận cookie hoặc Bearer cũ (risk-016) | diaryofagianna |
 | 2026-12-24 | ghi biên giới tin cậy cho hai bề mặt client mới: bàn 2d chỉ tái hiển thị `legalMoves` của chính ghế, màn kết quả online chỉ hiển thị dữ liệu đã broadcast trong `matchended` | diaryofagianna |
 | 2026-12-24 | `req-sec-002` dời cửa origin vào Worker: `isWorkerOriginGatedRoute` khớp `/api/rooms/:code`, `/room/:code`, `/api/matches/:id/replay`, `/api/leaderboard`; origin lạ nhận 403 ngay ở router nên không đánh thức room DO, không gọi `RATE_SHARD` và không chạm D1; `/health` và `/api/auth/*` giữ nguyên, room DO vẫn kiểm lại (`test-sec-030`) | diaryofagianna |
+| 2026-12-24 | P1 bảo mật: `GET /api/auth/start` giới hạn 10/10 phút + 30/ngày theo ip băm trên `RATE_SHARD` trước khi ghi `auth_pending` (`test-sec-031`); POST `/api/auth/*` đổi phiên bắt buộc `application/json` để chặn simple request CSRF (`test-sec-032`); bước bot lỗi lùi alarm theo cấp số nhân 250 ms→30 s, dừng alarm tức thì sau 6 lần và phục hồi khi thành công (`test-e2e-033`) | diaryofagianna |

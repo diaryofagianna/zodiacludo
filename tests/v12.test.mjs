@@ -19,12 +19,13 @@ import {
   purgeDeletedAccounts,
   REFRESH_TOKEN_TTL_MS,
   RETIRING_KEY_GRACE_MS,
+  tokenHash,
 } from '../workers/room/auth.ts';
 import { RoomCore } from '../workers/room/core.ts';
 import { isRankedEligible } from '../workers/room/coreTypes.ts';
 import { authClient } from '../src/game/authClient.ts';
 import { flushArchiveToD1, isoWeekKey, passesAntiFarmingGate } from '../workers/room/db.ts';
-import worker from '../workers/room/index.ts';
+import worker, { RateLimitShardDurableObject } from '../workers/room/index.ts';
 import { hashResumeToken } from '../workers/room/security.ts';
 import { buildOnlineReplay } from '../src/game/onlineReplay.ts';
 import { legalMoves, RULES_VERSION } from '../src/game/rules.ts';
@@ -503,7 +504,8 @@ await check('test-sec-021 [req-sec-008] refresh cookie is SameSite=None cross-si
   const sameRes = await handleAuthRequest(
     new Request(sameSiteUrl, {
       method: 'POST',
-      headers: { origin: 'https://zodiacludo.example', cookie: login.cookie.split(';')[0] },
+      headers: { 'content-type': 'application/json', origin: 'https://zodiacludo.example', cookie: login.cookie.split(';')[0] },
+      body: '{}',
     }),
     new URL(sameSiteUrl),
     env,
@@ -585,7 +587,8 @@ await check('test-sec-008 [req-sec-008] account deletion invalidates sessions, s
   const del = await handleAuthRequest(
     new Request(delUrl, {
       method: 'POST',
-      headers: { authorization: `Bearer ${login.accessToken}`, cookie: login.cookie.split(';')[0] },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${login.accessToken}`, cookie: login.cookie.split(';')[0] },
+      body: '{}',
     }),
     new URL(delUrl),
     env,
@@ -962,6 +965,112 @@ await check('test-unit-063 [req-cli-013] tap a horse with one destination moves 
     { ...single[0], dieIndices: [0], diceValues: [8], toZone: 'TRACK', toProgress: 12 },
   ];
   assert.equal(groupMovesByDestination(sameDest).length, 1);
+});
+
+await check('test-sec-031 [req-sec-005][req-sec-007][req-sec-008]: auth/start is capped per hashed IP before writing auth_pending', async () => {
+  const stores = new Map();
+  const namespace = {
+    idFromName: (name) => ({ toString: () => name }),
+    get(id) {
+      const key = id.toString();
+      let store = stores.get(key);
+      if (!store) {
+        store = new Map();
+        stores.set(key, store);
+      }
+      const state = {
+        storage: {
+          get: async (k) => store.get(k),
+          put: async (k, v) => store.set(k, v),
+        },
+        blockConcurrencyWhile: async (fn) => fn(),
+      };
+      const shard = new RateLimitShardDurableObject(state);
+      return { fetch: (req) => shard.fetch(req) };
+    },
+  };
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db, { RATE_SHARD: namespace });
+  const startUrl = (ip) =>
+    `https://api.example/api/auth/start?provider=google&redirect=${encodeURIComponent('https://diaryofagianna.github.io')}`;
+  const start = (ip) => {
+    const url = startUrl(ip);
+    return handleAuthRequest(
+      new Request(url, {
+        headers: { 'cf-connecting-ip': ip, origin: 'https://diaryofagianna.github.io' },
+      }),
+      new URL(url),
+      env,
+    );
+  };
+
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await start('203.0.113.10')).status, 302, `start ${i + 1} allowed`);
+  }
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM auth_pending').get().n, 10);
+  const denied = await start('203.0.113.10');
+  assert.equal(denied.status, 429);
+  assert.equal((await denied.json()).error, 'rate_limited');
+  assert.ok(Number(denied.headers.get('retry-after')) > 0, '429 carries Retry-After');
+  assert.equal(
+    db.sqlite.prepare('SELECT COUNT(*) AS n FROM auth_pending').get().n,
+    10,
+    'a refused start never writes an auth_pending row',
+  );
+  assert.equal((await start('203.0.113.11')).status, 302, 'another IP keeps its own budget');
+  assert.equal([...stores.keys()].some((k) => k.includes('203.0.113.10')), false, 'raw IP never used as shard key');
+});
+
+await check('test-sec-032 [req-sec-002][req-sec-008]: cookie-bearing auth POSTs reject non-JSON simple requests while JSON still works', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const login = await loginFlow(env);
+  const cookie = login.cookie.split(';')[0];
+  const rawToken = cookie.split('=')[1];
+  const post = (path, body, extra = {}) =>
+    handleAuthRequest(
+      new Request(`https://api.example${path}`, {
+        method: 'POST',
+        headers: { origin: 'https://diaryofagianna.github.io', ...extra },
+        body,
+      }),
+      new URL(`https://api.example${path}`),
+      env,
+    );
+  const countLiveSessions = () =>
+    db.sqlite.prepare('SELECT COUNT(*) AS n FROM auth_sessions WHERE token_hash = ? AND revoked_at IS NULL').get(tokenHash(rawToken)).n;
+
+  // A cross-origin text/plain or form POST is CORS-safelisted (no preflight), so
+  // CORS cannot stop the cookie from being sent — the Worker must refuse it (DIA-146).
+  for (const path of ['/api/auth/token', '/api/auth/logout', '/api/auth/link-guest']) {
+    const noType = await post(path, '{}', { cookie, authorization: `Bearer ${login.accessToken}` });
+    assert.equal(noType.status, 415, `${path} rejects missing content-type`);
+    assert.equal((await noType.json()).error, 'content_type_not_allowed');
+    const textPlain = await post(path, '{}', {
+      'content-type': 'text/plain;charset=UTF-8',
+      cookie,
+      authorization: `Bearer ${login.accessToken}`,
+    });
+    assert.equal(textPlain.status, 415, `${path} rejects text/plain`);
+    const form = await post(path, 'grant_type=refresh_token', {
+      'content-type': 'application/x-www-form-urlencoded',
+      cookie,
+      authorization: `Bearer ${login.accessToken}`,
+    });
+    assert.equal(form.status, 415, `${path} rejects form encoding`);
+    assert.equal(countLiveSessions(), 1, `${path} did not consume or revoke the refresh session`);
+  }
+
+  // Explicit application/json (including charset parameter) still works.
+  const refresh = await post('/api/auth/token', JSON.stringify({ grant_type: 'refresh_token' }), {
+    'content-type': 'application/json; charset=utf-8',
+    cookie,
+  });
+  assert.equal(refresh.status, 200);
+  assert.ok((await refresh.json()).accessToken);
+  const logout = await post('/api/auth/logout', '{}', { 'content-type': 'application/json', cookie });
+  assert.equal(logout.status, 200);
+  assert.equal(countLiveSessions(), 0, 'valid JSON logout revokes the session family');
 });
 
 console.log(`\nv12.test.mjs: ${passed} passed`);

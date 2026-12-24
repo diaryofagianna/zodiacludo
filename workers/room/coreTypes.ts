@@ -30,6 +30,18 @@ export const REPLAY_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const ALLOWED_REACTIONS = new Set(['👍', '🎉', '😄', '😮', '😅', '🔥', '🐎', '❤️']);
 export const MAX_CHAT_HISTORY = 50;
 
+/** Backoff for a failing bot step so a broken engine/alarm never hot-loops (DIA-144). */
+export const BOT_STEP_BACKOFF_BASE_MS = 250;
+export const BOT_STEP_BACKOFF_MAX_MS = 30_000;
+export const BOT_STEP_MAX_CONSECUTIVE_FAILURES = 6;
+
+export interface BotStepBackoff {
+  seat: SeatIndex;
+  controllerEpoch: number;
+  failures: number;
+  nextRetryAt: number;
+}
+
 export type RoomLifecycle = 'empty' | 'waiting' | 'ready' | 'playing' | 'finished' | 'expired';
 
 export interface StoredSeatRecord {
@@ -166,6 +178,8 @@ export interface PersistedRoomState {
   chat: Array<{ id: string; seat: SeatIndex; sender: string; text: string; timestamp: number; seq: number }>;
   dedupe: Array<[string, DedupeEntry]>;
   corrupt: boolean;
+  /** Optional for older persisted rooms; restored as `null` when absent. */
+  botBackoff?: BotStepBackoff | null;
 }
 
 export function emptySeat(seat: SeatIndex): StoredSeatRecord {

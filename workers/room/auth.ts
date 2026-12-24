@@ -1,6 +1,14 @@
 import { sha256Hex } from '../../src/game/crypto.ts';
 import type { D1DatabaseLike } from './db.ts';
-import { generateOpaqueId, isDevLocalhostOrigin, isWorkerFlagEnabled, sanitizeDisplayName } from './security.ts';
+import { checkGlobalRateLimit, type RateShardNamespaceLike } from './rateShard.ts';
+import {
+  generateOpaqueId,
+  hasJsonContentType,
+  hashIpForRateLimit,
+  isDevLocalhostOrigin,
+  isWorkerFlagEnabled,
+  sanitizeDisplayName,
+} from './security.ts';
 
 /**
  * v1.2 account / OAuth-OIDC authentication (docs/40 §xác thực, docs/33, ADR-0032).
@@ -26,6 +34,9 @@ export const EXCHANGE_CODE_TTL_MS = 60 * 1000;
 export const WS_TICKET_TTL_MS = 60 * 1000;
 export const REFRESH_COOKIE = 'zl_refresh';
 export const DEFAULT_ISSUER = 'https://zodiac-ludo-worker.diaryofagianna.workers.dev';
+
+/** State-changing `/api/auth/*` POSTs that require an explicit JSON Content-Type (DIA-146). */
+const JSON_POST_ROUTES = new Set(['token', 'logout', 'link-guest', 'ws-ticket', 'delete']);
 
 export type OidcProviderId = 'google' | 'apple';
 
@@ -71,6 +82,8 @@ export interface AuthEnv {
   OIDC_APPLE_TEAM_ID?: string;
   OIDC_APPLE_KEY_ID?: string;
   OIDC_APPLE_PRIVATE_KEY?: string;
+  /** Global actor-keyed rate-limit shard (ADR-0043); optional so older deploys fail open. */
+  RATE_SHARD?: RateShardNamespaceLike;
   /** Test hook: injectable OIDC HTTP client (defaults to global fetch). */
   OIDC_FETCH?: typeof fetch;
 }
@@ -832,6 +845,13 @@ export async function handleAuthRequest(
   const db = env.DB;
   const method = request.method;
 
+  // CSRF defence (DIA-146): `application/json` is not CORS-safelisted, so a
+  // cross-origin simple request (text/plain, form encoding, no content-type)
+  // cannot drive cookie-bearing /api/auth POSTs; allowed origins still preflight.
+  if (method === 'POST' && JSON_POST_ROUTES.has(route) && !hasJsonContentType(request)) {
+    return authJson(request, env, { error: 'content_type_not_allowed' }, 415);
+  }
+
   if (route === 'config' && method === 'GET') {
     return authJson(request, env, {
       providers: (['google', 'apple'] as const).filter((p) => providerConfigured(env, p)),
@@ -849,6 +869,20 @@ export async function handleAuthRequest(
     }
     const redirect = safeRedirect(url.searchParams.get('redirect'), request.url, env);
     if (!redirect) return authJson(request, env, { error: 'invalid_redirect' }, 400);
+    // Cap unauthenticated auth_pending writes per hashed IP across all Worker
+    // instances before touching D1 (DIA-142, ADR-0043).
+    const actorKey = hashIpForRateLimit(request.headers.get('cf-connecting-ip'));
+    const decision = await checkGlobalRateLimit(env, actorKey, 'auth_start');
+    if (!decision.allowed) {
+      const retryAfter = Math.max(1, decision.retryAfterSeconds);
+      return authJson(
+        request,
+        env,
+        { error: 'rate_limited', message: 'Too many sign-in attempts', retryAfter },
+        429,
+        { 'retry-after': String(retryAfter) },
+      );
+    }
     const guestId = url.searchParams.get('guestId');
     const gHash = isGuestIdUuid(guestId) ? guestIdHash(guestId) : null;
 

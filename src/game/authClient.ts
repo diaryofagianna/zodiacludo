@@ -252,7 +252,8 @@ class AuthClient {
       const res = await fetch(this.url('/api/auth/delete'), {
         method: 'POST',
         credentials: 'include',
-        headers: { authorization: `Bearer ${token}` },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: '{}',
       });
       if (res.ok) this.setState({ accessToken: null, account: null }, 0);
       return res.ok;
@@ -266,6 +267,8 @@ class AuthClient {
       await fetch(this.url('/api/auth/logout'), {
         method: 'POST',
         credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
       });
     } catch {
       /* network down — clear in-memory state anyway */

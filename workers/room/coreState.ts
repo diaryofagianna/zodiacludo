@@ -15,11 +15,15 @@ import {
 import { RULES_VERSION, assertInvariants, legalMoves, type DiceMode, type GameState } from '../../src/game/rules.ts';
 import { RateLimiter, hashResumeToken, normalizeRoomCode, timingSafeEqualHex, type RateCheckResult, type RateLimitRuleKey } from './security.ts';
 import {
+  BOT_STEP_BACKOFF_BASE_MS,
+  BOT_STEP_BACKOFF_MAX_MS,
+  BOT_STEP_MAX_CONSECUTIVE_FAILURES,
   LOBBY_TTL_MS,
   SEATS,
   emptySeat,
   type ConnectionContext,
   type DedupeEntry,
+  type BotStepBackoff,
   type PersistedRoomState,
   type RoomActionOutcome,
   type RoomLifecycle,
@@ -50,6 +54,7 @@ export class RoomCoreState {
   protected chat: Array<{ id: string; seat: SeatIndex; sender: string; text: string; timestamp: number; seq: number }> = [];
   protected dedupe = new Map<string, DedupeEntry>();
   protected corrupt = false;
+  protected botBackoff: BotStepBackoff | null = null;
   protected readonly chatEnabled: boolean;
   protected readonly rateLimiter = new RateLimiter();
   protected readonly connections = new Map<string, ConnectionContext>();
@@ -100,6 +105,7 @@ export class RoomCoreState {
     this.chat = data.chat;
     this.dedupe = new Map(data.dedupe);
     this.corrupt = data.corrupt;
+    this.botBackoff = data.botBackoff ?? null;
     if (this.gameState) {
       try {
         assertInvariants(this.gameState);
@@ -133,6 +139,7 @@ export class RoomCoreState {
       chat: this.chat,
       dedupe: Array.from(this.dedupe.entries()),
       corrupt: this.corrupt,
+      botBackoff: this.botBackoff,
     };
   }
 
@@ -177,9 +184,14 @@ export class RoomCoreState {
       }
       // A bot-driven seat (native-bot seat fill or a human seat taken over after
       // disconnect/timeout) has no client that will send the next command, so the
-      // alarm must fire immediately to keep its turn moving (docs/31).
-      if (this.isBotDriven(this.seats[this.gameState.currentSeat])) {
-        candidates.push(nowMs);
+      // alarm must fire immediately to keep its turn moving (docs/31). If its last
+      // step failed, honour exponential backoff instead of hot-looping (DIA-144).
+      const activeSeat = this.seats[this.gameState.currentSeat];
+      if (this.isBotDriven(activeSeat)) {
+        const backoff = this.activeBotBackoff();
+        if (!backoff || backoff.failures < BOT_STEP_MAX_CONSECUTIVE_FAILURES) {
+          candidates.push(backoff ? Math.max(nowMs, backoff.nextRetryAt) : nowMs);
+        }
       }
       for (const s of SEATS) {
         const seat = this.seats[s];
@@ -206,6 +218,45 @@ export class RoomCoreState {
     if (!state || state.phase === 'ENDED') return false;
     if (state.phase === 'ROLL') return true;
     return legalMoves(state).length > 0;
+  }
+
+  /** Backoff that applies to the current bot seat, or null when it is healthy. */
+  protected activeBotBackoff(): BotStepBackoff | null {
+    const backoff = this.botBackoff;
+    if (!backoff || !this.gameState || backoff.seat !== this.gameState.currentSeat) return null;
+    if (this.seats[backoff.seat].controllerEpoch !== backoff.controllerEpoch) return null;
+    return backoff;
+  }
+
+  /**
+   * Record a failed bot/timeout step. Delays the next alarm exponentially and,
+   * once `BOT_STEP_MAX_CONSECUTIVE_FAILURES` is reached, drops the immediate bot
+   * candidate altogether so the turn timer (not an alarm storm) drives the seat.
+   * Also moves an already-expired turn deadline forward — otherwise the past
+   * deadline itself would keep re-arming the alarm at the same instant.
+   */
+  protected recordBotStepFailure(seatIndex: SeatIndex, nowMs: number): BotStepBackoff {
+    const seat = this.seats[seatIndex];
+    const prev = this.botBackoff;
+    const sameSubject = prev && prev.seat === seatIndex && prev.controllerEpoch === seat.controllerEpoch;
+    const failures = sameSubject
+      ? Math.min(prev.failures + 1, BOT_STEP_MAX_CONSECUTIVE_FAILURES)
+      : 1;
+    const delay = Math.min(BOT_STEP_BACKOFF_MAX_MS, BOT_STEP_BACKOFF_BASE_MS * 2 ** (failures - 1));
+    this.botBackoff = {
+      seat: seatIndex,
+      controllerEpoch: seat.controllerEpoch,
+      failures,
+      nextRetryAt: nowMs + delay,
+    };
+    if (this.currentTurnDeadline !== null && this.currentTurnDeadline <= nowMs) {
+      this.currentTurnDeadline = nowMs + delay;
+    }
+    return this.botBackoff;
+  }
+
+  protected clearBotStepFailure(seatIndex: SeatIndex): void {
+    if (this.botBackoff && this.botBackoff.seat === seatIndex) this.botBackoff = null;
   }
 
   protected emptyOutcome(mutated = false): RoomActionOutcome {

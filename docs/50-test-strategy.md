@@ -487,6 +487,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-be-007, req-seat-004 | — | — | `workers/room/core.ts` | test-e2e-030 | pass (CI) |
 | req-proto-016, req-seat-011 | ac-31 | — | `src/components/GameModals.tsx` | test-e2e-031 | pass (CI) |
 | req-cli-018 | ac-32 | — | `src/components/BoardFallback.tsx` | test-e2e-032 | pass (CI) |
+| req-be-007, req-sec-005 | — | — | `workers/room/core.ts` | test-e2e-033 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-cli-006 | — | — | `src/perf/devicePerf.ts, src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
@@ -533,6 +534,8 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-002, req-sec-010, req-be-009 | — | — | `workers/room/security.ts` | test-sec-028 | pass (CI) |
 | req-sec-002 | — | — | `workers/room/security.ts` | test-sec-029 | pass (CI) |
 | req-sec-002, req-be-009 | — | — | `workers/room/security.ts` | test-sec-030 | pass (CI) |
+| req-sec-005, req-sec-007, req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-031 | pass (CI) |
+| req-sec-002, req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-032 | pass (CI) |
 | req-eng-005 | — | — | `src/game/bot.ts` | test-sim-001 | pass (CI) |
 | — | — | r-adr-0038, r-adr-0041 | `src/game/bot.ts` | test-sim-002 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
@@ -593,3 +596,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-24 | đợt 2: thêm `test-e2e-031` (kết quả online theo `matchended`, không chơi lại) và `test-e2e-032` (bàn 2d khi mất WebGL context), `test:standings` 4→7, `test:browser` 22→23, `test:e2e:online` 9→10, ma trận 146→152 dòng | diaryofagianna |
 | 2026-12-24 | đợt 3: xoá `VictoryOverlay.tsx` (192 dòng chết) + nhánh `onBackToLobby`/`isHost` ngủ đông + 6 khoá i18n chỉ màn đó dùng; 4 test SSR chuyển sang `VictoryModal` nên `ac-16/17/18` vẫn được gate; `isWorkerOriginGatedRoute` đưa cửa origin vào router Worker (DO không còn bị đánh thức, D1 không bị chạm), thêm `test-sec-030`, `test:sec` 19→20, ma trận 152→153 dòng | diaryofagianna |
 | 2026-12-24 | đợt 4 (nhóm đóng sớm): `fetchOnlineReplay` phân biệt 403/404/dữ liệu kém, kết quả online hiện `replayOnlineUnavailable` và dùng `replayOnlineTitle`, thêm `test-unit-064`, mở rộng `test-e2e-031` để kiểm nút replay online (và SSR kiểm thông báo 403); xoá `GameHud.tsx` và 36 khoá i18n chết (còn 303/key ngôn ngữ); generator ma trận gộp id trùng, đưa `test-prop-004`/`test-sim-001/002` vào ma trận, chỉ ghi `pass (CI)` cho dòng có `test-*` và liệt kê mã `req-*` danh mục chưa có test (`chưa có test`) — ma trận 153→200 dòng, 87 id duy nhất | diaryofagianna |
+| 2026-12-24 | đợt 5 (P1 bảo mật): `GET /api/auth/start` qua shard `auth_start` (10/10 phút + 30/ngày) trước khi ghi `auth_pending`, POST `/api/auth/*` đổi phiên bắt buộc `application/json`, bot lỗi lùi alarm 250 ms→30 s và dừng sau 6 lần; thêm `test-sec-031/032`, `test-e2e-033` (v12 14→16, proto 9→10, sec 20 giữ nguyên), ma trận 200→201 dòng | diaryofagianna |

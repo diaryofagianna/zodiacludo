@@ -833,4 +833,84 @@ await check('test-e2e-030 [req-be-007][req-seat-004]: resume on a still-connecte
   }
 });
 
+check('test-e2e-033 [req-be-007][req-sec-005]: bot step failure backs off the alarm instead of hot-looping and recovers when fixed', () => {
+  const code = 'B7T429';
+  const room = new RoomCore(code);
+  const t0 = 1_700_000_000_000;
+  const send = (conn, payload, at) =>
+    room.handleRawMessage(conn, JSON.stringify({ v: 2, ...payload }), 'ip1', at);
+
+  const created = send('c1', {
+    type: 'hello',
+    roomCode: code,
+    intent: 'create',
+    guestId: 'g-host',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+  }, t0);
+  assert.equal(created.direct[0].type, 'welcome');
+  send('c1', { type: 'ready', cmdId: 'rd-1', characterId: 'ty' }, t0 + 10);
+  send('c1', { type: 'updatesettings', cmdId: 'set-1', settings: { startingSeatMode: 1 } }, t0 + 20);
+  const started = send('c1', { type: 'startmatch', cmdId: 'st-1' }, t0 + 30);
+  assert.equal(started.broadcast[0].firstSeat, 1, 'seat 1 is a native bot');
+  assert.equal(started.nextAlarmAt, t0 + 30, 'healthy bot arms the alarm immediately');
+
+  // Corrupt the deterministic RNG state so `apply(roll)` throws on every bot step.
+  const validRng = { ...room.gameState.rng };
+  room.gameState.rng = { ...validRng, state: 'not-hex' };
+
+  let now = started.nextAlarmAt;
+  const delays = [];
+  const errors = [];
+  const realError = console.error;
+  console.error = (line) => errors.push(JSON.parse(line));
+  try {
+    for (let tick = 0; tick < 6; tick++) {
+      const outcome = room.processTimers(now);
+      assert.ok(
+        outcome.nextAlarmAt > now,
+        `tick ${tick}: a failing bot step must schedule a future alarm (got ${outcome.nextAlarmAt} at ${now})`,
+      );
+      delays.push(outcome.nextAlarmAt - now);
+      now = outcome.nextAlarmAt;
+    }
+  } finally {
+    console.error = realError;
+  }
+  assert.equal(errors.length, 6, 'each failed bot step is logged once');
+  assert.deepEqual(errors.map((e) => e.failures), [1, 2, 3, 4, 5, 6], 'log records the failure streak');
+  assert.deepEqual(
+    delays.slice(0, 5),
+    [250, 500, 1000, 2000, 4000],
+    'consecutive bot failures back off exponentially',
+  );
+  assert.equal(room.serialize().botBackoff.failures, 6, 'backoff is persisted for DO eviction');
+  const evicted = new RoomCore(code, room.serialize());
+  assert.equal(evicted.serialize().botBackoff?.failures, 6, 'backoff survives an eviction');
+  assert.equal(
+    evicted.getNextAlarmAt(now),
+    evicted.currentTurnDeadline,
+    'an evicted room does not reset to an immediate bot alarm',
+  );
+
+  // After 6 consecutive failures the immediate bot alarm is dropped entirely; the
+  // turn timer drives the seat and every subsequent failure still backs off rather
+  // than re-arming at `now`.
+  let exhausted;
+  console.error = (line) => errors.push(JSON.parse(line));
+  try {
+    exhausted = room.processTimers(now);
+  } finally {
+    console.error = realError;
+  }
+  assert.ok(exhausted.nextAlarmAt > now, 'the alarm is still in the future after the deadline batch');
+  now = exhausted.nextAlarmAt;
+
+  // Repair the engine state: the next bot step succeeds and clears the backoff.
+  room.gameState.rng = validRng;
+  const recovered = room.processTimers(now);
+  assert.equal(room.serialize().botBackoff, null, 'successful bot step clears the backoff');
+  assert.ok(recovered.broadcast.some((m) => m.type === 'rolled'), 'the repaired bot rolls again');
+});
+
 console.log(`\nroomTimers.test.mjs: ${passed} passed`);

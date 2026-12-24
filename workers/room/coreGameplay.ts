@@ -659,8 +659,23 @@ export class RoomCoreGameplay extends RoomCoreState {
         broadcast.push(
           ...this.translateEngineEvents(applied.events, prevSeat, prevTurn, `bot:${activeSeatIndex}`, nowMs, 'timeout'),
         );
-      } catch {
-        // Idempotent alarm guard: expectedSeq changed concurrently.
+      } catch (err) {
+        // Idempotent alarm guard: expectedSeq changed concurrently, or the engine
+        // failed. Back off the alarm so a stuck turn cannot hot-loop (DIA-144).
+        const backoff = this.recordBotStepFailure(activeSeatIndex, nowMs);
+        mutated = true;
+        console.error(
+          JSON.stringify(
+            redactForLog({
+              event: 'bot_timeout_failed',
+              roomCode: this.roomCode,
+              seat: activeSeatIndex,
+              failures: backoff.failures,
+              nextRetryAt: backoff.nextRetryAt,
+              error: err instanceof Error ? err.message : 'unknown',
+            }),
+          ),
+        );
       }
     }
 
@@ -690,6 +705,7 @@ export class RoomCoreGameplay extends RoomCoreState {
             const applied = apply(this.gameState, cmd);
             this.gameState = applied.state;
             mutated = true;
+            this.clearBotStepFailure(active.seat);
             broadcast.push(
               ...this.translateEngineEvents(
                 applied.events,
@@ -701,14 +717,19 @@ export class RoomCoreGameplay extends RoomCoreState {
               ),
             );
           } catch (err) {
-            // Never crash the Durable Object on a bot step; log and let the turn
-            // timer drive the seat instead of hot-looping the alarm.
+            // Never crash the Durable Object on a bot step. Back off exponentially
+            // and hand the seat to the turn timer after repeated failures instead
+            // of re-arming the alarm at `now` on every tick (DIA-144).
+            const backoff = this.recordBotStepFailure(active.seat, nowMs);
+            mutated = true;
             console.error(
               JSON.stringify(
                 redactForLog({
                   event: 'bot_step_failed',
                   roomCode: this.roomCode,
                   seat: active.seat,
+                  failures: backoff.failures,
+                  nextRetryAt: backoff.nextRetryAt,
                   error: err instanceof Error ? err.message : 'unknown',
                 }),
               ),
