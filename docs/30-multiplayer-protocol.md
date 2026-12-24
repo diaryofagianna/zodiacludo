@@ -218,7 +218,9 @@ client **must not** tự dựng lại bàn chơi hay trạng thái phòng từ e
 - nhận `cmdId` đã có: **must** trả lại phản hồi cũ (cùng `seq`), **must not** áp dụng lại.
 - cửa sổ dedupe hết hạn sau 10 phút hoặc 256 command, tùy điều kiện nào đến trước.
 
-client chỉ gửi lại khi chưa nhận phản hồi cho `cmdId` đó, tối đa 3 lần, rồi xin snapshot thay vì đoán. lệnh đang chờ chỉ được gỡ khi event xác nhận đúng loại **và** (nếu event mang `seat`/`changedBySeat`) đúng ghế của client; `leave` khi đang chơi được xác nhận bởi `seatstatechanged` của chính ghế đó (không có `playerleft`).
+client chỉ gửi lại khi chưa nhận phản hồi cho `cmdId` đó, tối đa 3 lần, rồi xin snapshot thay vì đoán. lệnh đang chờ chỉ được gỡ khi event xác nhận đúng loại **và** (nếu event mang `seat`/`changedBySeat`) đúng ghế của client (`setcharacter` được xác nhận bởi `playerjoined` của ghế được đổi); `leave` khi đang chơi được xác nhận bởi `seatstatechanged` của chính ghế đó (không có `playerleft`).
+
+lệnh phát sinh khi kết nối đang `connecting`/`reconnecting`/`disconnected` hoặc trước `welcome` được client xếp hàng (không gửi trên socket đóng) và gửi sau `welcome` với đúng `cmdId`; lệnh đã rời socket cũ mà chưa được xác nhận cũng được phát lại trong cùng lượt flush và tốn một lần trong 3 lần thử. lệnh xếp hàng chưa từng rời client thì không tốn lượt thử; `disconnect()` hoặc lỗi kết thúc (`invalid_token`, `room_closed`...) xoá hàng đợi và từ chối lệnh mới.
 
 ## reconnect và resume
 

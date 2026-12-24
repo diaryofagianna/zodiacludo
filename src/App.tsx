@@ -637,6 +637,10 @@ export const App: React.FC = () => {
       const kGame = onlineGame ?? game;
       const kMoves = onlineGame ? onlineMoves : moves;
       if (screen !== 'playing' || !kGame || pauseOpen) return;
+      // Online commands are only actionable while the socket is connected; commands
+      // issued during `reconnecting`/`disconnected` would sit queued for a resume
+      // that may never come (docs/30: stale epoch is rejected server-side).
+      if (onlineGame && online.status !== 'connected') return;
 
       if (ambiguousMoves) {
         const pick = Number(key);
@@ -713,6 +717,7 @@ export const App: React.FC = () => {
     onlineGame,
     onlineMoves,
     online.mySeat,
+    online.status,
     handoffPendingSeat,
     handleExecuteMove,
     handleRoll,
@@ -880,6 +885,7 @@ export const App: React.FC = () => {
   const isOnlineMatch = onlineGame !== null;
   const onlineCanAct =
     isOnlineMatch &&
+    online.status === 'connected' &&
     online.mySeat !== null &&
     activePlayGame !== null &&
     activePlayGame.phase !== 'ENDED' &&

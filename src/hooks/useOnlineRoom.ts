@@ -144,6 +144,11 @@ export function useOnlineRoom({
       // v1.2: obtain a single-use account ticket (browser WS cannot send Authorization).
       const accountTicket = apiBaseUrl ? await authClient.getWsTicket() : null;
       if (authClient.getState().account) void authClient.linkGuest(guestId);
+      // Create-time settings belong to the first welcome only: on a resume welcome
+      // the net client replays any unacknowledged command itself with its original
+      // cmdId, so sending them again here would duplicate the setup and could revert
+      // host edits made after creation (e.g. a different diceMode chosen in lobby).
+      let initialSettingsSent = false;
       const client = new ZodiacNetClient({
         wsBaseUrl,
         roomCode,
@@ -165,7 +170,8 @@ export function useOnlineRoom({
           writeResume({ roomCode });
           setResumableRoom(roomCode);
           // Create/join intent lives in `hello`; settings commands follow once connected.
-          if (intent === 'create') {
+          if (intent === 'create' && !initialSettingsSent) {
+            initialSettingsSent = true;
             client.sendCommand({
               v: 2,
               type: 'updatesettings',

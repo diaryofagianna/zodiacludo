@@ -657,12 +657,32 @@ check('test-proto-014 [req-proto-013]: pending command retires only on the event
     assert.equal(client.sendCommand({ v: 2, type: 'chat', cmdId: 'cmd-chat-own', text: 'hey' }), 'cmd-chat-own');
   }
 
+  // The host sets another seat's character: `playerjoined` for that seat retires it
+  // even though the event's seat is not ours; a `playerjoined` for a third seat does not.
+  assert.equal(
+    client.sendCommand({ v: 2, type: 'setcharacter', cmdId: 'cmd-char', seat: 2, characterId: 'horse' }),
+    'cmd-char',
+  );
+  ws.emitMessage({ v: 2, type: 'playerjoined', seq: 6, seat: 1, displayName: 'B', characterId: 'classic' });
+  assert.equal(client.sendCommand({ v: 2, type: 'setcharacter', cmdId: 'cmd-char', seat: 2, characterId: 'horse' }), 'cmd-char');
+  for (let i = 0; i < 2; i++) {
+    assert.equal(
+      client.sendCommand({ v: 2, type: 'setcharacter', cmdId: 'cmd-char', seat: 2, characterId: 'horse' }),
+      'cmd-char',
+    );
+  }
+  assert.equal(
+    client.sendCommand({ v: 2, type: 'setcharacter', cmdId: 'cmd-char', seat: 2, characterId: 'horse' }),
+    null,
+    'a playerjoined for another seat did not retire the pending setcharacter'
+  );
+
   // `leave` during a live match is acknowledged by seatstatechanged (not playerleft).
   assert.equal(client.sendCommand({ v: 2, type: 'leave', cmdId: 'cmd-leave' }), 'cmd-leave');
   ws.emitMessage({
     v: 2,
     type: 'seatstatechanged',
-    seq: 6,
+    seq: 7,
     seat: 0,
     seatType: 'human',
     controller: 'bot',
@@ -1075,6 +1095,136 @@ check('test-proto-019 [req-proto-015][req-proto-006]: seat 1 move command carrie
   }
   assert.ok(sawSeat1Turn, 'seat 1 got a turn (startingSeatMode=1)');
   assert.ok(seat1Moved, 'seat 1 completed a legal move using pieceId');
+});
+
+check('test-proto-020 [req-proto-013]: commands issued offline or before welcome queue and flush once with the same cmdId', () => {
+  const sockets = [];
+  const client = new ZodiacNetClient({
+    wsBaseUrl: 'wss://api.zodiac.example',
+    roomCode: 'QFL224',
+    intent: 'join',
+    clientVersion: '1.1.0',
+    resumeToken: 'resume-token-for-test',
+    random: () => 0.5,
+    webSocketFactory: (url, proto) => {
+      const ws = new MockWebSocket(url, proto);
+      sockets.push(ws);
+      return ws;
+    },
+  });
+
+  const chat = (cmdId, text) => ({ v: 2, type: 'chat', cmdId, text });
+
+  client.connect();
+  const first = sockets[0];
+  // Socket not open yet: a command is queued instead of silently dropped.
+  assert.equal(client.sendCommand(chat('cmd-pre-open', 'a')), 'cmd-pre-open');
+  assert.equal(first.sent.length, 0, 'no frame can leave a closed socket');
+  assert.equal(client.sendCommand(chat('cmd-pre-open', 'a')), 'cmd-pre-open');
+  assert.equal(first.sent.length, 0, 're-sending a queued command does not duplicate it');
+
+  first.emitOpen();
+  assert.equal(first.sent.length, 1);
+  assert.equal(first.sent[0].type, 'hello');
+  assert.equal(first.sent[0].resumeToken, 'resume-token-for-test');
+  assert.equal(first.sent.some((m) => m.type === 'chat'), false, 'no command before welcome');
+  // Caller retries while hello is in flight: still queued, no frame, no retry spent.
+  assert.equal(client.sendCommand(chat('cmd-pre-open', 'a')), 'cmd-pre-open');
+  assert.equal(first.sent.length, 1);
+
+  first.emitMessage({ v: 2, type: 'welcome', matchId: 'm_1', seat: 1, seq: 1, room: {} });
+  assert.equal(first.sent.length, 2);
+  assert.deepEqual(first.sent[1], chat('cmd-pre-open', 'a'), 'flushed after welcome with original cmdId');
+
+  // Socket drops: commands issued while reconnecting wait in the queue.
+  first.readyState = 3;
+  first.onclose?.({ code: 1006 });
+  assert.equal(client.getStatus(), 'reconnecting');
+  assert.equal(client.sendCommand(chat('cmd-offline-1', 'one')), 'cmd-offline-1');
+  assert.equal(client.sendCommand(chat('cmd-offline-2', 'two')), 'cmd-offline-2');
+  assert.equal(client.sendCommand(chat('cmd-offline-1', 'one')), 'cmd-offline-1');
+  assert.equal(first.sent.length, 2, 'offline commands never touch the dead socket');
+
+  client.retryNow();
+  assert.equal(sockets.length, 2);
+  const second = sockets[1];
+  assert.equal(second.sent.length, 0);
+  second.emitOpen();
+  assert.equal(second.sent.length, 1);
+  assert.equal(second.sent[0].type, 'hello');
+  assert.equal(second.sent[0].resumeToken, 'resume-token-for-test');
+  assert.equal(second.sent.some((m) => m.type === 'chat'), false, 'still nothing before welcome');
+
+  second.emitMessage({ v: 2, type: 'welcome', matchId: 'm_1', seat: 1, seq: 5, room: {} });
+  assert.deepEqual(
+    second.sent.slice(1),
+    [
+      chat('cmd-pre-open', 'a'),
+      chat('cmd-offline-1', 'one'),
+      chat('cmd-offline-2', 'two'),
+    ],
+    'unacked and queued commands flush once each in order, reusing cmdIds'
+  );
+
+  // Our own chat events acknowledge them (seat matches); a later reconnect replays none.
+  second.emitMessage({ v: 2, type: 'chat', seq: 6, seat: 1, text: 'a', at: 1 });
+  second.emitMessage({ v: 2, type: 'chat', seq: 7, seat: 1, text: 'one', at: 2 });
+  second.emitMessage({ v: 2, type: 'chat', seq: 8, seat: 1, text: 'two', at: 3 });
+
+  const reconnect = (seq) => {
+    const current = sockets[sockets.length - 1];
+    current.readyState = 3;
+    current.onclose?.({ code: 1006 });
+    client.retryNow();
+    const next = sockets[sockets.length - 1];
+    next.emitOpen();
+    next.emitMessage({ v: 2, type: 'welcome', matchId: 'm_1', seat: 1, seq, room: {} });
+    return next;
+  };
+
+  const third = reconnect(8);
+  assert.equal(third.sent.some((m) => m.type === 'chat'), false, 'acknowledged commands are not replayed');
+
+  // A command whose ack never arrives is replayed by each reconnect flush with the
+  // same cmdId; after MAX_CMD_RETRIES replays it is dropped for requestsnapshot.
+  assert.equal(
+    client.sendCommand({ v: 2, type: 'roll', cmdId: 'cmd-roll', controllerEpoch: 0 }),
+    'cmd-roll'
+  );
+  assert.equal(third.sent[third.sent.length - 1].cmdId, 'cmd-roll');
+  for (let i = 1; i <= 3; i += 1) {
+    const next = reconnect(8);
+    assert.deepEqual(
+      next.sent.filter((m) => m.type === 'roll').map((m) => m.cmdId),
+      ['cmd-roll'],
+      `reconnect ${i} replays the unacked roll once with the same cmdId`
+    );
+  }
+  const exhausted = reconnect(8);
+  assert.equal(exhausted.sent.some((m) => m.type === 'roll'), false, 'retry budget is bounded');
+  assert.deepEqual(exhausted.sent[exhausted.sent.length - 1], {
+    v: 2,
+    type: 'requestsnapshot',
+    fromSeq: 8,
+  });
+
+  // Explicit disconnect drops queued commands so a discarded client cannot replay them.
+  exhausted.readyState = 3;
+  exhausted.onclose?.({ code: 1006 });
+  assert.equal(client.sendCommand(chat('cmd-discarded', 'queued')), 'cmd-discarded');
+  client.disconnect();
+  assert.equal(client.getStatus(), 'disconnected');
+  assert.equal(
+    client.sendCommand(chat('cmd-discarded', 'queued')),
+    null,
+    'a deliberately discarded client rejects commands instead of queueing them'
+  );
+  client.retryNow();
+  const afterDiscard = sockets[sockets.length - 1];
+  afterDiscard.emitOpen();
+  afterDiscard.emitMessage({ v: 2, type: 'welcome', matchId: 'm_1', seat: 1, seq: 8, room: {} });
+  assert.equal(afterDiscard.sent.some((m) => m.type === 'chat'), false, 'disconnect dropped queued commands');
+  client.disconnect();
 });
 
 console.log(`\nproto.test.mjs: ${passed} passed`);

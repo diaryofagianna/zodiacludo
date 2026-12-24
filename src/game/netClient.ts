@@ -24,6 +24,9 @@ import { RULES_VERSION } from './rules.ts';
  * - Strict continuous `seq` tracking: any gap/duplicate/out-of-order triggers `requestsnapshot`.
  * - Idempotency: a pending command keeps its `cmdId` so the caller can resend it up to
  *   `MAX_CMD_RETRIES` times; after that the client drops it and asks for a snapshot.
+ *   Commands issued while the socket is closed/reconnecting (or before `welcome`) are
+ *   queued instead of dropped and flushed after `welcome` with the same `cmdId`; the
+ *   server dedupe window answers a replay instead of applying it twice.
  *   A pending entry is retired when the server event that acknowledges its command type
  *   arrives (see `COMMAND_ACK_EVENT`) or after `CMD_DEDUPE_TTL_MS`. There is no automatic
  *   resend timer: the caller decides when to resend, `requestsnapshot` is the safety net.
@@ -88,8 +91,10 @@ interface PendingCommand {
   cmdId: string;
   message: ClientToServerMessage;
   retries: number;
-  /** Client clock (`now()`) when the command was first sent; used for TTL pruning. */
+  /** Client clock (`now()`) when the command was first sent or queued; used for TTL pruning. */
   sentAt: number;
+  /** True once the frame left the client on a socket; false while only queued. */
+  sent: boolean;
 }
 
 /**
@@ -108,6 +113,7 @@ const COMMAND_ACK_EVENTS: Partial<
   ready: ['playerjoined'],
   startmatch: ['matchstarted'],
   updatesettings: ['settingsupdated'],
+  setcharacter: ['playerjoined'],
   leave: ['playerleft', 'seatstatechanged'],
   chat: ['chat'],
   reaction: ['reaction'],
@@ -172,6 +178,8 @@ export class ZodiacNetClient {
   private resumeToken: string | null;
   /** Đã nhận welcome ít nhất một lần: cho phép reconnect dù không còn token trong JS. */
   private seatJoined = false;
+  /** `welcome` đã tới trên socket hiện tại; chỉ khi đó lệnh mới được gửi đi. */
+  private welcomed = false;
   /** Single-use ticket; consumed by the first `hello` and never reused on reconnect. */
   private accountTicket: string | null;
   private matchId: string | null = null;
@@ -231,6 +239,7 @@ export class ZodiacNetClient {
 
   connect(): void {
     this.intentionallyClosed = false;
+    this.welcomed = false;
     this.clearReconnectTimer();
     this.setStatus(this.reconnectAttempt > 0 ? 'reconnecting' : 'connecting');
 
@@ -264,6 +273,7 @@ export class ZodiacNetClient {
     socket.onclose = () => {
       this.stopPingLoop();
       this.ws = null;
+      this.welcomed = false;
       if (this.intentionallyClosed) {
         this.setStatus('disconnected');
         return;
@@ -278,6 +288,8 @@ export class ZodiacNetClient {
 
   disconnect(): void {
     this.intentionallyClosed = true;
+    this.welcomed = false;
+    this.pendingCommands.clear();
     this.clearReconnectTimer();
     this.stopPingLoop();
     if (this.ws) {
@@ -306,23 +318,78 @@ export class ZodiacNetClient {
 
   /** Send a mutating command with stable `cmdId` for idempotency (`req-proto-013`). */
   sendCommand(message: ClientToServerMessage): string | null {
+    // A client that was deliberately closed or hit a terminal error is done: returning
+    // null tells the caller the command was not accepted (instead of queueing forever).
+    if (this.intentionallyClosed) return null;
     const cmdId = 'cmdId' in message ? message.cmdId : null;
-    if (cmdId) {
-      this.prunePendingCommands();
-      const existing = this.pendingCommands.get(cmdId);
-      if (existing) {
-        if (existing.retries >= MAX_CMD_RETRIES) {
-          this.pendingCommands.delete(cmdId);
-          this.requestSnapshot();
-          return null;
-        }
-        existing.retries += 1;
-      } else {
-        this.pendingCommands.set(cmdId, { cmdId, message, retries: 0, sentAt: this.now() });
-      }
+    if (!cmdId) {
+      this.sendRaw(message);
+      return null;
     }
-    this.sendRaw(message);
+    this.prunePendingCommands();
+    const existing = this.pendingCommands.get(cmdId);
+    if (existing) {
+      existing.message = message;
+      if (!existing.sent) {
+        // Still queued: a caller re-sending the same command before it ever left
+        // the client spends no retry budget. Transmit now if the socket is ready.
+        if (this.canTransmit()) this.transmitPending(existing);
+        return cmdId;
+      }
+      if (existing.retries >= MAX_CMD_RETRIES) {
+        this.pendingCommands.delete(cmdId);
+        this.requestSnapshot();
+        return null;
+      }
+      existing.retries += 1;
+      this.sendRaw(message);
+      return cmdId;
+    }
+    const pending: PendingCommand = {
+      cmdId,
+      message,
+      retries: 0,
+      sentAt: this.now(),
+      sent: false,
+    };
+    this.pendingCommands.set(cmdId, pending);
+    // Commands issued while the socket is closed/reconnecting/before `welcome` are
+    // queued, never dropped: `flushPendingCommands` transmits them after `welcome`
+    // with the same `cmdId`, so a server dedupe replay cannot apply them twice.
+    if (this.canTransmit()) this.transmitPending(pending);
     return cmdId;
+  }
+
+  /** Commands leave only on an open socket that already delivered `welcome`. */
+  private canTransmit(): boolean {
+    return this.ws !== null && this.ws.readyState === 1 && this.welcomed;
+  }
+
+  private transmitPending(pending: PendingCommand): void {
+    if (this.sendRaw(pending.message)) pending.sent = true;
+  }
+
+  /**
+   * Flush after `welcome` (fresh or resumed socket): transmit queued commands in
+   * insertion order and replay commands that had left an earlier socket without an
+   * acknowledging event. Same `cmdId` keeps the retry idempotent on the server; a
+   * replay spends one retry and falls back to `requestsnapshot` when exhausted.
+   */
+  private flushPendingCommands(): void {
+    if (!this.canTransmit() || this.pendingCommands.size === 0) return;
+    this.prunePendingCommands();
+    for (const pending of [...this.pendingCommands.values()]) {
+      if (this.pendingCommands.get(pending.cmdId) !== pending) continue;
+      if (pending.sent) {
+        if (pending.retries >= MAX_CMD_RETRIES) {
+          this.pendingCommands.delete(pending.cmdId);
+          this.requestSnapshot();
+          continue;
+        }
+        pending.retries += 1;
+      }
+      this.transmitPending(pending);
+    }
   }
 
   /**
@@ -333,13 +400,18 @@ export class ZodiacNetClient {
    */
   private retirePendingCommandFor(msg: ServerToClientMessage): void {
     const seat = eventSeat(msg);
-    if (seat !== null && this.seat !== null && seat !== this.seat) return;
     for (const [cmdId, pending] of this.pendingCommands) {
       const ackEvents = COMMAND_ACK_EVENTS[pending.message.type];
-      if (ackEvents && ackEvents.includes(msg.type)) {
-        this.pendingCommands.delete(cmdId);
-        return;
+      if (!ackEvents || !ackEvents.includes(msg.type)) continue;
+      if (seat !== null) {
+        // `setcharacter` is acknowledged by `playerjoined` for the character's seat,
+        // which the host may change for another player; other commands act on our seat.
+        const expectedSeat =
+          pending.message.type === 'setcharacter' ? pending.message.seat : this.seat;
+        if (expectedSeat !== null && seat !== expectedSeat) continue;
       }
+      this.pendingCommands.delete(cmdId);
+      return;
     }
   }
 
@@ -375,6 +447,8 @@ export class ZodiacNetClient {
       this.opts.onError?.(msg);
       if (TERMINAL_ERROR_CODES.has(msg.code)) {
         this.intentionallyClosed = true;
+        this.welcomed = false;
+        this.pendingCommands.clear();
         this.clearReconnectTimer();
         this.stopPingLoop();
         this.setStatus('disconnected');
@@ -403,7 +477,11 @@ export class ZodiacNetClient {
       }
       this.matchId = msg.matchId;
       this.seatJoined = true;
+      this.welcomed = true;
       this.setStatus('connected');
+      // Commands issued while offline/connecting waited for this welcome; they go
+      // out before the app enqueues any fresh onWelcome commands.
+      this.flushPendingCommands();
       this.opts.onWelcome?.(msg);
       return;
     }
@@ -486,12 +564,14 @@ export class ZodiacNetClient {
     }
   }
 
-  private sendRaw(msg: ClientToServerMessage): void {
-    if (!this.ws || this.ws.readyState !== 1) return;
+  private sendRaw(msg: ClientToServerMessage): boolean {
+    if (!this.ws || this.ws.readyState !== 1) return false;
     try {
       this.ws.send(JSON.stringify(msg));
+      return true;
     } catch {
       // Socket close handler manages reconnect.
+      return false;
     }
   }
 
