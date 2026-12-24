@@ -145,21 +145,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Fetch deployment credential from Infisical
-        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
-        with:
-          method: oidc
-          export-type: env
-          identity-id: ${{ vars.INFISICAL_DEPLOY_IDENTITY_ID }}
-          project-slug: ${{ vars.INFISICAL_DEPLOY_PROJECT_SLUG }}
-          env-slug: prod
-          secret-path: /
-          secret-name: CLOUDFLARE_API_TOKEN
-
-      - name: Check Cloudflare credentials
-        run: |
-          [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_API_TOKEN"; exit 1; }
-
       - name: Render wrangler config with CI ids
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -175,6 +160,23 @@ jobs:
 
       - name: Worker dry run (build, no upload)
         run: npx wrangler deploy --dry-run --config "$RUNNER_TEMP/wrangler.ci.toml"
+
+      - name: Fetch deployment credential from Infisical
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          export-type: env
+          identity-id: ${{ vars.INFISICAL_DEPLOY_IDENTITY_ID }}
+          project-slug: ${{ vars.INFISICAL_DEPLOY_PROJECT_SLUG }}
+          env-slug: prod
+          secret-path: /
+          recursive: false
+          include-imports: false
+
+      - name: Check Cloudflare credentials
+        run: |
+          [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_API_TOKEN"; exit 1; }
+
 
       - name: Apply D1 migrations (remote)
         env:
