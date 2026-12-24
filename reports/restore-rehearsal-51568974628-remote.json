@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "taskId": "DIA-136",
+  "recordedOn": "2026-12-24",
+  "result": "pass",
+  "mode": "remote",
+  "scope": "Restore the encrypted production backup artifact into a newly created Cloudflare D1 scratch database, verify it, and delete the scratch database. Production was used for read-only comparison only.",
+  "productionImpact": {
+    "productionDatabaseAccess": "read-only",
+    "productionDatabaseWritten": false,
+    "productionDatabaseRemainedPresent": true
+  },
+  "source": {
+    "workflow": "D1 off-site backup",
+    "runId": "51568974628",
+    "runUrl": "https://github.com/diaryofagianna/zodiacludo/actions/runs/51568974628",
+    "artifact": {
+      "id": 17760457384,
+      "name": "d1-backup-51568974628",
+      "encryptedFile": {
+        "name": "d1.sql.age",
+        "bytes": 12679116,
+        "sha256": "515bd5f014e523c8ff585aa783b59074fbee96ed50c1fe97f40f2ad557243949",
+        "ageHeader": "age-encryption.org/v1",
+        "recipientStanzas": [
+          "mlkem768x25519"
+        ]
+      }
+    }
+  },
+  "runtime": {
+    "age": "v1.4.0",
+    "wrangler": "4.176.1",
+    "node": "v24.12.0",
+    "python": "3.14.11",
+    "platform": "Windows"
+  },
+  "startedAt": "2026-12-24T13:00:56.890Z",
+  "verifiedAt": "2026-12-24T13:02:39.476Z",
+  "decryption": {
+    "status": "pass",
+    "plaintextBytes": 12674369
+  },
+  "scratch": {
+    "name": "zodiac-restore-drill-2026-12-24T13-00-56",
+    "id": "a453bbe9-1460-44b5-b6b0-7cdce3699d2e",
+    "created": true,
+    "restoreStatus": "pass",
+    "deleted": true
+  },
+  "verification": {
+    "integrityOk": true,
+    "integrity": {
+      "ok": true,
+      "raw": "ok",
+      "method": "d1-export-roundtrip-sqlite"
+    },
+    "tableCount": 14,
+    "tables": [
+      "accounts",
+      "auth_exchange_codes",
+      "auth_pending",
+      "auth_sessions",
+      "auth_ws_tickets",
+      "d1_migrations",
+      "guest_account_links",
+      "leaderboard",
+      "match_events",
+      "match_players",
+      "matches",
+      "pair_history",
+      "reports",
+      "signing_keys"
+    ],
+    "rowCounts": {
+      "accounts": 3,
+      "auth_exchange_codes": 0,
+      "auth_pending": 0,
+      "auth_sessions": 17,
+      "auth_ws_tickets": 0,
+      "d1_migrations": 4,
+      "guest_account_links": 4,
+      "leaderboard": 0,
+      "match_events": 48732,
+      "match_players": 24,
+      "matches": 6,
+      "pair_history": 0,
+      "reports": 0,
+      "signing_keys": 1
+    },
+    "totalRows": 48791,
+    "schema": {
+      "accounts": "CREATE TABLE accounts (\n  id           TEXT PRIMARY KEY,\n  provider     TEXT NOT NULL,\n  provider_sub TEXT NOT NULL,\n  display_name TEXT NOT NULL,\n  mascot       TEXT NOT NULL,\n  created_at   INTEGER NOT NULL,\n  deleted_at   INTEGER\n, delete_requested_at INTEGER)",
+      "auth_exchange_codes": "CREATE TABLE auth_exchange_codes (\n  code_hash     TEXT PRIMARY KEY,     -- sha256 of opaque one-time code\n  account_id    TEXT NOT NULL,\n  guest_id_hash TEXT,\n  created_at    INTEGER NOT NULL,\n  expires_at    INTEGER NOT NULL,\n  used_at       INTEGER\n, guest_link_status TEXT)",
+      "auth_pending": "CREATE TABLE auth_pending (\n  state         TEXT PRIMARY KEY,\n  provider      TEXT NOT NULL,\n  code_verifier TEXT NOT NULL,\n  nonce         TEXT NOT NULL,\n  guest_id_hash TEXT,\n  redirect_uri  TEXT NOT NULL,\n  created_at    INTEGER NOT NULL,\n  expires_at    INTEGER NOT NULL\n)",
+      "auth_sessions": "CREATE TABLE auth_sessions (\n  id              TEXT PRIMARY KEY,\n  account_id      TEXT NOT NULL,\n  family_id       TEXT NOT NULL,\n  token_hash      TEXT NOT NULL UNIQUE,  -- sha256 of opaque 256-bit refresh token\n  created_at      INTEGER NOT NULL,\n  expires_at      INTEGER NOT NULL,      -- created_at + 30 days\n  rotated_at      INTEGER,               -- set when this token is exchanged for a successor\n  revoked_at      INTEGER,               -- set on rotation or family-wide reuse revocation\n  replaced_by     TEXT,                  -- id of the successor session\n  last_seen_at    INTEGER\n)",
+      "auth_ws_tickets": "CREATE TABLE auth_ws_tickets (\n  ticket_hash   TEXT PRIMARY KEY,     -- sha256 of opaque single-use ticket\n  account_id    TEXT NOT NULL,\n  created_at    INTEGER NOT NULL,\n  expires_at    INTEGER NOT NULL,\n  used_at       INTEGER\n)",
+      "d1_migrations": "CREATE TABLE \"d1_migrations\"(\n\t\tid         INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\tname       TEXT UNIQUE,\n\t\tapplied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL\n)",
+      "guest_account_links": "CREATE TABLE guest_account_links (\n  guest_id_hash   TEXT PRIMARY KEY,      -- sha256 of client-local guest id (uuid v4)\n  account_id      TEXT NOT NULL,\n  linked_at       INTEGER NOT NULL,\n  unlinked_at     INTEGER\n)",
+      "leaderboard": "CREATE TABLE leaderboard (\n  account_id TEXT PRIMARY KEY,\n  points     INTEGER NOT NULL,\n  games      INTEGER NOT NULL,\n  wins       INTEGER NOT NULL,\n  updated_at INTEGER NOT NULL\n)",
+      "match_events": "CREATE TABLE match_events (\n  match_id TEXT NOT NULL,\n  seq      INTEGER NOT NULL,\n  type     TEXT NOT NULL,\n  at       INTEGER NOT NULL,\n  v        INTEGER NOT NULL,\n  actor    TEXT NOT NULL,\n  payload  TEXT NOT NULL,\n  PRIMARY KEY (match_id, seq)\n)",
+      "match_players": "CREATE TABLE match_players (\n  match_id        TEXT NOT NULL,\n  seat            INTEGER NOT NULL,\n  account_id      TEXT,\n  seat_type       TEXT NOT NULL,\n  controller      TEXT NOT NULL,\n  human_status    TEXT,\n  completed       INTEGER NOT NULL,\n  progress_points INTEGER NOT NULL,\n  rank            INTEGER,\n  tied_rank       INTEGER,\n  points_earned   INTEGER, participant_token_hash TEXT,\n  PRIMARY KEY (match_id, seat)\n)",
+      "matches": "CREATE TABLE matches (\n  id                TEXT PRIMARY KEY,\n  room_code         TEXT NOT NULL,\n  dice_mode         INTEGER NOT NULL,\n  rules_version     TEXT NOT NULL,\n  started_at        INTEGER NOT NULL,\n  ended_at          INTEGER,\n  reason            TEXT,\n  human_winner_seat INTEGER,\n  ranking_eligible  INTEGER NOT NULL DEFAULT 0,\n  replay_expires_at INTEGER\n)",
+      "pair_history": "CREATE TABLE pair_history (\n  season_week TEXT NOT NULL,\n  account_a   TEXT NOT NULL,\n  account_b   TEXT NOT NULL,\n  rated_games INTEGER NOT NULL,\n  PRIMARY KEY (season_week, account_a, account_b)\n)",
+      "reports": "CREATE TABLE reports (\n  id           TEXT PRIMARY KEY,\n  reporter_id  TEXT,\n  target_id    TEXT,\n  match_id     TEXT,\n  message_seq  INTEGER,\n  message_text TEXT,\n  category     TEXT NOT NULL,\n  status       TEXT NOT NULL DEFAULT 'open',\n  created_at   INTEGER NOT NULL,\n  resolved_at  INTEGER\n)",
+      "signing_keys": "CREATE TABLE signing_keys (\n  kid             TEXT PRIMARY KEY,\n  status          TEXT NOT NULL DEFAULT 'active',  -- active | retiring | retired\n  public_jwk      TEXT NOT NULL,          -- public half only; private key stays in secrets store\n  created_at      INTEGER NOT NULL,\n  rotate_at       INTEGER NOT NULL,       -- created_at + 90 days\n  retired_at      INTEGER\n)"
+    },
+    "prod": {
+      "tableCount": 14,
+      "rowCounts": {
+        "accounts": 3,
+        "auth_exchange_codes": 0,
+        "auth_pending": 0,
+        "auth_sessions": 17,
+        "auth_ws_tickets": 0,
+        "d1_migrations": 4,
+        "guest_account_links": 4,
+        "leaderboard": 0,
+        "match_events": 48732,
+        "match_players": 24,
+        "matches": 6,
+        "pair_history": 0,
+        "reports": 0,
+        "signing_keys": 1
+      },
+      "schemaMatch": true
+    },
+    "rowCountDeltas": {}
+  },
+  "rtoMs": 102586,
+  "rtoTargetMs": 14400000,
+  "rtoWithinTarget": true,
+  "phases": [
+    {
+      "phase": "sha256",
+      "durationMs": 80
+    },
+    {
+      "phase": "decrypt",
+      "durationMs": 384
+    },
+    {
+      "phase": "prod-preflight",
+      "durationMs": 5126
+    },
+    {
+      "phase": "create-scratch",
+      "durationMs": 9903
+    },
+    {
+      "phase": "load-restore",
+      "durationMs": 16459
+    },
+    {
+      "phase": "verify",
+      "durationMs": 70146
+    }
+  ],
+  "cleanup": {
+    "scratchDeleted": true,
+    "plaintextShredded": true,
+    "errors": []
+  },
+  "cloudflareInventoryAfterCleanup": {
+    "databaseCount": 1,
+    "productionDatabase": {
+      "name": "zodiac-ludo",
+      "id": "c5da8cc0-3582-4ee8-8340-10664fa471fa",
+      "present": true
+    },
+    "scratchDatabase": {
+      "name": "zodiac-restore-drill-2026-12-24T13-00-56",
+      "id": "a453bbe9-1460-44b5-b6b0-7cdce3699d2e",
+      "present": false
+    },
+    "verifiedBy": "Cloudflare D1 database list API after script completion"
+  },
+  "notes": [
+    "Production received read-only SELECT probes for schema and row-count comparison; no production write was performed.",
+    "Restored snapshot matched production schema and row counts at the time of the drill: schemaMatch=true and rowCountDeltas={}.",
+    "Remote RTO is measured from artifact preflight through completed verification; it is below the 4-hour target.",
+    "Cloudflare inventory after cleanup contained only the production database; the scratch database ID was absent."
+  ]
+}

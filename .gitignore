@@ -15,6 +15,7 @@ reports/*
 !reports/prod-rollback-drill-v12.json
 !reports/restore-rehearsal-selftest.json
 !reports/restore-rehearsal-51568974628.json
+!reports/restore-rehearsal-51568974628-remote.json
 test-results/
 playwright-report/
 .wrangler/
