@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "taskId": "DIA-136",
+  "recordedOn": "2026-12-24",
+  "result": "PASS",
+  "check": "age private-key decryption verification",
+  "source": {
+    "backupWorkflowRunId": "51568974628",
+    "artifactName": "d1-backup-51568974628",
+    "encryptedFile": "d1-backup-51568974628.sql.age",
+    "bytes": 12679116,
+    "sha256": "515bd5f014e523c8ff585aa783b59074fbee96ed50c1fe97f40f2ad557243949"
+  },
+  "verification": {
+    "ageVersion": "v1.4.0",
+    "decryptExitCode": 0,
+    "keyStoredOutsideRepository": true,
+    "broadReadGrantFound": false,
+    "plaintextWrittenToDisk": false
+  },
+  "notes": [
+    "The private key itself and its contents are not included in this report.",
+    "The script decrypted the ciphertext to a null sink; no plaintext dump was written to disk or printed.",
+    "This confirms the tested local private key can decrypt this specific backup artifact. It does not independently prove availability of a second/recovery copy of the key."
+  ]
+}

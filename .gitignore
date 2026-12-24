@@ -16,6 +16,7 @@ reports/*
 !reports/restore-rehearsal-selftest.json
 !reports/restore-rehearsal-51568974628.json
 !reports/restore-rehearsal-51568974628-remote.json
+!reports/backup-key-verification-51568974628-20261224.json
 test-results/
 playwright-report/
 .wrangler/
