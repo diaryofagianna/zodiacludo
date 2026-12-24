@@ -73,6 +73,8 @@ type Screen =
 
 const LANG_STORAGE_KEY = 'zodiacludo.lang';
 const TURN_HANDOFF_KEY = 'zodiacludo.turnHandoff';
+const SOUND_STORAGE_KEY = 'zodiacludo.soundOn';
+const CAMERA_LOCK_STORAGE_KEY = 'zodiacludo.cameraLocked';
 
 function readInitialLang(): Lang {
   try {
@@ -90,10 +92,30 @@ function readInitialTurnHandoff(): boolean {
   }
 }
 
+function readInitialSoundOn(): boolean {
+  try {
+    return window.localStorage.getItem(SOUND_STORAGE_KEY) !== '0';
+  } catch {
+    return !soundFx.muted;
+  }
+}
+
+function readInitialCameraLocked(): boolean {
+  try {
+    return window.localStorage.getItem(CAMERA_LOCK_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const App: React.FC = () => {
   const [screen, setScreen] = useState<Screen>('boot');
   const [lang, setLang] = useState<Lang>(readInitialLang);
-  const [soundOn, setSoundOn] = useState<boolean>(() => !soundFx.muted);
+  const [soundOn, setSoundOn] = useState<boolean>(() => {
+    const initial = readInitialSoundOn();
+    soundFx.setMuted(!initial);
+    return initial;
+  });
   const [setup, setSetup] = useState<SetupConfig>(DEFAULT_SETUP);
   const [seatCharacters, setSeatCharacters] = useState<Record<SeatIndex, CharacterId>>(
     readStoredCharacters
@@ -111,7 +133,7 @@ export const App: React.FC = () => {
   const [cameraResetSignal, setCameraResetSignal] = useState(0);
   const [exportImageSignal, setExportImageSignal] = useState(0);
   const [zoomSignal, setZoomSignal] = useState<{ dir: 'in' | 'out'; seq: number } | null>(null);
-  const [cameraLocked, setCameraLocked] = useState(false);
+  const [cameraLocked, setCameraLocked] = useState<boolean>(readInitialCameraLocked);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [profile, setProfile] = useState<PlayerProfile>(loadPlayerProfile);
@@ -496,6 +518,23 @@ export const App: React.FC = () => {
       /* ignore */
     }
   }, [lang]);
+
+  // Persist sound and camera-lock settings (DIA-172).
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SOUND_STORAGE_KEY, soundOn ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, [soundOn]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CAMERA_LOCK_STORAGE_KEY, cameraLocked ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, [cameraLocked]);
 
   useEffect(() => {
     savePlayerProfile(profile);

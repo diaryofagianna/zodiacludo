@@ -31,6 +31,8 @@
     "check:trace": "node scripts/gen-traceability.mjs --check",
     "test:all": "npm run lint && npm run typecheck && npm test && npm run test:v11 && npm run test:proto && npm run test:v12 && npm run test:fixtures && npm run test:standings && npm run test:coverage && npm run build && npm run test:sec && npm run check:bundles && npm run check:trace && npm run test:browser && npm run test:sim",
     "check:bundles": "node scripts/check-bundles.mjs",
+    "check:perf-snapshots": "node scripts/check-perf-snapshots.mjs",
+    "test:perf": "node tests/perf.test.mjs && node scripts/check-perf-snapshots.mjs --no-enforce",
     "measure:perf": "node scripts/measure-perf.mjs",
     "rehearse:rollback": "node scripts/rehearse-rollback.mjs",
     "rehearse:restore": "node scripts/rehearse-restore.mjs",

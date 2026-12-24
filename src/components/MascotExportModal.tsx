@@ -162,7 +162,7 @@ export const MascotExportModal: React.FC<MascotExportModalProps> = ({
       if (!ctx) return;
 
       ctx.clearRect(0, 0, sheet.width, sheet.height);
-      ctx.font = `700 ${Math.round(cell * 0.085)}px "Be Vietnam Pro", system-ui, sans-serif`;
+      ctx.font = `700 ${Math.round(cell * 0.085)}px "Be Vietnam Pro", "Segoe UI", "Noto Sans", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 

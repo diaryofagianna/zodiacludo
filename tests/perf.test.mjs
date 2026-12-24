@@ -84,4 +84,35 @@ check('[test-perf-002][req-cli-006] src/perf/devicePerf.ts: perf fps pass: an av
   assert.equal(s.pass.fpsAtLeast60HighEnd, false);
 });
 
+check('[test-perf-002][req-cli-006] src/perf/devicePerf.ts: triangle budget uses 150k avg threshold (DIA-169)', () => {
+  resetPerf();
+  const renderer150k = {
+    getContext: () => ({ getExtension: () => null, getParameter: () => 'test gpu', RENDERER: 0 }),
+    getPixelRatio: () => 1.5,
+    info: { render: { calls: 100, triangles: 150_000 } },
+  };
+  for (let i = 0; i < 60; i++) {
+    clock += 20;
+    recordPerfFrame(renderer150k, { playing: true, seats: 4, glbReadyPieces: 16 });
+  }
+  const s = snapshot();
+  assert.equal(s.trianglesAvg, 150_000);
+  assert.equal(s.thresholds.trianglesMax, 150_000);
+  assert.equal(s.pass.trianglesWithinBudget, true);
+
+  resetPerf();
+  const rendererOver = {
+    getContext: () => ({ getExtension: () => null, getParameter: () => 'test gpu', RENDERER: 0 }),
+    getPixelRatio: () => 1.5,
+    info: { render: { calls: 100, triangles: 150_001 } },
+  };
+  for (let i = 0; i < 60; i++) {
+    clock += 20;
+    recordPerfFrame(rendererOver, { playing: true, seats: 4, glbReadyPieces: 16 });
+  }
+  const s2 = snapshot();
+  assert.equal(s2.trianglesAvg, 150_001);
+  assert.equal(s2.pass.trianglesWithinBudget, false);
+});
+
 console.log(`\n${passed} tests passed`);

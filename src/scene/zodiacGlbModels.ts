@@ -477,6 +477,7 @@ export function createSeatInstancer(
   const bodyLocal = new THREE.Matrix4();
   const parentInv = new THREE.Matrix4();
   const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+  const currentMatrix = new THREE.Matrix4();
 
   const sync = () => {
     const parent = group.parent;
@@ -486,10 +487,17 @@ export function createSeatInstancer(
     } else {
       parentInv.identity();
     }
+    let dirty = false;
     for (let i = 0; i < handles.length; i++) {
       const handle = handles[i];
       if (!handle.group.visible) {
-        for (const part of parts) part.mesh.setMatrixAt(i, zeroMatrix);
+        for (const part of parts) {
+          part.mesh.getMatrixAt(i, currentMatrix);
+          if (!currentMatrix.equals(zeroMatrix)) {
+            part.mesh.setMatrixAt(i, zeroMatrix);
+            dirty = true;
+          }
+        }
         continue;
       }
       handle.group.updateWorldMatrix(true, false);
@@ -498,10 +506,16 @@ export function createSeatInstancer(
       bodyLocal.multiply(handle.bodyGroup.matrix);
       for (const part of parts) {
         tmpMatrix.multiplyMatrices(bodyLocal, part.localMatrix);
-        part.mesh.setMatrixAt(i, tmpMatrix);
+        part.mesh.getMatrixAt(i, currentMatrix);
+        if (!currentMatrix.equals(tmpMatrix)) {
+          part.mesh.setMatrixAt(i, tmpMatrix);
+          dirty = true;
+        }
       }
     }
-    for (const part of parts) part.mesh.instanceMatrix.needsUpdate = true;
+    if (dirty) {
+      for (const part of parts) part.mesh.instanceMatrix.needsUpdate = true;
+    }
   };
 
   sync();

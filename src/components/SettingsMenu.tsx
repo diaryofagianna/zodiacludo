@@ -48,10 +48,31 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest('[data-pwa-ios-guide]')) return;
-      setOpen(false);
+      if (e.key === 'Escape') {
+        const target = e.target instanceof Element ? e.target : null;
+        if (target?.closest('[data-pwa-ios-guide]')) return;
+        setOpen(false);
+        return;
+      }
+      // DIA-174: menu keyboard navigation (ArrowUp/ArrowDown/Home/End).
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+        const menu = rootRef.current;
+        if (!menu) return;
+        const items = Array.from(menu.querySelectorAll<HTMLElement>('button')).filter(
+          (el) => el.offsetParent !== null
+        );
+        if (items.length === 0) return;
+        const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+        let nextIndex = currentIndex;
+        if (e.key === 'ArrowDown') nextIndex = (currentIndex + 1) % items.length;
+        else if (e.key === 'ArrowUp') nextIndex = (currentIndex - 1 + items.length) % items.length;
+        else if (e.key === 'Home') nextIndex = 0;
+        else if (e.key === 'End') nextIndex = items.length - 1;
+        if (nextIndex >= 0 && nextIndex < items.length && nextIndex !== currentIndex) {
+          e.preventDefault();
+          (items[nextIndex] as HTMLElement).focus();
+        }
+      }
     };
 
     document.addEventListener('pointerdown', handlePointerDown);

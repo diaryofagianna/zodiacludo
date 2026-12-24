@@ -20,6 +20,8 @@ const WINDOW_MS = 60_000;
 const MAX_STALE_INTERVAL_MS = 1_000;
 const FPS_AVG_PRECISION = 100;
 const FPS_PASS_ROUNDING_TOLERANCE = 1 / FPS_AVG_PRECISION;
+// req-cli-006 / DIA-168 / DIA-169: ngân sách tam giác ≤ 150k.
+const MAX_TRIANGLES = 150_000;
 
 interface FrameSample {
   t: number;
@@ -56,11 +58,13 @@ export interface DevicePerfSnapshot {
   glbReadyPieces: number;
   thresholds: {
     drawCallsMax: number;
+    trianglesMax: number;
     fpsAvgMinIPhone17ProMaxSafari: number;
     fpsAvgMinMidRangeAndroidChrome: number;
   };
   pass: {
     drawCallsWithin160: boolean | null;
+    trianglesWithinBudget: boolean | null;
     fpsAtLeast60HighEnd: boolean | null;
     fpsAtLeast30MidRange: boolean | null;
   };
@@ -116,6 +120,8 @@ export function snapshot(): DevicePerfSnapshot {
     fpsAvg === null ? null : fpsAvg + FPS_PASS_ROUNDING_TOLERANCE + Number.EPSILON >= threshold;
   const cappedElapsed = Math.min(elapsedMs, WINDOW_MS);
   const ready = samples.length >= 30 && cappedElapsed >= 5_000;
+  const trianglesAvg =
+    samples.length === 0 ? null : Math.round(mean(samples.map((sample) => sample.triangles)));
 
   return {
     measuredAt: new Date().toISOString(),
@@ -130,10 +136,7 @@ export function snapshot(): DevicePerfSnapshot {
     frameP95Ms: intervals.length === 0 ? null : Math.round(percentile(intervals, 0.95) * 10) / 10,
     drawCallsAvg: calls.length === 0 ? null : Math.round(mean(calls) * 10) / 10,
     drawCallsMax: calls.length === 0 ? null : Math.max(...calls),
-    trianglesAvg:
-      samples.length === 0
-        ? null
-        : Math.round(mean(samples.map((sample) => sample.triangles))),
+    trianglesAvg,
     pixelRatio,
     renderer: rendererLabel,
     softwareWebGL,
@@ -142,11 +145,16 @@ export function snapshot(): DevicePerfSnapshot {
     glbReadyPieces: lastContext.glbReadyPieces,
     thresholds: {
       drawCallsMax: 160,
+      trianglesMax: MAX_TRIANGLES,
       fpsAvgMinIPhone17ProMaxSafari: 60,
       fpsAvgMinMidRangeAndroidChrome: 30,
     },
     pass: {
       drawCallsWithin160: samples.length === 0 ? null : Math.max(...calls) <= 160,
+      trianglesWithinBudget:
+        samples.length === 0 || trianglesAvg === null
+          ? null
+          : trianglesAvg <= MAX_TRIANGLES,
       fpsAtLeast60HighEnd: fpsAtOrAbove(60),
       fpsAtLeast30MidRange: fpsAtOrAbove(30),
     },

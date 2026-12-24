@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Be Vietnam Pro", system-ui, sans-serif;
-  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  /* Be Vietnam Pro lacks Cyrillic; Segoe UI / Noto Sans provide Cyrillic+Vietnamese fallback (DIA-27). */
+  --font-display: "Be Vietnam Pro", "Segoe UI", "Noto Sans", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", "Segoe UI", "Noto Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --animate-dice-tumble: dice-tumble 0.36s ease-in-out infinite;

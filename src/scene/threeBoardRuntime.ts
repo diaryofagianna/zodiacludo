@@ -80,6 +80,13 @@ export interface ThreeBoardRuntimeOptions {
 }
 
 /** Creates the Three.js scene, event wiring and animation loop for one mounted canvas container. */
+
+// Cached environment texture (reused across mounts for the same renderer).
+// See DIA-160.
+let cachedSceneEnvironment:
+  | { renderer: THREE.WebGLRenderer; texture: THREE.Texture }
+  | null = null;
+
 export function mountThreeBoardScene(
   options: ThreeBoardRuntimeOptions
 ): (() => void) | undefined {
@@ -154,6 +161,9 @@ export function mountThreeBoardScene(
     let disposed = false;
     let announcedReady = false;
     let pageHidden = typeof document !== 'undefined' && document.hidden;
+    // Reusable buffer for the seats that are currently in-game (avoids a new
+    // array allocation on every animation frame). See DIA-159.
+    const activeSeatList: SeatIndex[] = [];
 
     const onContextLost = (e: Event) => {
       e.preventDefault();
@@ -189,11 +199,18 @@ export function mountThreeBoardScene(
     scene.background = currentBg;
     scene.fog = sceneFog;
 
-    // Mandatory Studio Environment Reflection on all devices
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    pmremGenerator.dispose();
+    // Mandatory Studio Environment Reflection on all devices (cached across mounts; DIA-160)
+    if (!cachedSceneEnvironment || cachedSceneEnvironment.renderer !== renderer) {
+      if (cachedSceneEnvironment) {
+        cachedSceneEnvironment.texture.dispose();
+        cachedSceneEnvironment = null;
+      }
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      const texture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmremGenerator.dispose();
+      cachedSceneEnvironment = { renderer, texture };
+    }
+    scene.environment = cachedSceneEnvironment.texture;
 
     const initAspect = initW / Math.max(1, initH);
     const camera = new THREE.PerspectiveCamera(
@@ -209,6 +226,7 @@ export function mountThreeBoardScene(
     controls.dampingFactor = 0.08;
     controls.enablePan = false;
     controls.enableRotate = !cameraLockedRef.current;
+    controls.enableZoom = !cameraLockedRef.current;
     controls.minDistance = 9.5;
     controls.maxDistance = 56;
     controls.minPolarAngle = 0.2;
@@ -702,9 +720,21 @@ export function mountThreeBoardScene(
       camTransitionActive = true;
     };
     cameraResetFnRef.current = triggerCameraReset;
+    // Apply persisted lock state on mount (DIA-172/174).
+    if (cameraLockedRef.current) {
+      controls.enableRotate = false;
+      controls.enableZoom = false;
+      triggerCameraReset();
+    }
 
     cameraLockFnRef.current = (locked: boolean) => {
       controls.enableRotate = !locked;
+      // DIA-174: locking the camera also blocks zoom.
+      controls.enableZoom = !locked;
+      if (locked) {
+        // Return the camera to its default preset.
+        triggerCameraReset();
+      }
     };
 
     cameraZoomFnRef.current = (dir: 'in' | 'out') => {
@@ -1382,9 +1412,10 @@ export function mountThreeBoardScene(
       renderer.render(scene, camera);
       // On-device perf harness (exempt-002): inert unless `?perf=1` is present.
       // Mỗi ghế đang chơi có 4 quân dùng chung mô hình GLB của linh vật ghế đó.
-      const activeSeatList = ([0, 1, 2, 3] as SeatIndex[]).filter(
-        (seat) => latestRef.current.gameState.players[seat].control !== 'off'
-      );
+      activeSeatList.length = 0;
+      for (const seat of CLOCKWISE_SEATS) {
+        if (latestRef.current.gameState.players[seat].control !== 'off') activeSeatList.push(seat);
+      }
       let glbReadyPieces = 0;
       for (const seat of activeSeatList) {
         if (isZodiacGlbReady(activeSeatChars[seat])) glbReadyPieces += 4;
@@ -1452,7 +1483,8 @@ export function mountThreeBoardScene(
       sparkInstanced.dispose();
       sparkGeo.dispose();
       sparkMat.dispose();
-      envTex.dispose();
+      // Note: scene.environment texture is cached per renderer (DIA-160) and is
+      // intentionally not disposed here.
       disposeZodiacGlbCache();
       try {
         renderer.forceContextLoss();

@@ -273,7 +273,7 @@ export function createToyBoard(
   );
 
   // Tabletop studio floor disc beneath the board
-  const tableGeo = trackGeo(new THREE.CylinderGeometry(28, 28, 0.2, 48));
+  const tableGeo = trackGeo(new THREE.CylinderGeometry(28, 28, 0.2, 32));
   const tableMesh = new THREE.Mesh(tableGeo, mats.tabletop);
   tableMesh.position.y = -0.14;
   tableMesh.receiveShadow = true;
@@ -287,7 +287,7 @@ export function createToyBoard(
       bevelEnabled: true,
       bevelThickness: 0.04,
       bevelSize: 0.05,
-      bevelSegments: 3,
+      bevelSegments: 2,
     })
   );
   baseGeo.rotateX(-Math.PI / 2);
@@ -307,7 +307,7 @@ export function createToyBoard(
       bevelEnabled: true,
       bevelThickness: 0.01,
       bevelSize: 0.01,
-      bevelSegments: 2,
+      bevelSegments: 1,
     })
   );
   outerRimGeo.rotateX(-Math.PI / 2);
@@ -376,7 +376,7 @@ export function createToyBoard(
       bevelEnabled: true,
       bevelThickness: 0.012,
       bevelSize: 0.012,
-      bevelSegments: 2,
+      bevelSegments: 1,
     })
   );
   yardGeo.rotateX(-Math.PI / 2);
@@ -406,14 +406,14 @@ export function createToyBoard(
   );
   yardInnerPetalGeo.rotateX(-Math.PI / 2);
 
-  const yardHubRingGeo = trackGeo(new THREE.TorusGeometry(0.28, 0.024, 8, 28));
-  const yardHubCoreGeo = trackGeo(new THREE.CylinderGeometry(0.21, 0.23, 0.022, 24));
-  const yardCornerDotGeo = trackGeo(new THREE.SphereGeometry(0.055, 10, 8));
+  const yardHubRingGeo = trackGeo(new THREE.TorusGeometry(0.28, 0.024, 6, 16));
+  const yardHubCoreGeo = trackGeo(new THREE.CylinderGeometry(0.21, 0.23, 0.022, 16));
+  const yardCornerDotGeo = trackGeo(new THREE.SphereGeometry(0.055, 8, 6));
 
   // Stable pads: crisp cream porcelain saucer + inner fine gold ring + outer gold rim
-  const padGeo = trackGeo(new THREE.CylinderGeometry(0.46, 0.48, 0.03, 28));
-  const padRimGeo = trackGeo(new THREE.TorusGeometry(0.46, 0.032, 8, 28));
-  const padInnerRingGeo = trackGeo(new THREE.RingGeometry(0.32, 0.355, 28));
+  const padGeo = trackGeo(new THREE.CylinderGeometry(0.46, 0.48, 0.03, 16));
+  const padRimGeo = trackGeo(new THREE.TorusGeometry(0.46, 0.032, 6, 16));
+  const padInnerRingGeo = trackGeo(new THREE.RingGeometry(0.32, 0.355, 16));
 
   const _instDummy = new THREE.Object3D();
   const outerPetalSpecsYard: Array<{ x: number; z: number; rotY: number }> = [];
@@ -567,8 +567,8 @@ export function createToyBoard(
     new THREE.Vector2(0.38, 0.056),
     new THREE.Vector2(0.0, 0.056),
   ];
-  const discGeo = trackGeo(new THREE.LatheGeometry(discProfile, 26));
-  const discRingGeo = trackGeo(new THREE.RingGeometry(0.26, 0.31, 26));
+  const discGeo = trackGeo(new THREE.LatheGeometry(discProfile, 14));
+  const discRingGeo = trackGeo(new THREE.RingGeometry(0.26, 0.31, 14));
 
   const startProfile = [
     new THREE.Vector2(0.0, 0.0),
@@ -577,9 +577,9 @@ export function createToyBoard(
     new THREE.Vector2(0.42, 0.066),
     new THREE.Vector2(0.0, 0.066),
   ];
-  const startDiscGeo = trackGeo(new THREE.LatheGeometry(startProfile, 26));
-  const startGoldRimGeo = trackGeo(new THREE.TorusGeometry(0.452, 0.022, 8, 28));
-  const gateGoldRimGeo = trackGeo(new THREE.TorusGeometry(0.415, 0.02, 8, 28));
+  const startDiscGeo = trackGeo(new THREE.LatheGeometry(startProfile, 14));
+  const startGoldRimGeo = trackGeo(new THREE.TorusGeometry(0.452, 0.022, 6, 14));
+  const gateGoldRimGeo = trackGeo(new THREE.TorusGeometry(0.415, 0.02, 6, 14));
 
   const startStarShape = createFourPointStarShape(0.27, 0.11);
   const startStarGeo = trackGeo(
@@ -761,7 +761,7 @@ export function createToyBoard(
       bevelEnabled: true,
       bevelThickness: 0.012,
       bevelSize: 0.012,
-      bevelSegments: 2,
+      bevelSegments: 1,
     })
   );
   centerPadGeo.rotateX(-Math.PI / 2);
@@ -778,7 +778,7 @@ export function createToyBoard(
       bevelEnabled: true,
       bevelThickness: 0.004,
       bevelSize: 0.004,
-      bevelSegments: 2,
+      bevelSegments: 1,
     })
   );
   diagPetalGeo.rotateX(-Math.PI / 2);
@@ -797,7 +797,7 @@ export function createToyBoard(
       bevelEnabled: true,
       bevelThickness: 0.006,
       bevelSize: 0.006,
-      bevelSegments: 2,
+      bevelSegments: 1,
     })
   );
   centerPetalGeo.rotateX(-Math.PI / 2);
@@ -810,7 +810,7 @@ export function createToyBoard(
   });
 
   // Golden scalloped stamen bead ring around the glowing center cabochon
-  const stamenGeo = trackGeo(new THREE.SphereGeometry(0.038, 10, 8));
+  const stamenGeo = trackGeo(new THREE.SphereGeometry(0.038, 8, 6));
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const bead = new THREE.Mesh(stamenGeo, mats.goldTrim);
@@ -820,7 +820,7 @@ export function createToyBoard(
   }
 
   // Center glowing mint/gold pistil cabochon
-  const pistilGeo = trackGeo(new THREE.CylinderGeometry(0.155, 0.175, 0.042, 24));
+  const pistilGeo = trackGeo(new THREE.CylinderGeometry(0.155, 0.175, 0.042, 16));
   const pistilMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#F3C75F',
