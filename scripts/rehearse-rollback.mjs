@@ -9,7 +9,7 @@
  * production and recorded separately in reports/prod-rollback-drill.json.
  */
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
+
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

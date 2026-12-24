@@ -267,16 +267,14 @@ export function buildOnlineReplay(
 
   const rebuiltStandings: SeatRank[] = getStandings(state);
   if (state.phase !== 'ENDED') verified = false;
-  if (standings.length > 0) {
-    for (const s of standings) {
-      const rebuilt = rebuiltStandings.find((r) => r.seat === s.seat);
-      if (!rebuilt) {
-        verified = false;
-        continue;
-      }
-      if (rebuilt.rank !== s.rank || rebuilt.progressPoints !== s.progressPoints || rebuilt.completedPieces !== s.completedPieces) {
-        verified = false;
-      }
+  for (const s of standings) {
+    const rebuilt = rebuiltStandings.find((r) => r.seat === s.seat);
+    if (!rebuilt) {
+      verified = false;
+      continue;
+    }
+    if (rebuilt.rank !== s.rank || rebuilt.progressPoints !== s.progressPoints || rebuilt.completedPieces !== s.completedPieces) {
+      verified = false;
     }
   }
 

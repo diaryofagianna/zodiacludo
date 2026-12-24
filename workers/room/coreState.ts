@@ -13,7 +13,7 @@ import {
   type TurnTimerSeconds,
 } from '../../src/game/protocol.ts';
 import { RULES_VERSION, assertInvariants, legalMoves, type DiceMode, type GameState } from '../../src/game/rules.ts';
-import { RateLimiter, hashResumeToken, normalizeRoomCode, timingSafeEqualHex, type RateCheckResult, type RateLimitRuleKey } from './security.ts';
+import { RateLimiter, hashResumeToken, normalizeRoomCode, timingSafeEqualHex } from './security.ts';
 import {
   BOT_STEP_BACKOFF_BASE_MS,
   BOT_STEP_BACKOFF_MAX_MS,
@@ -452,7 +452,7 @@ export class RoomCoreState {
     return all.filter((c) => c === 'classic' || !taken.has(c));
   }
 
-  protected makeSeatStateEvent(seat: StoredSeatRecord, seq: number, nowMs: number): ServerToClientMessage {
+  protected makeSeatStateEvent(seat: StoredSeatRecord, seq: number, _nowMs: number): ServerToClientMessage {
     return {
       v: PROTOCOL_VERSION,
       type: 'seatstatechanged',

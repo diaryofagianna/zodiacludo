@@ -378,7 +378,9 @@ export class ZodiacNetClient {
   private flushPendingCommands(): void {
     if (!this.canTransmit() || this.pendingCommands.size === 0) return;
     this.prunePendingCommands();
-    for (const pending of [...this.pendingCommands.values()]) {
+    // Chụp lại hàng đợi trước khi lặp: thân vòng lặp xoá/gửi lại và có thể
+    // gọi requestSnapshot; dùng Array.from để giữ ngữ nghĩa snapshot thay vì spread.
+    for (const pending of Array.from(this.pendingCommands.values())) {
       if (this.pendingCommands.get(pending.cmdId) !== pending) continue;
       if (pending.sent) {
         if (pending.retries >= MAX_CMD_RETRIES) {

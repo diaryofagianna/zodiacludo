@@ -6,13 +6,9 @@ import {
   BOARD_PALETTE,
   CLOCKWISE_SEATS,
   SEAT_THEMES,
-  getGlobalTrackIndex,
-  getHorseBoardCoord,
-  getTrackCoord,
-  gridToWorld3D,
   type SeatIndex,
 } from '../game/boardGeometry.ts';
-import type { GameState, HorseZone, MoveOption } from '../game/rules.ts';
+import type { GameState, MoveOption } from '../game/rules.ts';
 import {
   DEFAULT_SEAT_CHARACTERS,
   type CharacterId,

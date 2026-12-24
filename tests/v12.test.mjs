@@ -992,7 +992,7 @@ await check('test-sec-031 [req-sec-005][req-sec-007][req-sec-008]: auth/start is
   };
   const db = createMemoryD1();
   const env = await makeAuthEnv(db, { RATE_SHARD: namespace });
-  const startUrl = (ip) =>
+  const startUrl = (_ip) =>
     `https://api.example/api/auth/start?provider=google&redirect=${encodeURIComponent('https://diaryofagianna.github.io')}`;
   const start = (ip) => {
     const url = startUrl(ip);

@@ -7,6 +7,9 @@ import { MAX_CHAT_LENGTH, ROOM_CODE_ALPHABET } from '../../src/game/protocol.ts'
  */
 
 const ROOM_CODE_STRICT_RE = new RegExp(`^[${ROOM_CODE_ALPHABET}]{6}$`);
+// Cố ý khớp ký tự điều khiển để loại bỏ chúng khỏi chat/tên (sanitize req-sec);
+// đó là mục đích của regex nên tắt cảnh báo no-control-regex tại đây.
+// oxlint-disable-next-line eslint/no-control-regex
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f]/g;
 const URL_LIKE_RE = /(?:https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|gg|vn|ru|xyz|me)\b)/i;
 const HTML_TAG_RE = /<[^>]*>/g;

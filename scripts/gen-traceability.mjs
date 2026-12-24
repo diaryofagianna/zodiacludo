@@ -37,6 +37,7 @@ const modulesForFile = {
   'roomTimers.test.mjs': 'workers/room/core.ts',
   'sec.test.mjs': 'workers/room/security.ts',
   'v12.test.mjs': 'workers/room/auth.ts',
+  'clientLogic.test.mjs': 'src/game/playerProfile.ts',
   'online.spec.ts': 'src/hooks/useOnlineRoom.ts',
   'onlinev12.spec.ts': 'src/components/AccountModal.tsx',
 };

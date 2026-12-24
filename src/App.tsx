@@ -186,7 +186,9 @@ export const App: React.FC = () => {
   // instead of the local session's moves while a server-authoritative match is live).
   const onlineMoves = useMemo(() => (onlineGame ? legalMoves(onlineGame) : []), [onlineGame]);
   const [onlineRollId, setOnlineRollId] = useState('');
-  const [onlineChat, setOnlineChat] = useState<string[]>([]);
+  // Giá trị chat được ghi nhưng chưa hiển thị ở đâu khác ngoài cửa sổ chat;
+  // chỉ giữ setter để tích luỹ lịch sử (getter không được đọc).
+  const [, setOnlineChat] = useState<string[]>([]);
   const [onlineChatInput, setOnlineChatInput] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
 
@@ -257,10 +259,6 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (online.error) setOnlineError(online.error);
   }, [online.error]);
-
-  const handleEnterLobby = useCallback(() => {
-    if (online.room) setScreen('lobby');
-  }, [online.room]);
 
   // Once the server sends `welcome` the room snapshot exists; move from entry to lobby.
   useEffect(() => {
@@ -873,10 +871,6 @@ export const App: React.FC = () => {
     },
     []
   );
-
-  const notifyOnlineUnavailable = useCallback(() => {
-    setOnlineError(I18N[lang].wsConnectError);
-  }, [lang]);
 
   const restartCurrentMatch = matchKind === 'local' ? handleStartLocalCustom : startMatch;
 

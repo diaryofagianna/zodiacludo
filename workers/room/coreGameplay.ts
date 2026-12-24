@@ -1,57 +1,26 @@
 import type { SeatIndex } from '../../src/game/boardGeometry.ts';
 import { chooseBotMove } from '../../src/game/bot.ts';
-import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from '../../src/game/characters.ts';
+
 import {
-  CMD_DEDUPE_TTL_MS,
-  CMD_DEDUPE_WINDOW_SIZE,
   HEARTBEAT_TIMEOUT_MS,
   MAX_CHAT_LENGTH,
-  MAX_MESSAGE_BYTES,
   PROTOCOL_VERSION,
   SEAT_HOLD_MS,
-  SUPPORTED_PROTOCOL_VERSIONS,
   type ClientToServerMessage,
-  type ProtocolErrorCode,
-  type ProtocolSnapshotPayload,
-  type RoomSeatInfo,
-  type RoomSettingsPatch,
-  type RoomSnapshot,
   type SeatEndSummary,
   type ServerToClientMessage,
-  type StartingSeatMode,
-  type TurnTimerSeconds,
-  parseClientEnvelope,
 } from '../../src/game/protocol.ts';
 import {
-  EngineError,
-  RULES_VERSION,
   apply,
-  assertInvariants,
-  createGame,
   getStandings,
-  legalMoves,
-  type BotDifficulty,
-  type BotReason,
-  type DiceMode,
   type DomainEvent,
   type GameCommand,
-  type GameState,
-  type HumanStatus,
-  type MoveOption,
-  type SeatController,
 } from '../../src/game/rules.ts';
 import {
-  RateLimiter,
-  generateMatchSeed,
   generateOpaqueId,
-  generateResumeToken,
-  hasClientSuppliedDice,
-  hashResumeToken,
-  normalizeRoomCode,
   redactForLog,
   sanitizeChatText,
   sanitizeDisplayName,
-  timingSafeEqualHex,
   type RateCheckResult,
   type RateLimitRuleKey,
 } from './security.ts';
@@ -71,7 +40,6 @@ import {
   type ConnectionContext,
   type MatchArchivePayload,
   type RoomActionOutcome,
-  type StoredRoomEvent,
 } from './coreTypes.ts';
 
 export class RoomCoreGameplay extends RoomCoreState {

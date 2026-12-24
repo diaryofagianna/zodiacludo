@@ -65,7 +65,7 @@ npm run test:sec        # 20 origin/CSP/token/chat/rate-limit/flag checks
 npm run test:v12        # 14 v1.2 auth/account/scoring/replay/board-tap checks (in-memory SQLite D1)
 npm run test:fixtures   # 12 canonical json rule fixtures
 npm run test:standings  # 7 ssr tests: VictoryModal, online results from matchended, BoardFallback
-npm run test:coverage   # hard line/branch thresholds on rules.ts, guestId.ts, bot.ts, crypto.ts
+npm run test:coverage   # LCOV gate: engine rules.ts 95/90, guestId 80/80, whole Node-testable UI scope 80/80 (unloaded scope files count as 0%)
 npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games
 npm run check:trace     # AC/req → test matrix in docs/50 must match test tags
 npm run check:bundles   # verify docs/22 gzip bundle limits after build

@@ -20,7 +20,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck / Lint
+      - name: Typecheck (tsc --noEmit)
+        run: npm run typecheck
+
+      # DIA-164: lint là linter độc lập (oxlint), không còn trùng với typecheck.
+      - name: Lint (oxlint, 0 lỗi / 0 cảnh báo)
         run: npm run lint
 
       - name: Unit tests
@@ -41,7 +45,9 @@ jobs:
       - name: Victory standings SSR tests
         run: npm run test:standings
 
-      - name: Coverage gate (rules 95/90, guestId 80/80, suite 80/80)
+      # DIA-165: cổng coverage toàn phạm vi logic UI (line/branch ≥ 80%), engine
+      # rules.ts 95/90, guestId 80/80; file trong phạm vi không được nạp tính 0%.
+      - name: Coverage gate (toàn phạm vi UI 80/80, rules 95/90, guestId 80/80)
         run: npm run test:coverage
 
       - name: Traceability matrix is current

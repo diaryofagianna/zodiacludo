@@ -1,6 +1,6 @@
 import { DEFAULT_SEAT_CHARACTERS, type CharacterId } from '../game/characters.ts';
 import type { SeatIndex } from '../game/boardGeometry.ts';
-import { TURN_CAP, type BotDifficulty, type PlayerConfig, type SeatControl } from '../game/rules.ts';
+import { type BotDifficulty, type PlayerConfig, type SeatControl } from '../game/rules.ts';
 import { en } from './locales/en.ts';
 import { ru } from './locales/ru.ts';
 import { vn } from './locales/vn.ts';

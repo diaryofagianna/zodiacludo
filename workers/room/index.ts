@@ -10,7 +10,7 @@ import {
   type AuthEnv,
 } from './auth.ts';
 import { RoomCore, type ChatDeltaState, type PersistedRoomState } from './core.ts';
-import { D1_BATCH_LIMIT, LEADERBOARD_MIN_GAMES, flushArchiveToD1, isoWeekKey, type D1DatabaseLike } from './db.ts';
+import { LEADERBOARD_MIN_GAMES, flushArchiveToD1, isoWeekKey, type D1DatabaseLike } from './db.ts';
 // HTTP limits live in ./limits.ts: workerd rejects non-handler value exports
 // from the entry module ("Incorrect type for map entry"), so they must not be
 // exported here (CI #150/#151 regression).
@@ -141,7 +141,7 @@ function jsonResponse(
   const headers: Record<string, string> = {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
-    ...(extraHeaders ?? {}),
+    ...extraHeaders,
   };
   if (corsOrigin) {
     headers['access-control-allow-origin'] = corsOrigin;

@@ -8,7 +8,7 @@
 > ngoài phạm vi: nội dung luật (xem 10) và thiết kế engine (xem 11).
 >
 > **trạng thái hiện tại (2026-12-21):** đã triển khai các cổng kiểm chứng cục bộ & CI trong repo:
-> - **đã có:** `npm test` (50 test, gồm `test-unit-001` cho guest id UUID v4 cục bộ theo `ac-02` / `req-prod-002`, replay command-log khớp `replayGame`, và kiểm tra mã phòng 6 ký tự), `npm run test:v11` (9 test cho `start`, `take_control`, `leave`, `timeout`, commit–reveal SHA-256), `npm run test:fixtures` (12 fixture JSON chuẩn kèm `stateHash` SHA-256 tại `tests/fixtures/`), `npm run test:standings` (4 test SSR), `npm run test:coverage` (đã nối vào CI và `test:all` với ngưỡng chặn cứng Node 22 built-in: `rules.ts` ~97.7–97.9% line / ~91.2% branch [cổng 95/90], `guestId.ts` ~91.8% / ~90.5–90.9% [cổng 80/80], `bot.ts` 100% / ~96.6%, `crypto.ts` 100% / ~92.3–92.6%, toàn suite ~94.6% / ~93.5% [cổng 80/80]; con số lẻ có thể lệch nhẹ theo bản vá Node 22), `npm run check:bundles` (kiểm ngân sách JS gzip shell ≤300 kB, 3D ≤400 kB), `.github/workflows/ci.yml`, và `npm run test:sim`:
+> - **đã có:** `npm test` (50 test, gồm `test-unit-001` cho guest id UUID v4 cục bộ theo `ac-02` / `req-prod-002`, replay command-log khớp `replayGame`, và kiểm tra mã phòng 6 ký tự), `npm run test:v11` (9 test cho `start`, `take_control`, `leave`, `timeout`, commit–reveal SHA-256), `npm run test:fixtures` (12 fixture JSON chuẩn kèm `stateHash` SHA-256 tại `tests/fixtures/`), `npm run test:standings` (4 test SSR), `npm run test:coverage` = `scripts/check-coverage.mjs` (DIA-165, nối CI và `test:all`): đo LCOV trên 10 file unit test, phạm vi 26 file logic UI thuần Node liệt kê từ đĩa — file trong phạm vi không được nạp tính 0% và đánh trượt; ngưỡng engine `rules.ts` 95/90 (~97.8% line / ~92.1% branch), `guestId.ts` 80/80 (~91.8% / ~90.5%), toàn phạm vi line/branch ≥ 80% (đạt ~94.4% line / ~86.9% branch, 6594/6989 dòng); con số lẻ lệch nhẹ theo bản vá Node 22, `npm run check:bundles` (kiểm ngân sách JS gzip shell ≤300 kB, 3D ≤400 kB), `.github/workflows/ci.yml`, và `npm run test:sim`:
 >   - `test-prop-004`: 10⁶ lần rút PCG32, `χ² = 5.450` (< `15.086`, `α = 0.01`, `df = 5`).
 >   - `test-sim-001`: 200 ván 4 `casual` kết thúc 100% (99/200 chạm `turn_cap = 2000`), 0 vi phạm bất biến.
 >   - `test-sim-002`: 1.000 ván (`1 smart + 3 casual`, luân phiên ghế) — tỷ lệ **thắng** của `smart` (kể cả thắng theo xếp hạng khi chạm trần, adr-0041): 1 xúc xắc `36.3%` (552/1000 ván tự kết thúc, 448 chạm `turn_cap = 2000`, 5 hoà, `avgCaptures = 292.04`); 2 xúc xắc `53.1%` (939/1000 tự kết thúc, 61 chạm trần, 1 hoà, `avgCaptures = 405.87`). cả hai nằm trong dải 35–55% của adr-0038. `test:sim` chạy khoảng 2 phút.
@@ -24,7 +24,7 @@
 > - **browser gates chạy trên bản build production (2026-12-24):** `playwright.config.ts` dựng `npm run build` rồi phục vụ bằng `vite preview --port 3000 --strictPort` (webServer timeout 300 s) thay cho `npm run dev`, để cổng kiểm đúng artifact tĩnh như Pages (CSP production, PWA, asset băm); `workers: 1`, `fullyParallel: false`, `retries: 1` khi CI và 0 khi chạy tay. Chạy local với `CI=1` trên bản build: smoke 3/3 (45,3 s), a11y 3/3 (47,5 s), i18n 16/16 (3,2 phút).
 > - **đợt 2 (2026-12-24, hai lỗ hổng sản phẩm):** thêm `test-e2e-031` (ván online kết thúc vì đối thủ bỏ cuộc → bảng hạng đúng theo `matchended`, không có nút chơi lại, `req-proto-016`/`req-seat-011`/`ac-31`) và `test-e2e-032` (ép mất WebGL context giữa ván → `BoardFallback` 2d vẫn tung và đi được, `req-cli-018`/`ac-32`). `tests/standings.test.tsx` 4→7 test SSR (`src/game/onlineStandings.ts`, bảng kết quả online trong `src/components/GameModals.tsx`, `src/components/BoardFallback.tsx`); `test:browser` 22→23 gate, `test:e2e:online` 9→10 test, ma trận truy vết 146→152 dòng. Online e2e chạy với `CHROME_PATH` trỏ Chromium do playwright cài vì máy dev không có Chrome.
 > - **đợt 3 (2026-12-24, dọn code chết + hoist cửa origin):** xoá `src/components/VictoryOverlay.tsx` (192 dòng, không còn đường nào trong app tới được — `App.tsx` chỉ dựng `VictoryModal`) cùng nhánh `onBackToLobby`/`isHost` ngủ đông trong `GameModals.tsx`, trường `isHost` trong `src/hooks/useOnlineRoom.ts` (không còn ai đọc — `LobbyScreen.tsx` tự tính từ `room.hostClientId`) và 6 khoá i18n mà màn đó dùng riêng (`victoryTitle`, `victoryBotTitle`, `rankingTitle`, `backHome`, `drawTitle`, `backToLobby`) ở cả vn/en/ru. Bốn test SSR từng nhắm overlay được viết lại trên `VictoryModal` (`Tied #1`, `Bot won the race — excluded from player rankings`, `Draw — turn limit reached`) nên `test:standings` vẫn 7 test và `ac-16`/`ac-17`/`ac-18` vẫn có gate thật; `scripts/gen-traceability.mjs` đổi ánh xạ `standings.test.tsx` sang `src/components/GameModals.tsx`. Phía Worker, `isWorkerOriginGatedRoute` trong `workers/room/security.ts` khiến router trả `403 origin_not_allowed` cho origin lạ ở `/api/rooms/:code`, `/room/:code`, `/api/matches/:id/replay`, `/api/leaderboard` — không còn đánh thức room DO, không gọi `RATE_SHARD`, không chạm D1 (`/health` và `/api/auth/*` đứng ngoài, room DO vẫn kiểm lại); thêm `test-sec-030` nên `test:sec` 19→20, ma trận truy vết 152→153 dòng.
-> - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn) và coverage toàn repo UI. `pc-002` trên iPhone 17 Pro Max build `e916af6730a9` và Samsung Galaxy S10+ build `aabe6853075f` (điện thoại tầm thấp, Android 12, Chrome: 109 draw call, 59,88 fps ≥ 30 ở mức `cao`) đã đo xong; `exempt-002` đóng ngày 2026-12-23, `risk-002` và `a-002` đóng/xác nhận ngày 2026-12-24. `k6` load test, p95 online (`exempt-001`) và diễn tập rollback worker/d1/cờ trên prod **không còn** nằm ở đây — đã đo/diễn tập xong trên prod.
+> - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn). Coverage toàn phạm vi UI **đã nối CI** từ 2026-12-24 (DIA-165, `scripts/check-coverage.mjs`, phạm vi chấp nhận có ghi rõ ở §cổng chất lượng). `pc-002` trên iPhone 17 Pro Max build `e916af6730a9` và Samsung Galaxy S10+ build `aabe6853075f` (điện thoại tầm thấp, Android 12, Chrome: 109 draw call, 59,88 fps ≥ 30 ở mức `cao`) đã đo xong; `exempt-002` đóng ngày 2026-12-23, `risk-002` và `a-002` đóng/xác nhận ngày 2026-12-24. `k6` load test, p95 online (`exempt-001`) và diễn tập rollback worker/d1/cờ trên prod **không còn** nằm ở đây — đã đo/diễn tập xong trên prod.
 
 ## chiến lược theo tầng
 
@@ -137,8 +137,8 @@ pnpm --filter @zodiac/sim run -- \
 | typecheck | 0 lỗi | có |
 | lint | 0 lỗi | có |
 | unit, prop và fixture | 100% xanh | có |
-| coverage `packages/rules` | line ≥ 95%, branch ≥ 90% | có |
-| coverage toàn repo | line ≥ 80% | có |
+| coverage engine `src/game/rules.ts` | line ≥ 95%, branch ≥ 90% | có |
+| coverage toàn phạm vi UI (logic thuần Node) | line ≥ 80%, branch ≥ 80% | có |
 | e2e smoke | 100% | có |
 | tiếp cận (axe) | 0 vi phạm serious hoặc critical | có |
 | bundle | shell ≤ 300 kb JS gzip, 3d ≤ 400 kb JS gzip | có |
@@ -146,6 +146,15 @@ pnpm --filter @zodiac/sim run -- \
 | simulation 200 ván | 0 vi phạm, 100% kết thúc | chặn release |
 | load 100 phòng | p95 ≤ 300 ms | chặn release |
 | lighthouse hiệu năng mobile | ≥ 85 | không, chỉ cảnh báo |
+
+### Phạm vi coverage UI (DIA-165)
+
+`scripts/check-coverage.mjs` liệt kê phạm vi từ đĩa rồi đối chiếu báo cáo LCOV: **file trong phạm vi không xuất hiện trong báo cáo bị tính 0% và đánh trượt** — khác với coverage Node built-in vốn chỉ báo cáo file được nạp. Ngưỡng toàn phạm vi tính trọng số theo số dòng (không phải trung bình phần trăm).
+
+- **Trong phạm vi (26 file):** toàn bộ `src/game/*.ts` (engine, bot, protocol, netClient, authClient, onlineCommands/Config/Replay/Standings, playerProfile, characters, crypto, guestId, boardGeometry, roomEntryRetry), `src/i18n.ts` + `src/i18n/**` (kể cả 3 locale), `src/shared.ts`, `src/perf/devicePerf.ts`, `src/components/screens/roomCode.ts`, `src/scene/deviceTier.ts`.
+- **Ngoài phạm vi (ghi rõ):** lớp React/3D cần DOM/WebGL — `src/App.tsx`, `src/main.tsx`, `src/components/**` (trừ `roomCode.ts`), `src/hooks/**`, `src/scene/**` (trừ `deviceTier.ts`), `src/mascots/**`, `src/utils/sound.ts`. Các lớp này đã có cổng browser trong CI: smoke E2E, axe AA, i18n 5×3, online E2E trên Worker local (`test:browser`, `test:e2e:online`).
+- **Test nạp phạm vi:** `engine`, `v11`, `v12`, `fixtures`, `pregame`, `roomEntryRetry`, `proto`, `roomTimers`, `perf`, `clientLogic` (16 test mới `test-unit-066…081` cho profile/authClient/i18n/standings/onlineCommands/onlineConfig/shared/devicePerf/onlineReplay/netClient).
+- `onlineConfig.ts` dùng `import.meta.env?.` nên ngoài Vite (Node test) mọi giá trị mặc định tắt, không ném — hành vi trong Vite không đổi.
 
 ## danh mục test
 
@@ -208,6 +217,22 @@ pnpm --filter @zodiac/sim run -- \
 | test-proto-015 | `ready` trùng con giáp trả `character_taken`; `ready` lại sau khi rời ghế thì nhận | req-seat-010 |
 | test-unit-063 | gom nước theo ô đích (`groupMovesByDestination`): quân một đích đi ngay, quân hai đích cần chọn đích, hai cách đi về cùng đích gộp làm một | req-cli-013 |
 | test-unit-065 | `fetchLeaderboard` phân biệt tắt (403), lỗi (5xx/offline/sai dữ liệu), rỗng và thành công; SSR tab xếp hạng hiện đang tải vs gợi ý cục bộ | req-prod-004, req-prod-009 |
+| test-unit-066 | `characters`: `isCharacterId` + đọc/ghi localStorage an toàn với dữ liệu hỏng, storage bị chặn không ném | req-prod-008 |
+| test-unit-067 | `loadPlayerProfile` khử bản ghi hỏng, kẹp wins ≤ gamesPlayed, cắt tên 24 ký tự, lịch sử tối đa 30 | req-prod-004 |
+| test-unit-068 | `recordMatch`/`winRate`: ván local không cộng thống kê, commandLog thắng replay snapshot, prune theo hạn mức 8/3 | req-prod-004 |
+| test-unit-069 | `savePlayerProfile`: round-trip, hết dung lượng bỏ replay giữ chỉ số, storage bị chặn không ném | req-prod-004 |
+| test-unit-070 | `rebuildReplayFromCommandLog` dựng lại đúng chuỗi `apply`, log hỏng trả null, `encodeBoardSnapshot` đủ 16 ô | req-eng-006 |
+| test-unit-071 | i18n: `normalizeLang`, tên mặc định đa ngôn ngữ, `createLocalizedPlayers`, `formatGameLog` đủ 7 loại | req-prod-005, req-cli-012 |
+| test-unit-072 | `serverStandingsToRows` giữ hạng server, join snapshot, nhóm a/b/excluded, đồng hạng, ghế thiếu fallback | req-proto-016 |
+| test-unit-073 | `buildOnlineMoveMessage`: pieceId toàn cục, die là chỉ số viên 1-based / `sum` hai viên, rollId null thành rỗng | req-proto-013 |
+| test-unit-074 | `authClient`: config/restore/token cached/ws-ticket/linkGuest/delete/logout với fetch giả, lỗi mạng an toàn | req-prod-004 |
+| test-unit-075 | `authClient.login`: popup bị chặn, message sai nguồn/origin/loại bị bỏ qua, hết giờ, login trùng không mở popup thứ hai | req-prod-004 |
+| test-unit-076 | `onlineConfig`: ngoài Vite (Node) mọi giá trị mặc định tắt, không ném | req-cli-001 |
+| test-unit-077 | `shared.ts` re-export danh mục 12 con giáp đúng một nguồn từ `game/characters` | req-cli-004 |
+| test-unit-078 | `devicePerf`: nhận diện renderer phần mềm, lấy mẫu khung 20 ms, reset/stop ngoài trận | req-cli-006 |
+| test-unit-079 | `fetchOnlineReplay`: 403 → forbidden, lỗi tạm thời thử lại rồi thành công, thân sai/offline → unavailable | req-eng-006 |
+| test-unit-080 | `buildOnlineReplay`: từ chối sai rules_version/thiếu seed/JSON hỏng; lệch standings hoặc người thắng → verified=false | req-eng-006, req-proto-016 |
+| test-unit-081 | `netClient`: lỗi terminal ngắt hẳn, lỗi resync xin snapshot, welcome kèm snapshot, reconnect có resume token, URL không token | req-proto-013, req-sec-011 |
 
 ### property
 
@@ -325,7 +350,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 
 | mục | nguồn | trạng thái CI |
 | --- | --- | --- |
-| `lint`/`typecheck`, `test`, `test:v11`, `test:proto`, `test:v12`, `test:fixtures`, `test:standings`, `test:coverage` | job `verify` | tự động |
+| `typecheck` (tsc) và `lint` (oxlint độc lập, 0 lỗi/0 cảnh báo — DIA-164), `test`, `test:v11`, `test:proto`, `test:v12`, `test:fixtures`, `test:standings`, `test:coverage` (toàn phạm vi UI — DIA-165) | job `verify` | tự động |
 | `npm run build` + `npm run check:bundles` (ngân sách `docs/22`) | job `verify`, trước scan | tự động |
 | `npm run test:sec` + `scripts/scan-secrets.mjs` (fail nếu thiếu `dist/`) và `gitleaks detect --no-git --redact` | job `verify`, **sau build** | tự động |
 | `npm run check:trace` | job `verify` | tự động |
@@ -374,9 +399,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-be-005 | — | — | `—` | — | chưa có test |
 | req-be-008 | — | — | `—` | — | chưa có test |
 | req-be-010 | — | — | `—` | — | chưa có test |
-| req-cli-001 | — | — | `—` | — | chưa có test |
 | req-cli-004 | — | r-adr-0037 | `public/assets/zodiac` | — | tag trong mã nguồn (chưa có test) |
-| req-cli-004 | — | — | `—` | — | chưa có test |
 | req-cli-005 | — | — | `—` | — | chưa có test |
 | req-cli-009 | — | — | `—` | — | chưa có test |
 | req-cli-010 | — | — | `—` | — | chưa có test |
@@ -424,7 +447,6 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-prod-005, req-cli-011 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-prod-005, req-prod-010 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-prod-007 | — | — | `—` | — | chưa có test |
-| req-prod-008 | — | — | `—` | — | chưa có test |
 | req-prod-010 | — | — | `—` | — | chưa có test |
 | req-prod-011 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-prod-011 | — | r-adr-0024 | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
@@ -574,6 +596,22 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-013 | — | — | `src/hooks/useGameSession.ts` | test-unit-063 | pass (CI) |
 | req-be-004 | — | r-adr-0042 | `src/components/GameModals.tsx` | test-unit-064 | pass (CI) |
 | req-prod-004, req-prod-009 | — | — | `src/components/GameModals.tsx` | test-unit-065 | pass (CI) |
+| req-prod-008 | — | — | `src/game/playerProfile.ts` | test-unit-066 | pass (CI) |
+| req-prod-004 | ac-04 | — | `src/game/playerProfile.ts` | test-unit-067 | pass (CI) |
+| req-prod-004 | — | — | `src/game/playerProfile.ts` | test-unit-068 | pass (CI) |
+| req-prod-004 | — | — | `src/game/playerProfile.ts` | test-unit-069 | pass (CI) |
+| req-eng-006 | — | — | `src/game/playerProfile.ts` | test-unit-070 | pass (CI) |
+| req-prod-005, req-cli-012 | — | — | `src/game/playerProfile.ts` | test-unit-071 | pass (CI) |
+| req-proto-016 | ac-31 | — | `src/game/playerProfile.ts` | test-unit-072 | pass (CI) |
+| req-proto-013 | — | — | `src/game/playerProfile.ts` | test-unit-073 | pass (CI) |
+| req-prod-004 | — | — | `src/game/playerProfile.ts` | test-unit-074 | pass (CI) |
+| req-prod-004 | — | — | `src/game/playerProfile.ts` | test-unit-075 | pass (CI) |
+| req-cli-001 | — | — | `src/game/playerProfile.ts` | test-unit-076 | pass (CI) |
+| req-cli-004 | — | — | `src/game/playerProfile.ts` | test-unit-077 | pass (CI) |
+| req-cli-006 | — | — | `src/game/playerProfile.ts` | test-unit-078 | pass (CI) |
+| req-eng-006 | — | — | `src/game/playerProfile.ts` | test-unit-079 | pass (CI) |
+| req-eng-006, req-proto-016 | — | — | `src/game/playerProfile.ts` | test-unit-080 | pass (CI) |
+| req-proto-013, req-sec-011 | — | — | `src/game/playerProfile.ts` | test-unit-081 | pass (CI) |
 <!-- TRACE:END -->
 
 script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. Quy ước cột `kết quả` (DIA-178/179/180): chỉ dòng có id `test-<tầng>-NNN` mới ghi `pass (CI)`; dòng chỉ có tag trong mã nguồn ghi `tag trong mã nguồn (chưa có test)`; mã `req-*` trong danh mục chưa có test được liệt kê riêng với `chưa có test`. Các dòng trùng id test được gộp thành một dòng (hợp nhất req/ac/luật/module) để mỗi id chỉ xuất hiện một lần. `npm run check:trace` chặn CI nếu bảng lỗi thời, có id trùng, thiếu `test-prop-004`/`test-sim-001`/`test-sim-002`, hoặc dòng không có test mà ghi `pass (CI)`; test không có tag `req`/`ac`/`r` chỉ được cảnh báo.
@@ -625,3 +663,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-24 | đợt 7 (backend tải): replay `match_events` có `LIMIT 5001` + cờ `truncated`, leaderboard cache Cache API 30/60 giây, chat ghi delta `room_chat_v1` thay vì toàn state; thêm `test-sec-034/035`, `test-e2e-035`, ma trận 202→204 dòng | diaryofagianna |
 | 2026-12-24 | đợt 8 (sửa CI #150/#151 + DIA-151): dời `REPLAY_EVENT_LIMIT`/`LEADERBOARD_CACHE_*` sang `workers/room/limits.ts` vì workerd từ chối export giá trị thường ở module entry ("Incorrect type for map entry"), thêm `test-sec-036` chặn tái diễn; tab xếp hạng phân biệt lỗi/tắt/rỗng/thành công với nút thử lại (`fetchLeaderboard` trả `LeaderboardFetch`), sửa ghi chú lịch sử guest 20→30 ván, thêm `test-unit-065`, `test-e2e-036` | diaryofagianna |
 | 2026-12-24 | đợt 9 (DIA-181): thêm cờ dev-only `E2E_RATE_LIMIT_RELAXED` (nhân trần shard ×10, chỉ hiệu lực khi `ALLOW_LOCALHOST_ORIGINS` bật) để bộ online E2E không cạn ngân sách `create_10m` khi `test-e2e-021` retry; `RateLimiter.check` nhận `limitOverride` tuỳ chọn, `checkGlobalRateLimit` chuyển cờ `relaxed` cho shard; CI + config online bật cờ này; thêm `test-sec-037` (truth table + trần production giữ nguyên), cập nhật docs/40 + ADR-0043 | diaryofagianna |
+| 2026-12-24 | đợt 10 (DIA-164/165): `lint` tách khỏi typecheck thành oxlint độc lập (`.oxlintrc.json`, `--deny-warnings`, 0 lỗi/0 cảnh báo sau khi dọn 92 finding: 88 import thừa, 2 callback chết ở App.tsx, spread/length-check thừa, regex ký tự điều khiển có chủ đích kèm disable); `test:coverage` = `scripts/check-coverage.mjs` đo LCOV toàn phạm vi 26 file logic UI (file không được nạp tính 0%), ngưỡng toàn phạm vi 80/80 đạt ~94.4/86.9, engine 95/90 giữ nguyên; thêm `tests/clientLogic.test.mjs` (16 test `test-unit-066…081`), `onlineConfig` dùng `import.meta.env?.` an toàn trong Node; CI tách bước typecheck/lint và đổi tên cổng coverage | diaryofagianna |
