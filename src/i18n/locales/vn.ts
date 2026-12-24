@@ -292,7 +292,7 @@ export const vn: I18nStrings = {
   recordsLocalStatsNote: 'Hồ sơ và lịch sử được lưu cục bộ trên thiết bị này. Chỉ các ván đấu Bot được tính vào tỉ lệ thắng cá nhân; ván chuyền tay vẫn được lưu trong lịch sử.',
   recordsSaveProfile: 'Lưu hồ sơ',
   recordsSavedNotice: 'Đã lưu hồ sơ',
-  recordsHistoryGuestNote: 'Lưu tối đa 20 ván gần nhất trên thiết bị.',
+  recordsHistoryGuestNote: 'Lưu tối đa 30 ván gần nhất trên thiết bị.',
   recordsHistoryEmpty: 'Chưa có ván đấu nào được lưu.',
   recordsWonBadge: 'Thắng',
   recordsLostBadge: 'Thua',
@@ -352,6 +352,9 @@ export const vn: I18nStrings = {
   leaderboardGlobalTitle: 'Bảng xếp hạng chính thức',
   leaderboardMinGames: (n) => `Cần tối thiểu ${n} ván đủ điều kiện`,
   leaderboardEmpty: 'Chưa có người chơi đủ điều kiện hiển thị.',
+  leaderboardError: 'Không tải được bảng xếp hạng. Kiểm tra kết nối rồi thử lại.',
+  leaderboardRetry: 'Thử lại',
+  leaderboardDisabled: 'Bảng xếp hạng chính thức đang tắt; chỉ hiện thành tích trên thiết bị.',
   leaderboardLoading: 'Đang tải bảng xếp hạng...',
   leaderboardPoints: 'Điểm',
 };

@@ -4,7 +4,9 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BoardFallback } from '../src/components/BoardFallback.tsx';
 import { VictoryModal } from '../src/components/GameModals.tsx';
-import { fetchOnlineReplay } from '../src/game/onlineReplay.ts';
+import { RecordsModal } from '../src/components/RecordsModal.tsx';
+import { fetchLeaderboard, fetchOnlineReplay } from '../src/game/onlineReplay.ts';
+import { EMPTY_PROFILE } from '../src/game/playerProfile.ts';
 import { serverStandingsToRows } from '../src/game/onlineStandings.ts';
 import type { SeatEndSummary } from '../src/game/protocol.ts';
 import {
@@ -429,4 +431,61 @@ test('test-unit-064 [req-be-004][r-adr-0042] fetchOnlineReplay distinguishes for
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('test-unit-065 [req-prod-004][req-prod-009] fetchLeaderboard distinguishes disabled, error, empty and success; RecordsModal SSR shows loading vs local hint', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () => new Response('disabled', { status: 403 })) as typeof fetch;
+    assert.deepEqual(await fetchLeaderboard('https://worker.test'), { ok: false, reason: 'disabled' });
+
+    globalThis.fetch = (async () => new Response('boom', { status: 500 })) as typeof fetch;
+    assert.deepEqual(await fetchLeaderboard('https://worker.test'), { ok: false, reason: 'error' });
+
+    globalThis.fetch = (async () => {
+      throw new Error('offline');
+    }) as typeof fetch;
+    assert.deepEqual(await fetchLeaderboard('https://worker.test'), { ok: false, reason: 'error' });
+
+    globalThis.fetch = (async () => new Response(JSON.stringify({}), { status: 200 })) as typeof fetch;
+    assert.deepEqual(await fetchLeaderboard('https://worker.test'), { ok: false, reason: 'error' });
+
+    const entries = [
+      { account_id: 'acc_veteran', points: 30, games: 12, wins: 6, updated_at: 1, display_name: 'Veteran', mascot: 'ty' },
+    ];
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ entries }), { status: 200 })) as typeof fetch;
+    assert.deepEqual(await fetchLeaderboard('https://worker.test'), { ok: true, entries });
+
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ entries: [] }), { status: 200 })) as typeof fetch;
+    assert.deepEqual(await fetchLeaderboard('https://worker.test'), { ok: true, entries: [] });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  // SSR never runs effects: with an API configured the tab must show the loading
+  // line (not an empty leaderboard), and without one the local-only hint.
+  const base = {
+    open: true,
+    initialTab: 'LEADERBOARD' as const,
+    lang: 'vn' as const,
+    playerProfile: EMPTY_PROFILE,
+    favoriteCharacter: 'ty' as const,
+    onClose: noop,
+    onSaveProfile: noop,
+  };
+  const loadingHtml = renderToStaticMarkup(
+    <RecordsModal {...base} apiBaseUrl="https://worker.test" />,
+  );
+  assert.ok(loadingHtml.includes('Đang tải bảng xếp hạng'), 'SSR shows the loading line while fetching');
+  assert.ok(loadingHtml.includes('data-testid="leaderboard-status"'), 'status line is testable');
+  assert.ok(!loadingHtml.includes('data-testid="leaderboard-retry"'), 'no retry button while loading');
+  assert.ok(!loadingHtml.includes('Chưa có người chơi đủ điều kiện hiển thị'), 'loading is not the empty state');
+
+  const localHtml = renderToStaticMarkup(<RecordsModal {...base} />);
+  assert.ok(
+    localHtml.includes('Bảng xếp hạng trực tuyến chưa được kết nối'),
+    'without an API the tab explains records are local-only',
+  );
 });

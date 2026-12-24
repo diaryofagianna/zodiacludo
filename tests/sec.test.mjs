@@ -6,6 +6,7 @@ import { MAX_CHAT_LENGTH } from '../src/game/protocol.ts';
 import { RULES_VERSION } from '../src/game/rules.ts';
 import { RoomCore } from '../workers/room/core.ts';
 import worker, { RoomDurableObject } from '../workers/room/index.ts';
+import * as workerEntry from '../workers/room/index.ts';
 import { RateLimitShardDurableObject } from '../workers/room/rateShard.ts';
 import {
   RateLimiter,
@@ -930,6 +931,24 @@ check('test-sec-033 [req-sec-001][req-sec-003][req-cli-002]: GitHub Pages SPA fa
   assert.equal(fs.readFileSync(built, 'utf8'), html, 'built fallback matches source');
   const js = fs.readFileSync(script, 'utf8');
   assert.ok(js.includes('location.replace') && js.includes('location.search'), 'redirect preserves deep-link query');
+});
+
+check('test-sec-036 [req-be-001]: worker entry module exports only handlers and Durable Object classes', () => {
+  // workerd treats every value export of the entry module as a handler; a plain
+  // constant crashes startup ("Incorrect type for map entry", CI #150/#151).
+  // Constants belong in non-entry modules such as workers/room/limits.ts.
+  for (const [name, value] of Object.entries(workerEntry)) {
+    if (name === 'default') {
+      assert.equal(typeof value, 'object', 'default export is an ExportedHandler object');
+      assert.equal(typeof value.fetch, 'function', 'default export implements fetch');
+      continue;
+    }
+    assert.equal(
+      typeof value,
+      'function',
+      `entry export "${name}" must be a handler function or DO class, not a plain value`,
+    );
+  }
 });
 
 console.log(`\nsec.test.mjs: ${passed} passed`);

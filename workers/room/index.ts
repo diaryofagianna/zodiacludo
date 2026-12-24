@@ -11,6 +11,10 @@ import {
 } from './auth.ts';
 import { RoomCore, type ChatDeltaState, type PersistedRoomState } from './core.ts';
 import { D1_BATCH_LIMIT, LEADERBOARD_MIN_GAMES, flushArchiveToD1, isoWeekKey, type D1DatabaseLike } from './db.ts';
+// HTTP limits live in ./limits.ts: workerd rejects non-handler value exports
+// from the entry module ("Incorrect type for map entry"), so they must not be
+// exported here (CI #150/#151 regression).
+import { LEADERBOARD_CACHE_BROWSER_S, LEADERBOARD_CACHE_EDGE_S, REPLAY_EVENT_LIMIT } from './limits.ts';
 import { checkGlobalRateLimit, type GlobalRateLimitKind } from './rateShard.ts';
 import {
   generateResumeToken,
@@ -91,11 +95,6 @@ export interface Env extends AuthEnv {
 const STORAGE_KEY_ROOM = 'room_state_v2';
 /** Chat-only delta key (DIA-163): bounded, never holds full game state. */
 const STORAGE_KEY_CHAT = 'room_chat_v1';
-/** Bound a single replay response so a long match cannot pull an unbounded event log (DIA-161). */
-export const REPLAY_EVENT_LIMIT = 5000;
-/** Short TTL for the unauthenticated leaderboard read model (DIA-162). */
-export const LEADERBOARD_CACHE_BROWSER_S = 30;
-export const LEADERBOARD_CACHE_EDGE_S = 60;
 
 /**
  * Loopback origins are trusted only while `ALLOW_LOCALHOST_ORIGINS` is explicitly enabled

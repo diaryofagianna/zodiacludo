@@ -207,6 +207,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-unit-061 | hai ghế không thể giữ cùng một con giáp; `classic` không bị khoá | req-seat-010 |
 | test-proto-015 | `ready` trùng con giáp trả `character_taken`; `ready` lại sau khi rời ghế thì nhận | req-seat-010 |
 | test-unit-063 | gom nước theo ô đích (`groupMovesByDestination`): quân một đích đi ngay, quân hai đích cần chọn đích, hai cách đi về cùng đích gộp làm một | req-cli-013 |
+| test-unit-065 | `fetchLeaderboard` phân biệt tắt (403), lỗi (5xx/offline/sai dữ liệu), rỗng và thành công; SSR tab xếp hạng hiện đang tải vs gợi ý cục bộ | req-prod-004, req-prod-009 |
 
 ### property
 
@@ -271,6 +272,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-e2e-028 | ping không đổi trạng thái vẫn đặt lại (re-arm) ô alarm duy nhất của Room DO, lần đặt sau phải ở tương lai | req-be-007, req-seat-004 |
 | test-e2e-031 | hai người thật vào ván, ghế sau rời qua menu tạm → `remaining_human_wins`, ghế còn lại thấy đúng bảng hạng của `matchended` (hạng 1/2, nhãn bỏ cuộc, bot bị loại), không có nút chơi lại và bấm "Xem lại" mở được replay archive của ván | req-proto-016, req-seat-011, ac-31, r-adr-0042 |
 | test-e2e-032 | ép mất WebGL context giữa ván bot → bàn 2d `BoardFallback` thay thế, tung và đi được, nút thử lại 3d dựng lại cảnh | req-cli-018, ac-32 |
+| test-e2e-036 | tab xếp hạng: lỗi 500 hiện thông báo + nút thử lại (không phải "chưa có người chơi"), thử lại sau khi server hồi phục hiện dữ liệu, 403 hiện thông báo tắt, 200 rỗng hiện trạng thái rỗng | req-prod-004, req-prod-009 |
 
 ### security
 
@@ -287,6 +289,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-sec-009 | danh mục dữ liệu cá nhân đúng | req-sec-009 |
 | test-sec-010 | dò mã phòng bị chặn, không tạo dữ liệu rác | req-sec-010 |
 | test-sec-011 | client không gửi và không quyết định xúc xắc | req-sec-012 |
+| test-sec-036 | module entry của worker chỉ export handler/class DO; hằng số nằm ở module khác (`limits.ts`) để workerd không lỗi "Incorrect type for map entry" | req-be-001 |
 
 ### tiếp cận, i18n, hiệu năng, tải
 
@@ -501,6 +504,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-be-007, req-sec-005 | — | — | `workers/room/core.ts` | test-e2e-033 | pass (CI) |
 | req-cli-002, req-ops-002 | — | — | `src/App.tsx` | test-e2e-034 | pass (CI) |
 | req-be-007, req-sec-006 | — | — | `workers/room/core.ts` | test-e2e-035 | pass (CI) |
+| req-prod-004, req-prod-009 | — | — | `src/components/AccountModal.tsx` | test-e2e-036 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-cli-006 | — | — | `src/perf/devicePerf.ts, src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
@@ -552,6 +556,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-001, req-sec-003, req-cli-002 | — | — | `workers/room/security.ts` | test-sec-033 | pass (CI) |
 | req-be-004 | — | r-adr-0042 | `workers/room/auth.ts` | test-sec-034 | pass (CI) |
 | req-ops-007 | — | r-adr-0008 | `workers/room/auth.ts` | test-sec-035 | pass (CI) |
+| req-be-001 | — | — | `workers/room/security.ts` | test-sec-036 | pass (CI) |
 | req-eng-005 | — | — | `src/game/bot.ts` | test-sim-001 | pass (CI) |
 | — | — | r-adr-0038, r-adr-0041 | `src/game/bot.ts` | test-sim-002 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
@@ -566,6 +571,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-unit-062 | pass (CI) |
 | req-cli-013 | — | — | `src/hooks/useGameSession.ts` | test-unit-063 | pass (CI) |
 | req-be-004 | — | r-adr-0042 | `src/components/GameModals.tsx` | test-unit-064 | pass (CI) |
+| req-prod-004, req-prod-009 | — | — | `src/components/GameModals.tsx` | test-unit-065 | pass (CI) |
 <!-- TRACE:END -->
 
 script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. Quy ước cột `kết quả` (DIA-178/179/180): chỉ dòng có id `test-<tầng>-NNN` mới ghi `pass (CI)`; dòng chỉ có tag trong mã nguồn ghi `tag trong mã nguồn (chưa có test)`; mã `req-*` trong danh mục chưa có test được liệt kê riêng với `chưa có test`. Các dòng trùng id test được gộp thành một dòng (hợp nhất req/ac/luật/module) để mỗi id chỉ xuất hiện một lần. `npm run check:trace` chặn CI nếu bảng lỗi thời, có id trùng, thiếu `test-prop-004`/`test-sim-001`/`test-sim-002`, hoặc dòng không có test mà ghi `pass (CI)`; test không có tag `req`/`ac`/`r` chỉ được cảnh báo.
@@ -615,3 +621,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-24 | đợt 5 (P1 bảo mật): `GET /api/auth/start` qua shard `auth_start` (10/10 phút + 30/ngày) trước khi ghi `auth_pending`, POST `/api/auth/*` đổi phiên bắt buộc `application/json`, bot lỗi lùi alarm 250 ms→30 s và dừng sau 6 lần; thêm `test-sec-031/032`, `test-e2e-033` (v12 14→16, proto 9→10, sec 20 giữ nguyên), ma trận 200→201 dòng | diaryofagianna |
 | 2026-12-24 | đợt 6 (CI/Pages): dời `test:sec` xuống sau build, `test-sec-001` fail nếu thiếu `dist/` + `scripts/scan-secrets.mjs` + `gitleaks` 8.24.2; thêm `public/404.html` & `spa-fallback.js` (`test-sec-033`, `test-e2e-034`, đóng risk-004/010); bật video/trace + upload artifact khi browser E2E fail; đối chiếu release gate với `ci.yml` | diaryofagianna |
 | 2026-12-24 | đợt 7 (backend tải): replay `match_events` có `LIMIT 5001` + cờ `truncated`, leaderboard cache Cache API 30/60 giây, chat ghi delta `room_chat_v1` thay vì toàn state; thêm `test-sec-034/035`, `test-e2e-035`, ma trận 202→204 dòng | diaryofagianna |
+| 2026-12-24 | đợt 8 (sửa CI #150/#151 + DIA-151): dời `REPLAY_EVENT_LIMIT`/`LEADERBOARD_CACHE_*` sang `workers/room/limits.ts` vì workerd từ chối export giá trị thường ở module entry ("Incorrect type for map entry"), thêm `test-sec-036` chặn tái diễn; tab xếp hạng phân biệt lỗi/tắt/rỗng/thành công với nút thử lại (`fetchLeaderboard` trả `LeaderboardFetch`), sửa ghi chú lịch sử guest 20→30 ván, thêm `test-unit-065`, `test-e2e-036` | diaryofagianna |

@@ -292,7 +292,7 @@ export const en: I18nStrings = {
   recordsLocalStatsNote: 'Stats and history are stored locally on this device. Only Bot matches count toward personal stats; pass-and-play matches stay in history.',
   recordsSaveProfile: 'Save profile',
   recordsSavedNotice: 'Profile saved',
-  recordsHistoryGuestNote: 'Up to 20 recent matches stored on this device.',
+  recordsHistoryGuestNote: 'Up to 30 recent matches stored on this device.',
   recordsHistoryEmpty: 'No matches recorded yet.',
   recordsWonBadge: 'Win',
   recordsLostBadge: 'Loss',
@@ -352,6 +352,9 @@ export const en: I18nStrings = {
   leaderboardGlobalTitle: 'Official leaderboard',
   leaderboardMinGames: (n) => `Requires at least ${n} rated games`,
   leaderboardEmpty: 'No eligible players yet.',
+  leaderboardError: 'Could not load the leaderboard. Check your connection and try again.',
+  leaderboardRetry: 'Retry',
+  leaderboardDisabled: 'The official leaderboard is disabled; showing on-device records only.',
   leaderboardLoading: 'Loading leaderboard...',
   leaderboardPoints: 'Points',
 };

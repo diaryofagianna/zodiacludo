@@ -193,3 +193,78 @@ test('test-e2e-026 [req-sec-008] blocked sign-in popup shows an error in the acc
     /chặn cửa sổ đăng nhập|blocked the sign-in window|заблокировал окно входа/i,
   );
 });
+
+test('test-e2e-036 [req-prod-004][req-prod-009] leaderboard tab separates error, disabled and empty; retry recovers', async ({
+  page,
+}) => {
+  // DIA-151: a failed fetch must not look like an empty leaderboard, and a
+  // disabled read model (403) must explain itself instead of offering retries.
+  let leaderboard: { status: number; body: unknown } = { status: 500, body: { error: 'internal' } };
+  await page.route(/\/api\/auth\/config/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ providers: ['google'], signingReady: true }),
+    });
+  });
+  await page.route(/\/api\/auth\/token/, async (route) => {
+    await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_refresh_token' }) });
+  });
+  await page.route(/\/api\/leaderboard/, async (route) => {
+    await route.fulfill({
+      status: leaderboard.status,
+      contentType: 'application/json',
+      body: JSON.stringify(leaderboard.body),
+    });
+  });
+
+  const openLeaderboardTab = async () => {
+    await page.getByRole('button', { name: /cài đặt|settings|настройки/i }).first().click();
+    await page.getByRole('menuitem', { name: /thành tích|records|рекорды/i }).click();
+    await page.getByRole('button', { name: /^xếp hạng$|^leaderboard$|^рейтинг$/i }).click();
+  };
+  const closeRecords = async () => {
+    await page.getByRole('button', { name: /đóng thành tích|close records|закрыть рекорды/i }).click();
+  };
+
+  await page.goto('/');
+  await dismissBoot(page);
+
+  // 1) Server error: explicit message + retry, never the empty-state copy.
+  await openLeaderboardTab();
+  await expect(page.getByTestId('leaderboard-status')).toContainText(
+    /không tải được|could not load|не удалось загрузить/i,
+  );
+  await expect(page.getByTestId('leaderboard-retry')).toBeVisible();
+  await expect(
+    page.getByText(/chưa có người chơi đủ điều kiện|no eligible players|пока нет игроков/i),
+  ).toHaveCount(0);
+
+  // 2) Retry after the server recovers renders the official entries.
+  leaderboard = {
+    status: 200,
+    body: {
+      entries: [
+        { account_id: 'acc_veteran', points: 30, games: 12, wins: 6, updated_at: 1, display_name: 'Veteran', mascot: 'ty' },
+      ],
+    },
+  };
+  await page.getByTestId('leaderboard-retry').click();
+  await expect(page.getByText('Veteran')).toBeVisible();
+
+  // 3) 403 = read model disabled: a distinct notice, no retry button.
+  leaderboard = { status: 403, body: { error: 'leaderboard_disabled' } };
+  await closeRecords();
+  await openLeaderboardTab();
+  await expect(page.getByTestId('leaderboard-status')).toContainText(/đang tắt|disabled|отключена/i);
+  await expect(page.getByTestId('leaderboard-retry')).toHaveCount(0);
+
+  // 4) A successful but empty leaderboard is the empty state, not an error.
+  leaderboard = { status: 200, body: { entries: [] } };
+  await closeRecords();
+  await openLeaderboardTab();
+  await expect(
+    page.getByText(/chưa có người chơi đủ điều kiện|no eligible players|пока нет игроков/i),
+  ).toBeVisible();
+  await expect(page.getByTestId('leaderboard-retry')).toHaveCount(0);
+});

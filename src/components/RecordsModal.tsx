@@ -3,6 +3,7 @@ import {
   Check,
   Film,
   History,
+  RefreshCw,
   Trophy,
   User as UserIcon,
   X,
@@ -17,7 +18,7 @@ import {
 import type { BotDifficulty } from '../game/rules.ts';
 import { I18N, type Lang } from '../i18n.ts';
 import { useFocusTrap } from '../hooks/useFocusTrap.ts';
-import { fetchLeaderboard, type LeaderboardEntryLite } from '../game/onlineReplay.ts';
+import { fetchLeaderboard, type LeaderboardFetch } from '../game/onlineReplay.ts';
 import { HorsePiece } from './HorsePiece.tsx';
 
 export type RecordsTab = 'PROFILE' | 'HISTORY' | 'LEADERBOARD';
@@ -51,7 +52,10 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
   const [draftName, setDraftName] = useState(playerProfile.displayName);
   const [draftDiff, setDraftDiff] = useState<BotDifficulty>(playerProfile.botDifficulty);
   const [savedNotice, setSavedNotice] = useState(false);
-  const [globalEntries, setGlobalEntries] = useState<LeaderboardEntryLite[] | null>(null);
+  // DIA-151: null = loading (or no API configured); a failed/disabled fetch is
+  // distinct from an empty leaderboard so the UI can offer a retry.
+  const [leaderboard, setLeaderboard] = useState<LeaderboardFetch | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     if (open) {
@@ -65,14 +69,14 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
   useEffect(() => {
     if (!open || tab !== 'LEADERBOARD' || !apiBaseUrl) return;
     let active = true;
-    setGlobalEntries(null);
-    void fetchLeaderboard(apiBaseUrl).then((entries) => {
-      if (active) setGlobalEntries(entries);
+    setLeaderboard(null);
+    void fetchLeaderboard(apiBaseUrl).then((result) => {
+      if (active) setLeaderboard(result);
     });
     return () => {
       active = false;
     };
-  }, [open, tab, apiBaseUrl]);
+  }, [open, tab, apiBaseUrl, retryTick]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   useFocusTrap(open, containerRef);
@@ -352,18 +356,18 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
 
           {tab === 'LEADERBOARD' && (
             <div className="space-y-3">
-              {globalEntries !== null ? (
+              {leaderboard && leaderboard.ok ? (
                 <>
                   <p className="text-[11px] leading-relaxed text-[#6B5547]">
                     {t.leaderboardGlobalTitle} · {t.leaderboardMinGames(10)}
                   </p>
-                  {globalEntries.length === 0 ? (
+                  {leaderboard.entries.length === 0 ? (
                     <div className="p-6 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/20 text-center text-sm text-[#5B4435]">
                       {t.leaderboardEmpty}
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      {globalEntries.map((entry, idx) => (
+                      {leaderboard.entries.map((entry, idx) => (
                         <div
                           key={entry.account_id}
                           className="p-3 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/25 flex items-center justify-between gap-3"
@@ -393,9 +397,29 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
                 </>
               ) : (
                 <>
-                  <p className="text-[11px] leading-relaxed text-[#6B5547]">
-                    {apiBaseUrl ? t.leaderboardLoading : t.recordsLeaderboardLocalHint}
+                  <p
+                    className="text-[11px] leading-relaxed text-[#6B5547]"
+                    data-testid="leaderboard-status"
+                  >
+                    {!apiBaseUrl
+                      ? t.recordsLeaderboardLocalHint
+                      : leaderboard === null
+                        ? t.leaderboardLoading
+                        : leaderboard.reason === 'disabled'
+                          ? t.leaderboardDisabled
+                          : t.leaderboardError}
                   </p>
+                  {apiBaseUrl && leaderboard && !leaderboard.ok && leaderboard.reason === 'error' && (
+                    <button
+                      type="button"
+                      data-testid="leaderboard-retry"
+                      onClick={() => setRetryTick((n) => n + 1)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAD282] border border-[#321E14] text-xs font-extrabold text-[#321E14] hover:bg-[#F5C76A] transition-colors"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      {t.leaderboardRetry}
+                    </button>
+                  )}
 
               {playerProfile.gamesPlayed === 0 ? (
                 <div className="p-6 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/20 text-center text-sm text-[#5B4435]">

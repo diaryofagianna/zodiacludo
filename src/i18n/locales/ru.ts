@@ -292,7 +292,7 @@ export const ru: I18nStrings = {
   recordsLocalStatsNote: 'Статистика и история хранятся локально на этом устройстве. В личную статистику идут только матчи с ботом; локальные партии остаются в истории.',
   recordsSaveProfile: 'Сохранить',
   recordsSavedNotice: 'Сохранено',
-  recordsHistoryGuestNote: 'До 20 последних матчей на устройстве.',
+  recordsHistoryGuestNote: 'До 30 последних матчей на устройстве.',
   recordsHistoryEmpty: 'Матчей пока нет.',
   recordsWonBadge: 'Победа',
   recordsLostBadge: 'Поражение',
@@ -352,6 +352,9 @@ export const ru: I18nStrings = {
   leaderboardGlobalTitle: 'Официальная таблица',
   leaderboardMinGames: (n) => `Нужно минимум ${n} зачётных партий`,
   leaderboardEmpty: 'Пока нет игроков с допуском.',
+  leaderboardError: 'Не удалось загрузить таблицу. Проверьте соединение и повторите попытку.',
+  leaderboardRetry: 'Повторить',
+  leaderboardDisabled: 'Официальная таблица отключена; показаны локальные рекорды.',
   leaderboardLoading: 'Загрузка таблицы...',
   leaderboardPoints: 'Очки',
 };

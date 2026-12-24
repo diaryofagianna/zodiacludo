@@ -308,6 +308,9 @@ export interface I18nStrings {
   leaderboardMinGames: (n: number) => string;
   leaderboardEmpty: string;
   leaderboardLoading: string;
+  leaderboardError: string;
+  leaderboardRetry: string;
+  leaderboardDisabled: string;
   leaderboardPoints: string;
 
   recordsModalTitle: string;

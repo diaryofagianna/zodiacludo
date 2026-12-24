@@ -361,16 +361,22 @@ export async function fetchOnlineReplay(
   return last;
 }
 
-export async function fetchLeaderboard(
-  apiBaseUrl: string,
-): Promise<LeaderboardEntryLite[] | null> {
+export type LeaderboardFetch =
+  | { ok: true; entries: LeaderboardEntryLite[] }
+  | { ok: false; reason: 'disabled' | 'error' };
+
+/** Distinguish an empty leaderboard from a failed/disabled fetch (DIA-151). */
+export async function fetchLeaderboard(apiBaseUrl: string): Promise<LeaderboardFetch> {
   try {
     const res = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/leaderboard`);
-    if (!res.ok) return null;
+    if (res.status === 403) return { ok: false, reason: 'disabled' };
+    if (!res.ok) return { ok: false, reason: 'error' };
     const body = (await res.json()) as { entries?: LeaderboardEntryLite[] };
-    return Array.isArray(body.entries) ? body.entries : [];
+    return Array.isArray(body.entries)
+      ? { ok: true, entries: body.entries }
+      : { ok: false, reason: 'error' };
   } catch {
-    return null;
+    return { ok: false, reason: 'error' };
   }
 }
 
