@@ -1,137 +1,114 @@
 # Infisical secrets integration
 
-> Status: pilot branch `chore/infisical-vault-bootstrap`. The repository workflows are prepared, but this integration is **not active** until the Infisical projects, Machine Identities, OIDC trust, GitHub environments/variables, and credentials are configured and the PR is merged.
+> Status: pilot branch `chore/infisical-vault-bootstrap`. Not active until Infisical projects, identities, OIDC trust, GitHub environments/variables, and credentials are configured and the PR is merged.
 
-This repository contains no secret values. Infisical is the intended source of record for CI credentials; GitHub Actions retrieves only the one variable required by each job.
+This repository contains no secret values. Infisical is the source of record for CI credentials.
 
 ## 1. Central organization and project layout
 
-Use one Infisical organization as the central control plane for `diaryofagianna`. Use separate projects for each repository trust boundary and, where necessary, separate projects for distinct high-impact operations.
+Use one Infisical organization as the central control plane for `diaryofagianna`, with separate projects for each repository and trust boundary.
 
-For this pilot, create these two projects:
-
-| Infisical project | Environment | Secret path | Secret name | Purpose |
+| Infisical project | Environment | Path | Secret | Purpose |
 | --- | --- | --- | --- | --- |
 | `zodiacludo-worker-deploy` | `prod` | `/` | `CLOUDFLARE_API_TOKEN` | Worker deploy + remote D1 migrations |
 | `zodiacludo-d1-backup` | `prod` | `/` | `CLOUDFLARE_API_TOKEN` | Scheduled D1 export only |
 
-The values must be **different Cloudflare API tokens**:
+Use different Cloudflare tokens: deploy requires Workers Scripts Edit and D1 Edit/Write as needed; backup requires D1 Edit/Write only. Keep exactly one secret in the root path of each project and do not add imports. **The GitHub Secrets Action does not support a `secret-name` input**: it fetches all secrets the identity can read at the selected path. The workflows therefore set `recursive: false` and `include-imports: false`, and the one-secret-per-project rule is mandatory.
 
-- Worker deploy: grant only the Cloudflare permissions required by the current deploy workflow (Workers Scripts Edit and D1 Edit/Write for remote migrations).
-- D1 backup: grant D1 Edit/Write only. Do not grant Workers Scripts Edit to the backup token.
+For later repositories, create separate projects such as `fengtu-yicang-runtime`, `thelittlesoundarchive-deploy`, and `littleride-deploy`. Do not put all production credentials in one project.
 
-Keeping these operations in separate projects makes the project boundary the primary isolation boundary. Do not add unrelated secrets to either project.
+## 2. Roles and plan boundaries
 
-For subsequent repositories, create a separate project per repository or trust boundary, for example `fengtu-yicang-runtime`, `thelittlesoundarchive-deploy`, or `littleride-deploy`. Do not place every repository's credentials into one shared project merely because the organization is central.
+Infisical's current RBAC docs say built-in project roles, including **Viewer** (read-only) and **No Access**, are available on every plan. Give each Machine Identity organization-level **No Access**, then add it only to its matching Secrets Management project with **Viewer**. Viewer can read secret values but cannot create, edit, or delete resources. Keep production projects single-purpose because built-in roles apply across the project. Folder-level access and custom roles are paid-plan features; use Pro only if finer-grained permissions inside a project are needed.
 
-## 2. Infisical plan and permission boundary
-
-The current Infisical Secrets Management pricing page lists Free as up to 5 identities and unlimited projects. It lists Access Controls (RBAC) as a Pro feature. This matters:
-
-- **Free-compatible pilot:** use the two separate projects above and the two OIDC identities below. This isolates the two credential sets by project, but it is not a substitute for a verified read-only role. Keep only the one necessary secret in each project and treat the corresponding workflow identity as highly sensitive.
-- **Strict least-privilege:** use the Pro Access Controls feature and assign each Machine Identity a read-only project role (for example, Viewer). Do not grant Member/Admin when the workflow only needs to read a secret. If the project UI cannot enforce a Viewer/read-only role on the chosen plan, do not claim that the identity is read-only.
-
-Free currently supports up to three environments per project. Use the defaults `dev`, `staging` (or `preview`), and `prod`; avoid creating additional environments unless the plan allows them.
-
-Pricing and plan details can change. Confirm the current plan in the Infisical billing screen before relying on folder-level grants or RBAC.
+Use separate development projects for local-only credentials. Do not add development secrets to these production projects.
 
 ## 3. Machine Identities and GitHub OIDC
 
-Create two Machine Identities:
-
-| Machine Identity | GitHub Environment | Infisical project |
+| Identity | GitHub Environment | Infisical project |
 | --- | --- | --- |
 | `gh-zodiacludo-worker-deploy` | `production` | `zodiacludo-worker-deploy` |
 | `gh-zodiacludo-d1-backup` | `backup` | `zodiacludo-d1-backup` |
 
-Add each identity only to its matching Infisical project. On Pro, assign the Viewer/read-only project role. Never reuse either identity for another repository or operation.
+For each identity: set organization role to **No Access**; add only to its matching project with **Viewer**; configure OIDC Auth; remove the default Universal Auth method; and set a short token TTL suitable for one CI job.
 
-Configure OIDC Auth on both identities:
+- Discovery URL and issuer: `https://token.actions.githubusercontent.com`
+- Audience: `https://github.com/diaryofagianna`
+- Deploy subject: `repo:diaryofagianna@204512277/zodiacludo@1503170752:environment:production`
+- Backup subject: `repo:diaryofagianna@204512277/zodiacludo@1503170752:environment:backup`
 
-- Issuer (`iss`): `https://token.actions.githubusercontent.com`
-- Audience (`aud`): `https://github.com/diaryofagianna` (GitHub's default audience is the repository owner's URL)
-- Subject (`sub`) for deploy: `repo:diaryofagianna@204512277/zodiacludo@1503170752:environment:production`
-- Subject (`sub`) for backup: `repo:diaryofagianna@204512277/zodiacludo@1503170752:environment:backup`
+The repository was created after GitHub's 2026-07-15 immutable-subject rollout. The numeric IDs above were read from GitHub metadata. Subject values are case-sensitive; update them if repository or environment identity changes. Never leave Subject or Audiences blank.
 
-The repository was created on 2026-12-19, after GitHub's 2026-07-15 rollout of immutable subject claims. The owner ID and repository ID above were read from the GitHub repository metadata. Keep the environment names exactly as written; the subject is case-sensitive. GitHub documents the immutable subject format and default audience behavior. If you change the environment name, repository owner, or repository, update the OIDC trust binding as well.
+## 4. GitHub configuration
 
-Use OIDC, not Universal Auth client secrets, for GitHub Actions. The workflow jobs that fetch Infisical secrets already have `id-token: write` scoped at job level.
+At Settings → Environments, keep `production` restricted to `main` with its existing required reviewer. Create `backup`, restrict it to `main`, and do not require a reviewer if unattended scheduled backups are intended.
 
-## 4. GitHub repository setup
-
-In `diaryofagianna/zodiacludo`, open Settings → Environments:
-
-- Keep `production` restricted to `main` and retain its existing required reviewer.
-- Create `backup`, restrict it to `main`, and do not require a reviewer if unattended scheduled backups are intended. The workflow only receives the backup credential inside this environment.
-
-Add these **repository Actions variables** (not secret values):
+Add these repository Actions variables:
 
 | Variable | Purpose |
 | --- | --- |
-| `INFISICAL_DEPLOY_IDENTITY_ID` | Machine Identity ID for Worker deploy |
-| `INFISICAL_DEPLOY_PROJECT_SLUG` | Infisical project slug `zodiacludo-worker-deploy` |
-| `INFISICAL_BACKUP_IDENTITY_ID` | Machine Identity ID for D1 backup |
-| `INFISICAL_BACKUP_PROJECT_SLUG` | Infisical project slug `zodiacludo-d1-backup` |
+| `INFISICAL_DEPLOY_IDENTITY_ID` | Worker deploy identity ID |
+| `INFISICAL_DEPLOY_PROJECT_SLUG` | `zodiacludo-worker-deploy` |
+| `INFISICAL_BACKUP_IDENTITY_ID` | D1 backup identity ID |
+| `INFISICAL_BACKUP_PROJECT_SLUG` | `zodiacludo-d1-backup` |
 | `CLOUDFLARE_ACCOUNT_ID` | Existing Cloudflare account ID |
 | `CLOUDFLARE_D1_DATABASE_ID` | Existing D1 database ID |
-| `D1_BACKUP_AGE_RECIPIENT` | Existing age public recipient (`age1…`) |
+| `D1_BACKUP_AGE_RECIPIENT` | Existing age public recipient |
 
-Identity IDs, project slugs, account IDs, and database IDs are identifiers/configuration, not credentials. Never put the Infisical Client Secret or Cloudflare API token in GitHub Variables.
+Identity IDs, project slugs, and resource IDs are identifiers, not credentials. Never put client secrets or Cloudflare tokens in GitHub Variables.
 
-The workflows use `Infisical/secrets-action` pinned to commit `d2e351f16c6ca20d17c85e6c992e04bdeb64e87d` (v1.0.18). They fetch one named secret from the root path; the action exports it as an environment variable for subsequent steps. No `.env` file is written.
+The workflows pin `Infisical/secrets-action` to commit `d2e351f16c6ca20d17c85e6c992e04bdeb64e87d` (tag `v1.0.18`). It exports secrets into the job environment. It has no `secret-name` input, hence the one-secret-per-project requirement. Both workflows disable recursive fetch and imports, and fetch the token only after setup/dry-run steps. Never log environment values or enable shell tracing after injection.
 
 ## 5. Local CLI on Windows
 
-Install the official CLI (the official Infisical CLI repository lists Winget and Scoop for Windows):
+Install with the official Winget package:
 
 ```powershell
 winget install infisical
 ```
 
-Then, from the repository directory:
+From the repository directory:
 
 ```powershell
+infisical --version
 infisical login
+infisical login status
 infisical init
 ```
 
-Select the correct project for this repository. The generated `.infisical.json` is project/environment configuration, not a secret; review it before committing and never put secret values into it.
+Current CLI creates `.infisical.yaml`; older versions may create `.infisical.json`. The file contains project configuration, not secret values, and is safe to commit after verifying the selected project.
 
-Start a trusted development process with only the development environment and the project's local path:
+Use a separate development-only project for local credentials:
 
 ```powershell
-infisical run --env=dev --path=/local -- npm run dev
+infisical secrets-manager run --env=dev --path=/local -- npm run dev
 ```
 
-Use separate, low-privilege development credentials in `dev`. Do not use production Cloudflare credentials or backup credentials for local development.
-
-Important process boundary: `infisical run` injects secret values into the child process environment. **Do not launch Claude Code, Codex, Cursor, or another AI agent as that child process.** The agent and trusted application process must be separate. A same-user desktop agent may still inspect other local processes or route around a proxy; use a controlled sandbox/container/VM when the requirement is that the agent must never see the raw credential.
+`infisical secrets-manager run` injects secrets into the child process environment. **Do not launch Claude Code, Codex, Cursor, or another AI agent as that child process.** A same-user desktop agent may inspect other processes; use an isolated sandbox/VM and a separately hosted proxy when raw-secret isolation is required.
 
 ## 6. AI Coding Agent access model
 
-Use two distinct modes:
+**Code/build/deploy:** the agent edits code and workflows but has no production Infisical login, production environment variables, or long-lived production token. GitHub Actions obtains the Cloudflare token through OIDC only inside the protected job. Keep production deployment behind the reviewed GitHub workflow.
 
-**Code/build/deploy mode:** the agent edits source and workflows but has no Infisical production login, no production environment variables, and no long-lived production token. GitHub Actions receives the credential through OIDC only in the approved job. The agent can request a deploy by changing reviewed code or dispatching a workflow, but cannot read the raw token.
+**Third-party APIs — Agent Vault:** create a separate Agent Vault project. Configure services for only required API hosts, HTTP methods, and paths; put them in task-specific access bundles; set proxy traffic policy to **Service hosts only**; issue short-lived sessions and revoke them when finished. Session logs record requests. Run the proxy on a separate host or isolated sidecar from the agent, ideally on the same private network. Do not expose the proxy token or proxy CA private key to the agent. The agent gets a session token; the proxy attaches provider credentials. For desktop apps using MCP services, use the Agent Vault MCP Gateway.
 
-**External API mode:** where an agent must call a third-party API, evaluate Infisical Agent Vault. It uses an HTTPS proxy to attach the real credential outside the agent process. Define an access bundle for exact hosts, HTTP methods, paths, and MCP tools; issue short-lived sessions and revoke them after the task. Agent Vault is currently described by Infisical as in preview, so verify availability and pricing in the account before depending on it. It is designed for controlled environments such as sandboxes, containers, Kubernetes, or VMs. A laptop proxy alone is not a hard security boundary if the agent can bypass it.
-
-Do not provide an AI agent with an Infisical administrator login, a Machine Identity client secret, or a raw production API token.
+Limitations: Agent Vault proxy supports HTTP/1.1, not WebSocket or HTTP/2-only traffic. Test every required SDK/tool. Do not broker the production Worker deploy token to an autonomous agent. Never give an agent an Infisical admin login, Machine Identity client secret, proxy token, proxy CA private key, or raw production API token.
 
 ## 7. Cutover and verification
 
-1. Create both Infisical projects, `prod` environments, secrets, Machine Identities, and OIDC trust bindings.
-2. Set GitHub repository variables and create the `backup` environment with the branch restriction above.
-3. Open the draft PR. Confirm the project slugs, identity IDs, environment names, and OIDC subjects match the Infisical settings. Do not paste secret values into PR comments or chat.
-4. Run CI on the PR; the verify job must stay secret-free.
-5. After merging, dispatch **CI** on `main` and approve the existing `production` environment. Confirm Worker deploy and `/health`.
-6. Run **D1 off-site backup** manually. Confirm an encrypted artifact exists and can be decrypted using the separately held age private key. Do not upload the private key to Infisical, GitHub, or this repository.
-7. Only after both paths pass, remove the old GitHub repository secret `CLOUDFLARE_API_TOKEN`, after verifying no other workflow still references it.
-8. Keep the existing production reviewer gate, scheduled backup retention, and encrypted artifact design unchanged.
+1. Create the two Secrets Management projects, `prod` environments, distinct Cloudflare tokens, identities, Viewer roles, and OIDC trust. Remove Universal Auth from both identities.
+2. Set GitHub Actions variables and create the `backup` environment.
+3. Review the draft PR; verify project slugs, identity IDs, environments, and OIDC subjects. Never paste secret values into PR comments or chat.
+4. Run PR CI; `verify` must remain secret-free.
+5. After merge, dispatch CI on `main`, approve `production`, and verify Worker deploy plus `/health`.
+6. Run D1 backup manually. Confirm encrypted artifact and test decryption with the separately held age private key. Never upload the private key to Infisical, GitHub, or this repository.
+7. Only after both paths pass, remove the old GitHub repository secret `CLOUDFLARE_API_TOKEN`, after checking for remaining references.
+8. Preserve the production reviewer gate, backup schedule, retention, and encryption.
 
 ## 8. Rollout beyond this repository
 
-This is a pilot, not a claim that every repository has been migrated. Inventory each active repository's runtime platform, workflows, and required permissions before moving any credential. Archived repositories should not be migrated unless reactivated.
+This is a pilot, not a claim that every repository has been migrated. Inventory each active repository's runtime platform, workflows, and permissions before moving credentials. Do not migrate archived repositories unless reactivated.
 
-For `fengtu-yicang`, keep platform-managed runtime values such as `XAI_API_KEY` and `DATABASE_URL` in the existing app platform until a tested Infisical-to-platform sync is deliberately selected. Its project instructions say not to create `.env` files and to keep these values server-only; never move them to `VITE_*` variables.
+For `fengtu-yicang`, keep platform-managed values such as `XAI_API_KEY` and `DATABASE_URL` in the existing app platform until a tested Infisical sync is deliberately selected. Keep them server-side; never move them to `VITE_*` variables.
 
-The private `my-ai-memory` repository is documentation/memory only and must remain secret-free. Record secret names, project IDs, environment slugs, owners, and rotation procedures there only when useful; never record secret values, client secrets, recovery codes, or tokens.
+The private `my-ai-memory` repository is documentation/memory only and must remain secret-free. It may record secret names, project IDs, environment slugs, owners, and rotation procedures, but never secret values, client secrets, recovery codes, or tokens.
