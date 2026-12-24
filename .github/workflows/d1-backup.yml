@@ -61,7 +61,7 @@ jobs:
           export-type: env
           identity-id: ${{ vars.INFISICAL_BACKUP_IDENTITY_ID }}
           oidc-audience: https://github.com/diaryofagianna
-          project-slug: ${{ vars.INFISICAL_BACKUP_PROJECT_SLUG }}
+          project-id: ${{ vars.INFISICAL_BACKUP_PROJECT_ID }}
           env-slug: prod
           secret-path: /
           secret-name: CLOUDFLARE_API_TOKEN

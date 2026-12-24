@@ -1,6 +1,6 @@
 # Infisical secrets integration
 
-> Status: pilot branch `chore/infisical-vault-bootstrap`. Not active until Infisical projects, identities, OIDC trust, GitHub environments/variables, and credentials are configured and the PR is merged.
+> Status: integration merged on `main`; production secret retrieval, Worker deployment, and D1 backup still require end-to-end verification.
 
 This repository contains no secret values. Infisical is the source of record for CI credentials.
 
@@ -52,7 +52,7 @@ Repeat this procedure once for each production identity:
 7. Open the matching Secrets Management project → **Access Control → Machine Identities → Add Machine Identity to Project → Assign Existing**. Add only its corresponding identity and assign project role **Viewer**.
 8. In each project, create/verify the environment slug `prod`; store exactly one root secret named `CLOUDFLARE_API_TOKEN`. Use a different least-privilege Cloudflare token in each project.
 
-Use the identity names with the `gh-` prefix above. These are the canonical names for this repository's runbook; do not substitute project slugs for identity names. The project role **Viewer** is intentional: it permits reading the secret but not managing project resources.
+Use the identity names with the `gh-` prefix above. These are the canonical names for this repository's runbook; do not substitute project IDs for identity names. The project role **Viewer** is intentional: it permits reading the secret but not managing project resources.
 
 ### Production OIDC validation (no separate smoke test)
 
@@ -62,7 +62,7 @@ Do not create a temporary test project, identity, secret, GitHub environment, or
 2. Confirm that the GitHub repository variables and the `production` / `backup` environments are configured as described below. Keep `production` restricted to `main` with its required reviewer; restrict `backup` to `main`.
 3. After merge, run the Worker deployment workflow from `main` and approve the `production` environment. Confirm that the Infisical action completes, the deployment succeeds, and the Worker health endpoint responds successfully.
 4. Run the D1 backup workflow. Confirm that the Infisical action completes, the encrypted backup artifact is produced, and the artifact can be decrypted with the separately held age private key.
-5. If either workflow fails during OIDC authentication or secret retrieval, keep the old GitHub repository secret in place. Check the exact identity ID, project slug, project Viewer assignment, environment name, issuer, audience, and subject. Do not print or paste secret values into logs, PR comments, or chat.
+5. If either workflow fails during OIDC authentication or secret retrieval, keep the old GitHub repository secret in place. Check the exact identity ID, project ID, project Viewer assignment, environment name, issuer, audience, and subject. Do not print or paste secret values into logs, PR comments, or chat.
 
 Because there is no pre-merge OIDC test, the first real workflow run is the first integration verification. Do not describe OIDC as verified until the corresponding production workflow has succeeded.
 
@@ -75,14 +75,14 @@ Add these repository Actions variables:
 | Variable | Purpose |
 | --- | --- |
 | `INFISICAL_DEPLOY_IDENTITY_ID` | Worker deploy identity ID |
-| `INFISICAL_DEPLOY_PROJECT_SLUG` | `zodiacludo-worker-deploy` |
+| `INFISICAL_DEPLOY_PROJECT_ID` | Infisical project ID for `zodiacludo-worker-deploy` |
 | `INFISICAL_BACKUP_IDENTITY_ID` | D1 backup identity ID |
-| `INFISICAL_BACKUP_PROJECT_SLUG` | `zodiacludo-d1-backup` |
+| `INFISICAL_BACKUP_PROJECT_ID` | Infisical project ID for `zodiacludo-d1-backup` |
 | `CLOUDFLARE_ACCOUNT_ID` | Existing Cloudflare account ID |
 | `CLOUDFLARE_D1_DATABASE_ID` | Existing D1 database ID |
 | `D1_BACKUP_AGE_RECIPIENT` | Existing age public recipient |
 
-Identity IDs, project slugs, and resource IDs are identifiers, not credentials. Never put client secrets or Cloudflare tokens in GitHub Variables.
+Identity IDs, project IDs, and resource IDs are identifiers, not credentials. For `INFISICAL_DEPLOY_PROJECT_ID` and `INFISICAL_BACKUP_PROJECT_ID`, copy the actual Project ID from each Infisical project's details; do not put the project slug in these variables. The pinned action's `project-id` input sends this value as `workspaceId`. Never put client secrets or Cloudflare tokens in GitHub Variables.
 
 The workflows pin `Infisical/secrets-action` to commit `d2e351f16c6ca20d17c85e6c992e04bdeb64e87d` (tag `v1.0.18`). It exchanges the GitHub OIDC JWT at `POST https://app.infisical.com/api/v1/auth/oidc-auth/login` (`identityId` + `jwt`), then exports `CLOUDFLARE_API_TOKEN` via `core.setSecret` (log masking) and `core.exportVariable` (`GITHUB_ENV`, visible to subsequent steps). Both workflows set `oidc-audience: https://github.com/diaryofagianna` explicitly (this is also GitHub's default audience for repository tokens when `oidc-audience` is omitted). They fetch the token only after `npm ci`, config rendering, and `wrangler deploy --dry-run` (dry-run does not call the Cloudflare API, verified exit 0 without a token). Remote `Preflight` calls (`deployments list`, `d1 migrations list --remote`) run **after** the fetch because they fail with exit 1 when `CLOUDFLARE_API_TOKEN` is absent. Never log environment values or enable shell tracing after injection.
 
@@ -126,7 +126,7 @@ Limitations: Agent Vault proxy supports HTTP/1.1, not WebSocket or HTTP/2-only t
 1. Create the two Secrets Management projects, their `prod` environments, and distinct least-privilege Cloudflare tokens.
 2. Create the two production Machine Identities exactly as described above; assign each only to its matching project as **Viewer** and remove Universal Auth.
 3. Set GitHub Actions repository variables and create the `backup` environment. Keep `production` restricted to `main` with the existing required reviewer; restrict `backup` to `main`.
-4. Review the draft PR; verify project slugs, identity IDs, environments, action pin, and exact OIDC subjects. Never paste secret values into PR comments or chat.
+4. Review the draft PR; verify project IDs, identity IDs, environments, action pin, and exact OIDC subjects. Never paste secret values into PR comments or chat.
 5. Run PR CI. The ordinary `verify` job must remain secret-free; PR CI does not authenticate to production Infisical.
 6. After merge, dispatch the Worker deployment workflow from `main`, approve `production`, and verify that Infisical secret retrieval, deployment, and the `/health` endpoint all succeed.
 7. Run the D1 backup workflow and verify that Infisical secret retrieval succeeds, an encrypted artifact is produced, and it can be decrypted with the separately held age private key. Never upload the private key to Infisical, GitHub, or this repository.
