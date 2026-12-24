@@ -12,7 +12,7 @@
 | id | rủi ro | khả năng | tác động | biện pháp | chủ sở hữu | trạng thái |
 | --- | --- | --- | --- | --- | --- | --- |
 | risk-001 | chi phí cloudflare vượt dự kiến do nhiều phòng nhàn rỗi vẫn giữ durable object và alarm | trung bình | cao | hibernation, alarm thưa, ngưỡng cảnh báo chi phí (41) | diaryofagianna | open |
-| risk-002 | cảnh 3d không đạt ngân sách hiệu năng trên điện thoại tầm thấp | cao | cao | ngân sách đo được ở 22, mức chất lượng thấp, phương án 2d | diaryofagianna | open |
+| risk-002 | cảnh 3d không đạt ngân sách hiệu năng trên điện thoại tầm thấp | cao | cao | ngân sách đo được ở 22, mức chất lượng thấp, phương án 2d; đã đo lại build `aabe6853075f` trên Samsung Galaxy S10+ (Android 12, Chrome, `Adreno 640`; người sở hữu xác nhận là điện thoại tầm thấp): 16/16 GLB, 109 draw call ≤ 160 và 59,88 fps ≥ 30 ở mức `cao` | diaryofagianna | closed (2026-12-24) |
 | risk-003 | dấu tiếng việt và chữ cyrillic hiển thị sai trong texture 3d | trung bình | trung bình | chọn font đủ glyph, kiểm bằng ảnh chụp trong test | diaryofagianna | open |
 | risk-004 | github pages không hỗ trợ định tuyến động, link chia sẻ bị hỏng khi tải thẳng | cao | thấp | định tuyến phía client, kiểm link sâu trong ci | diaryofagianna | open |
 | risk-005 | 14 tài liệu gate v1.0 thành nút cổ chai trước khi bắt đầu code | trung bình | trung bình | viết theo thứ tự phụ thuộc ở 00; gate chặn release, không chặn thử nghiệm | diaryofagianna | open |
@@ -33,11 +33,11 @@
 | id | gate | phạm vi | lý do | biện pháp bù đắp | xem lại | trạng thái |
 | --- | --- | --- | --- | --- | --- | --- |
 | exempt-001 | mục tiêu 3 / `test-perf-001` (độ trễ event online p95 ≤ 300 ms) | chỉ v1.0 (local/bot) | backend online thuộc v1.1; `ONLINE_ENABLED = false`, không có endpoint để đo | đã deploy Worker/D1 thật và đo bằng `k6`: 100 phòng đồng thời, `p(95) = 19 ms` (avg 13,08 ms, max 334 ms), 10.410/10.410 check `ws upgraded (101)` đạt — xem `41` và evidence `zodiacludo-v1.1-k6-prod.log` | v1.1 | closed |
-| exempt-002 | mục tiêu 2 (fps ≥ 30/60 trên thiết bị tham chiếu) | chỉ pipeline CI của v1.0 | CI không có iphone 17 pro max / android tầm trung; headless software WebGL không đại diện được thiết bị thật | `npm run measure:perf` đo proxy TTI/contrast trong CI; bản release có sẵn công cụ đo bật bằng `?perf=1` (`window.__zodiacPerf.snapshot()`, hướng dẫn ở `41`), bắt buộc chạy tay theo ma trận thiết bị ở `50` trước khi tag release; `risk-002` giữ `open` cho điện thoại tầm thấp | đã đo 2026-12-23 trên iPhone và Android; đo trước 2027-01-05 | closed (2026-12-23: pc-002 đạt) |
+| exempt-002 | mục tiêu 2 (fps ≥ 30/60 trên thiết bị tham chiếu) | chỉ pipeline CI của v1.0 | CI không có iphone 17 pro max / android tầm trung; headless software WebGL không đại diện được thiết bị thật | `npm run measure:perf` đo proxy TTI/contrast trong CI; bản release có sẵn công cụ đo bật bằng `?perf=1` (`window.__zodiacPerf.snapshot()`, hướng dẫn ở `41`), bắt buộc chạy tay theo ma trận thiết bị ở `50` trước khi tag release; `risk-002` cho điện thoại tầm thấp đóng ngày 2026-12-24 sau khi xác nhận Samsung Galaxy S10+ là máy tầm thấp và đạt sàn 30 fps | đã đo 2026-12-23 trên iPhone và Android; đo trước 2027-01-05 | closed (2026-12-23: pc-002 đạt) |
 
-> đo cuối 2026-12-23: iPhone 17 Pro Max build `e916af6730a9` đạt draw call max **109** và `fpsAvg60s` **59,99** (raw 59,992001, trong dung sai 0,01); Android Samsung Galaxy S10+ (Android 12, Chrome) đo lại build `aabe6853075f` đạt draw call max **109** và fps **59,88** ≥ 30. `pc-002` đạt trên cả hai thiết bị tham chiếu; `exempt-002` đóng, `risk-002` cho máy tầm thấp vẫn `open`. Ngưỡng giữ nguyên.
+> đo cuối 2026-12-23: iPhone 17 Pro Max build `e916af6730a9` đạt draw call max **109** và `fpsAvg60s` **59,99** (raw 59,992001, trong dung sai 0,01); Android Samsung Galaxy S10+ (Android 12, Chrome) đo lại build `aabe6853075f` đạt draw call max **109** và fps **59,88** ≥ 30. `pc-002` đạt trên cả hai thiết bị tham chiếu; `exempt-002` đóng. `risk-002` đóng ngày 2026-12-24 sau khi người sở hữu xác nhận Samsung Galaxy S10+ là điện thoại tầm thấp và kết quả trên S10+ đạt 109 draw call, 59,88 fps ≥ 30 ở mức `cao`. Ngưỡng giữ nguyên.
 
-> `exempt-002` được chấp nhận khi tag `v1.1.0` (2026-12-22) với người nhận `diaryofagianna` và hạn 2027-01-05; ngưỡng fps trong `41` giữ nguyên, `risk-002` vẫn `open` cho phân khúc điện thoại tầm thấp chưa có số đo. Không được chép số `measure:perf` của CI vào kết quả `pc-002`.
+> `exempt-002` được chấp nhận khi tag `v1.1.0` (2026-12-22) với người nhận `diaryofagianna` và hạn 2027-01-05; ngưỡng fps trong `41` giữ nguyên, khi đó `risk-002` còn `open` cho phân khúc điện thoại tầm thấp chưa có số đo, đã đóng ngày 2026-12-24 (Samsung Galaxy S10+). Không được chép số `measure:perf` của CI vào kết quả `pc-002`.
 
 > Cả hai là miễn trừ phạm vi, không phải miễn trừ chất lượng: `exempt-001` đã dời gate sang release có backend và **đã đóng 2026-12-21** sau khi đo p95 trên Worker/D1 thật (19 ms ≤ 300 ms); `exempt-002` đã dời phép đo fps sang thiết bị thật theo đúng ma trận `50` và đóng ngày 2026-12-23 sau khi `pc-002` đạt. Các gate E2E smoke, axe AA và i18n 5×3 **không** được miễn trừ — đã triển khai và chạy trong CI (xem `50`).
 
@@ -55,7 +55,7 @@
 | id | giả định | nếu sai thì | cách kiểm chứng |
 | --- | --- | --- | --- |
 | a-001 | 100 phòng đồng thời vừa gói miễn phí của cloudflare | chi phí tăng hoặc phải giảm trần phòng; risk-001 | test-perf-003 và theo dõi duration ở 41 |
-| a-002 | mobile tầm trung đạt 30 fps với 16 quân instanced | phải hạ mức chất lượng mặc định hoặc bỏ particle; risk-002 | test-perf-002 trên thiết bị tham chiếu |
+| a-002 | điện thoại tầm thấp tham chiếu (Samsung Galaxy S10+) đạt 30 fps với 16 quân instanced | phải hạ mức chất lượng mặc định hoặc bỏ particle; risk-002 | đã kiểm chứng 2026-12-23 trên Samsung Galaxy S10+ (Android 12, Chrome) build `aabe6853075f`: 16/16 GLB, 109 draw call, 59,88 fps ≥ 30 ở mức `cao`; test-perf-002 |
 | a-003 | người chơi chấp nhận chờ tối đa 105 giây trước khi bot tiếp quản | phải giảm 45 hoặc 60 giây; ảnh hưởng 31 | test-e2e-008 và phản hồi người chơi |
 | a-004 | một người vận hành đủ xử lý hàng đợi báo cáo | phải tắt chat (ADR-0030); risk-009 | đếm `reports_open` ở 41 |
 | a-005 | 30 ngày replay là đủ để giải quyết tranh chấp | phải tăng hạn và tính lại chi phí d1 | số tranh chấp thực tế sau v1.1 |
@@ -124,3 +124,4 @@
 | 2026-12-23 | pc-002 đạt trên build e916af6730a9 (iPhone 109 draw call, fps raw 59,992001 trong dung sai 0,01); Android Galaxy S10+ đo lại build `aabe6853075f` đạt 109 draw call, 59,88 fps; đóng exempt-002, risk-014 và risk-015; risk-002 cho máy tầm thấp vẫn mở | diaryofagianna |
 | 2026-12-23 | mở risk-016: resume token phòng online nằm localStorage; kế hoạch chuyển cookie HttpOnly ở PR riêng theo thiết kế đã chốt | diaryofagianna |
 | 2026-12-23 | đóng risk-016: resume token chuyển sang cookie HttpOnly `zl_resume`, client không còn lưu token, replay dùng cookie | diaryofagianna |
+| 2026-12-24 | đóng risk-002 và xác nhận a-002: người sở hữu xác nhận Samsung Galaxy S10+ (Android 12, Chrome) là điện thoại tầm thấp; kết quả pc-002 build `aabe6853075f` đạt 16/16 GLB, 109 draw call ≤ 160 và 59,88 fps ≥ 30 ở mức `cao` | diaryofagianna |

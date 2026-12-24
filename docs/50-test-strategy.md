@@ -22,7 +22,7 @@
 > - **đã nối vào CI/`test:all` (2026-12-22):** `npm run test:proto` (13 check protocol + 6 check vòng đời ghế/rate limit trong `tests/roomTimers.test.mjs` = 19), `npm run test:sec` (15 test, gồm `test-sec-012` kill switch `online`, `test-sec-013` kill switch `chat`, `test-sec-014` cờ leaderboard mặc định tắt, `test-sec-016` replay fail-closed theo người trong ván, `test-sec-017` leaderboard `LIMIT 100`) và `npm run test:e2e:online` (9 test: 5 v1.1 `test-e2e-007/016/017/021/027` + 4 v1.2 `test-e2e-023..026`, chạy với Worker local sau khi apply migration D1 local). `test:browser` dùng `testIgnore` để tách riêng online E2E khỏi 22 gate v1.0. Ma trận truy vết có 131 dòng; các id `test-unit-020/021`, `test-proto-006`, `test-e2e-008/009`, `test-e2e-018..022`, `test-sec-015/016/017` và `test-proto-014/016/017/018/019` đã trỏ tới test có thật và đúng hành vi (xem lịch sử thay đổi).
 > - **đợt bảo mật 1/3 (2026-12-23):** origin vòng lặp không còn được tin mặc định ở CORS, `safeRedirect` và `postMessage` của luồng đăng nhập — cờ Worker mới `ALLOW_LOCALHOST_ORIGINS` mặc định tắt, CI bật cục bộ cho online E2E bằng `wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true`. `test-sec-002` đổi thành “từ chối localhost mặc định, chỉ nhận khi bật cờ”, thêm `test-sec-026` (route `/api/auth/*` không bao giờ vọng lại origin loopback khi cờ tắt), `test-sec-027` (Room DO chặn origin lạ **trước khi** đọc trạng thái — `GET /api/rooms/:code` không để lại lần đọc storage nào) và `test-sec-028` (60 lần tra mã phòng mỗi phút theo ip băm, lần 61 trả `429` + `retry-after` và **không đánh thức** room DO). Kèm `test-e2e-028`: batch không đổi trạng thái (vd `ping`) vẫn re-arm ô alarm duy nhất của Durable Object và alarm mới phải ở tương lai. `test:sec` 15→18, `test:proto` 19→20 (13 protocol + 7 roomTimers), ma trận truy vết 131→142 dòng.
 > - **browser gates chạy trên bản build production (2026-12-24):** `playwright.config.ts` dựng `npm run build` rồi phục vụ bằng `vite preview --port 3000 --strictPort` (webServer timeout 300 s) thay cho `npm run dev`, để cổng kiểm đúng artifact tĩnh như Pages (CSP production, PWA, asset băm); `workers: 1`, `fullyParallel: false`, `retries: 1` khi CI và 0 khi chạy tay. Chạy local với `CI=1` trên bản build: smoke 3/3 (45,3 s), a11y 3/3 (47,5 s), i18n 16/16 (3,2 phút).
-> - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn), đo FPS/draw call cho phân khúc điện thoại tầm thấp (`risk-002`; bản release có công cụ `?perf=1`, hướng dẫn ở `41`), và coverage toàn repo UI. `pc-002` trên iPhone 17 Pro Max build `e916af6730a9` và Samsung Galaxy S10+ build `aabe6853075f` đã đo xong, `exempt-002` đã đóng ngày 2026-12-23. `k6` load test, p95 online (`exempt-001`) và diễn tập rollback worker/d1/cờ trên prod **không còn** nằm ở đây — đã đo/diễn tập xong trên prod.
+> - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn) và coverage toàn repo UI. `pc-002` trên iPhone 17 Pro Max build `e916af6730a9` và Samsung Galaxy S10+ build `aabe6853075f` (điện thoại tầm thấp, Android 12, Chrome: 109 draw call, 59,88 fps ≥ 30 ở mức `cao`) đã đo xong; `exempt-002` đóng ngày 2026-12-23, `risk-002` và `a-002` đóng/xác nhận ngày 2026-12-24. `k6` load test, p95 online (`exempt-001`) và diễn tập rollback worker/d1/cờ trên prod **không còn** nằm ở đây — đã đo/diễn tập xong trên prod.
 
 ## chiến lược theo tầng
 
@@ -330,11 +330,13 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 
 | thiết bị | hệ điều hành và trình duyệt | mức chất lượng 3d | trạng thái |
 | --- | --- | --- | --- |
-| điện thoại tầm trung android (tham chiếu sàn 30 fps) | android 13, chrome | vừa hoặc thấp theo fps | bắt buộc |
+| điện thoại tầm thấp android — Samsung Galaxy S10+ (tham chiếu sàn 30 fps) | android 12, chrome | cao (đo pc-002 2026-12-23) | bắt buộc |
 | iphone đời cũ | ios 16, safari | vừa | bắt buộc |
 | iphone 17 pro max (tham chiếu chính, cổng 60 fps ở 41 pc-002) | ios 26, safari | cao | bắt buộc |
 | máy tính để bàn | chrome và firefox | cao | bắt buộc |
 | máy tính bảng | android, chrome | vừa | nên có |
+
+Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chiếu: `pc-002` build `aabe6853075f` đạt 16/16 GLB, 109 draw call ≤ 160 và 59,88 fps ≥ 30 ở mức chất lượng `cao` (`reports/pc-002-mid-range-android-2026-12-23-run4.json`); `risk-002` đóng ngày 2026-12-24 và `a-002` được xác nhận.
 
 ## ma trận truy vết
 
@@ -526,3 +528,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-23 | `enterHome` chờ boot lâu hơn và tải lại một lần nếu [data-start] chưa hiện, để online e2e không đỏ vì race màn hình boot dưới tải CI | diaryofagianna |
 | 2026-12-23 | sửa bảng công cụ test theo thực tế (node check tự viết, không vitest/fast-check/lighthouse) và ghi rõ danh mục id là kế hoạch: 65/114 id chưa có trong `tests/`, ma trận sinh tự động mới là nguồn sự thật | diaryofagianna |
 | 2026-12-24 | browser gate chạy trên artifact production (`npm run build` + `vite preview --port 3000 --strictPort`) thay cho `npm run dev`; `retries` 1 ở CI, 0 khi chạy tay; local 22/22 pass (smoke 3, a11y 3, i18n 16) | diaryofagianna |
+| 2026-12-24 | chốt Samsung Galaxy S10+ là điện thoại tầm thấp tham chiếu (Android 12, Chrome); đo pc-002 đạt 109 draw call, 59,88 fps ≥ 30 ở mức `cao`, đóng risk-002 và xác nhận a-002 | diaryofagianna |

@@ -175,7 +175,7 @@ số đo dung lượng là kích thước file trên đĩa sau khi chạy `scrip
 hai điều cần biết từ bảng này:
 
 1. **dung lượng**: cả 12 file nằm dưới ngân sách 150 kb/file (lớn nhất `than` 141.6 kb), tổng 1,48 mib, dưới trần 2 mb; `tests/assets.test.mjs` kiểm tự động cả hai trần này trên mọi lần chạy `npm test`. Hai file `mui` và `tuat` vẫn giữ texture png nhúng, mỗi ảnh 2 296 byte. Chuyển ktx2 không còn mang lại lợi ích đo được sau khi đã nén geometry và tổng dung lượng đã đạt ngưỡng, nên nợ ktx2 được coi là đóng: điều kiện ngân sách của adr-0037 đã thỏa mãn bằng biện pháp khác.
-2. **draw call**: instancing theo ghế trong `ThreeBoardCanvas` (`createSeatInstancer`) đưa 16 quân xuống khoảng 28-33 draw call thay vì 80-160; risk-013 đã đóng. Đó là riêng quân cờ: sau khi gộp mesh tĩnh của bàn và atlas mặt xúc xắc/số làn đích, tổng cả cảnh đo trên thiết bị thật là **126 max** (iPhone 17 Pro Max) và **145 max** (Galaxy S10+), dưới ngưỡng 160; `pc-002` đóng ở 41 ngày 2026-12-23, `risk-002` cho phân khúc điện thoại tầm thấp vẫn mở.
+2. **draw call**: instancing theo ghế trong `ThreeBoardCanvas` (`createSeatInstancer`) đưa 16 quân xuống khoảng 28-33 draw call thay vì 80-160; risk-013 đã đóng. Đó là riêng quân cờ: sau khi gộp mesh tĩnh của bàn và atlas mặt xúc xắc/số làn đích, tổng cả cảnh đo trên thiết bị thật là **109 max** trên cả iPhone 17 Pro Max (build `e916af6730a9`) và Samsung Galaxy S10+ (Android 12, build `aabe6853075f`), dưới ngưỡng 160; `pc-002` đóng ở 41 ngày 2026-12-23, `risk-002` đóng ngày 2026-12-24 (Samsung Galaxy S10+ là điện thoại tầm thấp: 59,88 fps ≥ 30 ở mức `cao`).
 
 ### ảnh boot
 
@@ -227,7 +227,7 @@ hai điều cần biết từ bảng này:
 
 | chỉ số | mục tiêu | thiết bị đo |
 | --- | --- | --- |
-| khung hình mỗi giây | ≥ 30 fps đầy đủ hiệu ứng; ≥ 60 fps khi khoá camera và tắt bóng đổ | android tầm trung ở ma trận của 50; iphone 17 pro max ở 41 pc-002 |
+| khung hình mỗi giây | ≥ 30 fps đầy đủ hiệu ứng; ≥ 60 fps khi khoá camera và tắt bóng đổ | điện thoại tầm thấp Samsung Galaxy S10+ ở ma trận của 50 và 41 pc-002; iphone 17 pro max ở 41 pc-002 |
 | frame p95 | ≤ 33 ms (30 fps) | performance observer |
 | draw call mỗi khung | ≤ 80, chưa đạt với 16 quân GLB (đo được 80-160 sau khi gộp vật liệu, xem risk-013) | `renderer.info.render.calls` |
 | tam giác mỗi khung | ≤ 150 k | `renderer.info.render.triangles` |
@@ -300,3 +300,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-22 | sửa gốc asset GLB ở bản build production: đọc trực tiếp `import.meta.env.BASE_URL` thay vì gián tiếp để không rơi về `/` khi deploy dưới `/zodiacludo/` | diaryofagianna |
 | 2026-12-22 | gộp mesh tĩnh của bàn cờ theo material và dùng atlas cho mặt xúc xắc + số làn đích: draw call bàn 106→38, xúc xắc 16→6 (proxy software WebGL) | diaryofagianna |
 | 2026-12-23 | sửa mục draw call theo số đo thiết bị thật (126/145 max, ngưỡng 160); ghi rõ ngân sách 300/400 kB là JS gzip và `check:bundles` in thêm css/font/tổng asset; bỏ mô tả ảnh boot không tồn tại | diaryofagianna |
+| 2026-12-24 | ghi kết quả cuối pc-002 trên thiết bị tầm thấp Samsung Galaxy S10+ (109 draw call, 59,88 fps ≥ 30 ở mức `cao`) và đóng `risk-002` | diaryofagianna |
