@@ -33,6 +33,7 @@
     "check:bundles": "node scripts/check-bundles.mjs",
     "measure:perf": "node scripts/measure-perf.mjs",
     "rehearse:rollback": "node scripts/rehearse-rollback.mjs",
+    "rehearse:restore": "node scripts/rehearse-restore.mjs",
     "wrangler:config": "node scripts/render-wrangler-config.mjs",
     "test:e2e:online": "playwright test --config=playwright.online.config.ts",
     "load:online": "k6 run -e WS_BASE=ws://127.0.0.1:8787 -e RULES_VERSION=1.0.0 scripts/load/room-load.k6.js"

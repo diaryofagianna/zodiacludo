@@ -1,0 +1,143 @@
+{
+  "mode": "local",
+  "startedAt": "2026-12-24T10:01:03.807Z",
+  "artifact": {
+    "path": "/root/.codebuddy/artifact/2f8a7d30-9c21-4f0b-1da4-596278f79000/restore-drill/selftest/synthetic.sql.age",
+    "bytes": 7903,
+    "sha256": "adacd9314a145766c4587ddc5ec563acdbfeb45837ac6bea37068edcbe7ad6f5",
+    "ageHeader": "age-encryption.org/v1",
+    "stanzas": [
+      "mlkem768x25519"
+    ],
+    "sourceRunId": null
+  },
+  "note": "Tự kiểm chứng đường ống với D1 local (KHÔNG phải diễn tập restore prod).",
+  "ageVersion": "v1.4.0",
+  "verification": {
+    "integrityOk": true,
+    "integrity": {
+      "ok": true,
+      "raw": "ok",
+      "method": "persisted-file-readonly"
+    },
+    "tableCount": 14,
+    "tables": [
+      "accounts",
+      "auth_exchange_codes",
+      "auth_pending",
+      "auth_sessions",
+      "auth_ws_tickets",
+      "d1_migrations",
+      "guest_account_links",
+      "leaderboard",
+      "match_events",
+      "match_players",
+      "matches",
+      "pair_history",
+      "reports",
+      "signing_keys"
+    ],
+    "rowCounts": {
+      "accounts": 0,
+      "auth_exchange_codes": 0,
+      "auth_pending": 0,
+      "auth_sessions": 0,
+      "auth_ws_tickets": 0,
+      "d1_migrations": 4,
+      "guest_account_links": 0,
+      "leaderboard": 0,
+      "match_events": 2,
+      "match_players": 0,
+      "matches": 1,
+      "pair_history": 0,
+      "reports": 0,
+      "signing_keys": 0
+    },
+    "schema": [
+      {
+        "name": "accounts",
+        "sql": "CREATE TABLE accounts (\n  id           TEXT PRIMARY KEY,\n  provider     TEXT NOT NULL,\n  provider_sub TEXT NOT NULL,\n  display_name TEXT NOT NULL,\n  mascot       TEXT NOT NULL,\n  created_at   INTEGER NOT NULL,\n  deleted_at   INTEGER\n, delete_requested_at INTEGER)"
+      },
+      {
+        "name": "auth_exchange_codes",
+        "sql": "CREATE TABLE auth_exchange_codes (\n  code_hash     TEXT PRIMARY KEY,     -- sha256 of opaque one-time code\n  account_id    TEXT NOT NULL,\n  guest_id_hash TEXT,\n  created_at    INTEGER NOT NULL,\n  expires_at    INTEGER NOT NULL,\n  used_at       INTEGER\n, guest_link_status TEXT)"
+      },
+      {
+        "name": "auth_pending",
+        "sql": "CREATE TABLE auth_pending (\n  state         TEXT PRIMARY KEY,\n  provider      TEXT NOT NULL,\n  code_verifier TEXT NOT NULL,\n  nonce         TEXT NOT NULL,\n  guest_id_hash TEXT,\n  redirect_uri  TEXT NOT NULL,\n  created_at    INTEGER NOT NULL,\n  expires_at    INTEGER NOT NULL\n)"
+      },
+      {
+        "name": "auth_sessions",
+        "sql": "CREATE TABLE auth_sessions (\n  id              TEXT PRIMARY KEY,\n  account_id      TEXT NOT NULL,\n  family_id       TEXT NOT NULL,\n  token_hash      TEXT NOT NULL UNIQUE,  -- sha256 of opaque 256-bit refresh token\n  created_at      INTEGER NOT NULL,\n  expires_at      INTEGER NOT NULL,      -- created_at + 30 days\n  rotated_at      INTEGER,               -- set when this token is exchanged for a successor\n  revoked_at      INTEGER,               -- set on rotation or family-wide reuse revocation\n  replaced_by     TEXT,                  -- id of the successor session\n  last_seen_at    INTEGER\n)"
+      },
+      {
+        "name": "auth_ws_tickets",
+        "sql": "CREATE TABLE auth_ws_tickets (\n  ticket_hash   TEXT PRIMARY KEY,     -- sha256 of opaque single-use ticket\n  account_id    TEXT NOT NULL,\n  created_at    INTEGER NOT NULL,\n  expires_at    INTEGER NOT NULL,\n  used_at       INTEGER\n)"
+      },
+      {
+        "name": "d1_migrations",
+        "sql": "CREATE TABLE \"d1_migrations\"(\n\t\tid         INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\tname       TEXT UNIQUE,\n\t\tapplied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL\n)"
+      },
+      {
+        "name": "guest_account_links",
+        "sql": "CREATE TABLE guest_account_links (\n  guest_id_hash   TEXT PRIMARY KEY,      -- sha256 of client-local guest id (uuid v4)\n  account_id      TEXT NOT NULL,\n  linked_at       INTEGER NOT NULL,\n  unlinked_at     INTEGER\n)"
+      },
+      {
+        "name": "leaderboard",
+        "sql": "CREATE TABLE leaderboard (\n  account_id TEXT PRIMARY KEY,\n  points     INTEGER NOT NULL,\n  games      INTEGER NOT NULL,\n  wins       INTEGER NOT NULL,\n  updated_at INTEGER NOT NULL\n)"
+      },
+      {
+        "name": "match_events",
+        "sql": "CREATE TABLE match_events (\n  match_id TEXT NOT NULL,\n  seq      INTEGER NOT NULL,\n  type     TEXT NOT NULL,\n  at       INTEGER NOT NULL,\n  v        INTEGER NOT NULL,\n  actor    TEXT NOT NULL,\n  payload  TEXT NOT NULL,\n  PRIMARY KEY (match_id, seq)\n)"
+      },
+      {
+        "name": "match_players",
+        "sql": "CREATE TABLE match_players (\n  match_id        TEXT NOT NULL,\n  seat            INTEGER NOT NULL,\n  account_id      TEXT,\n  seat_type       TEXT NOT NULL,\n  controller      TEXT NOT NULL,\n  human_status    TEXT,\n  completed       INTEGER NOT NULL,\n  progress_points INTEGER NOT NULL,\n  rank            INTEGER,\n  tied_rank       INTEGER,\n  points_earned   INTEGER, participant_token_hash TEXT,\n  PRIMARY KEY (match_id, seat)\n)"
+      },
+      {
+        "name": "matches",
+        "sql": "CREATE TABLE matches (\n  id                TEXT PRIMARY KEY,\n  room_code         TEXT NOT NULL,\n  dice_mode         INTEGER NOT NULL,\n  rules_version     TEXT NOT NULL,\n  started_at        INTEGER NOT NULL,\n  ended_at          INTEGER,\n  reason            TEXT,\n  human_winner_seat INTEGER,\n  ranking_eligible  INTEGER NOT NULL DEFAULT 0,\n  replay_expires_at INTEGER\n)"
+      },
+      {
+        "name": "pair_history",
+        "sql": "CREATE TABLE pair_history (\n  season_week TEXT NOT NULL,\n  account_a   TEXT NOT NULL,\n  account_b   TEXT NOT NULL,\n  rated_games INTEGER NOT NULL,\n  PRIMARY KEY (season_week, account_a, account_b)\n)"
+      },
+      {
+        "name": "reports",
+        "sql": "CREATE TABLE reports (\n  id           TEXT PRIMARY KEY,\n  reporter_id  TEXT,\n  target_id    TEXT,\n  match_id     TEXT,\n  message_seq  INTEGER,\n  message_text TEXT,\n  category     TEXT NOT NULL,\n  status       TEXT NOT NULL DEFAULT 'open',\n  created_at   INTEGER NOT NULL,\n  resolved_at  INTEGER\n)"
+      },
+      {
+        "name": "signing_keys",
+        "sql": "CREATE TABLE signing_keys (\n  kid             TEXT PRIMARY KEY,\n  status          TEXT NOT NULL DEFAULT 'active',  -- active | retiring | retired\n  public_jwk      TEXT NOT NULL,          -- public half only; private key stays in secrets store\n  created_at      INTEGER NOT NULL,\n  rotate_at       INTEGER NOT NULL,       -- created_at + 90 days\n  retired_at      INTEGER\n)"
+      }
+    ]
+  },
+  "verifiedAt": "2026-12-24T10:01:10.338Z",
+  "rtoMs": 6531,
+  "rtoTargetMs": 14400000,
+  "rtoWithinTarget": true,
+  "phases": [
+    {
+      "phase": "sha256",
+      "durationMs": 1
+    },
+    {
+      "phase": "decrypt",
+      "durationMs": 9
+    },
+    {
+      "phase": "load-restore",
+      "durationMs": 1201
+    },
+    {
+      "phase": "verify",
+      "durationMs": 5319
+    }
+  ],
+  "result": "pass",
+  "cleanup": {
+    "scratchDeleted": "n/a (local)",
+    "plaintextShredded": true,
+    "errors": []
+  }
+}
