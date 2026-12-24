@@ -2,10 +2,13 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Online E2E (v1.1): runs the Vite client with ONLINE_ENABLED against a locally
- * running Worker (`wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true`).
+ * running Worker (`wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true
+ * --var E2E_RATE_LIMIT_RELAXED:true`).
  * The extra var is required because the page runs on http://127.0.0.1:3000 and loopback
- * origins are dev-only (req-sec-002). Start the Worker first:
- *   npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true
+ * origins are dev-only (req-sec-002). E2E_RATE_LIMIT_RELAXED raises the create/join ceilings
+ * for this dev Worker only (DIA-181) so test-e2e-021 retries cannot exhaust the budget; it is
+ * inert without ALLOW_LOCALHOST_ORIGINS. Start the Worker first:
+ *   npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true --var E2E_RATE_LIMIT_RELAXED:true
  * Then: npm run test:e2e:online
  */
 const chromePath = process.env.CHROME_PATH;

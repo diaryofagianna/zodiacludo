@@ -290,6 +290,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-sec-010 | dò mã phòng bị chặn, không tạo dữ liệu rác | req-sec-010 |
 | test-sec-011 | client không gửi và không quyết định xúc xắc | req-sec-012 |
 | test-sec-036 | module entry của worker chỉ export handler/class DO; hằng số nằm ở module khác (`limits.ts`) để workerd không lỗi "Incorrect type for map entry" | req-be-001 |
+| test-sec-037 | nới lỏng rate-limit chỉ dev/E2E: `E2E_RATE_LIMIT_RELAXED` vô hiệu nếu thiếu `ALLOW_LOCALHOST_ORIGINS`; trần production giữ nguyên, shard relaxed nhân trần ×10 không đổi cửa sổ | req-sec-005, req-sec-002 |
 
 ### tiếp cận, i18n, hiệu năng, tải
 
@@ -557,6 +558,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-be-004 | — | r-adr-0042 | `workers/room/auth.ts` | test-sec-034 | pass (CI) |
 | req-ops-007 | — | r-adr-0008 | `workers/room/auth.ts` | test-sec-035 | pass (CI) |
 | req-be-001 | — | — | `workers/room/security.ts` | test-sec-036 | pass (CI) |
+| req-sec-005, req-sec-002 | — | — | `workers/room/security.ts` | test-sec-037 | pass (CI) |
 | req-eng-005 | — | — | `src/game/bot.ts` | test-sim-001 | pass (CI) |
 | — | — | r-adr-0038, r-adr-0041 | `src/game/bot.ts` | test-sim-002 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
@@ -622,3 +624,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-24 | đợt 6 (CI/Pages): dời `test:sec` xuống sau build, `test-sec-001` fail nếu thiếu `dist/` + `scripts/scan-secrets.mjs` + `gitleaks` 8.24.2; thêm `public/404.html` & `spa-fallback.js` (`test-sec-033`, `test-e2e-034`, đóng risk-004/010); bật video/trace + upload artifact khi browser E2E fail; đối chiếu release gate với `ci.yml` | diaryofagianna |
 | 2026-12-24 | đợt 7 (backend tải): replay `match_events` có `LIMIT 5001` + cờ `truncated`, leaderboard cache Cache API 30/60 giây, chat ghi delta `room_chat_v1` thay vì toàn state; thêm `test-sec-034/035`, `test-e2e-035`, ma trận 202→204 dòng | diaryofagianna |
 | 2026-12-24 | đợt 8 (sửa CI #150/#151 + DIA-151): dời `REPLAY_EVENT_LIMIT`/`LEADERBOARD_CACHE_*` sang `workers/room/limits.ts` vì workerd từ chối export giá trị thường ở module entry ("Incorrect type for map entry"), thêm `test-sec-036` chặn tái diễn; tab xếp hạng phân biệt lỗi/tắt/rỗng/thành công với nút thử lại (`fetchLeaderboard` trả `LeaderboardFetch`), sửa ghi chú lịch sử guest 20→30 ván, thêm `test-unit-065`, `test-e2e-036` | diaryofagianna |
+| 2026-12-24 | đợt 9 (DIA-181): thêm cờ dev-only `E2E_RATE_LIMIT_RELAXED` (nhân trần shard ×10, chỉ hiệu lực khi `ALLOW_LOCALHOST_ORIGINS` bật) để bộ online E2E không cạn ngân sách `create_10m` khi `test-e2e-021` retry; `RateLimiter.check` nhận `limitOverride` tuỳ chọn, `checkGlobalRateLimit` chuyển cờ `relaxed` cho shard; CI + config online bật cờ này; thêm `test-sec-037` (truth table + trần production giữ nguyên), cập nhật docs/40 + ADR-0043 | diaryofagianna |

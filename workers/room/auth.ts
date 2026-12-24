@@ -71,6 +71,8 @@ export interface AuthEnv {
    * production deploy never trusts an origin the user's own machine controls (req-sec-002).
    */
   ALLOW_LOCALHOST_ORIGINS?: string;
+  /** Dev-only E2E rate-limit relaxation (DIA-181); inert without ALLOW_LOCALHOST_ORIGINS. */
+  E2E_RATE_LIMIT_RELAXED?: string;
   /** JSON map `{ [kid]: private ES256 JWK }`; private keys live only in secrets store. */
   AUTH_SIGNING_KEYS?: string;
   AUTH_SIGNING_KEY_ID?: string;

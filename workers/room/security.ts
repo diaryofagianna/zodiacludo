@@ -142,6 +142,31 @@ export function isWorkerFlagEnabled(value: string | undefined, defaultValue = tr
   return normalized !== 'false' && normalized !== '0' && normalized !== 'off';
 }
 
+/**
+ * Ceiling multiplier applied to the global rate-limit rules ONLY for the local
+ * E2E worker (DIA-181). The online suite creates up to ~9 rooms per run from one
+ * hashed IP (test-e2e-021 retries with fresh rooms), which exhausts the production
+ * `create_10m` budget of 5 and rate-limits later tests. This raises the ceilings
+ * for dev/E2E without touching production limits.
+ */
+export const E2E_RATE_LIMIT_MULTIPLIER = 10;
+
+/**
+ * Whether the dev-only rate-limit relaxation is active. Requires BOTH flags to be
+ * explicitly enabled: `E2E_RATE_LIMIT_RELAXED` and `ALLOW_LOCALHOST_ORIGINS`. The
+ * latter is itself dev-only and off in production (req-sec-002), so the relaxation
+ * is provably inert on any production deploy even if the relaxed flag were set.
+ */
+export function isE2eRateRelaxed(env: {
+  ALLOW_LOCALHOST_ORIGINS?: string;
+  E2E_RATE_LIMIT_RELAXED?: string;
+}): boolean {
+  return (
+    isWorkerFlagEnabled(env.ALLOW_LOCALHOST_ORIGINS, false) &&
+    isWorkerFlagEnabled(env.E2E_RATE_LIMIT_RELAXED, false)
+  );
+}
+
 /** Normalize Unicode and strip Vietnamese diacritics for moderation matching (docs/40). */
 export function normalizeForModeration(input: string): string {
   return input
@@ -346,8 +371,10 @@ export class RateLimiter {
     }
   }
 
-  check(bucketKey: string, rule: RateLimitRuleKey, nowMs: number): RateCheckResult {
+  check(bucketKey: string, rule: RateLimitRuleKey, nowMs: number, limitOverride?: number): RateCheckResult {
     const cfg = RATE_LIMIT_RULES[rule];
+    // Dev-only E2E relaxation may raise the ceiling; the window is never changed.
+    const limit = limitOverride ?? cfg.limit;
     const key = `${rule}:${bucketKey}`;
     let state = this.buckets.get(key);
     if (!state) {
@@ -365,7 +392,7 @@ export class RateLimiter {
     const cutoff = nowMs - cfg.windowMs;
     state.timestamps = state.timestamps.filter((ts) => ts > cutoff);
 
-    if (state.timestamps.length >= cfg.limit) {
+    if (state.timestamps.length >= limit) {
       state.strikes += 1;
       if (state.strikes >= PENALTY_STRIKE_THRESHOLD) {
         state.blockedUntil = nowMs + PENALTY_COOLDOWN_MS;

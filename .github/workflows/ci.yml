@@ -60,7 +60,9 @@ jobs:
         run: |
           # ALLOW_LOCALHOST_ORIGINS is off by default (req-sec-002); the suite runs the page
           # from http://127.0.0.1:3000, so loopback origins must be trusted for this Worker only.
-          npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true > /tmp/zodiac-wrangler-dev.log 2>&1 &
+          # E2E_RATE_LIMIT_RELAXED raises the create/join ceilings for this dev Worker only
+          # (DIA-181); it is inert without ALLOW_LOCALHOST_ORIGINS, so production is unaffected.
+          npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true --var E2E_RATE_LIMIT_RELAXED:true > /tmp/zodiac-wrangler-dev.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8787/health > /dev/null 2>&1; then
               echo "worker ready"

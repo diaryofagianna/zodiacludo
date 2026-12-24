@@ -7,8 +7,10 @@ import { RULES_VERSION } from '../src/game/rules.ts';
 import { RoomCore } from '../workers/room/core.ts';
 import worker, { RoomDurableObject } from '../workers/room/index.ts';
 import * as workerEntry from '../workers/room/index.ts';
-import { RateLimitShardDurableObject } from '../workers/room/rateShard.ts';
+import { RateLimitShardDurableObject, checkGlobalRateLimit } from '../workers/room/rateShard.ts';
 import {
+  E2E_RATE_LIMIT_MULTIPLIER,
+  RATE_LIMIT_RULES,
   RateLimiter,
   generateResumeToken,
   hasClientSuppliedDice,
@@ -16,6 +18,7 @@ import {
   hashResumeToken,
   isAllowedOrigin,
   isDevLocalhostOrigin,
+  isE2eRateRelaxed,
   isWorkerFlagEnabled,
   isWorkerOriginGatedRoute,
   normalizeRoomCode,
@@ -949,6 +952,81 @@ check('test-sec-036 [req-be-001]: worker entry module exports only handlers and 
       `entry export "${name}" must be a handler function or DO class, not a plain value`,
     );
   }
+});
+
+await check('test-sec-037 [req-sec-005][req-sec-002]: dev-only E2E rate relaxation is gated behind ALLOW_LOCALHOST_ORIGINS and never changes production limits', async () => {
+  // Truth table: relaxation needs BOTH flags explicitly on; ALLOW_LOCALHOST_ORIGINS
+  // is itself dev-only, so production (flag absent) can never relax.
+  assert.equal(isE2eRateRelaxed({}), false);
+  assert.equal(isE2eRateRelaxed({ E2E_RATE_LIMIT_RELAXED: 'true' }), false, 'relaxed flag alone is inert');
+  assert.equal(isE2eRateRelaxed({ ALLOW_LOCALHOST_ORIGINS: 'true' }), false, 'localhost alone is inert');
+  assert.equal(isE2eRateRelaxed({ ALLOW_LOCALHOST_ORIGINS: 'true', E2E_RATE_LIMIT_RELAXED: 'true' }), true);
+  assert.equal(isE2eRateRelaxed({ ALLOW_LOCALHOST_ORIGINS: 'true', E2E_RATE_LIMIT_RELAXED: 'false' }), false);
+  assert.equal(isE2eRateRelaxed({ ALLOW_LOCALHOST_ORIGINS: 'false', E2E_RATE_LIMIT_RELAXED: 'true' }), false);
+
+  // RateLimiter.check: an override raises the ceiling but never the window.
+  const t0 = 1_700_000_000_000;
+  const strict = new RateLimiter();
+  for (let i = 0; i < RATE_LIMIT_RULES.create_10m.limit; i++) {
+    assert.equal(strict.check('a', 'create_10m', t0 + i).allowed, true);
+  }
+  assert.equal(strict.check('a', 'create_10m', t0 + 10).allowed, false, 'production ceiling unchanged');
+  const relaxedLimiter = new RateLimiter();
+  const relaxedCeiling = RATE_LIMIT_RULES.create_10m.limit * E2E_RATE_LIMIT_MULTIPLIER;
+  for (let i = 0; i < relaxedCeiling; i++) {
+    assert.equal(relaxedLimiter.check('a', 'create_10m', t0 + i, relaxedCeiling).allowed, true, `relaxed create ${i + 1}`);
+  }
+  assert.equal(relaxedLimiter.check('a', 'create_10m', t0 + relaxedCeiling, relaxedCeiling).allowed, false, 'relaxed ceiling still bounded');
+
+  // Shard DO: relaxed=false keeps the production budget; relaxed=true multiplies it.
+  const stores = new Map();
+  const callShard = async (actorKey, kind, relaxed) => {
+    const store = stores.get(actorKey) ?? new Map();
+    stores.set(actorKey, store);
+    const state = {
+      storage: { get: async (k) => store.get(k), put: async (k, v) => store.set(k, v) },
+      blockConcurrencyWhile: async (fn) => fn(),
+    };
+    const res = await new RateLimitShardDurableObject(state).fetch(
+      new Request('https://rate-shard.internal/check', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ actorKey, kind, relaxed }),
+      }),
+    );
+    return res.json();
+  };
+  for (let i = 0; i < RATE_LIMIT_RULES.create_10m.limit; i++) {
+    assert.equal((await callShard('prod-actor', 'create', false)).allowed, true);
+  }
+  assert.equal((await callShard('prod-actor', 'create', false)).allowed, false, 'shard without relaxed enforces 5/10m');
+  for (let i = 0; i < relaxedCeiling; i++) {
+    assert.equal((await callShard('e2e-actor', 'create', true)).allowed, true, `relaxed shard create ${i + 1}`);
+  }
+  const denied = await callShard('e2e-actor', 'create', true);
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.rule, 'create_10m');
+
+  // checkGlobalRateLimit derives `relaxed` from env and forwards it to the shard.
+  const bodies = [];
+  const namespace = {
+    idFromName: (name) => ({ toString: () => name }),
+    get: () => ({
+      fetch: async (req) => {
+        bodies.push(await req.json());
+        return new Response(JSON.stringify({ allowed: true, retryAfterSeconds: 0 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    }),
+  };
+  await checkGlobalRateLimit({ RATE_SHARD: namespace, ALLOW_LOCALHOST_ORIGINS: 'true', E2E_RATE_LIMIT_RELAXED: 'true' }, 'x', 'create');
+  assert.equal(bodies.at(-1).relaxed, true);
+  await checkGlobalRateLimit({ RATE_SHARD: namespace, E2E_RATE_LIMIT_RELAXED: 'true' }, 'x', 'create');
+  assert.equal(bodies.at(-1).relaxed, false, 'no localhost flag → never relaxed');
+  await checkGlobalRateLimit({ RATE_SHARD: namespace }, 'x', 'create');
+  assert.equal(bodies.at(-1).relaxed, false, 'production env → never relaxed');
 });
 
 console.log(`\nsec.test.mjs: ${passed} passed`);
