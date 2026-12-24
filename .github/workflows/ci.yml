@@ -152,12 +152,12 @@ jobs:
           identity-id: ${{ vars.INFISICAL_DEPLOY_IDENTITY_ID }}
           project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
           env-slug: prod
-          secret-path: /ci/worker-deploy
-          secret-name: CLOUDFLARE_API_TOKEN
+          secret-path: /zodiacludo/ci/worker-deploy
+          secret-name: CLOUDFLARE_WORKER_DEPLOY_TOKEN
 
       - name: Check Cloudflare credentials
         run: |
-          [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_API_TOKEN"; exit 1; }
+          [ -n "${CLOUDFLARE_WORKER_DEPLOY_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_WORKER_DEPLOY_TOKEN"; exit 1; }
 
       - name: Render wrangler config with CI ids
         env:
