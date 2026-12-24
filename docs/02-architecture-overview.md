@@ -79,7 +79,7 @@ nguyên tắc xuyên suốt:
 | --- | --- | --- |
 | github pages chỉ phục vụ file tĩnh | không ssr, không header tuỳ biến, spa fallback bằng `404.html`, csp đặt bằng thẻ meta | 21, 40 |
 | cloudflare gói miễn phí | 100 phòng đồng thời, hibernation bắt buộc, d1 chỉ dùng sau khi ván kết thúc | 32, 41 |
-| webgl2 bắt buộc | thiếu webgl2 thì chỉ hiện cảnh báo, không có cảnh 3d thay thế | 21, 22 |
+| webgl2 cho cảnh 3d | thiếu webgl2 hoặc mất drawing context thì bàn 2d thay thế vẫn tung và đi được (`req-cli-018`), không phải màn cảnh báo chặn chơi | 21, 22 |
 | không có server tự dựng | không job nền riêng, không hàng đợi riêng; mọi việc định kỳ dùng cron của worker | 32 |
 | không tài khoản ở v1.0 và v1.1 | quyền sở hữu ghế bằng resume token, không bằng danh tính | 30, 31 |
 | ba ngôn ngữ ngay từ v1.0 | font phải đủ dấu tiếng việt và cyrillic, kể cả trong texture | 20, 22 |
@@ -214,3 +214,4 @@ flowchart LR
 | 2026-12-20 | tạo khung từ kiến trúc tài liệu | openhands |
 | 2026-12-20 | viết C4 mức 1 và 2, ràng buộc, mười mục tiêu chất lượng có thang đo, bốn kịch bản runtime, deployment view, danh sách phần không có trong kiến trúc | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-24 | sửa giới hạn webgl2: thiếu webgl2 hoặc mất drawing context không còn chặn chơi, bàn 2d thay thế vẫn tung và đi được (`req-cli-018`) | diaryofagianna |

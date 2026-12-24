@@ -17,6 +17,7 @@ import { DEFAULT_SEAT_CHARACTERS } from '../game/characters.ts';
 import {
   getStandings,
   type GameState,
+  type StandingRow,
 } from '../game/rules.ts';
 import { I18N, type Lang } from '../i18n.ts';
 import { useFocusTrap } from '../hooks/useFocusTrap.ts';
@@ -87,7 +88,9 @@ export const PauseModal: React.FC<PauseModalProps> = ({
             {t.resumeGame}
           </button>
 
-          {(!isOnline || isHost) && (
+          {/* An online room has no restart transition (docs/31), so the host does not get
+              the button either — quitting is the only way out and it forfeits the seat. */}
+          {!isOnline && (
             <button
               type="button"
               onClick={onRestart}
@@ -174,7 +177,13 @@ interface VictoryModalProps {
   lang: Lang;
   onChangeLang: (lang: Lang) => void;
   gameState: GameState;
-  kicksBySeat?: Partial<Record<SeatIndex, number>>;
+  /**
+   * Rank/points/forfeit state as announced by the room object. Online matches must render
+   * these rows instead of a local recompute, because the server is authoritative (docs/31).
+   */
+  serverStandings?: StandingRow[] | null;
+  /** Local-session tally only; an online match has no client-side kick counter to show. */
+  kicksBySeat?: Partial<Record<SeatIndex, number>> | null;
   isOnline: boolean;
   isHost: boolean;
   muted: boolean;
@@ -190,7 +199,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   lang,
   onChangeLang,
   gameState,
-  kicksBySeat = {},
+  serverStandings = null,
+  kicksBySeat = null,
   isOnline,
   isHost,
   muted,
@@ -209,7 +219,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   const t = I18N[lang];
   const winnerSeat: SeatIndex | null = gameState.winner;
 
-  const standings = getStandings(gameState).map((entry) => ({
+  const standings = (serverStandings ?? getStandings(gameState)).map((entry) => ({
     ...entry,
     name: gameState.players[entry.seat]?.name ?? t.seatNames[entry.seat],
   }));
@@ -223,7 +233,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   const winnerColorName = t.seatNames[displaySeat];
   const winnerName =
     winnerSeat !== null ? gameState.players[winnerSeat].name : t.victoryDrawTitle;
-  const kicks = kicksBySeat[displaySeat] ?? 0;
+  const kicks = kicksBySeat ? (kicksBySeat[displaySeat] ?? 0) : null;
   const kickerText =
     gameState.endReason === 'turn_cap' ? t.victoryTurnLimitKicker : t.victoryKicker;
 
@@ -319,14 +329,23 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               <span className="font-mono tabular-nums">
                 {t.victoryStatsTurns(gameState.turnCount)}
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">
-                {t.victoryStatsKicks(kicks)}
-              </span>
+              {kicks !== null && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">
+                    {t.victoryStatsKicks(kicks)}
+                  </span>
+                </>
+              )}
             </div>
             {botWon && (
               <p className="mt-1 text-xs font-semibold text-[#5B4435]">
                 {t.victoryBotExcludedNote}
+              </p>
+            )}
+            {isOnline && (
+              <p className="mt-1 text-xs font-semibold text-[#5B4435]">
+                {t.victoryFinishedRoomNote}
               </p>
             )}
           </div>
@@ -438,7 +457,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         )}
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {(!isOnline || isHost) && (
+          {/* A finished room has no rematch transition (docs/31), so the online flow
+              never offers play-again — not even to the host. */}
+          {!isOnline && (
             <button
               type="button"
               data-start="true"

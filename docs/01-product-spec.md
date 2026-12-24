@@ -259,6 +259,8 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | ac-28 | shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip, mỗi mô hình ≤ 150 kb | req-ops-008 | test-perf-002 |
 | ac-29 | mọi ô vòng ngoài, kể cả ô xuất phát và ô cửa của mọi ghế, đều có thể bị bắt; không có ô an toàn | req-rule-019 | test-unit-022 |
 | ac-30 | kết quả dùng để xuất quân không di chuyển quân vừa ra bàn trong cùng lần tung | req-rule-020 | test-unit-019 |
+| ac-31 | ván online kết thúc hiển thị đúng bảng hạng server gửi trong `matchended` (hạng, đồng hạng, bỏ cuộc, bot bị loại) và không có nút chơi lại | req-proto-016, req-seat-011 | test-e2e-031 |
+| ac-32 | thiếu WebGL2 hoặc mất drawing context giữa ván thì vẫn tung xúc xắc và đi quân trên bàn 2d thay thế, kèm nút thử lại 3d | req-cli-018 | test-e2e-032 |
 
 ## lịch sử thay đổi
 
@@ -276,3 +278,4 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | 2026-12-22 | thiết lập đấu bot cho chọn ghế/màu của người chơi; bot lấp các ghế hoạt động còn lại | diaryofagianna |
 | 2026-12-22 | ghi ngưỡng hiển thị 10 ván đủ điều kiện của bảng xếp hạng công khai ở §6.3 (adr-0008) | diaryofagianna |
 | 2026-12-24 | ghi rõ ngân sách bundle `ac-28` và bảng mục tiêu là JS gzip (300/400 kb) cho khớp `check:bundles` | diaryofagianna |
+| 2026-12-24 | thêm ac-31 (màn kết quả online vẽ theo `matchended.standings`, không chơi lại) và ac-32 (bàn 2d vẫn tung và đi được khi thiếu WebGL2 hoặc mất drawing context) | diaryofagianna |

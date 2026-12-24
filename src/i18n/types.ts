@@ -37,6 +37,10 @@ export interface I18nStrings {
   bootAutoDismissPaused: string;
   webglErrorTitle: string;
   webglErrorDesc: string;
+  boardFallbackTitle: string;
+  boardFallbackContextLost: string;
+  boardFallbackRetry: string;
+  boardFallbackWaiting: string;
 
   characterSelectorTitle: string;
   characterPickerTitle: (seatName: string) => string;
@@ -253,6 +257,7 @@ export interface I18nStrings {
   playAgain: string;
   backHome: string;
   drawTitle: string;
+  victoryFinishedRoomNote: string;
 
   leaveConfirmTitle: string;
   leaveConfirmBody: string;
@@ -297,7 +302,12 @@ export interface I18nStrings {
   groupForfeitedTag: string;
   shareResult: string;
   copiedResult: string;
-  shareSummary: (winner: string, seatName: string, turns: number, kicks: number) => string;
+  shareSummary: (
+    winner: string,
+    seatName: string,
+    turns: number,
+    kicks: number | null
+  ) => string;
 
   replayButton: string;
   replayModalTitle: string;

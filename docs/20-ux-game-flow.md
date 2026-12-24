@@ -18,7 +18,8 @@ yêu cầu miền `req-cli-*` về bố cục, đa ngôn ngữ và tiếp cận 
 | thiết lập ván | số người, số xúc xắc, mức bot, màu ghế của bạn, con giáp | chọn chế độ | bàn cờ | bot, local |
 | tạo hoặc vào phòng | nhập mã 6 ký tự, chọn ghế, sẵn sàng | chọn chế độ | bàn cờ | online (v1.1) |
 | bàn cờ | chơi, xem hud, chat | thiết lập ván, tạo hoặc vào phòng | kết quả | tất cả |
-| kết quả | hạng, điểm tiến độ, chơi lại, chia sẻ | bàn cờ | trang chủ, bàn cờ | tất cả |
+| kết quả | hạng, điểm tiến độ, chơi lại, chia sẻ | bàn cờ | trang chủ, bàn cờ | bot, local |
+| kết quả online | bảng hạng đúng theo `matchended` (hạng, đồng hạng, bỏ cuộc, bot bị loại), điểm tiến độ, chia sẻ, xem lại ván; không có chơi lại vì phòng đã `finished` | bàn cờ | trang chủ | online (v1.1) |
 
 ba chế độ và phạm vi từng chế độ ở 01 §4. ván tại chỗ chuyển lượt trên cùng một thiết bị, không có màn hình chờ.
 
@@ -92,7 +93,8 @@ ba chế độ và phạm vi từng chế độ ở 01 §4. ván tại chỗ chu
 | phiên bản lệch | "phiên bản game đã thay đổi, vui lòng tải lại trang" | tải lại trang, không tự thử lại |
 | chơi bot hoặc tại chỗ khi không có mạng | không báo lỗi | vẫn chơi bình thường từ cache |
 | online khi không có mạng | "cần kết nối để chơi phòng online" | chuyển sang chơi bot |
-| thiết bị không có webgl2 | màn hình cảnh báo | chỉ chơi chế độ 2d hoặc dừng |
+| thiết bị không có webgl2 | bàn cờ 2d thay thế kèm dòng "máy không có webgl2" | tung và đi được trên bàn 2d, có nút thử lại 3d |
+| mất drawing context giữa ván | bàn cờ 2d thay thế, cảnh 3d dựng lại khi bấm thử lại | vẫn chơi tiếp ván đang chạy, không phải tải lại trang |
 
 mã lỗi và cách client phản ứng ở 30.
 
@@ -125,3 +127,5 @@ mã lỗi và cách client phản ứng ở 30.
 | 2026-12-23 | bỏ ba asset boot không có trong repo (hết 404); không ép lowercase cho ô nhập và font mono (mã phòng); tăng tương phản hover đỏ và chữ đỏ đạt WCAG AA | diaryofagianna |
 | 2026-12-23 | focus trap + hoàn trả focus cho các overlay (luật, thành tích, replay, tạm dừng, thắng, tài khoản, xuất linh vật, chọn linh vật, chọn xúc xắc); bảng chọn xúc xắc có `role=dialog` | diaryofagianna |
 | 2026-12-24 | bổ sung focus trap/hoàn trả focus/Esc cho hướng dẫn cài PWA iOS (portal không làm đóng menu cha); giữ nguyên hoa-thường cho tên người chơi trong chat, thông báo lượt/thắng, thành tích, replay, hồ sơ và tên linh vật; tăng tương phản hover/nền đỏ và chip xanh ngọc đạt WCAG AA | diaryofagianna |
+| 2026-12-24 | tách màn kết quả thành hai dòng (bot/local có chơi lại, online vẽ theo `matchended` và không có chơi lại); thiết bị thiếu webgl2 hoặc mất drawing context chuyển sang bàn 2d chơi tiếp thay vì màn cảnh báo | diaryofagianna |
+| 2026-12-24 | tách màn kết quả cho online (theo `matchended`, không chơi lại) và ghi luồng bàn 2d khi thiếu webgl2/mất drawing context (`test-e2e-031`, `test-e2e-032`) | diaryofagianna |

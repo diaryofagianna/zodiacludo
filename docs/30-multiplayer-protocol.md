@@ -142,13 +142,15 @@ quy tắc:
 | `turnended` | `seat`, `nextSeat`, `reason` |
 | `seatstatechanged` | bốn trường trạng thái, epoch, deadline (khối ở 31) |
 | `hostchanged` | `seat` |
-| `matchended` | lý do kết thúc, ghế hoàn thành đầu tiên, người thắng nếu có, và với từng ghế: số quân hoàn tất, tổng điểm tiến độ, hạng |
+| `matchended` | lý do kết thúc, ghế hoàn thành đầu tiên, người thắng nếu có, và với từng ghế: số quân hoàn tất, tổng điểm tiến độ, hạng (hoặc null), có đồng hạng, bỏ cuộc, bị loại |
 | `chat` | `seat`, `text`, `at`, `seq` |
 | `reaction` | `seat`, `emoji` |
 | `error` | `code`, `message`, `seq?` |
 | `pong` | `t`, `serverTime` |
 
 mọi event trận (từ `settingsupdated` đến `matchended`) **must** có `seq` liên tục. `chat` và `reaction` cũng nằm trong cùng dòng `seq` để báo cáo và replay đúng thứ tự.
+
+kết quả ván chỉ đến từ `matchended`: không có client xem trận (01 §9) nên bảng hạng chỉ hiện cho ghế còn ngồi lúc server đóng ván, và hàng của ghế nào phải đúng hàng server đã gửi — hạng, đồng hạng, bỏ cuộc, bị loại — client không dựng lại hạng từ state cục bộ, trừ khi client chưa nhận được `matchended` (rớt đúng lúc đóng ván) thì bảng cục bộ là những gì còn hiển thị được (`req-proto-016`). phòng `finished` không có chuyển trạng thái nào quay lại `ready`/`playing`, nên màn hình kết quả online không có nút chơi lại.
 
 ## thứ tự, snapshot, resync
 
@@ -349,6 +351,7 @@ server **must** từ chối `v` không hỗ trợ và trả `supported: [2]`.
 | req-proto-012 | một kết nối mỗi ghế; token mới đóng kết nối cũ | test-proto-011 |
 | req-proto-013 | gửi lại cùng `cmdId` không áp dụng hai lần | test-proto-012 |
 | req-proto-015 | server đẩy snapshot cuối mỗi batch event trận/lobby; client áp snapshot, bỏ snapshot cũ; `move` gửi `pieceId = seat*4+horseId` | test-proto-016, test-proto-017, test-proto-018, test-proto-019 |
+| req-proto-016 | bảng hạng khi ván online kết thúc vẽ từ `matchended.standings` (hạng, đồng hạng, bỏ cuộc, bot bị loại), không suy lại từ state cục bộ trừ khi client chưa nhận được khung đó; phòng `finished` không có lệnh quay lại ván nên không có nút chơi lại | test-e2e-031 |
 
 ### phần bản cũ không dùng
 
@@ -385,3 +388,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-22 | thêm skipped cho `rolled` và kind/toZone/finishes cho `moved` để client online phát đủ âm thanh của ván (hop, deploy, kick, finishSlot, noMoves) như ván local | diaryofagianna |
 | 2026-12-23 | browser client giữ resume token trong cookie HttpOnly `zl_resume` (server đọc ở upgrade); `hello.resumeToken` vẫn hợp lệ cho client cũ/test | diaryofagianna |
 | 2026-12-23 | thêm `setcharacter` và `claimseat` cho lobby: đổi linh vật ghế mình (host đổi mọi ghế) và chuyển sang ghế trống | diaryofagianna |
+| 2026-12-24 | thêm `req-proto-016`: màn kết quả online vẽ theo `matchended.standings` (hạng/đồng hạng/bỏ cuộc/bị loại), không có chơi lại vì phòng `finished` không quay lại ván; ghi rõ các trường hạng của `matchended` | diaryofagianna |

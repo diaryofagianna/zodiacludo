@@ -12,6 +12,10 @@ export const en: I18nStrings = {
   bootAutoDismissPaused: 'Paused · release to continue',
   webglErrorTitle: '3D is not available',
   webglErrorDesc: 'Enable WebGL or try another browser to see the 3D board.',
+  boardFallbackTitle: '2D board',
+  boardFallbackContextLost: 'The 3D drawing context was lost, so the board switched to 2D.',
+  boardFallbackRetry: 'Retry 3D',
+  boardFallbackWaiting: 'Waiting for the turn…',
 
   characterSelectorTitle: 'Pick a mascot for each seat',
   characterPickerTitle: (seatName) => `Pick a mascot for the ${seatName} seat`,
@@ -249,6 +253,7 @@ export const en: I18nStrings = {
   playAgain: 'Play again',
   backHome: 'Main menu',
   drawTitle: `Turn cap reached — tied at the top`,
+  victoryFinishedRoomNote: 'This room has finished its match — open a new room to play again.',
 
   leaveConfirmTitle: 'Leave the match?',
   leaveConfirmBody: 'Current match progress will be lost.',
@@ -293,7 +298,9 @@ export const en: I18nStrings = {
   shareResult: 'Share',
   copiedResult: 'Copied',
   shareSummary: (winner, seatName, turns, kicks) =>
-    `Zodiac Ludo: ${winner} (${seatName}) won in ${turns} turns (${kicks} kicks)!`,
+    `Zodiac Ludo: ${winner} (${seatName}) won in ${turns} turns${
+      kicks === null ? '' : ` (${kicks} kicks)`
+    }!`,
 
   replayButton: 'Replay',
   replayModalTitle: 'Match Replay',

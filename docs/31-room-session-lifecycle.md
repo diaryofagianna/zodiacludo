@@ -116,6 +116,10 @@ hành vi bot theo 12; phần chọn mức khó và trả quyền thuộc tài li
 | phòng chờ hết 10 phút | xoá phòng, báo cho người trong phòng | không |
 | mọi người rời phòng chờ | đóng ngay | không |
 
+`finished` là trạng thái chặn: không có lệnh nào đưa phòng về `ready` hay `playing` (muốn chơi tiếp phải tạo phòng mới), nên client chỉ hiển thị bảng kết quả rồi rời về trang chủ. Bảng đó vẽ từ `standings` của `matchended` theo `req-proto-016`. Vì vậy nút chơi lại/chơi tiếp/ván mới không xuất hiện ở ván online, kể cả với chủ phòng.
+
+Rời trận giữa ván là con đường duy nhất để thoát: gửi `leave`, ghế nhận `forfeited` (req-seat-006), token resume bị thu hồi. Nếu đó là người thật cuối cùng thì ván kết thúc vì `no_human_remaining`; nếu còn đúng một người thật thì ván kết thúc vì `remaining_human_wins` cho người ở lại — hai nhánh này là đường ngắn nhất để kiểm thử màn kết quả online (`test-e2e-031`). Menu tạm trong ván online phải nối vào đúng luồng `leave` đó, không được ẩn nút chơi lại của ván tại chỗ.
+
 ## giới hạn
 
 | giới hạn | giá trị | lý do |
@@ -139,6 +143,7 @@ hành vi bot theo 12; phần chọn mức khó và trả quyền thuộc tài li
 | req-seat-008 | hết giờ 3 lượt liên tiếp → `controller = bot`, `botreason = timeout` | test-unit-048 |
 | req-seat-009 | host rời → chuyển cho người thật kế tiếp theo thứ tự tham gia | (chưa cấp) |
 | req-seat-010 | một con giáp chỉ thuộc một ghế trong ván; `ready` trùng trả `character_taken`; `classic` không bị khoá (adr-0039) | test-unit-061, test-proto-015 |
+| req-seat-011 | `finished` chặn: không lệnh nào đưa phòng về `ready`/`playing`; client online không có nút chơi lại và thoát bằng `leave` → `forfeited` | test-e2e-031 |
 
 ## lịch sử thay đổi
 
@@ -149,3 +154,4 @@ hành vi bot theo 12; phần chọn mức khó và trả quyền thuộc tài li
 | 2026-12-20 | `ready` kèm `characterId`; ghế giữ con giáp duy nhất trong ván | openhands |
 | 2026-12-20 | trỏ phần định tuyến mã phòng về 30; tách `test-proto-014` cho `req-seat-005` | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-24 | ghi rõ `finished` chặn chơi lại, bảng kết quả online vẽ theo `matchended.standings`, luồng thoát giữa ván đi qua `leave` → `forfeited` (điều khiển `remaining_human_wins`); thêm `req-seat-011` | diaryofagianna |

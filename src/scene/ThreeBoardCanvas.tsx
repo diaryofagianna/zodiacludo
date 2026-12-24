@@ -29,12 +29,23 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
   onExecuteMove,
   onAmbiguousMove,
   onSceneReady,
+  onUnavailable,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState(false);
   const [contextLostUi, setContextLostUi] = useState(false);
   const onSceneReadyRef = useRef<(() => void) | undefined>(onSceneReady);
   onSceneReadyRef.current = onSceneReady;
+  const onUnavailableRef = useRef(onUnavailable);
+  onUnavailableRef.current = onUnavailable;
+
+  useEffect(() => {
+    if (webglError) onUnavailableRef.current?.('no-webgl');
+  }, [webglError]);
+
+  useEffect(() => {
+    if (contextLostUi) onUnavailableRef.current?.('context-lost');
+  }, [contextLostUi]);
 
   // Latest props ref so the Three.js loop stays decoupled from React re-renders
   const latestRef = useRef<ThreeBoardLatestProps>({

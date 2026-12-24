@@ -12,6 +12,10 @@ export const ru: I18nStrings = {
   bootAutoDismissPaused: 'Пауза · отпустите, чтобы продолжить',
   webglErrorTitle: '3D недоступно',
   webglErrorDesc: 'Включите WebGL или откройте другой браузер, чтобы увидеть 3D-поле.',
+  boardFallbackTitle: '2D-доска',
+  boardFallbackContextLost: 'Контекст 3D потерян — доска переключилась на 2D.',
+  boardFallbackRetry: 'Повторить 3D',
+  boardFallbackWaiting: 'Ожидание хода…',
 
   characterSelectorTitle: 'Выберите талисман для каждого места',
   characterPickerTitle: (seatName) => `Талисман для места «${seatName}»`,
@@ -249,6 +253,7 @@ export const ru: I18nStrings = {
   playAgain: 'Ещё раз',
   backHome: 'В главное меню',
   drawTitle: `Лимит ходов — ничья на первом месте`,
+  victoryFinishedRoomNote: 'Комната завершила партию — создайте новую, чтобы сыграть снова.',
 
   leaveConfirmTitle: 'Выйти из матча?',
   leaveConfirmBody: 'Прогресс текущего матча будет потерян.',
@@ -293,7 +298,9 @@ export const ru: I18nStrings = {
   shareResult: 'Поделиться',
   copiedResult: 'Скопировано',
   shareSummary: (winner, seatName, turns, kicks) =>
-    `Zodiac Ludo: ${winner} (${seatName}) победил за ${turns} ход. (${kicks} срубл.)!`,
+    `Zodiac Ludo: ${winner} (${seatName}) победил за ${turns} ход.${
+      kicks === null ? '' : ` (${kicks} срубл.)`
+    }!`,
 
   replayButton: 'Повтор',
   replayModalTitle: 'Повтор матча',

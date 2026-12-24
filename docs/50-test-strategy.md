@@ -22,6 +22,7 @@
 > - **đã nối vào CI/`test:all` (2026-12-22):** `npm run test:proto` (13 check protocol + 6 check vòng đời ghế/rate limit trong `tests/roomTimers.test.mjs` = 19), `npm run test:sec` (15 test, gồm `test-sec-012` kill switch `online`, `test-sec-013` kill switch `chat`, `test-sec-014` cờ leaderboard mặc định tắt, `test-sec-016` replay fail-closed theo người trong ván, `test-sec-017` leaderboard `LIMIT 100`) và `npm run test:e2e:online` (9 test: 5 v1.1 `test-e2e-007/016/017/021/027` + 4 v1.2 `test-e2e-023..026`, chạy với Worker local sau khi apply migration D1 local). `test:browser` dùng `testIgnore` để tách riêng online E2E khỏi 22 gate v1.0. Ma trận truy vết có 131 dòng; các id `test-unit-020/021`, `test-proto-006`, `test-e2e-008/009`, `test-e2e-018..022`, `test-sec-015/016/017` và `test-proto-014/016/017/018/019` đã trỏ tới test có thật và đúng hành vi (xem lịch sử thay đổi).
 > - **đợt bảo mật 1/3 (2026-12-23):** origin vòng lặp không còn được tin mặc định ở CORS, `safeRedirect` và `postMessage` của luồng đăng nhập — cờ Worker mới `ALLOW_LOCALHOST_ORIGINS` mặc định tắt, CI bật cục bộ cho online E2E bằng `wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true`. `test-sec-002` đổi thành “từ chối localhost mặc định, chỉ nhận khi bật cờ”, thêm `test-sec-026` (route `/api/auth/*` không bao giờ vọng lại origin loopback khi cờ tắt), `test-sec-027` (Room DO chặn origin lạ **trước khi** đọc trạng thái — `GET /api/rooms/:code` không để lại lần đọc storage nào) và `test-sec-028` (60 lần tra mã phòng mỗi phút theo ip băm, lần 61 trả `429` + `retry-after` và **không đánh thức** room DO). Kèm `test-e2e-028`: batch không đổi trạng thái (vd `ping`) vẫn re-arm ô alarm duy nhất của Durable Object và alarm mới phải ở tương lai. `test:sec` 15→18, `test:proto` 19→20 (13 protocol + 7 roomTimers), ma trận truy vết 131→142 dòng.
 > - **browser gates chạy trên bản build production (2026-12-24):** `playwright.config.ts` dựng `npm run build` rồi phục vụ bằng `vite preview --port 3000 --strictPort` (webServer timeout 300 s) thay cho `npm run dev`, để cổng kiểm đúng artifact tĩnh như Pages (CSP production, PWA, asset băm); `workers: 1`, `fullyParallel: false`, `retries: 1` khi CI và 0 khi chạy tay. Chạy local với `CI=1` trên bản build: smoke 3/3 (45,3 s), a11y 3/3 (47,5 s), i18n 16/16 (3,2 phút).
+> - **đợt 2 (2026-12-24, hai lỗ hổng sản phẩm):** thêm `test-e2e-031` (ván online kết thúc vì đối thủ bỏ cuộc → bảng hạng đúng theo `matchended`, không có nút chơi lại, `req-proto-016`/`req-seat-011`/`ac-31`) và `test-e2e-032` (ép mất WebGL context giữa ván → `BoardFallback` 2d vẫn tung và đi được, `req-cli-018`/`ac-32`). `tests/standings.test.tsx` 4→7 test SSR (`src/game/onlineStandings.ts`, bảng kết quả online trong `src/components/GameModals.tsx`, `src/components/BoardFallback.tsx`); `test:browser` 22→23 gate, `test:e2e:online` 9→10 test, ma trận truy vết 146→152 dòng. Online e2e chạy với `CHROME_PATH` trỏ Chromium do playwright cài vì máy dev không có Chrome.
 > - **còn chờ hạ tầng ngoài (hoặc đã miễn trừ có ghi ở `61`):** Lighthouse CI (TTI 4G chuẩn) và coverage toàn repo UI. `pc-002` trên iPhone 17 Pro Max build `e916af6730a9` và Samsung Galaxy S10+ build `aabe6853075f` (điện thoại tầm thấp, Android 12, Chrome: 109 draw call, 59,88 fps ≥ 30 ở mức `cao`) đã đo xong; `exempt-002` đóng ngày 2026-12-23, `risk-002` và `a-002` đóng/xác nhận ngày 2026-12-24. `k6` load test, p95 online (`exempt-001`) và diễn tập rollback worker/d1/cờ trên prod **không còn** nằm ở đây — đã đo/diễn tập xong trên prod.
 
 ## chiến lược theo tầng
@@ -267,6 +268,8 @@ pnpm --filter @zodiac/sim run -- \
 | test-e2e-017 | tham gia phòng bằng mã từ client thứ hai | req-be-002, req-proto-004 |
 | test-e2e-027 | phòng online: chủ phòng (ghế 0) tung, xúc xắc 3d lăn rồi dừng (`data-dice-rolling` qua MutationObserver, chờ 20 s) và tiếng lắc phát (oscillator Web Audio ≥ 4, adr-0046) | r-adr-0046 |
 | test-e2e-028 | ping không đổi trạng thái vẫn đặt lại (re-arm) ô alarm duy nhất của Room DO, lần đặt sau phải ở tương lai | req-be-007, req-seat-004 |
+| test-e2e-031 | hai người thật vào ván, ghế sau rời qua menu tạm → `remaining_human_wins`, ghế còn lại thấy đúng bảng hạng của `matchended` (hạng 1/2, nhãn bỏ cuộc, bot bị loại) và không có nút chơi lại | req-proto-016, req-seat-011, ac-31 |
+| test-e2e-032 | ép mất WebGL context giữa ván bot → bàn 2d `BoardFallback` thay thế, tung và đi được, nút thử lại 3d dựng lại cảnh | req-cli-018, ac-32 |
 
 ### security
 
@@ -357,6 +360,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-004 | — | r-adr-0037 | `public/assets/zodiac` | — | pass (CI) |
 | req-cli-004 | — | r-adr-0037 | `public/assets/zodiac` | — | pass (CI) |
 | req-cli-012, req-prod-005 | ac-05 | — | `src/i18n.ts` | — | pass (CI) |
+| req-cli-018 | ac-32 | — | `src/components/BoardFallback.tsx` | — | pass (CI) |
 | req-dice-001 | — | — | `src/game/rules.ts` | — | pass (CI) |
 | req-dice-001, req-eng-004 | — | — | `src/game/rules.ts` | — | pass (CI) |
 | req-dice-004, req-dice-011 | — | r-adr-0014, r-adr-0040 | `src/game/rules.ts` | — | pass (CI) |
@@ -382,6 +386,9 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-prod-011 | — | — | `src/game/guestId.ts` | — | pass (CI) |
 | req-prod-011 | — | r-adr-0024 | `src/game/guestId.ts` | — | pass (CI) |
 | req-proto-008, req-proto-009, req-seat-002 | ac-22 | — | `src/game/rules.ts` | — | pass (CI) |
+| req-proto-016 | — | — | `src/hooks/useOnlineRoom.ts` | — | pass (CI) |
+| req-proto-016 | — | — | `src/game/onlineStandings.ts` | — | pass (CI) |
+| req-proto-016, req-seat-011 | ac-31 | — | `src/components/GameModals.tsx` | — | pass (CI) |
 | req-rule-003, req-rule-017, req-rule-018, req-eng-005 | — | — | `src/game/rules.ts` | — | pass (CI) |
 | req-rule-005, req-rule-006, req-rule-010, req-dice-011 | ac-10, ac-12 | — | `src/game/rules.ts` | — | pass (CI) |
 | req-rule-006 | ac-10 | — | `src/game/rules.ts` | — | pass (CI) |
@@ -430,6 +437,8 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-be-007, req-seat-004 | — | — | `workers/room/core.ts` | test-e2e-028 | pass (CI) |
 | req-be-007, req-seat-004 | — | — | `workers/room/core.ts` | test-e2e-029 | pass (CI) |
 | req-be-007, req-seat-004 | — | — | `workers/room/core.ts` | test-e2e-030 | pass (CI) |
+| req-proto-016, req-seat-011 | ac-31 | — | `src/components/GameModals.tsx` | test-e2e-031 | pass (CI) |
+| req-cli-018 | ac-32 | — | `src/components/BoardFallback.tsx` | test-e2e-032 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-cli-006 | — | — | `src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
@@ -534,3 +543,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-24 | browser gate chạy trên artifact production (`npm run build` + `vite preview --port 3000 --strictPort`) thay cho `npm run dev`; `retries` 1 ở CI, 0 khi chạy tay; local 22/22 pass (smoke 3, a11y 3, i18n 16) | diaryofagianna |
 | 2026-12-24 | chốt Samsung Galaxy S10+ là điện thoại tầm thấp tham chiếu (Android 12, Chrome); đo pc-002 đạt 109 draw call, 59,88 fps ≥ 30 ở mức `cao`, đóng risk-002 và xác nhận a-002 | diaryofagianna |
 | 2026-12-24 | đồng bộ câu chữ ngân sách với gate: bundle 300/400 kb là JS gzip (01, 21, 22, 41, 50); `test-perf-002` và ngưỡng draw call trong 22 ghi ≤ 160 đang áp dụng thay cho ≤ 80 cũ | diaryofagianna |
+| 2026-12-24 | đợt 2: thêm `test-e2e-031` (kết quả online theo `matchended`, không chơi lại) và `test-e2e-032` (bàn 2d khi mất WebGL context), `test:standings` 4→7, `test:browser` 22→23, `test:e2e:online` 9→10, ma trận 146→152 dòng | diaryofagianna |

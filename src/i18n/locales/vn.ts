@@ -12,6 +12,10 @@ export const vn: I18nStrings = {
   bootAutoDismissPaused: 'Đang giữ · thả tay để tiếp tục',
   webglErrorTitle: 'Trình duyệt chưa hỗ trợ 3D',
   webglErrorDesc: 'Hãy bật WebGL hoặc thử trình duyệt khác để xem bàn cờ 3D.',
+  boardFallbackTitle: 'Bàn cờ 2D',
+  boardFallbackContextLost: 'Mất kết nối vẽ 3D, bàn cờ chuyển sang 2D.',
+  boardFallbackRetry: 'Thử lại 3D',
+  boardFallbackWaiting: 'Đang chờ lượt…',
 
   characterSelectorTitle: 'Chọn linh vật cho từng ghế',
   characterPickerTitle: (seatName) => `Chọn linh vật cho ghế ${seatName}`,
@@ -249,6 +253,7 @@ export const vn: I18nStrings = {
   playAgain: 'Chơi lại',
   backHome: 'Về màn hình chính',
   drawTitle: `Hết ${TURN_CAP} lượt — đầu bảng hoà nhau`,
+  victoryFinishedRoomNote: 'Phòng đã kết thúc ván — tạo phòng mới để chơi tiếp.',
 
   leaveConfirmTitle: 'Rời ván đấu?',
   leaveConfirmBody: 'Tiến độ ván hiện tại sẽ mất.',
@@ -293,7 +298,9 @@ export const vn: I18nStrings = {
   shareResult: 'Chia sẻ',
   copiedResult: 'Đã chép',
   shareSummary: (winner, seatName, turns, kicks) =>
-    `Zodiac Ludo: ${winner} (${seatName}) thắng sau ${turns} lượt (${kicks} lần đá)!`,
+    `Zodiac Ludo: ${winner} (${seatName}) thắng sau ${turns} lượt${
+      kicks === null ? '' : ` (${kicks} lần đá)`
+    }!`,
 
   replayButton: 'Xem lại',
   replayModalTitle: 'Xem lại ván đấu',

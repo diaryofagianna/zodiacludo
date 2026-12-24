@@ -64,15 +64,15 @@ npm run test:proto      # 13 protocol checks + 7 seat-hold/timer/alarm checks
 npm run test:sec        # 18 origin/CSP/token/chat/rate-limit/flag checks
 npm run test:v12        # 14 v1.2 auth/account/scoring/replay/board-tap checks (in-memory SQLite D1)
 npm run test:fixtures   # 12 canonical json rule fixtures
-npm run test:standings  # 4 VictoryOverlay ssr tests
+npm run test:standings  # 7 ssr tests: VictoryOverlay, online results from matchended, BoardFallback
 npm run test:coverage   # hard line/branch thresholds on rules.ts, guestId.ts, bot.ts, crypto.ts
 npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games
 npm run check:trace     # AC/req → test matrix in docs/50 must match test tags
 npm run check:bundles   # verify docs/22 gzip bundle limits after build
-npm run test:all        # every local gate above + 22 browser e2e (playwright)
+npm run test:all        # every local gate above + 23 browser e2e (playwright)
 ```
 
-Online E2E needs a local Worker: `npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true` (loopback origins are trusted only while that flag is on, req-sec-002) then `npm run test:e2e:online` (9 tests: 5 online, 4 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
+Online E2E needs a local Worker: `npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true` (loopback origins are trusted only while that flag is on, req-sec-002) then `npm run test:e2e:online` (10 tests: 6 online, 4 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
 
 `wrangler.toml` carries no Cloudflare ids: `account_id` and the D1 `database_id` come from the CI variables `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_D1_DATABASE_ID`. Remote commands render a config copy with `npm run wrangler:config -- --out <path>` (then `--config <path>`); local `--local` dev resolves the database by name.
 

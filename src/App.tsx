@@ -7,11 +7,13 @@ import { AccountModal } from './components/AccountModal.tsx';
 import { ReplayModal } from './components/ReplayModal.tsx';
 import { RulesModal } from './components/RulesModal.tsx';
 import { MascotExportModal } from './components/MascotExportModal.tsx';
+import { BoardFallback, type SceneFallbackReason } from './components/BoardFallback.tsx';
 import { ScreenOverlays } from './components/ScreenOverlays.tsx';
 import { OnlineEntryScaffold } from './components/screens/OnlineEntryScaffold.tsx';
 import { extractRoomCode, isValidRoomCode, type PreGameScreen } from './components/screens/roomCode.ts';
 import { authClient } from './game/authClient.ts';
 import { buildOnlineReplay, fetchOnlineReplay } from './game/onlineReplay.ts';
+import { serverStandingsToRows } from './game/onlineStandings.ts';
 import { ONLINE_API_BASE, ONLINE_ENABLED, ONLINE_WS_BASE } from './game/onlineConfig.ts';
 import { useOnlineRoom } from './hooks/useOnlineRoom.ts';
 import { useFocusTrap } from './hooks/useFocusTrap.ts';
@@ -117,6 +119,9 @@ export const App: React.FC = () => {
   const [mascotExportOpen, setMascotExportOpen] = useState(false);
   const [recordsTab, setRecordsTab] = useState<RecordsTab | null>(null);
   const [replayMatch, setReplayMatch] = useState<MatchRecord | null>(null);
+  const [onlineReplay, setOnlineReplay] = useState<MatchRecord | null>(null);
+  const [sceneIssue, setSceneIssue] = useState<SceneFallbackReason | null>(null);
+  const [sceneRetryKey, setSceneRetryKey] = useState(0);
   const [accountOpen, setAccountOpen] = useState(false);
   const t = I18N[lang];
 
@@ -125,6 +130,7 @@ export const App: React.FC = () => {
     setCameraLocked(false);
     setPauseOpen(false);
     setLogOpen(false);
+    setSceneIssue(null);
     setScreen('playing');
   }, []);
 
@@ -200,6 +206,7 @@ export const App: React.FC = () => {
 
   // v1.2 ac-27: fetch the participant-gated server replay once `matchended` arrives,
   // reconstruct ReplayEvent[] with the same rulesVersion and let the player watch it.
+  // Kept out of `replayMatch` so the results screen is what appears at the end of a match.
   useEffect(() => {
     if (!online.lastMatchEnded || !ONLINE_API_BASE) return;
     const matchId = online.getMatchId();
@@ -207,7 +214,7 @@ export const App: React.FC = () => {
     void fetchOnlineReplay(ONLINE_API_BASE, matchId).then((data) => {
       if (!data) return;
       const rebuilt = buildOnlineReplay(data.match, data.events, online.mySeat);
-      if (rebuilt?.verified) setReplayMatch(rebuilt.record);
+      if (rebuilt?.verified) setOnlineReplay(rebuilt.record);
     });
   }, [online.lastMatchEnded, online.mySeat]);
 
@@ -298,6 +305,7 @@ export const App: React.FC = () => {
     online.send({ v: 2, type: 'leave', cmdId: '' });
     online.disconnect();
     setOnlineGame(null);
+    setOnlineReplay(null);
     setScreen('home');
   }, [online]);
   const handleSendChat = useCallback(
@@ -641,6 +649,9 @@ export const App: React.FC = () => {
       // issued during `reconnecting`/`disconnected` would sit queued for a resume
       // that may never come (docs/30: stale epoch is rejected server-side).
       if (onlineGame && online.status !== 'connected') return;
+      // The results dialog owns the screen once the room is finished; a leftover
+      // keypress would send commands the server rejects with `illegal_move`.
+      if (onlineGame && onlineGame.phase === 'ENDED') return;
 
       if (ambiguousMoves) {
         const pick = Number(key);
@@ -881,6 +892,12 @@ export const App: React.FC = () => {
 
   const noop = () => {};
 
+  /** Remounts the scene so a recovered GPU (or a re-enabled WebGL) gets a fresh context. */
+  const retryThreeScene = useCallback(() => {
+    setSceneIssue(null);
+    setSceneRetryKey((value) => value + 1);
+  }, []);
+
   const activePlayGame = onlineGame ?? game;
   const isOnlineMatch = onlineGame !== null;
   const onlineCanAct =
@@ -890,13 +907,53 @@ export const App: React.FC = () => {
     activePlayGame !== null &&
     activePlayGame.phase !== 'ENDED' &&
     activePlayGame.players[online.mySeat]?.control === 'human';
+  // The room is `finished` once `matchended` lands (docs/31) and the snapshot is ENDED even
+  // after a reconnect that never replayed the frame, so the phase drives the screen and the
+  // server rows are used only when the client still holds them.
+  const onlineMatchOver =
+    isOnlineMatch && activePlayGame !== null && activePlayGame.phase === 'ENDED';
+  const onlineEndRows =
+    online.lastMatchEnded && onlineGame
+      ? serverStandingsToRows(online.lastMatchEnded.standings, onlineGame)
+      : null;
+  // Camera, zoom and board export are consumed by the 3D scene only; while the 2D
+  // fallback is mounted they would be dead buttons, so the HUD omits them instead.
+  const sceneControls: {
+    onResetCamera?: () => void;
+    onToggleCameraLock?: () => void;
+    onZoomIn?: () => void;
+    onZoomOut?: () => void;
+    onExportBoard?: () => void;
+  } =
+    sceneIssue === null
+      ? {
+          onResetCamera: () => setCameraResetSignal((value) => value + 1),
+          onToggleCameraLock: () => setCameraLocked((value) => !value),
+          onZoomIn: () => setZoomSignal((prev) => ({ dir: 'in', seq: (prev?.seq ?? 0) + 1 })),
+          onZoomOut: () => setZoomSignal((prev) => ({ dir: 'out', seq: (prev?.seq ?? 0) + 1 })),
+          onExportBoard: () => setExportImageSignal((value) => value + 1),
+        }
+      : {};
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#321E14]">
       {screen !== 'boot' && (
         <div className="absolute inset-0 z-0">
+          {screen === 'playing' && sceneIssue !== null ? (
+            <BoardFallback
+              lang={lang}
+              gameState={onlineGame ?? activeGame}
+              legalMoves={isOnlineMatch ? onlineMoves : moves}
+              canHumanAct={isOnlineMatch ? onlineCanAct : canHumanAct}
+              reason={sceneIssue}
+              onRoll={handleRoll}
+              onExecuteMove={handleExecuteMove}
+              onRetry3D={retryThreeScene}
+            />
+          ) : (
           <Suspense fallback={<div className="h-full w-full bg-[#321E14]" aria-hidden="true" />}>
             <LazyThreeBoardCanvas
+              key={sceneRetryKey}
               lang={lang}
               sceneMode={sceneMode}
               gameState={onlineGame ?? activeGame}
@@ -914,8 +971,10 @@ export const App: React.FC = () => {
               onSelectHorse={handleBoardSelectHorse}
               onExecuteMove={handleExecuteMove}
               onAmbiguousMove={handleAmbiguousMove}
+              onUnavailable={setSceneIssue}
             />
           </Suspense>
+          )}
         </div>
       )}
 
@@ -998,7 +1057,7 @@ export const App: React.FC = () => {
         />
       )}
 
-      {screen === 'playing' && activePlayGame && (
+      {screen === 'playing' && activePlayGame && !onlineMatchOver && (
         <PlayingHud
           lang={lang}
           onChangeLang={handleChangeLang}
@@ -1033,16 +1092,8 @@ export const App: React.FC = () => {
           onCopyRoomLink={handleCopyRoomLink}
           muted={!soundOn}
           onToggleMute={toggleSound}
-          onResetCamera={() => setCameraResetSignal((value) => value + 1)}
+          {...sceneControls}
           cameraLocked={cameraLocked}
-          onToggleCameraLock={() => setCameraLocked((value) => !value)}
-          onZoomIn={() =>
-            setZoomSignal((prev) => ({ dir: 'in', seq: (prev?.seq ?? 0) + 1 }))
-          }
-          onZoomOut={() =>
-            setZoomSignal((prev) => ({ dir: 'out', seq: (prev?.seq ?? 0) + 1 }))
-          }
-          onExportBoard={() => setExportImageSignal((value) => value + 1)}
           onOpenRules={() => setRulesOpen(true)}
           onOpenMascotExport={() => setMascotExportOpen(true)}
           onOpenAccount={ONLINE_ENABLED && ONLINE_API_BASE ? () => setAccountOpen(true) : undefined}
@@ -1066,6 +1117,25 @@ export const App: React.FC = () => {
           canReplay={hasReplayData(lastMatchRecord)}
           onOpenReplay={() => {
             if (lastMatchRecord) setReplayMatch(lastMatchRecord);
+          }}
+        />
+      )}
+
+      {screen === 'playing' && onlineMatchOver && onlineGame && (
+        <VictoryModal
+          lang={lang}
+          onChangeLang={handleChangeLang}
+          gameState={onlineGame}
+          serverStandings={onlineEndRows}
+          isOnline
+          isHost={online.isHost}
+          muted={!soundOn}
+          onToggleMute={toggleSound}
+          onPlayAgain={noop}
+          onQuitToTitle={handleLeaveRoom}
+          canReplay={onlineReplay !== null}
+          onOpenReplay={() => {
+            if (onlineReplay) setReplayMatch(onlineReplay);
           }}
         />
       )}
@@ -1153,12 +1223,12 @@ export const App: React.FC = () => {
         open={pauseOpen && screen === 'playing'}
         lang={lang}
         onChangeLang={handleChangeLang}
-        isOnline={false}
-        isHost
+        isOnline={isOnlineMatch}
+        isHost={online.isHost}
         onResume={() => setPauseOpen(false)}
         onRestart={restartCurrentMatch}
-        onExportBoard={() => setExportImageSignal((value) => value + 1)}
-        onQuitToTitle={goHome}
+        onExportBoard={sceneControls.onExportBoard}
+        onQuitToTitle={isOnlineMatch ? handleLeaveRoom : goHome}
       />
 
       {ambiguousMoves && (

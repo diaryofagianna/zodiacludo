@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { enterHome } from './helpers.ts';
 
 /**
- * Online E2E against a locally running Worker (docs/50: test-e2e-007, 016, 017, 021).
+ * Online E2E against a locally running Worker (docs/50: test-e2e-007, 016, 017, 021, 027, 031).
  * Seat-hold/take_control coverage lives in tests/roomTimers.test.mjs (008/009).
  * Requires `npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true`
  * (the page runs on http://127.0.0.1:3000 and loopback origins are dev-only, req-sec-002)
@@ -217,8 +217,68 @@ test.describe('[req-be-001][req-proto-002] online room (v1.1)', () => {
   });
 });
 
-test.describe('[r-adr-0046] online dice animation', () => {
-  test('test-e2e-027 [r-adr-0046] online roll animates the 3D dice on the board', async ({
+test.describe('[req-proto-016] matchended results screen', () => {
+  test('test-e2e-031 [req-proto-016][req-seat-011][ac-31] results in src/components/GameModals.tsx: a forfeited opponent ends the room and the survivor gets the server standings', async ({
+    browser,
+  }) => {
+    // Two humans start the match, then the second one leaves through the pause menu. The
+    // room ends as `remaining_human_wins` (docs/31), so the host must show the standings the
+    // server announced in `matchended` — rank 1/2, the forfeited tag, the bots unranked —
+    // and must not offer a rematch, because a finished room has no transition back to play.
+    test.setTimeout(120_000);
+    const host = await browser.newPage();
+    const guest = await browser.newPage();
+    const guestErrors: string[] = [];
+    guest.on('pageerror', (e) => guestErrors.push(e.message));
+
+    await enterOnline(host);
+    await host.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ }).click();
+    await expect(
+      host.getByText(/Phòng chờ trực tuyến|Online Room Lobby|Комната ожидания/)
+    ).toBeVisible({ timeout: 20_000 });
+    const code = await host.evaluate(() => {
+      const raw = window.localStorage.getItem('zodiacludo.online.resume.v1');
+      return raw ? ((JSON.parse(raw) as { roomCode?: string }).roomCode ?? null) : null;
+    });
+    expect(code).toMatch(/^[A-Z0-9]{6}$/);
+
+    await enterOnline(guest);
+    await guest.getByRole('textbox', { name: /Nhập mã phòng|Enter room code|Введите код/ }).fill(code!);
+    await guest.getByRole('button', { name: /^Vào phòng$|^Join$|^Войти$/ }).click();
+    await expect(
+      guest.getByText(/Phòng chờ trực tuyến|Online Room Lobby|Комната ожидания/)
+    ).toBeVisible({ timeout: 20_000 });
+
+    // Only the host's seat is auto-ready at `startmatch` (docs/31), so the guest opts in first.
+    await guest.getByRole('button', { name: /^Sẵn sàng$|^Ready$|^Готов$/ }).click();
+    await host.locator('[data-start="true"]').click();
+    await expect(host.locator('#victory-title')).toHaveCount(0);
+    await guest.getByRole('button', { name: /Tạm dừng|Pause|Пауза/ }).first().click();
+    await guest.getByRole('button', { name: /Về trang chủ|Back to home|На главную/ }).click();
+    await guest.getByRole('button', { name: /^Rời phòng$|^Leave room$|^Покинуть$/ }).click();
+    // The guest is back on the home screen, so its seat's `leave` command really was sent.
+    await expect(guest.locator('[data-start="true"]').first()).toBeVisible({ timeout: 20_000 });
+
+    await expect(host.locator('#victory-title')).toBeVisible({ timeout: 20_000 });
+    await expect(
+      host.getByText(/kết thúc ván|finished its match|завершила партию/i)
+    ).toBeVisible();
+    await expect(host.locator('[data-seat="0"][data-rank="1"]')).toBeVisible();
+    await expect(host.locator('[data-seat="1"][data-rank="2"]')).toContainText(
+      /Bỏ cuộc|Forfeited|Выбыл/
+    );
+    await expect(host.locator('[data-seat="2"][data-rank="excluded"]')).toBeVisible();
+    await expect(host.locator('[data-seat="3"][data-rank="excluded"]')).toBeVisible();
+    // No play-again affordance: the room is `finished` and cannot be restarted (docs/31).
+    await expect(host.locator('[data-start="true"]')).toHaveCount(0);
+    expect(guestErrors).toEqual([]);
+
+    await host.close();
+    await guest.close();
+  });
+});
+
+test.describe('[r-adr-0046] online dice animation', () => {  test('test-e2e-027 [r-adr-0046] online roll animates the 3D dice on the board', async ({
     page,
   }) => {
     // Regression: online matches never run the local engine, so `rollSignal` stayed 0

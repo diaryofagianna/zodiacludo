@@ -65,7 +65,7 @@ interface PlayingHudProps {
   onCopyRoomLink: () => void;
   muted: boolean;
   onToggleMute: () => void;
-  onResetCamera: () => void;
+  onResetCamera?: () => void;
   cameraLocked?: boolean;
   onToggleCameraLock?: () => void;
   onZoomIn?: () => void;
@@ -337,15 +337,17 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
                 {cameraLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
               </button>
             )}
-            <button
-              type="button"
-              onClick={onResetCamera}
-              aria-label={t.resetCameraTitle}
-              title={t.resetCameraTitle}
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#FAF0DC] border border-[#321E14]/35 text-[#321E14] flex items-center justify-center shadow-md hover:bg-[#FAD282] transition-colors cursor-pointer"
-            >
-              <Compass className="w-4 h-4" />
-            </button>
+            {onResetCamera && (
+              <button
+                type="button"
+                onClick={onResetCamera}
+                aria-label={t.resetCameraTitle}
+                title={t.resetCameraTitle}
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#FAF0DC] border border-[#321E14]/35 text-[#321E14] flex items-center justify-center shadow-md hover:bg-[#FAD282] transition-colors cursor-pointer"
+              >
+                <Compass className="w-4 h-4" />
+              </button>
+            )}
             <SettingsMenu
               lang={lang}
               onChangeLang={onChangeLang}

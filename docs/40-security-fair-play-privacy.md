@@ -150,6 +150,8 @@ quyền:
 
 ngưỡng cảnh báo để xem xét thủ công: thắng trên 70% trong 50 ván trở lên, hoặc trên 90% trong 20 ván trở lên. ván bị gắn cờ vẫn chơi tiếp được nhưng không cộng điểm cho đến khi xem xong.
 
+hai bề mặt client thêm ở đợt này không nới lỏng biên giới trên. Bàn 2d khi thiếu WebGL hoặc mất drawing context (`req-cli-018`) chỉ vẽ lại danh sách nước mà server đã cho chính ghế đó và gọi lại đúng handler của phiên đang chạy, nên nó không mở thêm thông tin riêng tư nào và không cho đi hộ ghế khác. Màn kết quả online (`req-proto-016`) chỉ hiển thị những gì đã nằm trong `matchended` gửi cho các ghế trong ván, gồm cả nhãn bỏ cuộc của ghế rời giữa trận, không suy thêm dữ liệu cá nhân (`req-sec-009`).
+
 ## bảng xếp hạng và chống lạm dụng
 
 điều kiện tính điểm (sáu điều kiện ở 01 §6.3, hàm ở 32) và giới hạn chống cày điểm (3 ván mỗi cặp mỗi tuần, 3 đối thủ, 10 ván, `pair_history`) ở 33. điểm theo thứ hạng, không elo: [adr-0008](adr/ADR-0008-leaderboard-scoring.md).
@@ -309,3 +311,4 @@ người chơi bấm báo cáo
 | 2026-12-23 | rate limit tạo/tham gia/reconnect kiểm cả bucket IP băm lẫn guest id; guest id không còn thay được bucket IP | diaryofagianna |
 | 2026-12-23 | báo cáo chat ghi hàng đợi `reports` ở D1 (người báo, người bị báo, ván, seq + bản sao tin, 90 ngày), có rate limit 10/phút; HUD online gửi `report` và nút emoji gửi đúng nội dung | diaryofagianna |
 | 2026-12-23 | resume token phòng online chuyển sang cookie HttpOnly `zl_resume`; replay nhận cookie hoặc Bearer cũ (risk-016) | diaryofagianna |
+| 2026-12-24 | ghi biên giới tin cậy cho hai bề mặt client mới: bàn 2d chỉ tái hiển thị `legalMoves` của chính ghế, màn kết quả online chỉ hiển thị dữ liệu đã broadcast trong `matchended` | diaryofagianna |

@@ -21,7 +21,7 @@ yêu cầu miền `req-cli-*` chia ba nơi: bố cục, i18n và tiếp cận �
 | truy cập | wcag 2.1 aa: 44 px, 16 px, tương phản 4.5:1 và 3:1 |
 | cài được | pwa cài trên ios và android, offline shell |
 
-ràng buộc: chỉ web (không native); webgl2 bắt buộc; thiếu webgl2 thì chỉ hiện màn hình cảnh báo.
+ràng buộc: chỉ web (không native); 3d cần webgl2; thiếu webgl2 hoặc mất drawing context thì bàn 2d thay thế vẫn chơi được (`req-cli-018`).
 
 ## stack
 
@@ -89,7 +89,7 @@ nguyên tắc:
 | net | kết nối online (v1.1, 30) | engine | react, three.js |
 | game | hình học bàn, danh mục 12 con giáp (`boardGeometry`, `characters`) | — | react, three.js |
 | scene | cảnh 3d: bàn, xúc xắc, vật liệu, linh vật GLB và builder, boot, ảnh chụp (22) | engine, mascots, game | net |
-| components | màn hình và widget: `ScreenOverlays`, `PlayingHud`, `GameModals`, `BootScreen`, `CharacterSelector`, `DiceTray`, `RulesModal`, `RecordsModal`, `ReplayModal`, `ErrorBoundary`, `HorsePiece`, `LanguageSwitcher`, `SeatShapeBadge`, `GameIconPicture` | ui, scene | engine |
+| components | màn hình và widget: `ScreenOverlays`, `PlayingHud`, `GameModals`, `BootScreen`, `BoardFallback`, `CharacterSelector`, `DiceTray`, `RulesModal`, `RecordsModal`, `ReplayModal`, `ErrorBoundary`, `HorsePiece`, `LanguageSwitcher`, `SeatShapeBadge`, `GameIconPicture` | ui, scene | engine |
 
 chiều phụ thuộc một hướng: ui và scene gọi engine, engine không gọi lại. net chỉ chuyển message thành command và event, không chứa luật. mascots là lá: không module nào bị nó gọi ngược, và nó không biết luật.
 
@@ -104,7 +104,7 @@ chiều phụ thuộc một hướng: ui và scene gọi engine, engine không g
 | lựa chọn | `selectedHorse`, `selectedDieFilter` | ui → cảnh |
 | tín hiệu | `rollSignal`, `cameraResetSignal`, `cameraLocked`, `zoomSignal`, `exportImageSignal` | ui → cảnh |
 | ý định | `onRollDice`, `onSelectHorse`, `onExecuteMove`, `onAmbiguousMove` | cảnh → ui |
-| vòng đời | `onSceneReady` | cảnh → ui |
+| vòng đời | `onSceneReady`, `onUnavailable` (`no-webgl` \| `context-lost`) | cảnh → ui |
 
 - `legalMoves` do engine tính; `useGameSession` gom chúng theo ô đích bằng `groupMovesByDestination` (khóa `toZone:toProgress`). `onSelectHorse` của cảnh chỉ báo ý định chọn quân; ui quyết định: quân có một đích thì `handleExecuteMove` ngay, có từ hai đích thì giữ quân ở trạng thái chọn (`selectedHorse`) để cảnh vẽ vòng sáng các đích và `onExecuteMove` từ vòng được chọn mới đi. `PlayingHud` không hiển thị hàng nút gợi ý nước đi phía trên thanh xúc xắc và cảnh không kiểm luật (nguyên tắc 3).
 - cảnh chỉ vẽ vòng sáng ô đích khi quân đang chọn có từ hai đích trở lên (`destGroups.size < 2` thì bỏ qua); bàn phím `1`–`4` chọn quân, `enter` xác nhận vòng đang chọn.
@@ -113,6 +113,8 @@ chiều phụ thuộc một hướng: ui và scene gọi engine, engine không g
 - tiếng lắc xúc xắc ở ván online cũng do `useOnlineRoom` phát: `onEvent('rolled')` gọi `soundFx.playDiceRoll()` cho mọi ghế (adr-0046). `handleOnlineRoll` chỉ gọi `soundFx.unlock()` rồi gửi lệnh tung; `handleRoll` không gọi `localHandleRoll` khi online nên tiếng không phát đôi. `moved`/`rolled` của server mang thêm `kind`/`toZone`/`finishes`/`skipped` để `useOnlineRoom` phát `hop`, `deploy`, `kick`, `finishSlot`, `noMoves` cho mọi ghế như ván local (docs/30).
 - `exportImageSignal` dùng cho ảnh chia sẻ; không ảnh hưởng state ván.
 - linh vật nạp từ GLB qua `zodiacGlbModels`; cảnh chỉ gọi `createCharacterPiece` và không biết quân đến từ GLB hay builder thủ tục.
+- màn kết quả online không có màn hình riêng: `useOnlineRoom` giữ `lastMatchEnded`, `App` suy ra ván đã kết thúc từ snapshot và dựng lại `VictoryModal` (vẫn ở screen `playing`, `PlayingHud` bị ẩn) với `serverStandings` do `serverStandingsToRows` trong `src/game/onlineStandings.ts` ghép từ `matchended.standings` và metadata ghế của snapshot (`req-proto-016`). Nếu reconnect chỉ còn snapshot `ENDED` mà không có lại `matchended`, rows cục bộ được dùng thay.
+- khi cảnh báo không dùng được (`onUnavailable` với `no-webgl` hoặc `context-lost`), `App` thay toàn bộ khối cảnh bằng `BoardFallback.tsx`: bàn 2d vẽ bằng svg từ `boardGeometry`, vẫn liệt kê ô đích và gửi đúng `handleRoll`/`handleExecuteMove` của session đang chạy, kèm nút thử lại 3d (`req-cli-018`). đây là ngoại lệ có chủ đích của quy tắc "không hiển thị hàng nút gợi ý nước đi": hết đường chạm trên bàn 3d thì danh sách nước là cách duy nhất để đi tiếp, và nó chỉ tồn tại khi bàn 3d vắng mặt. ván online dùng cùng khối vì `legalMoves` và `canHumanAct` lấy từ snapshot server. Bốn điều khiển chỉ dành cho cảnh 3d (khoá góc nhìn, đặt lại góc nhìn, zoom, xuất ảnh bàn cờ) bị ẩn khi bàn 2d đang hiện vì không có ai tiêu thụ tín hiệu của chúng.
 
 ## quản lý state
 
@@ -230,6 +232,7 @@ lớp `net` chỉ tồn tại từ v1.1; message, `seq`, snapshot và reconnect 
 | req-cli-015 | hiển thị đúng bốn trạng thái kết nối | test-e2e-007 |
 | req-cli-016 | hiện nút lấy lại quyền khi bot điều khiển | test-e2e-009 |
 | req-cli-017 | bot và tại chỗ chạy offline sau lần tải đầu | test-e2e-005 |
+| req-cli-018 | mất webgl hoặc mất drawing context thì bàn 2d thay thế vẫn tung và đi được, kèm nút thử lại 3d | test-e2e-032 |
 
 ngân sách bundle (shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip, mỗi mô hình ≤ 150 kb) là `req-ops-008`, kiểm bằng `test-perf-002`; chi tiết ở 22 và 41. gate `check:bundles` chỉ tính JS gzip; css/font/tổng asset chỉ in tham khảo.
 
@@ -250,3 +253,4 @@ ngân sách bundle (shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip,
 | 2026-12-22 | tiếng lắc xúc xắc online do `useOnlineRoom.onEvent('rolled')` phát (`soundFx.playDiceRoll()`), `handleOnlineRoll` chỉ `unlock()`; âm khác của local chưa có ở online (adr-0046) | diaryofagianna |
 | 2026-12-23 | đồng bộ tài liệu với code: react 19 + tailwind, three.js trực tiếp (không r3f/drei/gsap/zustand/i18next/tanstack/vitest), engine là `src/game/rules.ts`, bot chạy main thread với setTimeout 620–880 ms | diaryofagianna |
 | 2026-12-24 | ghi rõ ngân sách bundle 300/400 kb chỉ tính JS gzip (css/font/tổng asset chỉ tham khảo) cho khớp `check:bundles` | diaryofagianna |
+| 2026-12-24 | thêm `BoardFallback.tsx` (bàn 2d tung và đi được khi thiếu WebGL2 hoặc mất drawing context, `req-cli-018`), luồng kết quả online trong `GameModals.tsx` vẽ theo `matchended.standings` qua `src/game/onlineStandings.ts`, menu tạm online nối đúng luồng `leave`/forfeit | diaryofagianna |

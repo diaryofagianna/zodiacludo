@@ -33,6 +33,8 @@ export interface ThreeBoardCanvasProps {
   onExecuteMove: (move: MoveOption) => void;
   onAmbiguousMove?: (moves: MoveOption[]) => void;
   onSceneReady?: () => void;
+  /** Lets the owner swap in a playable 2D surface instead of only covering the board. */
+  onUnavailable?: (reason: 'no-webgl' | 'context-lost') => void;
 }
 
 export interface HorseAnimTrack {

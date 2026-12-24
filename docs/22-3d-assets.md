@@ -131,7 +131,7 @@ các module cảnh 3d đã có, đọc ngày 2026-12-21. đường dẫn trong b
 | `zodiac/shared.ts` | `buildZodiacPiece` dựng đế tiện, vòng cổ vàng, bóng tiếp đất, mắt có đốm sáng và biểu cảm theo ghế cho đường dự phòng thủ tục | 12 wrapper tại `src/scene/zodiac/builders/<id>.ts` re-export `src/mascots/<id>.ts` |
 | `clayEarthBootScene.ts` | cảnh boot đất sét, `mountClayEarthBootScene` | trả `BootSceneHandle`; 4 linh vật con giáp quay theo tiếp tuyến cục bộ quỹ đạo nghiêng (hiển thị ngay `classic`, nạp bất đồng bộ GLB/thủ tục kèm pop-in), đĩa sáng tiếp đất theo màu ghế, nghiêng vào cua, nhún phi và co giãn đất sét |
 | `avatarSnapshotClient.ts` | ảnh chụp 3d của từng con giáp cho bộ chọn | tải `characterAvatarSnapshots.ts` theo nhu cầu, lớp cache duy nhất theo `seat:character`, tự xoá cache khi mất WebGL context hoặc gọi `disposeCharacterAvatarRig`; rig chụp dùng cùng tone mapping ACES, exposure 0.92, đèn 3 điểm và môi trường PMREM như bàn cờ (`threeBoardRuntime.ts`) để màu ảnh khớp màu quân |
-| `ThreeBoardCanvas.tsx` | component React gắn canvas WebGL2 và mount `threeBoardRuntime` (`mountThreeBoardScene`) | `SceneMode` gồm `BOOT`, `SHOWCASE`, `PLAYING`, `VICTORY`; nhận `legalMoves` và phát ý định lên trên, không tự quyết định luật |
+| `ThreeBoardCanvas.tsx` | component React gắn canvas WebGL2 và mount `threeBoardRuntime` (`mountThreeBoardScene`); báo lên `onUnavailable` với `no-webgl` hoặc `context-lost` để `App` thay bàn 2d (`req-cli-018`) | `SceneMode` gồm `BOOT`, `SHOWCASE`, `PLAYING`, `VICTORY`; nhận `legalMoves` và phát ý định lên trên, không tự quyết định luật |
 
 màu ghế trong mã: `Đỏ`, `Xanh Lá`, `Vàng`, `Xanh Dương`, khớp bảng màu ở 10. bảng `BOARD_PALETTE` dùng tông đất nung, kem, mực navy và vàng — đây là bảng màu của cảnh, không phải token giao diện.
 
@@ -302,3 +302,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-23 | sửa mục draw call theo số đo thiết bị thật (126/145 max, ngưỡng 160); ghi rõ ngân sách 300/400 kB là JS gzip và `check:bundles` in thêm css/font/tổng asset; bỏ mô tả ảnh boot không tồn tại | diaryofagianna |
 | 2026-12-24 | ghi kết quả cuối pc-002 trên thiết bị tầm thấp Samsung Galaxy S10+ (109 draw call, 59,88 fps ≥ 30 ở mức `cao`) và đóng `risk-002` | diaryofagianna |
 | 2026-12-24 | đồng bộ câu chữ ngân sách với gate: 300/400 kb là JS gzip, css/font/tổng asset chỉ tham khảo; bỏ "r3f" và `useFrame` (three.js trực tiếp, `mountThreeBoardScene` + `requestAnimationFrame`); ngưỡng draw call trong bảng hiệu năng và `req-cli-006` sửa từ ≤ 80 cũ sang ≤ 160 đang áp dụng | diaryofagianna |
+| 2026-12-24 | `ThreeBoardCanvas` báo `onUnavailable` (`no-webgl` / `context-lost`) để UI thay bàn 2d theo `req-cli-018` | diaryofagianna |

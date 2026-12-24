@@ -57,3 +57,49 @@ test('test-e2e-006 [req-cli-003][ac-07] camera lock and reset controls are reach
     page.getByRole('button', { name: /Đặt lại góc nhìn|Reset camera|Сброс камеры/ }).first()
   ).toBeVisible();
 });
+
+test('test-e2e-032 [req-cli-018][ac-32] losing the WebGL context swaps in the playable 2D board of src/components/BoardFallback.tsx', async ({
+  page,
+}) => {
+  // Destination picking lives only in the 3D raycast, so a lost drawing context used to
+  // leave the player staring at a cover message inside a match they still controlled.
+  await enterHome(page);
+  await startBotMatch(page);
+  await expect(page.locator('[data-testid="three-board-canvas"] canvas')).toBeVisible({
+    timeout: 30_000,
+  });
+
+  const lost = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="three-board-canvas"] canvas');
+    const gl = el?.getContext('webgl2') ?? el?.getContext('webgl') ?? null;
+    const ext = gl?.getExtension('WEBGL_lose_context') ?? null;
+    if (!ext) return false;
+    ext.loseContext();
+    return true;
+  });
+  expect(lost, 'this browser can force a WebGL context loss').toBe(true);
+
+  const fallback = page.getByTestId('board-fallback');
+  await expect(fallback).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('three-board-canvas')).toHaveCount(0);
+  await expect(
+    fallback.getByText(/mất kết nối vẽ 3D|drawing context was lost|Контекст 3D/i)
+  ).toBeVisible();
+
+  const roll = page.getByTestId('board-fallback-roll');
+  const move = page.getByTestId('board-fallback-move').first();
+  await expect(roll).toBeVisible({ timeout: 30_000 });
+  await roll.click();
+  // A roll can be legal-move-less and auto-pass, so accept either the pad list or the
+  // human's next roll before treating the surface as playable.
+  await expect(move.or(roll)).toBeVisible({ timeout: 20_000 });
+  if (await move.isVisible()) {
+    await move.click();
+    // The move was accepted: the bot replies and the 2D surface hands the turn back.
+    await expect(roll).toBeVisible({ timeout: 30_000 });
+  }
+
+  await page.getByTestId('board-fallback-retry').click();
+  await expect(page.getByTestId('three-board-canvas')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('board-fallback')).toHaveCount(0);
+});
