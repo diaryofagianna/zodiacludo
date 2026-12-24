@@ -19,11 +19,13 @@ import {
   BOT_STEP_BACKOFF_MAX_MS,
   BOT_STEP_MAX_CONSECUTIVE_FAILURES,
   LOBBY_TTL_MS,
+  MAX_CHAT_HISTORY,
   SEATS,
   emptySeat,
   type ConnectionContext,
   type DedupeEntry,
   type BotStepBackoff,
+  type ChatDeltaState,
   type PersistedRoomState,
   type RoomActionOutcome,
   type RoomLifecycle,
@@ -141,6 +143,46 @@ export class RoomCoreState {
       corrupt: this.corrupt,
       botBackoff: this.botBackoff,
     };
+  }
+
+  /**
+   * Small persisted delta for chat-only messages (DIA-163): bounded chat history,
+   * seq counter, dedupe window and the chat events needed by the match archive.
+   * Avoids rewriting the full room state (bounded by `MAX_CHAT_HISTORY`) on every line.
+   */
+  serializeChatDelta(): ChatDeltaState {
+    return {
+      chat: [...this.chat],
+      seq: this.seq,
+      dedupe: Array.from(this.dedupe.entries()),
+      chatEvents: this.events.filter((ev) => ev.type === 'chat').slice(-MAX_CHAT_HISTORY),
+    };
+  }
+
+  /** Rehydrate a chat delta on top of the full room state, keeping seq monotonic. */
+  applyChatDelta(delta: ChatDeltaState | undefined): void {
+    if (!delta || typeof delta !== 'object') return;
+    if (Array.isArray(delta.chat)) {
+      this.chat = delta.chat.slice(-MAX_CHAT_HISTORY);
+    }
+    if (typeof delta.seq === 'number' && delta.seq > this.seq) {
+      this.seq = delta.seq;
+    }
+    if (Array.isArray(delta.dedupe)) {
+      for (const [cmdId, entry] of delta.dedupe) {
+        if (!this.dedupe.has(cmdId)) this.dedupe.set(cmdId, entry);
+      }
+      this.pruneDedupe(Date.now());
+    }
+    if (Array.isArray(delta.chatEvents)) {
+      const seen = new Set(this.events.map((ev) => ev.seq));
+      for (const ev of delta.chatEvents) {
+        if (seen.has(ev.seq)) continue;
+        this.events.push(ev);
+        seen.add(ev.seq);
+      }
+      this.events.sort((a, b) => a.seq - b.seq);
+    }
   }
 
   getLifecycle(): RoomLifecycle {

@@ -25,8 +25,8 @@ import { RoomCore } from '../workers/room/core.ts';
 import { isRankedEligible } from '../workers/room/coreTypes.ts';
 import { authClient } from '../src/game/authClient.ts';
 import { flushArchiveToD1, isoWeekKey, passesAntiFarmingGate } from '../workers/room/db.ts';
-import worker, { RateLimitShardDurableObject } from '../workers/room/index.ts';
-import { hashResumeToken } from '../workers/room/security.ts';
+import worker, { LEADERBOARD_CACHE_EDGE_S, RateLimitShardDurableObject, REPLAY_EVENT_LIMIT } from '../workers/room/index.ts';
+import { generateResumeToken, hashResumeToken } from '../workers/room/security.ts';
 import { buildOnlineReplay } from '../src/game/onlineReplay.ts';
 import { legalMoves, RULES_VERSION } from '../src/game/rules.ts';
 
@@ -1071,6 +1071,102 @@ await check('test-sec-032 [req-sec-002][req-sec-008]: cookie-bearing auth POSTs 
   const logout = await post('/api/auth/logout', '{}', { 'content-type': 'application/json', cookie });
   assert.equal(logout.status, 200);
   assert.equal(countLiveSessions(), 0, 'valid JSON logout revokes the session family');
+});
+
+await check('test-sec-034 [req-be-004][r-adr-0042]: replay match_events query is bounded and reports truncation', async () => {
+  const sql = [];
+  const bound = [];
+  const events = Array.from({ length: REPLAY_EVENT_LIMIT + 1 }, (_, i) => ({
+    seq: i + 1,
+    type: 'rolled',
+    at: i,
+    v: 2,
+    actor: 'bot:1',
+    payload: '{}',
+  }));
+  const db = {
+    prepare(query) {
+      sql.push(query);
+      const stmt = {
+        bind(...values) {
+          bound.push(...values);
+          return stmt;
+        },
+        async all() {
+          if (query.includes('match_players')) return { results: [{ 1: 1 }] };
+          if (query.includes('FROM matches')) {
+            return { results: [{ id: 'm-long', rules_version: RULES_VERSION, replay_expires_at: null }] };
+          }
+          return { results: events };
+        },
+      };
+      return stmt;
+    },
+  };
+  const token = generateResumeToken();
+  const res = await worker.fetch(
+    new Request('https://api.zodiac.example/api/matches/m-long/replay', {
+      headers: { authorization: `Bearer ${token}` },
+    }),
+    { DB: db, PUBLIC_REPLAY_ENABLED: 'true' },
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.events.length, REPLAY_EVENT_LIMIT, 'response never exceeds the event cap');
+  assert.equal(body.truncated, true, 'client is told the log was truncated');
+  const eventSql = sql.find((q) => q.includes('FROM match_events'));
+  assert.ok(eventSql.includes('LIMIT ?'), 'match_events query has an explicit LIMIT');
+  assert.ok(bound.includes(REPLAY_EVENT_LIMIT + 1), 'limit fetches one extra row to detect truncation');
+  assert.equal(res.headers.get('cache-control'), 'no-store', 'participant replay stays private');
+});
+
+await check('test-sec-035 [r-adr-0008][req-ops-007]: leaderboard uses a short edge/browser TTL and Cache API', async () => {
+  const store = new Map();
+  const realCaches = globalThis.caches;
+  globalThis.caches = {
+    default: {
+      async match(req) {
+        return store.get(req.url);
+      },
+      async put(req, res) {
+        store.set(req.url, res);
+      },
+    },
+  };
+  try {
+    let reads = 0;
+    const db = {
+      prepare() {
+        return {
+          bind() {
+            return this;
+          },
+          async all() {
+            reads += 1;
+            return { results: [{ account_id: 'acc-1', points: 12, games: 10, wins: 4, updated_at: 1 }] };
+          },
+        };
+      },
+    };
+    const env = { DB: db, LEADERBOARD_ENABLED: 'true', ALLOWED_ORIGINS: 'https://diaryofagianna.github.io' };
+    const url = 'https://zodiac-ludo-worker.diaryofagianna.workers.dev/api/leaderboard';
+    const first = await worker.fetch(new Request(url, { headers: { origin: 'https://diaryofagianna.github.io' } }), env);
+    assert.equal(first.status, 200);
+    assert.equal(reads, 1);
+    const cacheControl = first.headers.get('cache-control') ?? '';
+    assert.ok(cacheControl.includes('public') && cacheControl.includes('max-age=30'), `short browser TTL: ${cacheControl}`);
+    assert.ok(cacheControl.includes(`s-maxage=${LEADERBOARD_CACHE_EDGE_S}`), `short edge TTL: ${cacheControl}`);
+    assert.equal(first.headers.get('access-control-allow-origin'), 'https://diaryofagianna.github.io');
+    const body = await first.json();
+    assert.equal(body.entries.length, 1);
+
+    const second = await worker.fetch(new Request(url, { headers: { origin: 'https://diaryofagianna.github.io' } }), env);
+    assert.equal(second.status, 200);
+    assert.equal(reads, 1, 'a cached response does not read D1 again within the TTL');
+    assert.equal((await second.json()).entries.length, 1);
+  } finally {
+    globalThis.caches = realCaches;
+  }
 });
 
 console.log(`\nv12.test.mjs: ${passed} passed`);

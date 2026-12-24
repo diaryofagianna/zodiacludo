@@ -1,5 +1,6 @@
 export { RoomCore } from './coreRoom.ts';
 export type {
+  ChatDeltaState,
   ConnectionContext,
   MatchArchivePayload,
   PersistedRoomState,

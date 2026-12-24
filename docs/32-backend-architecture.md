@@ -136,7 +136,7 @@ create table rate (
 - `events` là log đầy đủ để replay và khôi phục; `actor` và `reason` cần cho kiểm toán quyết định của bot.
 - `resume_hash` thay vì token thô: lộ storage không lộ token.
 - `dedupe` giữ 256 command gần nhất để gửi lại không áp dụng hai lần (`req-proto-013`).
-- không lưu nội dung chat lâu dài; chỉ lưu bản sao tin bị báo cáo trong d1.
+- lịch sử chat tối đa 50 tin (`MAX_CHAT_HISTORY`) lưu trong khoá `room_chat_v1` riêng, chỉ ghi delta nhỏ (`chat`, `seq`, `dedupe`, tối đa 50 `chat` event) cho message `chat` thay vì ghi lại toàn bộ `room_state_v2`; mỗi lần commit trạng thái đầy đủ sẽ ghi đè rồi xoá khoá delta (`test-e2e-035`, DIA-163). Không lưu nội dung chat lâu dài; chỉ lưu bản sao tin bị báo cáo trong d1.
 
 ### khôi phục
 
@@ -268,6 +268,8 @@ function isRankedEligible(m: Match): boolean {
 
 - khi `matchended`, do chép `events` sang `match_events` (batch ≤ 100 dòng mỗi transaction).
 - `matches.replay_expires_at = endedAt + 30 ngày`.
+- `GET /api/matches/{id}/replay` giới hạn `match_events` ở `REPLAY_EVENT_LIMIT = 5000` dòng (`LIMIT ?` lấy thêm 1 dòng để đặt cờ `truncated` mà không cần thêm truy vấn); replay cần `matchended` nên ván bị cắt giữa chừng sẽ không dựng được thay vì trả response không giới hạn (`test-sec-034`, DIA-161).
+- `GET /api/leaderboard` dùng Cache API với `cache-control: public, max-age=30, s-maxage=60, stale-while-revalidate=30` thay cho `no-store`, khoá theo URL + `Origin` (tôn trọng `Vary`), điểm mới thấy trong ≤ 60 giây (`test-sec-035`, DIA-162).
 - worker `GET /api/matches/{id}/replay` **luôn** kiểm tra quyền "người trong ván": header `Authorization: Bearer <resumeToken>` được băm và so với `match_players.participant_token_hash` (migration `0002`, `test-sec-016`); cờ `PUBLIC_REPLAY_ENABLED` là cổng bật tính năng, **không** phải công tắc công khai — bật cờ mà không có token hợp lệ vẫn trả `403 replay_forbidden` (`risk-012`, `adr-0042`).
 - cron xoá `match_events` hết hạn và `reports` quá 90 ngày.
 - replay **must** dựng lại bằng cùng `rulesVersion`; nếu thiếu version, trả `replay_unavailable`.
@@ -377,3 +379,4 @@ bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. nh�
 | 2026-12-22 | đồng bộ v1.2.0: replay đã bật cờ cùng client/UI nhưng vẫn participant-gated; ghi nhận trạng thái OIDC prod (`providers: []`, chờ secret) | diaryofagianna |
 | 2026-12-22 | làm rõ retention shard rate limit: prune bucket 24 giờ khi ghi, khoá có thể là guest id thô | diaryofagianna |
 | 2026-12-23 | alarm: mọi batch phòng còn sống đều `setAlarm` (batch chỉ đọc chỉ đặt khi hạn lớn hơn `now`); `GET /api/rooms/:code` chặn origin trước khi đọc trạng thái và giới hạn theo ip băm (`lookup_1m`) | diaryofagianna |
+| 2026-12-24 | P1 bảo mật/tải: mở rộng shard sang `auth_start`, POST `/api/auth/*` đổi phiên bắt buộc JSON, bot lỗi lùi alarm 250 ms→30 s; tách delta chat `room_chat_v1`, giới hạn replay `match_events` 5000 dòng và cache leaderboard 30/60 giây (`test-sec-031/032/034/035`, `test-e2e-033/035`) | diaryofagianna |

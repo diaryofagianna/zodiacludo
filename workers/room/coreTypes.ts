@@ -90,6 +90,8 @@ export interface RoomActionOutcome {
   replaceConnectionId?: string | null;
   /** Whether durable room state changed and should be committed before broadcasting. */
   mutated: boolean;
+  /** Chat-only mutation: persist a bounded chat delta instead of rewriting all room state (DIA-163). */
+  chatDelta?: boolean;
   /** Match archive ready to flush asynchronously to D1 once `matchended` occurs. */
   archiveReady?: MatchArchivePayload | null;
   /** Moderation row ready to insert into D1 `reports` after a chat report. */
@@ -180,6 +182,14 @@ export interface PersistedRoomState {
   corrupt: boolean;
   /** Optional for older persisted rooms; restored as `null` when absent. */
   botBackoff?: BotStepBackoff | null;
+}
+
+/** Bounded chat-only persistence delta written under `room_chat_v1` (DIA-163). */
+export interface ChatDeltaState {
+  chat: PersistedRoomState['chat'];
+  seq: number;
+  dedupe: Array<[string, DedupeEntry]>;
+  chatEvents: StoredRoomEvent[];
 }
 
 export function emptySeat(seat: SeatIndex): StoredSeatRecord {

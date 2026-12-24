@@ -913,4 +913,84 @@ check('test-e2e-033 [req-be-007][req-sec-005]: bot step failure backs off the al
   assert.ok(recovered.broadcast.some((m) => m.type === 'rolled'), 'the repaired bot rolls again');
 });
 
+await check('test-e2e-035 [req-be-007][req-sec-006]: chat writes a bounded delta without rewriting full room state', async () => {
+  const code = 'CH7235';
+  const store = new Map();
+  const writeCounts = new Map();
+  const alarms = [];
+  const state = {
+    storage: {
+      get: async (key) => store.get(key),
+      put: async (key, value) => {
+        writeCounts.set(key, (writeCounts.get(key) ?? 0) + 1);
+        store.set(key, structuredClone(value));
+      },
+      delete: async (key) => store.delete(key),
+      deleteAll: async () => store.clear(),
+      setAlarm: async (at) => alarms.push(at),
+    },
+    blockConcurrencyWhile: async (fn) => fn(),
+  };
+  const env = {
+    CHAT_ENABLED: 'true',
+    DB: {
+      prepare: () => ({
+        bind() {
+          return this;
+        },
+        run: async () => ({}),
+        all: async () => ({ results: [] }),
+      }),
+      batch: async () => [],
+    },
+  };
+  const room = new RoomDurableObject(state, env);
+  const sent = [];
+  const ws = {
+    send: (data) => sent.push(JSON.parse(data)),
+    close: () => {},
+    serializeAttachment: () => {},
+    deserializeAttachment: () => ({ connectionId: 'conn-1', roomCode: code, clientIpKey: 'ip_test' }),
+  };
+  const send = (payload) => room.webSocketMessage(ws, JSON.stringify({ v: 2, ...payload }));
+  await send({
+    type: 'hello',
+    roomCode: code,
+    intent: 'create',
+    guestId: 'g-host',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'Host',
+  });
+  assert.equal(sent[0].type, 'welcome');
+  await send({ type: 'ready', cmdId: 'rd-1', characterId: 'ty' });
+  await send({ type: 'updatesettings', cmdId: 'set-1', settings: { startingSeatMode: 1 } });
+  await send({ type: 'startmatch', cmdId: 'st-1' });
+
+  const fullBefore = writeCounts.get('room_state_v2') ?? 0;
+  const chatBefore = writeCounts.get('room_chat_v1') ?? 0;
+  const alarmsBefore = alarms.length;
+  for (let i = 1; i <= 3; i++) {
+    await send({ type: 'chat', cmdId: `chat-${i}`, text: `hello ${i}` });
+  }
+  assert.equal(writeCounts.get('room_state_v2') ?? 0, fullBefore, 'chat never rewrites the full room state');
+  assert.equal(writeCounts.get('room_chat_v1') ?? 0, chatBefore + 3, 'one bounded chat delta per message');
+  assert.equal(alarms.length, alarmsBefore, 'chat does not re-arm an immediate bot alarm');
+  assert.equal(store.get('room_chat_v1').chat.length, 3);
+  assert.ok(store.get('room_chat_v1').chatEvents.length >= 3, 'chat events kept for the match archive');
+  const chatSeq = store.get('room_chat_v1').seq;
+
+  // Evict the DO and rehydrate from storage: chat history and seq survive.
+  const revived = new RoomDurableObject(state, env);
+  const revivedSent = [];
+  await revived.webSocketMessage(
+    { ...ws, send: (data) => revivedSent.push(JSON.parse(data)) },
+    JSON.stringify({ v: 2, type: 'requestsnapshot', fromSeq: 0 }),
+  );
+  const snap = revivedSent.find((m) => m.type === 'snapshot');
+  assert.ok(snap, 'snapshot served after eviction');
+  assert.equal(snap.snapshot.room.chat.length, 3, 'chat survives eviction via the delta key');
+  assert.ok(snap.snapshot.seq >= chatSeq, 'seq stays monotonic');
+});
+
 console.log(`\nroomTimers.test.mjs: ${passed} passed`);

@@ -9,7 +9,7 @@ import {
   verifyAccessToken,
   type AuthEnv,
 } from './auth.ts';
-import { RoomCore, type PersistedRoomState } from './core.ts';
+import { RoomCore, type ChatDeltaState, type PersistedRoomState } from './core.ts';
 import { D1_BATCH_LIMIT, LEADERBOARD_MIN_GAMES, flushArchiveToD1, isoWeekKey, type D1DatabaseLike } from './db.ts';
 import { checkGlobalRateLimit, type GlobalRateLimitKind } from './rateShard.ts';
 import {
@@ -65,6 +65,7 @@ interface WebSocketLike {
 interface DurableObjectStorageLike {
   get<T = unknown>(key: string): Promise<T | undefined>;
   put<T = unknown>(key: string, value: T): Promise<void>;
+  delete?(key: string): Promise<void>;
   deleteAll(): Promise<void>;
   setAlarm(scheduledTime: number): Promise<void>;
 }
@@ -88,6 +89,13 @@ export interface Env extends AuthEnv {
 }
 
 const STORAGE_KEY_ROOM = 'room_state_v2';
+/** Chat-only delta key (DIA-163): bounded, never holds full game state. */
+const STORAGE_KEY_CHAT = 'room_chat_v1';
+/** Bound a single replay response so a long match cannot pull an unbounded event log (DIA-161). */
+export const REPLAY_EVENT_LIMIT = 5000;
+/** Short TTL for the unauthenticated leaderboard read model (DIA-162). */
+export const LEADERBOARD_CACHE_BROWSER_S = 30;
+export const LEADERBOARD_CACHE_EDGE_S = 60;
 
 /**
  * Loopback origins are trusted only while `ALLOW_LOCALHOST_ORIGINS` is explicitly enabled
@@ -157,10 +165,14 @@ export class RoomDurableObject {
   private async ensureCore(roomCode: string): Promise<RoomCore> {
     if (this.core) return this.core;
     const saved = await this.state.storage.get<PersistedRoomState>(STORAGE_KEY_ROOM);
-    this.core = new RoomCore(roomCode, saved ?? null, {
+    const core = new RoomCore(roomCode, saved ?? null, {
       chatEnabled: isWorkerFlagEnabled(this.env.CHAT_ENABLED),
     });
-    return this.core;
+    // Overlay chat-only writes that happened after the last full state commit (DIA-163).
+    const chatDelta = await this.state.storage.get<ChatDeltaState>(STORAGE_KEY_CHAT);
+    core.applyChatDelta(chatDelta);
+    this.core = core;
+    return core;
   }
 
   private async commitAndDispatch(
@@ -172,17 +184,27 @@ export class RoomDurableObject {
     if (core.getLifecycle() === 'expired') {
       await this.state.storage.deleteAll();
     } else {
-      if (outcome.mutated) {
-        await this.state.storage.put(STORAGE_KEY_ROOM, core.serialize());
+      if (outcome.chatDelta) {
+        // Chat is append-only into a bounded 50-message ring: writing the full room
+        // state on every line made chat the dominant storage cost (DIA-163).
+        await this.state.storage.put(STORAGE_KEY_CHAT, core.serializeChatDelta());
+      } else {
+        if (outcome.mutated) {
+          await this.state.storage.put(STORAGE_KEY_ROOM, core.serialize());
+          // Only a full commit may clear the chat delta; a read-only snapshot or
+          // ping must leave pending chat writes intact (DIA-163).
+          if (this.state.storage.delete) await this.state.storage.delete(STORAGE_KEY_CHAT);
+        }
       }
       // A Durable Object has one storage alarm slot, so every batch that leaves the room alive
       // must re-arm it. Non-mutating handlers (a `ping` refreshing `lastContactAt`, a snapshot
       // read) used to skip this: the object then slept on an alarm that no longer matched the
       // live deadlines, and the turn timer, heartbeat timeout, seat hold and bot steps stalled.
       // Mutating batches may arm at `now` on purpose (a bot seat plays immediately); read-only
-      // batches only arm a strictly-future deadline so a ping cannot wake the object in a loop.
+      // and chat-only batches only arm a strictly-future deadline so neither can wake in a loop.
       const nowMs = Date.now();
-      if (outcome.nextAlarmAt !== null && (outcome.mutated || outcome.nextAlarmAt > nowMs)) {
+      const mayArmNow = outcome.mutated && !outcome.chatDelta;
+      if (outcome.nextAlarmAt !== null && (mayArmNow || outcome.nextAlarmAt > nowMs)) {
         await this.state.storage.setAlarm(outcome.nextAlarmAt);
       }
     }
@@ -501,9 +523,7 @@ export class RoomDurableObject {
       if (!this.core) {
         const saved = await this.state.storage.get<PersistedRoomState>(STORAGE_KEY_ROOM);
         if (!saved) return;
-        this.core = new RoomCore(saved.roomCode, saved, {
-          chatEnabled: isWorkerFlagEnabled(this.env.CHAT_ENABLED),
-        });
+        this.core = await this.ensureCore(saved.roomCode);
       }
       const outcome = this.core.processTimers(Date.now());
       await this.commitAndDispatch(this.core, null, outcome);
@@ -604,18 +624,36 @@ export default {
       if (!row || (row.replay_expires_at !== null && row.replay_expires_at < Date.now())) {
         return jsonResponse({ error: 'replay_unavailable' }, 404, corsOrigin, replayCors);
       }
+      // Fetch one extra row to know whether the cap was hit without a second query.
       const eventsRes = await env.DB.prepare(
-        `SELECT seq, type, at, v, actor, payload FROM match_events WHERE match_id = ? ORDER BY seq ASC`,
+        `SELECT seq, type, at, v, actor, payload FROM match_events WHERE match_id = ? ORDER BY seq ASC LIMIT ?`,
       )
-        .bind(matchId)
+        .bind(matchId, REPLAY_EVENT_LIMIT + 1)
         .all();
-      return jsonResponse({ match: row, events: eventsRes.results }, 200, corsOrigin, replayCors);
+      const truncated = eventsRes.results.length > REPLAY_EVENT_LIMIT;
+      const events = truncated ? eventsRes.results.slice(0, REPLAY_EVENT_LIMIT) : eventsRes.results;
+      return jsonResponse({ match: row, events, truncated }, 200, corsOrigin, replayCors);
     }
 
     // Leaderboard is a v1.2 read model behind a Worker var (docs/41); default off.
     if (url.pathname === '/api/leaderboard' && request.method === 'GET') {
       if (!isWorkerFlagEnabled(env.LEADERBOARD_ENABLED, false)) {
         return jsonResponse({ error: 'leaderboard_disabled' }, 403, corsOrigin);
+      }
+      // Short edge/browser TTL instead of no-store: score updates are visible within
+      // one minute, while opening the board does not hit D1 on every request (DIA-162).
+      const cacheApi = (
+        globalThis as unknown as {
+          caches?: { default?: { match(req: Request): Promise<Response | undefined>; put(req: Request, res: Response): Promise<void> } };
+        }
+      ).caches?.default;
+      const cacheKey = new Request(url.toString(), {
+        method: 'GET',
+        headers: origin ? { origin } : undefined,
+      });
+      if (cacheApi) {
+        const hit = await cacheApi.match(cacheKey);
+        if (hit) return hit;
       }
       const rows = await env.DB.prepare(
         `SELECT l.account_id, l.points, l.games, l.wins, l.updated_at, a.display_name, a.mascot
@@ -625,7 +663,17 @@ export default {
       )
         .bind(LEADERBOARD_MIN_GAMES)
         .all();
-      return jsonResponse({ entries: rows.results }, 200, corsOrigin);
+      const res = jsonResponse({ entries: rows.results }, 200, corsOrigin, {
+        'cache-control': `public, max-age=${LEADERBOARD_CACHE_BROWSER_S}, s-maxage=${LEADERBOARD_CACHE_EDGE_S}, stale-while-revalidate=30`,
+      });
+      if (cacheApi) {
+        try {
+          await cacheApi.put(cacheKey, res.clone());
+        } catch {
+          // A cache write failure must never break the leaderboard read.
+        }
+      }
+      return res;
     }
 
     // Room lookup & WebSocket upgrade: strict `idFromName(roomCode)` routing (no KV/D1 lookup).

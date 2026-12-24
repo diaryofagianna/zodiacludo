@@ -415,7 +415,6 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-ops-003 | — | — | `—` | — | chưa có test |
 | req-ops-004 | — | — | `—` | — | chưa có test |
 | req-ops-006 | — | — | `—` | — | chưa có test |
-| req-ops-007 | — | — | `—` | — | chưa có test |
 | req-ops-008 | ac-28 | r-adr-0037 | `public/assets/zodiac` | — | tag trong mã nguồn (chưa có test) |
 | req-ops-008 | — | — | `—` | — | chưa có test |
 | req-prod-005, req-cli-011 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
@@ -501,6 +500,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-018 | ac-32 | — | `src/components/BoardFallback.tsx` | test-e2e-032 | pass (CI) |
 | req-be-007, req-sec-005 | — | — | `workers/room/core.ts` | test-e2e-033 | pass (CI) |
 | req-cli-002, req-ops-002 | — | — | `src/App.tsx` | test-e2e-034 | pass (CI) |
+| req-be-007, req-sec-006 | — | — | `workers/room/core.ts` | test-e2e-035 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-cli-006 | — | — | `src/perf/devicePerf.ts, src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
@@ -550,6 +550,8 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-005, req-sec-007, req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-031 | pass (CI) |
 | req-sec-002, req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-032 | pass (CI) |
 | req-sec-001, req-sec-003, req-cli-002 | — | — | `workers/room/security.ts` | test-sec-033 | pass (CI) |
+| req-be-004 | — | r-adr-0042 | `workers/room/auth.ts` | test-sec-034 | pass (CI) |
+| req-ops-007 | — | r-adr-0008 | `workers/room/auth.ts` | test-sec-035 | pass (CI) |
 | req-eng-005 | — | — | `src/game/bot.ts` | test-sim-001 | pass (CI) |
 | — | — | r-adr-0038, r-adr-0041 | `src/game/bot.ts` | test-sim-002 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
@@ -612,3 +614,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-24 | đợt 4 (nhóm đóng sớm): `fetchOnlineReplay` phân biệt 403/404/dữ liệu kém, kết quả online hiện `replayOnlineUnavailable` và dùng `replayOnlineTitle`, thêm `test-unit-064`, mở rộng `test-e2e-031` để kiểm nút replay online (và SSR kiểm thông báo 403); xoá `GameHud.tsx` và 36 khoá i18n chết (còn 303/key ngôn ngữ); generator ma trận gộp id trùng, đưa `test-prop-004`/`test-sim-001/002` vào ma trận, chỉ ghi `pass (CI)` cho dòng có `test-*` và liệt kê mã `req-*` danh mục chưa có test (`chưa có test`) — ma trận 153→200 dòng, 87 id duy nhất | diaryofagianna |
 | 2026-12-24 | đợt 5 (P1 bảo mật): `GET /api/auth/start` qua shard `auth_start` (10/10 phút + 30/ngày) trước khi ghi `auth_pending`, POST `/api/auth/*` đổi phiên bắt buộc `application/json`, bot lỗi lùi alarm 250 ms→30 s và dừng sau 6 lần; thêm `test-sec-031/032`, `test-e2e-033` (v12 14→16, proto 9→10, sec 20 giữ nguyên), ma trận 200→201 dòng | diaryofagianna |
 | 2026-12-24 | đợt 6 (CI/Pages): dời `test:sec` xuống sau build, `test-sec-001` fail nếu thiếu `dist/` + `scripts/scan-secrets.mjs` + `gitleaks` 8.24.2; thêm `public/404.html` & `spa-fallback.js` (`test-sec-033`, `test-e2e-034`, đóng risk-004/010); bật video/trace + upload artifact khi browser E2E fail; đối chiếu release gate với `ci.yml` | diaryofagianna |
+| 2026-12-24 | đợt 7 (backend tải): replay `match_events` có `LIMIT 5001` + cờ `truncated`, leaderboard cache Cache API 30/60 giây, chat ghi delta `room_chat_v1` thay vì toàn state; thêm `test-sec-034/035`, `test-e2e-035`, ma trận 202→204 dòng | diaryofagianna |

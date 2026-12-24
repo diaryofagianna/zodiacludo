@@ -441,7 +441,13 @@ export class RoomCoreGameplay extends RoomCoreState {
       at: nowMs,
     });
     this.storeDedupe(msg.cmdId, [event], nowMs);
-    return { direct: [], broadcast: [event], mutated: true, nextAlarmAt: this.getNextAlarmAt(nowMs) };
+    return {
+      direct: [],
+      broadcast: [event],
+      mutated: true,
+      chatDelta: true,
+      nextAlarmAt: this.getNextAlarmAt(nowMs),
+    };
   }
 
   protected handleReaction(
