@@ -175,6 +175,8 @@ interface VictoryModalProps {
   onQuitToTitle: () => void;
   canReplay?: boolean;
   onOpenReplay?: () => void;
+  /** Shown when the server replay could not be loaded or failed verification. */
+  replayUnavailable?: boolean;
 }
 
 export const VictoryModal: React.FC<VictoryModalProps> = ({
@@ -190,6 +192,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   onQuitToTitle,
   canReplay = false,
   onOpenReplay,
+  replayUnavailable = false,
 }) => {
   const [shared, setShared] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -436,6 +439,16 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
         )}
 
+        {isOnline && replayUnavailable && (
+          <p
+            role="status"
+            data-testid="online-replay-unavailable"
+            className="mt-3 rounded-2xl border border-[#C43C34]/45 bg-[#C43C34]/10 px-3 py-2 text-xs font-semibold text-[#8C2620]"
+          >
+            {t.replayOnlineUnavailable}
+          </p>
+        )}
+
         <div className="mt-4 flex flex-wrap gap-2">
           {/* A finished room has no rematch transition (docs/31), so the online flow
               never offers play-again — not even to the host. */}
@@ -454,6 +467,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             <button
               type="button"
               onClick={onOpenReplay}
+              title={isOnline ? t.replayOnlineTitle : undefined}
               className="h-12 px-4 rounded-2xl bg-[#E8EFCF] border border-[#321E14]/45 text-[#321E14] font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#FAD282] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Film className="w-4 h-4" />

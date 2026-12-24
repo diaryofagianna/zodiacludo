@@ -120,6 +120,7 @@ export const App: React.FC = () => {
   const [recordsTab, setRecordsTab] = useState<RecordsTab | null>(null);
   const [replayMatch, setReplayMatch] = useState<MatchRecord | null>(null);
   const [onlineReplay, setOnlineReplay] = useState<MatchRecord | null>(null);
+  const [onlineReplayUnavailable, setOnlineReplayUnavailable] = useState(false);
   const [sceneIssue, setSceneIssue] = useState<SceneFallbackReason | null>(null);
   const [sceneRetryKey, setSceneRetryKey] = useState(0);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -211,11 +212,22 @@ export const App: React.FC = () => {
     if (!online.lastMatchEnded || !ONLINE_API_BASE) return;
     const matchId = online.getMatchId();
     if (!matchId) return;
-    void fetchOnlineReplay(ONLINE_API_BASE, matchId).then((data) => {
-      if (!data) return;
-      const rebuilt = buildOnlineReplay(data.match, data.events, online.mySeat);
+    let cancelled = false;
+    setOnlineReplay(null);
+    setOnlineReplayUnavailable(false);
+    void fetchOnlineReplay(ONLINE_API_BASE, matchId, { attempts: 5, delayMs: 300 }).then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        setOnlineReplayUnavailable(true);
+        return;
+      }
+      const rebuilt = buildOnlineReplay(result.match, result.events, online.mySeat);
       if (rebuilt?.verified) setOnlineReplay(rebuilt.record);
+      else setOnlineReplayUnavailable(true);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [online.lastMatchEnded, online.mySeat]);
 
   const handleCreateRoom = useCallback(() => {
@@ -1132,6 +1144,7 @@ export const App: React.FC = () => {
           onPlayAgain={noop}
           onQuitToTitle={handleLeaveRoom}
           canReplay={onlineReplay !== null}
+          replayUnavailable={onlineReplayUnavailable}
           onOpenReplay={() => {
             if (onlineReplay) setReplayMatch(onlineReplay);
           }}

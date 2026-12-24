@@ -217,6 +217,37 @@ test.describe('[req-be-001][req-proto-002] online room (v1.1)', () => {
   });
 });
 
+/** Two humans start a room, then the guest leaves via pause → `remaining_human_wins` (docs/31). */
+async function finishOnlineByGuestLeave(host: Page, guest: Page): Promise<void> {
+  await enterOnline(host);
+  await host.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ }).click();
+  await expect(
+    host.getByText(/Phòng chờ trực tuyến|Online Room Lobby|Комната ожидания/)
+  ).toBeVisible({ timeout: 20_000 });
+  const code = await host.evaluate(() => {
+    const raw = window.localStorage.getItem('zodiacludo.online.resume.v1');
+    return raw ? ((JSON.parse(raw) as { roomCode?: string }).roomCode ?? null) : null;
+  });
+  expect(code).toMatch(/^[A-Z0-9]{6}$/);
+
+  await enterOnline(guest);
+  await guest.getByRole('textbox', { name: /Nhập mã phòng|Enter room code|Введите код/ }).fill(code!);
+  await guest.getByRole('button', { name: /^Vào phòng$|^Join$|^Войти$/ }).click();
+  await expect(
+    guest.getByText(/Phòng chờ trực tuyến|Online Room Lobby|Комната ожидания/)
+  ).toBeVisible({ timeout: 20_000 });
+
+  // Only the host's seat is auto-ready at `startmatch` (docs/31), so the guest opts in first.
+  await guest.getByRole('button', { name: /^Sẵn sàng$|^Ready$|^Готов$/ }).click();
+  await host.locator('[data-start="true"]').click();
+  await expect(host.locator('#victory-title')).toHaveCount(0);
+  await guest.getByRole('button', { name: /Tạm dừng|Pause|Пауза/ }).first().click();
+  await guest.getByRole('button', { name: /Về trang chủ|Back to home|На главную/ }).click();
+  await guest.getByRole('button', { name: /^Rời phòng$|^Leave room$|^Покинуть$/ }).click();
+  // The guest is back on the home screen, so its seat's `leave` command really was sent.
+  await expect(guest.locator('[data-start="true"]').first()).toBeVisible({ timeout: 20_000 });
+}
+
 test.describe('[req-proto-016] matchended results screen', () => {
   test('test-e2e-031 [req-proto-016][req-seat-011][ac-31] results in src/components/GameModals.tsx: a forfeited opponent ends the room and the survivor gets the server standings', async ({
     browser,
@@ -231,33 +262,7 @@ test.describe('[req-proto-016] matchended results screen', () => {
     const guestErrors: string[] = [];
     guest.on('pageerror', (e) => guestErrors.push(e.message));
 
-    await enterOnline(host);
-    await host.getByRole('button', { name: /Tạo phòng mới|Create Room|Создать комнату/ }).click();
-    await expect(
-      host.getByText(/Phòng chờ trực tuyến|Online Room Lobby|Комната ожидания/)
-    ).toBeVisible({ timeout: 20_000 });
-    const code = await host.evaluate(() => {
-      const raw = window.localStorage.getItem('zodiacludo.online.resume.v1');
-      return raw ? ((JSON.parse(raw) as { roomCode?: string }).roomCode ?? null) : null;
-    });
-    expect(code).toMatch(/^[A-Z0-9]{6}$/);
-
-    await enterOnline(guest);
-    await guest.getByRole('textbox', { name: /Nhập mã phòng|Enter room code|Введите код/ }).fill(code!);
-    await guest.getByRole('button', { name: /^Vào phòng$|^Join$|^Войти$/ }).click();
-    await expect(
-      guest.getByText(/Phòng chờ trực tuyến|Online Room Lobby|Комната ожидания/)
-    ).toBeVisible({ timeout: 20_000 });
-
-    // Only the host's seat is auto-ready at `startmatch` (docs/31), so the guest opts in first.
-    await guest.getByRole('button', { name: /^Sẵn sàng$|^Ready$|^Готов$/ }).click();
-    await host.locator('[data-start="true"]').click();
-    await expect(host.locator('#victory-title')).toHaveCount(0);
-    await guest.getByRole('button', { name: /Tạm dừng|Pause|Пауза/ }).first().click();
-    await guest.getByRole('button', { name: /Về trang chủ|Back to home|На главную/ }).click();
-    await guest.getByRole('button', { name: /^Rời phòng$|^Leave room$|^Покинуть$/ }).click();
-    // The guest is back on the home screen, so its seat's `leave` command really was sent.
-    await expect(guest.locator('[data-start="true"]').first()).toBeVisible({ timeout: 20_000 });
+    await finishOnlineByGuestLeave(host, guest);
 
     await expect(host.locator('#victory-title')).toBeVisible({ timeout: 20_000 });
     await expect(
@@ -271,11 +276,22 @@ test.describe('[req-proto-016] matchended results screen', () => {
     await expect(host.locator('[data-seat="3"][data-rank="excluded"]')).toBeVisible();
     // No play-again affordance: the room is `finished` and cannot be restarted (docs/31).
     await expect(host.locator('[data-start="true"]')).toHaveCount(0);
+    // DIA-157: a participant can open the archived online replay from the results screen,
+    // and the fallback notice is not shown when the archive loads (ADR-0042).
+    const replayButton = host.locator('button[title="Xem lại ván online"]');
+    await expect(replayButton).toBeVisible({ timeout: 20_000 });
+    await expect(host.getByTestId('online-replay-unavailable')).toHaveCount(0);
+    await replayButton.click();
+    await expect(host.locator('#replay-modal-title')).toBeVisible({ timeout: 10_000 });
+    await expect(host.getByText(/Bắt đầu ván/)).toBeVisible();
+    await host.getByRole('button', { name: /Đóng xem lại/ }).click();
+    await expect(host.locator('#replay-modal-title')).toHaveCount(0);
     expect(guestErrors).toEqual([]);
 
     await host.close();
     await guest.close();
   });
+
 });
 
 test.describe('[r-adr-0046] online dice animation', () => {  test('test-e2e-027 [r-adr-0046] online roll animates the 3D dice on the board', async ({

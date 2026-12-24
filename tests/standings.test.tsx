@@ -4,6 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BoardFallback } from '../src/components/BoardFallback.tsx';
 import { VictoryModal } from '../src/components/GameModals.tsx';
+import { fetchOnlineReplay } from '../src/game/onlineReplay.ts';
 import { serverStandingsToRows } from '../src/game/onlineStandings.ts';
 import type { SeatEndSummary } from '../src/game/protocol.ts';
 import {
@@ -306,6 +307,27 @@ test('[req-proto-016][req-seat-011][ac-31] online results in src/components/Game
   assert.doesNotMatch(html, /data-start="true"/);
   assert.match(html, /finished its match/);
   assert.match(html, /Replay/);
+  assert.doesNotMatch(html, /data-testid="online-replay-unavailable"/);
+  // DIA-157: a failed/expired replay fetch must explain why instead of hiding the button silently.
+  const unavailableHtml = renderToStaticMarkup(
+    React.createElement(VictoryModal, {
+      lang: 'en',
+      onChangeLang: noop,
+      gameState: ended,
+      serverStandings: rows,
+      isOnline: true,
+      muted: false,
+      onToggleMute: noop,
+      onPlayAgain: noop,
+      onQuitToTitle: noop,
+      canReplay: false,
+      replayUnavailable: true,
+      onOpenReplay: noop,
+    })
+  );
+  assert.match(unavailableHtml, /data-testid="online-replay-unavailable"/);
+  assert.match(unavailableHtml, /Replay unavailable \(expired or not authorized\)/);
+  assert.doesNotMatch(unavailableHtml, /Replay<\/button>/);
   // The local kick tally is not known online, so it is not claimed.
   assert.doesNotMatch(html, /kicks/);
 });
@@ -370,4 +392,41 @@ test('[req-cli-018][ac-32] BoardFallback in src/components/BoardFallback.tsx lis
   );
   assert.doesNotMatch(idleHtml, /data-testid="board-fallback-move"/);
   assert.match(idleHtml, /Waiting for the turn/);
+});
+
+test('test-unit-064 [req-be-004][r-adr-0042] fetchOnlineReplay distinguishes forbidden, unavailable and valid archives', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () => new Response('forbidden', { status: 403 })) as typeof fetch;
+    assert.deepEqual(await fetchOnlineReplay('https://worker.test', 'm1'), {
+      ok: false,
+      reason: 'forbidden',
+    });
+
+    globalThis.fetch = (async () => new Response('missing', { status: 404 })) as typeof fetch;
+    assert.deepEqual(await fetchOnlineReplay('https://worker.test', 'm1'), {
+      ok: false,
+      reason: 'unavailable',
+    });
+
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ match: null, events: [] }), { status: 200 })) as typeof fetch;
+    assert.deepEqual(await fetchOnlineReplay('https://worker.test', 'm1'), {
+      ok: false,
+      reason: 'unavailable',
+    });
+
+    const match = { id: 'm1', rules_version: '1.0.0', started_at: 1 };
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ match, events: [{ seq: 1, type: 'matchended', at: 2, payload: '{}' }] }), {
+        status: 200,
+      })) as typeof fetch;
+    assert.deepEqual(await fetchOnlineReplay('https://worker.test', 'm1'), {
+      ok: true,
+      match,
+      events: [{ seq: 1, type: 'matchended', at: 2, payload: '{}' }],
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

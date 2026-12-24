@@ -130,9 +130,22 @@ export function buildOnlineReplay(
     }
     if (row.type === 'matchstarted') startPayload = payload;
     else if (row.type === 'matchended') endPayload = payload;
-    else if (row.type === 'playerjoined' && isSeat(payload.seat)) joinedSeats.add(payload.seat);
+    // Native-bot placeholder joins carry only seat + characterId; real human joins
+    // carry displayName and/or ready (docs/31, DIA-157).
+    else if (
+      row.type === 'playerjoined' &&
+      isSeat(payload.seat) &&
+      (typeof payload.displayName === 'string' || payload.ready === true)
+    ) {
+      joinedSeats.add(payload.seat);
+    }
   }
   if (!endPayload || typeof endPayload.seed !== 'string') return null;
+  const standings = readStandings(endPayload.standings);
+  // Server standings exclude native-bot seats from ranking; use that to identify them.
+  for (const s of standings) {
+    if (s.excluded && isSeat(s.seat)) joinedSeats.delete(s.seat);
+  }
 
   const diceMode: DiceMode = startPayload.diceMode === 'two' || matchRow.dice_mode === 2 ? 'two' : 'one';
   const firstSeat = isSeat(startPayload.firstSeat) ? startPayload.firstSeat : 0;
@@ -252,7 +265,6 @@ export function buildOnlineReplay(
     }
   }
 
-  const standings = readStandings(endPayload.standings);
   const rebuiltStandings: SeatRank[] = getStandings(state);
   if (state.phase !== 'ENDED') verified = false;
   if (standings.length > 0) {
@@ -303,23 +315,50 @@ export function buildOnlineReplay(
   };
 }
 
-/** Fetch the participant-gated replay from D1; the resume token goes only in the header. */
-export async function fetchOnlineReplay(
+export type OnlineReplayFetch =
+  | { ok: true; match: OnlineMatchRow; events: OnlineEventRow[] }
+  | { ok: false; reason: 'forbidden' | 'unavailable' };
+
+async function fetchOnlineReplayOnce(
   apiBaseUrl: string,
   matchId: string,
-): Promise<{ match: OnlineMatchRow; events: OnlineEventRow[] } | null> {
+): Promise<OnlineReplayFetch> {
   try {
     // risk-016: resume token nằm trong cookie HttpOnly, không gửi qua header/JS.
     const res = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/matches/${encodeURIComponent(matchId)}/replay`, {
       credentials: 'include',
     });
-    if (!res.ok) return null;
+    if (res.status === 403) return { ok: false, reason: 'forbidden' };
+    if (!res.ok) return { ok: false, reason: 'unavailable' };
     const body = (await res.json()) as { match?: OnlineMatchRow; events?: OnlineEventRow[] };
-    if (!body.match || !Array.isArray(body.events)) return null;
-    return { match: body.match, events: body.events };
+    if (!body.match || !Array.isArray(body.events)) return { ok: false, reason: 'unavailable' };
+    return { ok: true, match: body.match, events: body.events };
   } catch {
-    return null;
+    return { ok: false, reason: 'unavailable' };
   }
+}
+
+/**
+ * Fetch the participant-gated replay from D1; the resume token goes only in the HttpOnly cookie.
+ * The Worker archives `matchended` to D1 asynchronously, so an immediate GET can briefly
+ * return 403/404 before `match_players` is written — retry before reporting unavailability.
+ */
+export async function fetchOnlineReplay(
+  apiBaseUrl: string,
+  matchId: string,
+  options: { attempts?: number; delayMs?: number } = {},
+): Promise<OnlineReplayFetch> {
+  const attempts = Math.max(1, options.attempts ?? 1);
+  const delayMs = options.delayMs ?? 300;
+  let last: OnlineReplayFetch = { ok: false, reason: 'unavailable' };
+  for (let i = 0; i < attempts; i += 1) {
+    last = await fetchOnlineReplayOnce(apiBaseUrl, matchId);
+    if (last.ok) return last;
+    if (i + 1 < attempts) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs * (i + 1)));
+    }
+  }
+  return last;
 }
 
 export async function fetchLeaderboard(
