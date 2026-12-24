@@ -61,9 +61,12 @@ if (withAccount === toml || withDatabase === withAccount) {
 let rendered = withDatabase;
 for (const key of ['main', 'migrations_dir']) {
   const field = new RegExp(`^(${key}\\s*=\\s*")([^"]+)(")`, 'm');
-  rendered = rendered.replace(field, (_, pre, value, post) =>
-    `${pre}${path.isAbsolute(value) ? value : path.resolve(root, value)}${post}`,
-  );
+  rendered = rendered.replace(field, (_, pre, value, post) => {
+    const absolute = path.isAbsolute(value) ? value : path.resolve(root, value);
+    // A Windows absolute path contains backslashes, which TOML reads as escape
+    // introducers ("C:\Users" is an invalid unicode escape). Emit the escaped body.
+    return `${pre}${JSON.stringify(absolute).slice(1, -1)}${post}`;
+  });
 }
 
 writeFileSync(out, rendered, 'utf8');
