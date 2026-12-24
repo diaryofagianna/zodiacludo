@@ -80,7 +80,7 @@ trạng thái hiện tại: cả 19 tài liệu đã có nội dung và đã gá
 | khóa idempotency | uuid v7 | 30 | 32 |
 | kiểm sau phát hành | pc-001 | 41 | 60, adr/ |
 
-tầng của test: `unit`, `prop`, `e2e`, `sec`, `proto`, `perf`, `i18n`, `a11y`; ví dụ `test-unit-011`, `test-prop-002`, `test-e2e-008`. yêu cầu sản phẩm ở 01 trích dẫn yêu cầu miền thay vì chép lại phát biểu của chúng.
+tầng của test: `unit`, `prop`, `sim`, `e2e`, `sec`, `proto`, `perf`, `i18n`, `a11y`, `load`; ví dụ `test-unit-011`, `test-prop-002`, `test-e2e-008`. yêu cầu sản phẩm ở 01 trích dẫn yêu cầu miền thay vì chép lại phát biểu của chúng.
 
 | đối tượng | quy ước | ví dụ |
 | --- | --- | --- |
@@ -158,3 +158,4 @@ không nằm trong 19 tài liệu gate ở trên: [chính sách dữ liệu](pri
 | 2026-12-22 | cập nhật số adr trong sổ quyết định lên 45 (adr-0041 … adr-0045) | diaryofagianna |
 | 2026-12-22 | cập nhật số adr trong sổ quyết định lên 46 (thêm adr-0046) | diaryofagianna |
 | 2026-12-22 | cập nhật số adr trong sổ quyết định lên 47 (thêm adr-0047 mặc định hai xúc xắc) | diaryofagianna |
+| 2026-12-24 | bổ sung `sim` và `load` vào danh sách tầng test cho khớp bảng tầng ở 50 | diaryofagianna |

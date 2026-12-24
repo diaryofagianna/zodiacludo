@@ -34,7 +34,7 @@ Giữ nguyên cơ chế **lưu** replay đã deploy (`match_events` 30 ngày, `m
 ## hệ quả
 
 - `ac-27` chuyển từ v1.1 sang v1.2; `test-e2e-013` là test v1.2, không phải nợ test của v1.1.
-- Cờ `PUBLIC_REPLAY_ENABLED` vẫn là biến Worker, mặc định `false`; `docs/41` ghi trạng thái "off theo ADR-0042", không phải "chờ bật".
+- Cờ `PUBLIC_REPLAY_ENABLED` là biến Worker, mặc định `false` trong mã (chỉ bật khi giá trị đúng bằng `"true"`); `wrangler.toml` đặt `"true"` sau khi các gate v1.2 xanh (2026-12-22), nên v1.2 mở replay cho người trong ván. `docs/41` ghi trạng thái theo ADR-0042.
 - `docs/30`, `docs/32`, `docs/33`, `docs/40`, `docs/41`, `docs/50`, `docs/61` được cập nhật để phân biệt rõ: **archive v1.1** / **truy xuất v1.2**.
 - Dữ liệu replay vẫn là dữ liệu cá nhân (tên/guest id trong event log); chính sách dữ liệu ở `docs/privacy-policy.md` nêu rõ thời gian giữ 30 ngày và cơ chế xoá, dù chưa có giao diện xem lại.
 

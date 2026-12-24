@@ -482,7 +482,7 @@ check('test-proto-012 [req-proto-013]: mutating commands require cmdId and enfor
   );
 });
 
-check('test-proto-006 [ac-25][req-proto-007] reconnect bằng resume token nhận snapshot khớp trạng thái server', () => {
+check('test-proto-006 [ac-25][req-prod-003][req-proto-007] reconnect bằng resume token nhận snapshot khớp trạng thái server', () => {
   const room = new RoomCore('RS6QX2');
   const t0 = 1_700_000_000_000;
 

@@ -32,7 +32,7 @@
 
 | id | gate | phạm vi | lý do | biện pháp bù đắp | xem lại | trạng thái |
 | --- | --- | --- | --- | --- | --- | --- |
-| exempt-001 | mục tiêu 3 / `test-perf-001` (độ trễ event online p95 ≤ 300 ms) | chỉ v1.0 (local/bot) | backend online thuộc v1.1; `ONLINE_ENABLED = false`, không có endpoint để đo | đã deploy Worker/D1 thật và đo bằng `k6`: 100 phòng đồng thời, `p(95) = 19 ms` (avg 13,08 ms, max 334 ms), 10.410/10.410 check `ws upgraded (101)` đạt — xem `41` và evidence `zodiacludo-v1.1-k6-prod.log` | v1.1 | closed |
+| exempt-001 | mục tiêu 3 / `test-perf-001` (độ trễ event online p95 ≤ 300 ms) | chỉ v1.0 (local/bot) | backend online thuộc v1.1; `ONLINE_ENABLED = false`, không có endpoint để đo | đã deploy Worker/D1 thật và đo bằng `k6`: 100 phòng đồng thời, `p(95) = 19 ms` (avg 13,08 ms, max 334 ms), 10.410/10.410 check `ws upgraded (101)` đạt — xem `41` (log k6 `zodiacludo-v1.1-k6-prod.log` chạy ngoài repo, chưa lưu trong repo) | v1.1 | closed |
 | exempt-002 | mục tiêu 2 (fps ≥ 30/60 trên thiết bị tham chiếu) | chỉ pipeline CI của v1.0 | CI không có iphone 17 pro max / android tầm trung; headless software WebGL không đại diện được thiết bị thật | `npm run measure:perf` đo proxy TTI/contrast trong CI; bản release có sẵn công cụ đo bật bằng `?perf=1` (`window.__zodiacPerf.snapshot()`, hướng dẫn ở `41`), bắt buộc chạy tay theo ma trận thiết bị ở `50` trước khi tag release; `risk-002` cho điện thoại tầm thấp đóng ngày 2026-12-24 sau khi xác nhận Samsung Galaxy S10+ là máy tầm thấp và đạt sàn 30 fps | đã đo 2026-12-23 trên iPhone và Android; đo trước 2027-01-05 | closed (2026-12-23: pc-002 đạt) |
 
 > đo cuối 2026-12-23: iPhone 17 Pro Max build `e916af6730a9` đạt draw call max **109** và `fpsAvg60s` **59,99** (raw 59,992001, trong dung sai 0,01); Android Samsung Galaxy S10+ (Android 12, Chrome) đo lại build `aabe6853075f` đạt draw call max **109** và fps **59,88** ≥ 30. `pc-002` đạt trên cả hai thiết bị tham chiếu; `exempt-002` đóng. `risk-002` đóng ngày 2026-12-24 sau khi người sở hữu xác nhận Samsung Galaxy S10+ là điện thoại tầm thấp và kết quả trên S10+ đạt 109 draw call, 59,88 fps ≥ 30 ở mức `cao`. Ngưỡng giữ nguyên.
@@ -64,7 +64,7 @@
 
 | id | câu hỏi | chặn gate nào | người trả lời | hạn | trạng thái |
 | --- | --- | --- | --- | --- | --- |
-| q-001 | dùng react-three-fiber hay three.js trực tiếp? | — | 21 và [adr-0001](adr/ADR-0001-client-stack.md): three.js cộng `@react-three/fiber` và `drei` | — | answered |
+| q-001 | dùng react-three-fiber hay three.js trực tiếp? | — | 21 và [adr-0001](adr/ADR-0001-client-stack.md): three.js trực tiếp (không `@react-three/fiber`/`drei`) | — | answered |
 | q-002 | tên và tạo hình 12 linh vật là gì? | — | 03 chốt tên và `mascot id`; 22 chốt 12 module và hợp đồng `ZodiacSculptFn` | — | answered |
 | q-003 | ai là chủ sở hữu từng tài liệu? | — | diaryofagianna: một người sở hữu cả 19 tài liệu và 36 adr; tách theo nhóm là việc của tổ chức, không chặn tài liệu | — | answered |
 | q-004 | hình học bàn cờ và bộ luật chi tiết lấy từ nguồn nào? | — | 10 chốt hình học 52 ô; [adr-0010](adr/ADR-0010-board-52-cells-no-safe.md) và [adr-0011](adr/ADR-0011-coordinate-o-and-gate.md) ghi quyết định | — | answered |
@@ -125,3 +125,4 @@
 | 2026-12-23 | mở risk-016: resume token phòng online nằm localStorage; kế hoạch chuyển cookie HttpOnly ở PR riêng theo thiết kế đã chốt | diaryofagianna |
 | 2026-12-23 | đóng risk-016: resume token chuyển sang cookie HttpOnly `zl_resume`, client không còn lưu token, replay dùng cookie | diaryofagianna |
 | 2026-12-24 | đóng risk-002 và xác nhận a-002: người sở hữu xác nhận Samsung Galaxy S10+ (Android 12, Chrome) là điện thoại tầm thấp; kết quả pc-002 build `aabe6853075f` đạt 16/16 GLB, 109 draw call ≤ 160 và 59,88 fps ≥ 30 ở mức `cao` | diaryofagianna |
+| 2026-12-24 | sửa q-001 cho khớp adr-0001/code (three.js trực tiếp, không r3f/drei); ghi rõ evidence k6 ở exempt-001 không lưu trong repo | diaryofagianna |

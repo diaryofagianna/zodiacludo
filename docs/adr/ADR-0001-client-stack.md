@@ -16,7 +16,7 @@ ràng buộc liên quan: 02 (ràng buộc nền tảng), 21 (cấu trúc client)
 
 ## quyết định
 
-chưa chốt. đề xuất: react + typescript + vite, three.js dùng trực tiếp, engine là package typescript riêng không import react. câu hỏi dùng react-three-fiber hay không để mở ở q-001 (61).
+react + typescript + vite + three.js dùng trực tiếp (không `@react-three/fiber`/`drei`), tailwind css cho ui; engine là module typescript thuần tách khỏi ui (`src/game/rules.ts`), không import react. không dùng zustand/i18next — state cục bộ bằng hook react, i18n bằng module nội bộ (`src/i18n`). q-001 đã đóng theo hướng three.js trực tiếp.
 
 ## phương án đã cân nhắc
 
@@ -34,4 +34,8 @@ chưa chốt. đề xuất: react + typescript + vite, three.js dùng trực ti�
 - 41 chỉ cần build tĩnh và deploy github pages.
 - xem lại quyết định nếu ngân sách hiệu năng ở 22 không đạt trên thiết bị mục tiêu.
 
-chốt trạng thái `approved` khi đối chiếu với sổ quyết định ở 60.
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-24 | đồng bộ phần quyết định với code và `21`: three.js trực tiếp, engine `src/game/rules.ts`, tailwind css, không zustand/i18next; bỏ câu "chưa chốt"; sửa câu trả lời q-001 ở `61` | diaryofagianna |

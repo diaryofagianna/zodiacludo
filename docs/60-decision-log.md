@@ -136,7 +136,7 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | adr-022 ba ngôn ngữ | adr-0028 | |
 | adr-023 dừng tự thử sau 60 giây | adr-0029 | giữ `proposed` |
 | adr-024 công thức điểm xếp hạng | adr-0008 | bản nguồn để `open`, ở đây đã chốt |
-| adr-025 ngưỡng win rate của bot smart | — | còn mở: q-008 ở 61 |
+| adr-025 ngưỡng win rate của bot smart | adr-0038 | q-008 đã đóng bằng adr-0038 (35–55%, mục tiêu 40%) |
 | adr-026 chat, báo cáo, tắt chat khi quá tải | adr-0030 | |
 | adr-027 vật phẩm, nhiệm vụ, thành tích | — | ngoài phạm vi 01 §8.1, chưa mở adr |
 | adr-028 chặn theo ghế | adr-0036 | giữ `proposed`, làm ở v1.2 |
@@ -165,3 +165,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-22 | thêm adr-0046 (online: `useOnlineRoom` tăng `rollSignal` khi `snapshot` cùng batch `rolled` tới; `App` chọn `rollSignal` theo chế độ; `data-dice-rolling` cho e2e) | diaryofagianna |
 | 2026-12-22 | adr-0046 mở rộng: `useOnlineRoom.onEvent('rolled')` phát `soundFx.playDiceRoll()`; `handleOnlineRoll` chỉ `unlock()`, `handleRoll` không gọi bản local khi online để không phát đôi | diaryofagianna |
 | 2026-12-22 | thêm adr-0047 (mặc định hai xúc xắc); chuyển adr-0031 sang superseded | diaryofagianna |
+| 2026-12-24 | sửa mapping adr-025 → adr-0038 (q-008 đã đóng); sửa hệ quả adr-0042 về cờ `PUBLIC_REPLAY_ENABLED` (mặc định false trong mã, `wrangler.toml` đặt true sau gate v1.2); sửa quyết định adr-0001 cho khớp code/21 và q-001 (three.js trực tiếp) | diaryofagianna |

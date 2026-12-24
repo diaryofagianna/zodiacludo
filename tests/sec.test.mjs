@@ -98,7 +98,7 @@ check('test-sec-003 [req-sec-003]: CSP validator rejects unsafe-eval and unsafe-
   );
 });
 
-check('test-sec-004 [req-sec-004][req-sec-011]: resume token never appears in URL and is hashed with constant-time compare', () => {
+check('test-sec-004 [req-prod-003][req-sec-004][req-sec-011]: resume token never appears in URL and is hashed with constant-time compare', () => {
   const token = generateResumeToken();
   assert.ok(token.length >= 43);
   const hash = hashResumeToken(token);

@@ -45,7 +45,7 @@ async function enterOnlineV12(page: Page): Promise<void> {
   await dismissBoot(page);
 }
 
-test('test-e2e-023 [req-prod-004][r-adr-0008] account panel and official leaderboard render from the v1.2 endpoints', async ({
+test('test-e2e-023 [req-prod-004][req-prod-009][r-adr-0008] account panel and official leaderboard render from the v1.2 endpoints', async ({
   page,
 }) => {
   await enterOnlineV12(page);
