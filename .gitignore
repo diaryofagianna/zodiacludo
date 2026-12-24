@@ -14,6 +14,7 @@ reports/*
 !reports/anonymized-migration-rehearsal.json
 !reports/prod-rollback-drill-v12.json
 !reports/restore-rehearsal-selftest.json
+!reports/restore-rehearsal-51568974628.json
 test-results/
 playwright-report/
 .wrangler/

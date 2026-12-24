@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "taskId": "DIA-136",
+  "recordedOn": "2026-12-24",
+  "result": "pass",
+  "mode": "local",
+  "scope": "Restore the encrypted production backup artifact into a local Wrangler D1 database; no Cloudflare remote database was accessed.",
+  "productionImpact": {
+    "productionDatabaseAccessed": false,
+    "productionDatabaseWritten": false,
+    "cloudflareRemoteApiUsed": false
+  },
+  "source": {
+    "workflow": "D1 off-site backup",
+    "runId": "51568974628",
+    "runUrl": "https://github.com/diaryofagianna/zodiacludo/actions/runs/51568974628",
+    "sourceCommit": "09985fc1314c8cf5b108464c2ae4daf9cf01b2c9",
+    "artifact": {
+      "id": 17760457384,
+      "name": "d1-backup-51568974628",
+      "zipBytes": 12683120,
+      "zipSha256": "ea00b626808719bb19d1a714ace7aabf5134a36cb24972427a80756a13e351c7",
+      "expiresAt": "2027-01-23T10:49:10Z"
+    },
+    "encryptedFile": {
+      "name": "d1.sql.age",
+      "bytes": 12679116,
+      "sha256": "515bd5f014e523c8ff585aa783b59074fbee96ed50c1fe97f40f2ad557243949",
+      "ageHeader": "age-encryption.org/v1",
+      "recipientStanzas": [
+        "mlkem768x25519"
+      ]
+    }
+  },
+  "runtime": {
+    "age": "v1.4.0",
+    "wrangler": "4.176.1",
+    "node": "v24.12.0",
+    "python": "3.14.11",
+    "platform": "Windows"
+  },
+  "decryption": {
+    "status": "pass",
+    "plaintextBytes": 12674369
+  },
+  "restore": {
+    "status": "pass",
+    "target": "wrangler-d1-local"
+  },
+  "verification": {
+    "integrityOk": true,
+    "integrity": {
+      "ok": true,
+      "raw": "ok",
+      "method": "persisted-file-readonly"
+    },
+    "tableCount": 14,
+    "businessTableCount": 13,
+    "tables": [
+      "accounts",
+      "auth_exchange_codes",
+      "auth_pending",
+      "auth_sessions",
+      "auth_ws_tickets",
+      "d1_migrations",
+      "guest_account_links",
+      "leaderboard",
+      "match_events",
+      "match_players",
+      "matches",
+      "pair_history",
+      "reports",
+      "signing_keys"
+    ],
+    "rowCounts": {
+      "accounts": 3,
+      "auth_exchange_codes": 0,
+      "auth_pending": 0,
+      "auth_sessions": 17,
+      "auth_ws_tickets": 0,
+      "d1_migrations": 4,
+      "guest_account_links": 4,
+      "leaderboard": 0,
+      "match_events": 48732,
+      "match_players": 24,
+      "matches": 6,
+      "pair_history": 0,
+      "reports": 0,
+      "signing_keys": 1
+    },
+    "totalRows": 48791
+  },
+  "rtoMs": 239853,
+  "rtoTargetMs": 14400000,
+  "rtoWithinTarget": true,
+  "phases": [
+    {
+      "phase": "sha256",
+      "durationMs": 30
+    },
+    {
+      "phase": "decrypt",
+      "durationMs": 166
+    },
+    {
+      "phase": "load-restore",
+      "durationMs": 213000
+    },
+    {
+      "phase": "verify",
+      "durationMs": 26640
+    }
+  ],
+  "cleanup": {
+    "scratchDeleted": "n/a (local)",
+    "plaintextShredded": true,
+    "errors": []
+  },
+  "remoteScratchDrill": {
+    "status": "pending",
+    "reason": "This completed run used --target local. A separate remote drill still needs short-lived Cloudflare operator authentication and must create, restore, verify, and delete a new D1 scratch database.",
+    "productionDatabaseWriteAllowed": false
+  },
+  "notes": [
+    "Row counts are from the restored snapshot; this local run did not compare them against live production.",
+    "The local RTO is not the production remote-restore RTO and does not close the remote scratch drill."
+  ]
+}
