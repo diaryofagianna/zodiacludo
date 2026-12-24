@@ -151,13 +151,6 @@ jobs:
           CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
         run: npm run wrangler:config -- --out "$RUNNER_TEMP/wrangler.ci.toml"
 
-      - name: Preflight (Workers + D1 reachable)
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          npx wrangler deployments list --name zodiac-ludo-worker --config "$RUNNER_TEMP/wrangler.ci.toml" > /dev/null
-          npx wrangler d1 migrations list DB --remote --config "$RUNNER_TEMP/wrangler.ci.toml"
-
       - name: Worker dry run (build, no upload)
         run: npx wrangler deploy --dry-run --config "$RUNNER_TEMP/wrangler.ci.toml"
 
@@ -167,9 +160,11 @@ jobs:
           method: oidc
           export-type: env
           identity-id: ${{ vars.INFISICAL_DEPLOY_IDENTITY_ID }}
+          oidc-audience: https://github.com/diaryofagianna
           project-slug: ${{ vars.INFISICAL_DEPLOY_PROJECT_SLUG }}
           env-slug: prod
           secret-path: /
+          secret-name: CLOUDFLARE_API_TOKEN
           recursive: false
           include-imports: false
 
@@ -177,6 +172,12 @@ jobs:
         run: |
           [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_API_TOKEN"; exit 1; }
 
+      - name: Preflight (Workers + D1 reachable)
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler deployments list --name zodiac-ludo-worker --config "$RUNNER_TEMP/wrangler.ci.toml" > /dev/null
+          npx wrangler d1 migrations list DB --remote --config "$RUNNER_TEMP/wrangler.ci.toml"
 
       - name: Apply D1 migrations (remote)
         env:

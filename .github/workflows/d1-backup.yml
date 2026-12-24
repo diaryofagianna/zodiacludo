@@ -2,9 +2,9 @@ name: D1 off-site backup
 
 # Bản export được mã hoá bằng age rồi lưu dưới dạng artifact (30 ngày).
 # Không ghi vào git. Private key KHÔNG đặt trên GitHub.
-# Cần: secret CLOUDFLARE_API_TOKEN (D1 Edit/Write) và các variable
-# CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_D1_DATABASE_ID, D1_BACKUP_AGE_RECIPIENT
-# (public key age1...).
+# CLOUDFLARE_API_TOKEN (D1 Edit/Write) lấy từ Infisical qua GitHub OIDC (environment `backup`).
+# Cần các variable CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_D1_DATABASE_ID,
+# D1_BACKUP_AGE_RECIPIENT (public key age1...).
 
 on:
   schedule:
@@ -60,9 +60,11 @@ jobs:
           method: oidc
           export-type: env
           identity-id: ${{ vars.INFISICAL_BACKUP_IDENTITY_ID }}
+          oidc-audience: https://github.com/diaryofagianna
           project-slug: ${{ vars.INFISICAL_BACKUP_PROJECT_SLUG }}
           env-slug: prod
           secret-path: /
+          secret-name: CLOUDFLARE_API_TOKEN
           recursive: false
           include-imports: false
 
@@ -76,7 +78,6 @@ jobs:
           [ -n "$ACCOUNT_ID" ] || { echo "::error::Thiếu CLOUDFLARE_ACCOUNT_ID (repo variable)"; exit 1; }
           [ -n "$DATABASE_ID" ] || { echo "::error::Thiếu CLOUDFLARE_D1_DATABASE_ID (repo variable)"; exit 1; }
           [[ "$RECIPIENT" == age1* ]] || { echo "::error::Thiếu hoặc sai D1_BACKUP_AGE_RECIPIENT (cần public key age1...)"; exit 1; }
-
 
       - name: Export and encrypt
         env:

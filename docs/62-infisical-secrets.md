@@ -13,7 +13,7 @@ Use one Infisical organization as the central control plane for `diaryofagianna`
 | `zodiacludo-worker-deploy` | `prod` | `/` | `CLOUDFLARE_API_TOKEN` | Worker deploy + remote D1 migrations |
 | `zodiacludo-d1-backup` | `prod` | `/` | `CLOUDFLARE_API_TOKEN` | Scheduled D1 export only |
 
-Use different Cloudflare tokens: deploy requires Workers Scripts Edit and D1 Edit/Write as needed; backup requires D1 Edit/Write only. Keep exactly one secret in the root path of each project and do not add imports. **The GitHub Secrets Action does not support a `secret-name` input**: it fetches all secrets the identity can read at the selected path. The workflows therefore set `recursive: false` and `include-imports: false`, and the one-secret-per-project rule is mandatory.
+Use different Cloudflare tokens: deploy requires Workers Scripts Edit and D1 Edit/Write as needed; backup requires D1 Edit/Write only. Keep the project single-purpose and do not add imports. The pinned GitHub Secrets Action (`v1.0.18`) supports `secret-name` (verified in `action.yaml` and `src/index.ts` at that commit): the workflows set `secret-name: CLOUDFLARE_API_TOKEN`, `recursive: false`, and `include-imports: false`, so only that single secret is read from `/`. Keeping only that secret at the project root remains good hygiene.
 
 For later repositories, create separate projects such as `fengtu-yicang-runtime`, `thelittlesoundarchive-deploy`, and `littleride-deploy`. Do not put all production credentials in one project.
 
@@ -84,7 +84,7 @@ Add these repository Actions variables:
 
 Identity IDs, project slugs, and resource IDs are identifiers, not credentials. Never put client secrets or Cloudflare tokens in GitHub Variables.
 
-The workflows pin `Infisical/secrets-action` to commit `d2e351f16c6ca20d17c85e6c992e04bdeb64e87d` (tag `v1.0.18`). It exports secrets into the job environment. It has no `secret-name` input, hence the one-secret-per-project requirement. Both workflows disable recursive fetch and imports, and fetch the token only after setup/dry-run steps. Never log environment values or enable shell tracing after injection.
+The workflows pin `Infisical/secrets-action` to commit `d2e351f16c6ca20d17c85e6c992e04bdeb64e87d` (tag `v1.0.18`). It exchanges the GitHub OIDC JWT at `POST https://app.infisical.com/api/v1/auth/oidc-auth/login` (`identityId` + `jwt`), then exports `CLOUDFLARE_API_TOKEN` via `core.setSecret` (log masking) and `core.exportVariable` (`GITHUB_ENV`, visible to subsequent steps). Both workflows set `oidc-audience: https://github.com/diaryofagianna` explicitly (this is also GitHub's default audience for repository tokens when `oidc-audience` is omitted). They fetch the token only after `npm ci`, config rendering, and `wrangler deploy --dry-run` (dry-run does not call the Cloudflare API, verified exit 0 without a token). Remote `Preflight` calls (`deployments list`, `d1 migrations list --remote`) run **after** the fetch because they fail with exit 1 when `CLOUDFLARE_API_TOKEN` is absent. Never log environment values or enable shell tracing after injection.
 
 ## 5. Local CLI on Windows
 
