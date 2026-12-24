@@ -428,6 +428,8 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-026 | pass (CI) |
 | — | — | r-adr-0046 | `src/hooks/useOnlineRoom.ts` | test-e2e-027 | pass (CI) |
 | req-be-007, req-seat-004 | — | — | `workers/room/core.ts` | test-e2e-028 | pass (CI) |
+| req-be-007, req-seat-004 | — | — | `workers/room/core.ts` | test-e2e-029 | pass (CI) |
+| req-be-007, req-seat-004 | — | — | `workers/room/core.ts` | test-e2e-030 | pass (CI) |
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-cli-006 | — | — | `src/scene/deviceTier.ts` | test-perf-002 | pass (CI) |
@@ -476,6 +478,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-002 | — | — | `workers/room/security.ts` | test-sec-026 | pass (CI) |
 | req-sec-002, req-be-009 | — | — | `workers/room/security.ts` | test-sec-027 | pass (CI) |
 | req-sec-002, req-sec-010, req-be-009 | — | — | `workers/room/security.ts` | test-sec-028 | pass (CI) |
+| req-sec-002 | — | — | `workers/room/security.ts` | test-sec-029 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
 | req-prod-004 | ac-04 | — | `workers/room/auth.ts` | test-unit-002 | pass (CI) |
 | req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | test-unit-020 | pass (CI) |
