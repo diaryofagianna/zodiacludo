@@ -18,6 +18,10 @@ permissions:
 jobs:
   export:
     runs-on: ubuntu-latest
+    environment: backup
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -26,9 +30,19 @@ jobs:
           node-version: '22'
           cache: npm
 
+      - name: Fetch backup credential from Infisical
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          env-slug: prod
+          secret-path: /
+          secret-name: CLOUDFLARE_API_TOKEN
+
       - name: Check configuration
         env:
-          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
           RECIPIENT: ${{ vars.D1_BACKUP_AGE_RECIPIENT }}
           ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
@@ -64,7 +78,7 @@ jobs:
 
       - name: Export and encrypt
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           RECIPIENT: ${{ vars.D1_BACKUP_AGE_RECIPIENT }}
         run: |
