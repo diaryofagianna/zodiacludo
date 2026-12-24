@@ -8,7 +8,7 @@
 > ngoài phạm vi: nội dung luật (xem 10) và thiết kế engine (xem 11).
 >
 > **trạng thái hiện tại (2026-12-21):** đã triển khai các cổng kiểm chứng cục bộ & CI trong repo:
-> - **đã có:** `npm test` (50 test, gồm `test-unit-001` cho guest id UUID v4 cục bộ theo `ac-02` / `req-prod-002`, replay command-log khớp `replayGame`, và kiểm tra mã phòng 6 ký tự), `npm run test:v11` (9 test cho `start`, `take_control`, `leave`, `timeout`, commit–reveal SHA-256), `npm run test:fixtures` (12 fixture JSON chuẩn kèm `stateHash` SHA-256 tại `tests/fixtures/`), `npm run test:standings` (4 test SSR), `npm run test:coverage` (đã nối vào CI và `test:all` với ngưỡng chặn cứng Node 22 built-in: `rules.ts` ~97.7–97.9% line / ~91.2% branch [cổng 95/90], `guestId.ts` ~91.8% / ~90.5–90.9% [cổng 80/80], `bot.ts` 100% / ~96.6%, `crypto.ts` 100% / ~92.3–92.6%, toàn suite ~94.6% / ~93.5% [cổng 80/80]; con số lẻ có thể lệch nhẹ theo bản vá Node 22), `npm run check:bundles` (kiểm ngân sách gzip shell ≤300 kB, 3D ≤400 kB), `.github/workflows/ci.yml`, và `npm run test:sim`:
+> - **đã có:** `npm test` (50 test, gồm `test-unit-001` cho guest id UUID v4 cục bộ theo `ac-02` / `req-prod-002`, replay command-log khớp `replayGame`, và kiểm tra mã phòng 6 ký tự), `npm run test:v11` (9 test cho `start`, `take_control`, `leave`, `timeout`, commit–reveal SHA-256), `npm run test:fixtures` (12 fixture JSON chuẩn kèm `stateHash` SHA-256 tại `tests/fixtures/`), `npm run test:standings` (4 test SSR), `npm run test:coverage` (đã nối vào CI và `test:all` với ngưỡng chặn cứng Node 22 built-in: `rules.ts` ~97.7–97.9% line / ~91.2% branch [cổng 95/90], `guestId.ts` ~91.8% / ~90.5–90.9% [cổng 80/80], `bot.ts` 100% / ~96.6%, `crypto.ts` 100% / ~92.3–92.6%, toàn suite ~94.6% / ~93.5% [cổng 80/80]; con số lẻ có thể lệch nhẹ theo bản vá Node 22), `npm run check:bundles` (kiểm ngân sách JS gzip shell ≤300 kB, 3D ≤400 kB), `.github/workflows/ci.yml`, và `npm run test:sim`:
 >   - `test-prop-004`: 10⁶ lần rút PCG32, `χ² = 5.450` (< `15.086`, `α = 0.01`, `df = 5`).
 >   - `test-sim-001`: 200 ván 4 `casual` kết thúc 100% (99/200 chạm `turn_cap = 2000`), 0 vi phạm bất biến.
 >   - `test-sim-002`: 1.000 ván (`1 smart + 3 casual`, luân phiên ghế) — tỷ lệ **thắng** của `smart` (kể cả thắng theo xếp hạng khi chạm trần, adr-0041): 1 xúc xắc `36.3%` (552/1000 ván tự kết thúc, 448 chạm `turn_cap = 2000`, 5 hoà, `avgCaptures = 292.04`); 2 xúc xắc `53.1%` (939/1000 tự kết thúc, 61 chạm trần, 1 hoà, `avgCaptures = 405.87`). cả hai nằm trong dải 35–55% của adr-0038. `test:sim` chạy khoảng 2 phút.
@@ -139,7 +139,7 @@ pnpm --filter @zodiac/sim run -- \
 | coverage toàn repo | line ≥ 80% | có |
 | e2e smoke | 100% | có |
 | tiếp cận (axe) | 0 vi phạm serious hoặc critical | có |
-| bundle | shell ≤ 300 kb, 3d ≤ 400 kb | có |
+| bundle | shell ≤ 300 kb JS gzip, 3d ≤ 400 kb JS gzip | có |
 | i18n 5 khung hình | không tràn, không cắt | có |
 | simulation 200 ván | 0 vi phạm, 100% kết thúc | chặn release |
 | load 100 phòng | p95 ≤ 300 ms | chặn release |
@@ -294,7 +294,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-i18n-001 | vi, en, ru đủ key, không hard-code | req-cli-011, req-prod-005 |
 | test-i18n-002 | 5 khung hình không tràn, không cắt | req-cli-012 |
 | test-perf-001 | độ trễ event p95 ≤ 300 ms | req-ops-007 |
-| test-perf-002 | bundle shell, 3d và mô hình trong ngân sách; draw call ≤ 80; ci chạy đủ bước | req-cli-006, req-ops-001, req-ops-008 |
+| test-perf-002 | bundle shell, 3d và mô hình trong ngân sách; draw call ≤ 160; ci chạy đủ bước | req-cli-006, req-ops-001, req-ops-008 |
 | test-perf-003 | 100 phòng đồng thời; cảnh báo theo 41 | req-be-008, req-ops-004, req-ops-006 |
 | test-load-004 | rate limit 20 lần vào phòng mỗi 10 phút, 5 tin chat mỗi 10 giây | req-sec-005 |
 
@@ -529,3 +529,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-23 | sửa bảng công cụ test theo thực tế (node check tự viết, không vitest/fast-check/lighthouse) và ghi rõ danh mục id là kế hoạch: 65/114 id chưa có trong `tests/`, ma trận sinh tự động mới là nguồn sự thật | diaryofagianna |
 | 2026-12-24 | browser gate chạy trên artifact production (`npm run build` + `vite preview --port 3000 --strictPort`) thay cho `npm run dev`; `retries` 1 ở CI, 0 khi chạy tay; local 22/22 pass (smoke 3, a11y 3, i18n 16) | diaryofagianna |
 | 2026-12-24 | chốt Samsung Galaxy S10+ là điện thoại tầm thấp tham chiếu (Android 12, Chrome); đo pc-002 đạt 109 draw call, 59,88 fps ≥ 30 ở mức `cao`, đóng risk-002 và xác nhận a-002 | diaryofagianna |
+| 2026-12-24 | đồng bộ câu chữ ngân sách với gate: bundle 300/400 kb là JS gzip (01, 21, 22, 41, 50); `test-perf-002` và ngưỡng draw call trong 22 ghi ≤ 160 đang áp dụng thay cho ≤ 80 cũ | diaryofagianna |

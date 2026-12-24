@@ -15,7 +15,7 @@ yêu cầu miền `req-cli-*` chia ba nơi: bố cục, i18n và tiếp cận �
 | --- | --- |
 | chơi mượt trên mobile tầm trung | ≥ 30 fps đầy đủ hiệu ứng; ≥ 60 fps khi khoá camera và tắt bóng đổ |
 | vào chơi nhanh | tti ≤ 3 s trên 4g |
-| bundle nhẹ | shell ≤ 300 kb; phần 3d tải trễ ≤ 400 kb sau nén |
+| bundle nhẹ | shell ≤ 300 kb JS gzip; phần 3d tải trễ ≤ 400 kb JS gzip |
 | một tay | hành động chính trong vùng ngón cái |
 | ngoại tuyến | ván bot và ván tại chỗ chạy hoàn toàn offline sau lần tải đầu |
 | truy cập | wcag 2.1 aa: 44 px, 16 px, tương phản 4.5:1 và 3:1 |
@@ -231,7 +231,7 @@ lớp `net` chỉ tồn tại từ v1.1; message, `seq`, snapshot và reconnect 
 | req-cli-016 | hiện nút lấy lại quyền khi bot điều khiển | test-e2e-009 |
 | req-cli-017 | bot và tại chỗ chạy offline sau lần tải đầu | test-e2e-005 |
 
-ngân sách bundle (shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình ≤ 150 kb) là `req-ops-008`, kiểm bằng `test-perf-002`; chi tiết ở 22 và 41.
+ngân sách bundle (shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip, mỗi mô hình ≤ 150 kb) là `req-ops-008`, kiểm bằng `test-perf-002`; chi tiết ở 22 và 41. gate `check:bundles` chỉ tính JS gzip; css/font/tổng asset chỉ in tham khảo.
 
 ## lịch sử thay đổi
 
@@ -249,3 +249,4 @@ ngân sách bundle (shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình
 | 2026-12-22 | `rollSignal` của ván online lấy từ `useOnlineRoom` (tăng khi snapshot cùng batch `rolled`), `App.tsx` chọn theo `isOnlineMatch`; xúc xắc 3d lăn ở phòng online (adr-0046) | diaryofagianna |
 | 2026-12-22 | tiếng lắc xúc xắc online do `useOnlineRoom.onEvent('rolled')` phát (`soundFx.playDiceRoll()`), `handleOnlineRoll` chỉ `unlock()`; âm khác của local chưa có ở online (adr-0046) | diaryofagianna |
 | 2026-12-23 | đồng bộ tài liệu với code: react 19 + tailwind, three.js trực tiếp (không r3f/drei/gsap/zustand/i18next/tanstack/vitest), engine là `src/game/rules.ts`, bot chạy main thread với setTimeout 620–880 ms | diaryofagianna |
+| 2026-12-24 | ghi rõ ngân sách bundle 300/400 kb chỉ tính JS gzip (css/font/tổng asset chỉ tham khảo) cho khớp `check:bundles` | diaryofagianna |

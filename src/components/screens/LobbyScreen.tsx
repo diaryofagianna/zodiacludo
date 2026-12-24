@@ -171,7 +171,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
               type="button"
               onClick={handleNativeShare}
               aria-label={t.shareInviteNative}
-              className="h-11 px-3.5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] text-xs font-bold flex items-center gap-1.5 hover:bg-[#A93229] cursor-pointer whitespace-nowrap"
+              className="h-11 px-3.5 rounded-2xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] text-xs font-bold flex items-center gap-1.5 hover:bg-[#A93229] cursor-pointer whitespace-nowrap"
             >
               <Share2 className="w-3.5 h-3.5" />
               {t.shareInviteNative}
@@ -408,7 +408,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
             type="button"
             data-start="true"
             onClick={onStartOnline}
-            className="w-full h-14 px-6 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-base flex items-center justify-center gap-2 hover:bg-[#A93229] cursor-pointer whitespace-nowrap"
+            className="w-full h-14 px-6 rounded-2xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-base flex items-center justify-center gap-2 hover:bg-[#A93229] cursor-pointer whitespace-nowrap"
           >
             <Play className="w-5 h-5 fill-current" />
             {t.startMatch}
@@ -428,7 +428,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   <button
                     type="button"
                     onClick={onDeleteRoom}
-                    className="h-9 px-3 rounded-xl bg-[#F15F57] border border-[#321E14] text-xs font-extrabold text-[#FAF0DC] cursor-pointer"
+                    className="h-9 px-3 rounded-xl bg-[#C43C34] border border-[#321E14] text-xs font-extrabold text-[#FAF0DC] cursor-pointer"
                   >
                     {t.deleteRoomConfirmBtn}
                   </button>
@@ -455,7 +455,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
               className={`h-12 px-5 rounded-2xl border-2 font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
                 myReady
                   ? 'bg-[#C3DCCA] border-[#227D6B] text-[#321E14]'
-                  : 'bg-[#F15F57] border-[#321E14] text-[#FAF0DC] hover:bg-[#A93229]'
+                  : 'bg-[#C43C34] border-[#321E14] text-[#FAF0DC] hover:bg-[#A93229]'
               }`}
             >
               <Check className="w-4 h-4" />

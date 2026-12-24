@@ -67,7 +67,7 @@ export const ModeScreen: React.FC<ModeScreenProps> = ({
             className="text-left p-4 rounded-[20px] border-2 border-[#321E14] bg-[#FAB4B4] hover:bg-[#F5A1A1] transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between">
-              <span className="w-10 h-10 rounded-xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] flex items-center justify-center">
+              <span className="w-10 h-10 rounded-xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] flex items-center justify-center">
                 <Users className="w-5 h-5" />
               </span>
               <ArrowRight className="w-4 h-4 text-[#321E14]" />

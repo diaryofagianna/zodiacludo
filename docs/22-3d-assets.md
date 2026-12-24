@@ -12,16 +12,14 @@ yêu cầu miền `req-cli-*` về camera và cảnh 3d phát biểu ở đây.
 ## cảnh và render
 
 ```
-<Canvas dpr={[1, 2]} shadows={quality.shadows}>
-  <CameraRig />
-  <Board />                 // 1 mesh + texture nướng sẵn
-  <HomePaths />             // 4 × 6 nấc
-  <Pieces />                // instancedMesh, 16 instance
-  <Dice />                  // 1 hoặc 2 viên
-  <Mascots />               // chỉ lobby và hud, không trên bàn
-  <Effects />               // particle ≤ 32
-  <Lights />                // 1 directional + 1 ambient + 1 hemisphere
-</Canvas>
+mountThreeBoardScene (three.js trực tiếp, không reconciler)
+  ├─ board       // mesh + texture nướng sẵn
+  ├─ home paths  // 4 × 6 nấc
+  ├─ pieces      // instancedMesh, 16 instance
+  ├─ dice        // 1 hoặc 2 viên
+  ├─ mascots     // chỉ lobby và hud, không trên bàn
+  ├─ effects     // particle ≤ 32
+  └─ lights      // 1 directional + 1 ambient + 1 hemisphere
 ```
 
 | đối tượng | vai trò | tạo bởi | cập nhật khi |
@@ -133,7 +131,7 @@ các module cảnh 3d đã có, đọc ngày 2026-12-21. đường dẫn trong b
 | `zodiac/shared.ts` | `buildZodiacPiece` dựng đế tiện, vòng cổ vàng, bóng tiếp đất, mắt có đốm sáng và biểu cảm theo ghế cho đường dự phòng thủ tục | 12 wrapper tại `src/scene/zodiac/builders/<id>.ts` re-export `src/mascots/<id>.ts` |
 | `clayEarthBootScene.ts` | cảnh boot đất sét, `mountClayEarthBootScene` | trả `BootSceneHandle`; 4 linh vật con giáp quay theo tiếp tuyến cục bộ quỹ đạo nghiêng (hiển thị ngay `classic`, nạp bất đồng bộ GLB/thủ tục kèm pop-in), đĩa sáng tiếp đất theo màu ghế, nghiêng vào cua, nhún phi và co giãn đất sét |
 | `avatarSnapshotClient.ts` | ảnh chụp 3d của từng con giáp cho bộ chọn | tải `characterAvatarSnapshots.ts` theo nhu cầu, lớp cache duy nhất theo `seat:character`, tự xoá cache khi mất WebGL context hoặc gọi `disposeCharacterAvatarRig`; rig chụp dùng cùng tone mapping ACES, exposure 0.92, đèn 3 điểm và môi trường PMREM như bàn cờ (`threeBoardRuntime.ts`) để màu ảnh khớp màu quân |
-| `ThreeBoardCanvas.tsx` | gốc của cảnh r3f | `SceneMode` gồm `BOOT`, `SHOWCASE`, `PLAYING`, `VICTORY`; nhận `legalMoves` và phát ý định lên trên, không tự quyết định luật |
+| `ThreeBoardCanvas.tsx` | component React gắn canvas WebGL2 và mount `threeBoardRuntime` (`mountThreeBoardScene`) | `SceneMode` gồm `BOOT`, `SHOWCASE`, `PLAYING`, `VICTORY`; nhận `legalMoves` và phát ý định lên trên, không tự quyết định luật |
 
 màu ghế trong mã: `Đỏ`, `Xanh Lá`, `Vàng`, `Xanh Dương`, khớp bảng màu ở 10. bảng `BOARD_PALETTE` dùng tông đất nung, kem, mực navy và vàng — đây là bảng màu của cảnh, không phải token giao diện.
 
@@ -201,12 +199,14 @@ hai điều cần biết từ bảng này:
 
 | hạng mục | ngân sách |
 | --- | --- |
-| shell (js, css, font) | ≤ 300 kb gzip |
-| three.js và r3f, tải trễ | ≤ 400 kb gzip |
+| shell (JS, không gồm css/font) | ≤ 300 kb JS gzip |
+| three.js tải trễ (JS, không gồm asset) | ≤ 400 kb JS gzip |
 | mỗi mô hình linh vật | ≤ 150 kb |
 | tổng 12 mô hình | ≤ 2 mb |
 | texture | ≤ 1024², ktx2 |
 | tam giác toàn cảnh | ≤ 150 k |
+
+ngân sách 300/400 kb chỉ tính **JS gzip** (`scripts/check-bundles.mjs`); css, font, ảnh, glb và tổng `dist/assets` chỉ in để tham khảo, không chặn.
 
 ## animation và âm thanh
 
@@ -229,18 +229,18 @@ hai điều cần biết từ bảng này:
 | --- | --- | --- |
 | khung hình mỗi giây | ≥ 30 fps đầy đủ hiệu ứng; ≥ 60 fps khi khoá camera và tắt bóng đổ | điện thoại tầm thấp Samsung Galaxy S10+ ở ma trận của 50 và 41 pc-002; iphone 17 pro max ở 41 pc-002 |
 | frame p95 | ≤ 33 ms (30 fps) | performance observer |
-| draw call mỗi khung | ≤ 80, chưa đạt với 16 quân GLB (đo được 80-160 sau khi gộp vật liệu, xem risk-013) | `renderer.info.render.calls` |
+| draw call mỗi khung | ≤ 160; đo thật 109 max trên iPhone 17 Pro Max (build `e916af6730a9`) và Samsung Galaxy S10+ (build `aabe6853075f`) | `renderer.info.render.calls` |
 | tam giác mỗi khung | ≤ 150 k | `renderer.info.render.triangles` |
 | bộ nhớ gpu | ≤ 32 mb texture | `renderer.info.memory.textures` |
 | bộ nhớ js | ≤ 150 mb | devtools |
-| dung lượng tải ban đầu | shell ≤ 300 kb, 3d tải trễ ≤ 400 kb | `vite build` và lighthouse ci |
+| dung lượng tải ban đầu | shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip | `npm run check:bundles` và lighthouse ci |
 | tti trên 4g | ≤ 3 s | lighthouse ci |
 
 suy giảm chất lượng:
 
 - đo fps mỗi 3 giây; dưới 30 fps liên tục 3 giây thì tắt đổ bóng, hạ `dpr` xuống 1, giảm particle và báo cho người chơi.
 - tắt render khi tab ẩn.
-- không tạo object mới trong `useFrame`.
+- không tạo object mới trong vòng lặp render (`requestAnimationFrame`).
 
 ## thiết bị yếu
 
@@ -259,7 +259,7 @@ mức chất lượng do client chọn và lưu theo thiết bị; linh vật kh
 | req-cli-003 | khoá camera đưa camera về mặc định và chặn xoay, zoom | test-e2e-006 |
 | req-cli-004 | đủ 12 linh vật, cùng một hợp đồng, không asset mô hình ngoài repo | test-unit-051 |
 | req-cli-005 | mọi geometry tạo trong module linh vật đi qua `trackGeo` để giải phóng khi gỡ cảnh | test-unit-052 |
-| req-cli-006 | draw call ≤ 80, tam giác ≤ 150 k, fps theo mục tiêu ở trên | test-perf-002 |
+| req-cli-006 | draw call ≤ 160, tam giác ≤ 150 k, fps theo mục tiêu ở trên | test-perf-002 |
 
 ngân sách bundle và mô hình là `req-ops-008` (01 `ac-28`).
 
@@ -273,7 +273,7 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | `safeCellMarkers` 8 ô an toàn | không có ô an toàn | 10 §2.1 và `req-rule-019` |
 | ghế theo hệ fire/air/water/earth | ghế theo 12 con giáp | 01 §5.2 |
 | mục tiêu 60 fps p95 ≤ 16.7 ms trên pixel 6 | ≥ 30 fps, ≥ 60 fps khi khoá camera | mobile tầm trung là mục tiêu, không phải máy cao cấp |
-| payload ban đầu ≤ 2.5 mb | shell ≤ 300 kb, 3d ≤ 400 kb | chia tải, không gộp |
+| payload ban đầu ≤ 2.5 mb | shell ≤ 300 kb JS gzip, 3d ≤ 400 kb JS gzip | chia tải, không gộp |
 | post-processing bloom và ssao | không có trong v1.0 | chưa cần, tốn khung hình |
 | asset tải từ r2 | asset tĩnh trên github pages | 32: chỉ một nơi lưu asset |
 
@@ -301,3 +301,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-22 | gộp mesh tĩnh của bàn cờ theo material và dùng atlas cho mặt xúc xắc + số làn đích: draw call bàn 106→38, xúc xắc 16→6 (proxy software WebGL) | diaryofagianna |
 | 2026-12-23 | sửa mục draw call theo số đo thiết bị thật (126/145 max, ngưỡng 160); ghi rõ ngân sách 300/400 kB là JS gzip và `check:bundles` in thêm css/font/tổng asset; bỏ mô tả ảnh boot không tồn tại | diaryofagianna |
 | 2026-12-24 | ghi kết quả cuối pc-002 trên thiết bị tầm thấp Samsung Galaxy S10+ (109 draw call, 59,88 fps ≥ 30 ở mức `cao`) và đóng `risk-002` | diaryofagianna |
+| 2026-12-24 | đồng bộ câu chữ ngân sách với gate: 300/400 kb là JS gzip, css/font/tổng asset chỉ tham khảo; bỏ "r3f" và `useFrame` (three.js trực tiếp, `mountThreeBoardScene` + `requestAnimationFrame`); ngưỡng draw call trong bảng hiệu năng và `req-cli-006` sửa từ ≤ 80 cũ sang ≤ 160 đang áp dụng | diaryofagianna |

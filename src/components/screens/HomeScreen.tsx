@@ -141,7 +141,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             type="button"
             data-start="true"
             onClick={() => onNavigate('MODE')}
-            className="flex-1 min-w-0 h-11 sm:h-14 [@media(max-height:500px)]:h-10 px-2.5 sm:px-6 rounded-xl sm:rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-xs min-[380px]:text-sm sm:text-base flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-[#A93229] transition-colors cursor-pointer"
+            className="flex-1 min-w-0 h-11 sm:h-14 [@media(max-height:500px)]:h-10 px-2.5 sm:px-6 rounded-xl sm:rounded-2xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-xs min-[380px]:text-sm sm:text-base flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-[#A93229] transition-colors cursor-pointer"
           >
             <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current shrink-0" />
             <span className="truncate">{t.startPlaying}</span>

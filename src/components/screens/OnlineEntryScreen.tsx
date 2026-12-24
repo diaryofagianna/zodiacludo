@@ -258,7 +258,7 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
           className="w-full h-12 px-4 rounded-2xl bg-[#C3DCCA] border-2 border-[#321E14] text-[#321E14] font-display font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-[#B2D3BC] disabled:opacity-50 cursor-pointer"
         >
           <RotateCcw className="w-4 h-4 shrink-0" />
-          <span>{t.resumeSavedRoomBtn(resumableRoomCode)}</span>
+          <span className="normal-case">{t.resumeSavedRoomBtn(resumableRoomCode)}</span>
         </button>
       )}
 
@@ -307,7 +307,7 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
           type="button"
           disabled={wsConnecting}
           onClick={onCreateRoom}
-          className="h-12 sm:h-14 px-5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-[#A93229] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          className="h-12 sm:h-14 px-5 rounded-2xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] font-display font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-[#A93229] disabled:opacity-50 cursor-pointer whitespace-nowrap"
         >
           {wsConnecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Users className="w-4 h-4" />}
           {t.createRoom}

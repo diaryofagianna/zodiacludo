@@ -290,7 +290,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           <button
             type="button"
             onClick={onStart}
-            className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#321E14] bg-[#F15F57] px-4 font-display text-lg font-black text-[#FAF0DC] shadow-toy-sm transition-all hover:-translate-y-0.5 hover:bg-[#E04E46] active:translate-y-0.5 cursor-pointer"
+            className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#321E14] bg-[#C43C34] px-4 font-display text-lg font-black text-[#FAF0DC] shadow-toy-sm transition-all hover:-translate-y-0.5 hover:bg-[#A93229] active:translate-y-0.5 cursor-pointer"
           >
             <Play className="h-5 w-5" />
             {t.startMatch}

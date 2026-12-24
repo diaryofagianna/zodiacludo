@@ -81,7 +81,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           <button
             type="button"
             onClick={onResume}
-            className="w-full h-12 px-4 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#A93229] transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full h-12 px-4 rounded-2xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#A93229] transition-colors cursor-pointer whitespace-nowrap"
           >
             <Play className="w-4 h-4 fill-current" />
             {t.resumeGame}
@@ -142,7 +142,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
                     setConfirmQuit(false);
                     onQuitToTitle();
                   }}
-                  className="flex-1 h-10 px-3 rounded-xl bg-[#F15F57] border border-[#321E14] text-xs font-extrabold text-[#FAF0DC] cursor-pointer"
+                  className="flex-1 h-10 px-3 rounded-xl bg-[#C43C34] border border-[#321E14] text-xs font-extrabold text-[#FAF0DC] cursor-pointer"
                 >
                   {t.quitOnlineConfirmBtn}
                 </button>
@@ -255,7 +255,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
       tabIndex={-1}
       className="absolute inset-0 z-40 flex flex-col items-center justify-between safe-frame pointer-events-none"
     >
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+      <div className="sr-only normal-case" role="status" aria-live="polite" aria-atomic="true">
         {resultAnnouncement}
       </div>
       <div className="relative w-full flex items-start justify-center mt-0.5 sm:mt-2 select-none">
@@ -306,7 +306,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           <div className="flex-1 text-center sm:text-left min-w-0">
             <h2
               id="victory-title"
-              className="font-display text-xl sm:text-2xl font-extrabold text-[#321E14] truncate"
+              className="font-display text-xl sm:text-2xl font-extrabold text-[#321E14] truncate normal-case"
             >
               {winnerSeat !== null ? t.victoryWinner(winnerName) : t.victoryDrawTitle}
             </h2>
@@ -366,7 +366,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-bold truncate text-[#321E14]">{row.name}</div>
+                    <div className="text-xs font-bold truncate text-[#321E14] normal-case">{row.name}</div>
                   </div>
                   <div className="text-right shrink-0">
                     <div className="font-mono text-xs font-extrabold tabular-nums text-[#321E14]">
@@ -418,7 +418,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="text-xs font-bold truncate text-[#321E14]">{row.name}</div>
+                      <div className="text-xs font-bold truncate text-[#321E14] normal-case">{row.name}</div>
                     </div>
                     <div className="text-right shrink-0">
                       <div className="font-mono text-xs font-extrabold tabular-nums text-[#321E14]">
@@ -443,7 +443,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               type="button"
               data-start="true"
               onClick={onPlayAgain}
-              className="flex-1 min-w-[120px] h-12 px-4 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#A93229] transition-colors cursor-pointer whitespace-nowrap"
+              className="flex-1 min-w-[120px] h-12 px-4 rounded-2xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#A93229] transition-colors cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-4 h-4" />
               {t.playAgain}

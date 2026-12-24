@@ -281,7 +281,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({
           <button
             type="button"
             onClick={dismiss}
-            className="min-h-[44px] px-4 sm:px-5 py-2 rounded-2xl bg-[#F15F57] hover:bg-[#A93229] active:scale-[0.98] border border-[#321E14] text-[#FAF0DC] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 shadow-md transition-transform duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#321E14]"
+            className="min-h-[44px] px-4 sm:px-5 py-2 rounded-2xl bg-[#C43C34] hover:bg-[#A93229] active:scale-[0.98] border border-[#321E14] text-[#FAF0DC] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 shadow-md transition-transform duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#321E14]"
           >
             <span>{t.bootEnter}</span>
             <ArrowRight className="w-4 h-4" />

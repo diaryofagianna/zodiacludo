@@ -1092,7 +1092,7 @@ export const App: React.FC = () => {
               />
             </div>
             <div className="space-y-1">
-              <div className="flex items-center justify-center gap-2 font-display text-2xl font-extrabold">
+              <div className="flex items-center justify-center gap-2 font-display text-2xl font-extrabold normal-case">
                 <SeatShapeBadge seat={handoffPendingSeat} size={16} />
                 <span>{t.turnHandoffTitle(game.players[handoffPendingSeat].name)}</span>
               </div>
@@ -1101,7 +1101,7 @@ export const App: React.FC = () => {
             <button
               type="button"
               onClick={clearHandoff}
-              className="w-full h-12 px-5 rounded-2xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-extrabold text-sm hover:bg-[#A93229] cursor-pointer"
+              className="w-full h-12 px-5 rounded-2xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] font-extrabold text-sm hover:bg-[#A93229] cursor-pointer"
             >
               {t.turnHandoffReadyBtn}
             </button>

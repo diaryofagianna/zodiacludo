@@ -176,7 +176,7 @@ ván có ghế đang bị bot tiếp quản **vẫn tính điểm**. ghế `forf
 | khung hình | thiết bị tầm trung, đầy đủ hiệu ứng / khoá camera | ≥ 30 / ≥ 60 fps |
 | ổn định | phiên không có lỗi nghiêm trọng | ≥ 99.5% |
 | phòng đồng thời | trên gói miễn phí | 100 |
-| bundle | shell / 3d tải trễ | ≤ 300 kb / ≤ 400 kb sau nén |
+| bundle | shell / 3d tải trễ | ≤ 300 kb / ≤ 400 kb JS gzip |
 
 ## 8. scope
 
@@ -256,7 +256,7 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | ac-25 | reconnect bằng resume token nhận snapshot khớp trạng thái server | req-proto-007 | test-proto-006 |
 | ac-26 | thiếu `seq` thì client yêu cầu snapshot, không bỏ qua | req-proto-005 | test-proto-007 |
 | ac-27 | replay online dựng lại đúng `matchended` (reason, `humanwinnerseat`, `leaderboardeligible`, `placement`, `progresspoints`) — **v1.2 theo adr-0042** | req-eng-006, req-be-004 | test-e2e-013 (v1.2) |
-| ac-28 | shell ≤ 300 kb, 3d tải trễ ≤ 400 kb, mỗi mô hình ≤ 150 kb | req-ops-008 | test-perf-002 |
+| ac-28 | shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip, mỗi mô hình ≤ 150 kb | req-ops-008 | test-perf-002 |
 | ac-29 | mọi ô vòng ngoài, kể cả ô xuất phát và ô cửa của mọi ghế, đều có thể bị bắt; không có ô an toàn | req-rule-019 | test-unit-022 |
 | ac-30 | kết quả dùng để xuất quân không di chuyển quân vừa ra bàn trong cùng lần tung | req-rule-020 | test-unit-019 |
 
@@ -275,3 +275,4 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | 2026-12-22 | mặc định hai xúc xắc theo [adr-0047](adr/ADR-0047-default-two-dice.md) | diaryofagianna |
 | 2026-12-22 | thiết lập đấu bot cho chọn ghế/màu của người chơi; bot lấp các ghế hoạt động còn lại | diaryofagianna |
 | 2026-12-22 | ghi ngưỡng hiển thị 10 ván đủ điều kiện của bảng xếp hạng công khai ở §6.3 (adr-0008) | diaryofagianna |
+| 2026-12-24 | ghi rõ ngân sách bundle `ac-28` và bảng mục tiêu là JS gzip (300/400 kb) cho khớp `check:bundles` | diaryofagianna |

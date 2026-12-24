@@ -173,7 +173,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
 
   return (
     <div className="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between safe-hud">
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+      <div className="sr-only normal-case" role="status" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
       {/* Top HUD Bar */}
@@ -208,7 +208,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
                   <span
                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold whitespace-nowrap ${
                       remainingSec <= 5
-                        ? 'bg-[#E5484D] text-[#FAF0DC]'
+                        ? 'bg-[#B93B34] text-[#FAF0DC]'
                         : 'bg-[#E8EFCF] text-[#321E14]'
                     }`}
                   >
@@ -285,7 +285,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1 text-xs font-bold text-[#321E14] max-w-[110px]">
                       <SeatShapeBadge seat={seat} size={10} />
-                      <span className="truncate">{player.name}</span>
+                      <span className="truncate normal-case">{player.name}</span>
                     </div>
                     <div className="text-[11px] font-semibold text-[#5B4435] flex items-center gap-1 whitespace-nowrap">
                       {isActive ? (
@@ -530,7 +530,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
               <div className="max-h-[min(6rem,20dvh)] overflow-y-auto custom-scrollbar space-y-1 text-xs text-[#321E14] pr-1.5">
                 {room.chat.slice(-6).map((msg) => (
                   <div key={msg.id} className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 break-words">
+                    <div className="min-w-0 break-words normal-case">
                       <strong className="normal-case">{msg.sender}:</strong> {msg.text}
                     </div>
                     {onReportChat && msg.seat !== null && msg.seat !== mySeat && msg.seq !== undefined && (
@@ -539,7 +539,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
                         onClick={() => onReportChat(msg.seq as number)}
                         aria-label={t.chatReportAria}
                         title={t.chatReportAria}
-                        className="shrink-0 p-1 rounded text-[#5B4435] hover:text-[#E5484D] hover:bg-[#FAB4B4]/35 cursor-pointer"
+                        className="shrink-0 p-1 rounded text-[#5B4435] hover:text-[#A93229] hover:bg-[#FAB4B4]/35 cursor-pointer"
                       >
                         <Flag className="w-3 h-3" />
                       </button>
@@ -623,13 +623,13 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
                 type="button"
                 onClick={onRoll}
                 disabled={rollingAnim}
-                className="h-10 px-3.5 rounded-xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 hover:bg-[#A93229] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="h-10 px-3.5 rounded-xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 hover:bg-[#A93229] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Dices className="w-4 h-4 shrink-0" />
                 {t.rollDiceBtn}
               </button>
             ) : (
-              <span className="truncate flex-1 min-w-0 sm:flex-initial">
+              <span className="truncate flex-1 min-w-0 sm:flex-initial normal-case">
                 {canHumanAct && activeGameState.phase === 'MOVE'
                   ? selectedHorse
                     ? t.promptChooseCell
@@ -654,7 +654,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
               <MessageSquare className="w-4 h-4" />
               <span className="hidden sm:inline">{t.chatButton}</span>
               {unreadChat > 0 && !chatOpen && (
-                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#F15F57] text-[#FAF0DC] text-[10px] font-extrabold font-mono flex items-center justify-center">
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#C43C34] text-[#FAF0DC] text-[10px] font-extrabold font-mono flex items-center justify-center">
                   {unreadChat > 9 ? '9+' : unreadChat}
                 </span>
               )}

@@ -173,7 +173,7 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-display text-sm sm:text-base font-extrabold truncate">
+                    <div className="font-display text-sm sm:text-base font-extrabold truncate normal-case">
                       {playerProfile.displayName || t.defaultOnlinePlayer}
                     </div>
                     <div className="text-xs text-[#5B4435] truncate">
@@ -306,7 +306,7 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
                                   ? t.recordsWonBadge
                                   : t.recordsLostBadge}
                             </span>
-                            <span className="text-xs font-extrabold text-[#321E14]">
+                            <span className="text-xs font-extrabold text-[#321E14] normal-case">
                               {t.victoryWinner(winnerLabel)}
                             </span>
                             <span className="text-[11px] font-semibold text-[#5B4435]">
@@ -314,7 +314,7 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
                             </span>
                           </div>
                           {m.participantNames && m.participantNames.length > 0 && (
-                            <div className="text-[11px] text-[#5B4435] truncate">
+                            <div className="text-[11px] text-[#5B4435] truncate normal-case">
                               {m.participantNames.join(' · ')}
                             </div>
                           )}
@@ -373,7 +373,7 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
                               #{idx + 1}
                             </span>
                             <div className="min-w-0">
-                              <div className="text-sm font-extrabold text-[#321E14] truncate">
+                              <div className="text-sm font-extrabold text-[#321E14] truncate normal-case">
                                 {entry.display_name || `Player ${entry.account_id.slice(-4)}`}
                               </div>
                               <div className="text-[11px] text-[#5B4435] font-mono tabular-nums">
@@ -415,7 +415,7 @@ export const RecordsModal: React.FC<RecordsModalProps> = ({
                       lang={lang}
                     />
                     <div className="min-w-0">
-                      <div className="text-sm font-extrabold text-[#321E14] truncate">
+                      <div className="text-sm font-extrabold text-[#321E14] truncate normal-case">
                         {playerProfile.displayName || t.defaultOnlinePlayer} {t.youTag}
                       </div>
                       <div className="text-[11px] text-[#5B4435] font-mono tabular-nums">

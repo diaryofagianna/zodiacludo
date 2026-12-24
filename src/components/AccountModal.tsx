@@ -120,7 +120,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({ open, lang, onClose,
           {state.account ? (
             <>
               <div className="p-3.5 rounded-2xl bg-[#FFF9ED] border border-[#321E14]/25">
-                <div className="text-sm font-extrabold">{state.account.displayName}</div>
+                <div className="text-sm font-extrabold normal-case">{state.account.displayName}</div>
                 <div className="text-[11px] font-semibold text-[#5B4435]">{t.accountSignedIn}</div>
               </div>
               {notice && <p className="text-xs font-semibold text-[#5B4435]">{notice}</p>}

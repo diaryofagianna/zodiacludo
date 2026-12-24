@@ -66,6 +66,7 @@ export const CharacterSelector: React.FC<CharacterSelectorProps> = ({
           ref={pickerRef}
           tabIndex={-1}
           role="dialog"
+          aria-modal="true"
           aria-label={t.characterPickerTitle(t.seatShortNames[activeTab])}
           className="mb-2 bg-[#FAF0DC]/98 border-2 border-[#321E14] rounded-3xl p-2.5 sm:p-4 [@media(max-height:500px)]:p-2.5 shadow-2xl text-[#321E14]"
         >

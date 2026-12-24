@@ -141,7 +141,7 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
   if (webglError) {
     const t = I18N[lang];
     return (
-      <div className="w-full h-full flex items-center justify-center bg-[#AA6048] text-[#FFF8EC] p-6 text-center">
+      <div className="w-full h-full flex items-center justify-center bg-[#8F4A36] text-[#FFF8EC] p-6 text-center">
         <div className="max-w-sm rounded-3xl bg-[#7C3E2B] border border-[#F3C75F] p-6">
           <h2 className="font-display text-xl font-bold">
             {t.webglErrorTitle}
@@ -165,7 +165,7 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       {contextLostUi && (
         <div
           role="alert"
-          className="absolute inset-0 z-10 flex items-center justify-center bg-[#AA6048] text-[#FFF8EC] p-6 text-center"
+          className="absolute inset-0 z-10 flex items-center justify-center bg-[#8F4A36] text-[#FFF8EC] p-6 text-center"
         >
           <div className="max-w-sm rounded-3xl bg-[#7C3E2B] border border-[#F3C75F] p-6">
             <h2 className="font-display text-xl font-bold">

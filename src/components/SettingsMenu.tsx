@@ -39,15 +39,19 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     if (!open) return;
 
     const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target instanceof Element ? e.target : null;
+      // Hướng dẫn cài PWA iOS mở trong portal riêng; không được làm menu cha unmount khi bấm trong đó.
+      if (target?.closest('[data-pwa-ios-guide]')) return;
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-      }
+      if (e.key !== 'Escape') return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('[data-pwa-ios-guide]')) return;
+      setOpen(false);
     };
 
     document.addEventListener('pointerdown', handlePointerDown);

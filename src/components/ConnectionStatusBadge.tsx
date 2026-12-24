@@ -12,7 +12,7 @@ interface ConnectionStatusBadgeProps {
 const STATUS_STYLES: Record<ConnectionStatus, { bg: string; dot: string }> = {
   connecting: { bg: 'bg-[#FAD282]/85', dot: 'bg-[#B56B14] animate-pulse' },
   connected: { bg: 'bg-[#C3DCCA]/90', dot: 'bg-[#227D6B]' },
-  reconnecting: { bg: 'bg-[#FAD282]', dot: 'bg-[#F15F57] animate-pulse' },
+  reconnecting: { bg: 'bg-[#FAD282]', dot: 'bg-[#C43C34] animate-pulse' },
   disconnected: { bg: 'bg-[#FAB4B4]', dot: 'bg-[#B22A25]' },
 };
 

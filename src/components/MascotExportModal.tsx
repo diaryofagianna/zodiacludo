@@ -322,7 +322,7 @@ export const MascotExportModal: React.FC<MascotExportModalProps> = ({
                       )}
                     </div>
                     <div className="w-full flex items-center justify-between gap-1 px-0.5">
-                      <span className="text-[11px] font-bold text-[#321E14] truncate">
+                      <span className="text-[11px] font-bold text-[#321E14] truncate normal-case">
                         {name}
                       </span>
                       <Download className="w-3.5 h-3.5 text-[#5B4435] group-hover:text-[#321E14] shrink-0" />
@@ -355,7 +355,7 @@ export const MascotExportModal: React.FC<MascotExportModalProps> = ({
               type="button"
               disabled={!hasAnyImage || loading || exporting}
               onClick={handleDownloadAll}
-              className="h-10 px-4 rounded-xl bg-[#F15F57] border border-[#321E14] text-[#FAF0DC] font-bold text-xs inline-flex items-center gap-1.5 hover:bg-[#A93229] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              className="h-10 px-4 rounded-xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] font-bold text-xs inline-flex items-center gap-1.5 hover:bg-[#A93229] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
             >
               <Download className="w-4 h-4" />
               <span>{t.mascotExportAll}</span>

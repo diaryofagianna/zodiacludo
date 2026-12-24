@@ -271,7 +271,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               type="button"
               onClick={onRoll}
               aria-keyshortcuts="R"
-              className="min-h-[48px] flex-1 rounded-2xl border-2 border-[#321E14] bg-[#F15F57] px-4 font-display text-base font-black text-[#FAF0DC] shadow-toy-sm transition-all hover:-translate-y-0.5 hover:bg-[#E04E46] active:translate-y-0.5 cursor-pointer"
+              className="min-h-[48px] flex-1 rounded-2xl border-2 border-[#321E14] bg-[#C43C34] px-4 font-display text-base font-black text-[#FAF0DC] shadow-toy-sm transition-all hover:-translate-y-0.5 hover:bg-[#A93229] active:translate-y-0.5 cursor-pointer"
             >
               {game.rollsThisTurn > 0 || game.bonusRollsUsed > 0 ? t.rollAgainButton : t.rollButton}
             </button>
@@ -318,9 +318,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                     keyboardMoveIndex === idx ? 'ring-2 ring-[#F2B441] ring-offset-2 ring-offset-[#FAF0DC] ' : ''
                   }${
                     move.kicks.length > 0
-                      ? 'border-[#321E14] bg-[#F15F57] text-[#FAF0DC] hover:bg-[#E04E46]'
+                      ? 'border-[#321E14] bg-[#C43C34] text-[#FAF0DC] hover:bg-[#A93229]'
                       : move.finishes
-                        ? 'border-[#321E14] bg-[#49BBA4] text-[#FAF0DC] hover:bg-[#3AA791]'
+                        ? 'border-[#321E14] bg-[#49BBA4] text-[#321E14] hover:bg-[#3AA791]'
                         : 'border-[#321E14]/30 bg-[#FFF9ED] text-[#321E14] hover:border-[#321E14] hover:bg-[#FAD282]'
                   }`}
                 >
