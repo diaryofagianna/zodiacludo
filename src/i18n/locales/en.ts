@@ -27,14 +27,7 @@ export const en: I18nStrings = {
   seatNames: SEAT_NAMES.en,
   seatShortNames: SEAT_SHORT.en,
 
-  homeTagline: 'A little horse race, a lot of fun',
-  modeBot: 'Play vs Bot',
-  modeBotDesc: '1 player + bots, fully offline',
-  modeLocal: 'Pass & Play',
   modeLocalDesc: '2–4 players, one device',
-  modeOnline: 'Online room',
-  modeOnlineSoon: 'Coming soon',
-  homeFootnote: 'No account needed · One tap to move',
   languageLabel: 'Language',
   settingsButton: 'settings',
   installAppButton: 'install app',
@@ -63,7 +56,6 @@ export const en: I18nStrings = {
   rulesButton: 'Rules',
 
   modeTitle: 'Pick a way to play',
-  modePickHint: 'Race the bot, or pass the device between 2–4 friends',
   modeVsAiTitle: 'Play vs AI',
   modeVsAiDesc: 'Pick seats and difficulty, then race',
   modeOnlineTitle: 'Online room',
@@ -76,8 +68,6 @@ export const en: I18nStrings = {
   oneDice: '1 die',
   botDifficultyLabel: 'Bot difficulty',
 
-  rulesTitle: 'How to play',
-  rulesClose: 'Close rules',
   rulesSections: [
     {
       title: 'The board',
@@ -105,21 +95,7 @@ export const en: I18nStrings = {
     },
   ],
 
-  recordsTitle: 'Records & history',
   recordsTabProfile: 'Profile',
-  recordsTabMatches: 'Recent matches',
-  recordsGames: 'Games',
-  recordsWins: 'Wins',
-  recordsWinRate: 'Win rate',
-  recordsKicks: 'Captures',
-  recordsProfileNote: 'Your stats are stored on this device only.',
-  recordsNoMatches: 'No matches yet',
-  recordsNoMatchesHint: 'Finish a match to start tracking your journey.',
-  recordsWin: 'Win',
-  recordsLoss: 'Loss',
-  recordsDraw: 'Turn cap',
-  recordsTurns: (turns) => `${turns} turns`,
-  recordsKicksInMatch: (kicks) => `${kicks} captures`,
 
   onlineEntryTitle: 'Online rooms',
   onlineEntryBody: 'Playing friends by room code ships in v1.1 (Cloudflare Worker + Durable Object).',
@@ -139,7 +115,6 @@ export const en: I18nStrings = {
   botSmart: 'Smart',
   botSeatTag: 'Bot',
   humanSeatTag: 'Human',
-  seatLabel: (index) => `Seat ${index + 1}`,
   startMatch: 'Start match',
   back: 'Back',
   firstSeatLabel: 'First to play',
@@ -233,12 +208,9 @@ export const en: I18nStrings = {
   pickDieTitle: 'Pick which die to use',
   dieAria: (value) => `Die ${value}`,
   dieUsedAria: (value) => `Die ${value} used`,
-  progressTitle: 'Progress',
   homePieces: (done) => `${done}/4 home`,
-  menuButton: 'Options',
   restartButton: 'New match',
   homeButton: 'Main menu',
-  closeButton: 'Close',
   soundOn: 'Sound on',
   soundOff: 'Sound off',
   cameraReset: 'Reset camera',
@@ -246,12 +218,9 @@ export const en: I18nStrings = {
   zoomOut: 'Zoom out',
   cameraLock: 'Lock rotation',
 
-  rankRow: (seat, character, done, points) => `${seat} · ${character} — ${done}/4 home · ${points} pts`,
   playAgain: 'Play again',
   victoryFinishedRoomNote: 'This room has finished its match — open a new room to play again.',
 
-  leaveConfirmTitle: 'Leave the match?',
-  leaveConfirmBody: 'Current match progress will be lost.',
   cancel: 'Stay',
   confirm: 'Leave',
 
@@ -276,7 +245,6 @@ export const en: I18nStrings = {
 
   victoryKicker: 'Victory',
   victoryTurnLimitKicker: `${TURN_CAP}-turn limit · decided by standings`,
-  victoryForfeitKicker: 'Ended by forfeit',
   victoryDrawTitle: 'Draw — turn limit reached',
   victoryWinner: (name) => `${name} wins!`,
   victoryStatsTurns: (turns) => `${turns} turns`,
@@ -331,11 +299,9 @@ export const en: I18nStrings = {
   recordsLocalBadge: 'Local',
   recordsModeAi: 'vs Bot',
   recordsModeLocal: 'Pass & Play',
-  recordsModeOnline: 'Online',
   recordsLeaderboardLocalHint: 'Online leaderboard is not connected. Showing local stats on this device.',
   recordsLeaderboardEmpty: 'Finish a match to record your first entry.',
   recordsGuestHint: 'Local mode · saved in browser',
-  recordsRefresh: 'Refresh',
 
   turnLabel: (turns) => `Turn ${turns}`,
   bonusRollBadge: 'Bonus roll',
@@ -370,7 +336,6 @@ export const en: I18nStrings = {
   replayOnlineUnavailable: 'Replay unavailable (expired or not authorized).',
   accountButton: 'Account',
   accountGuest: 'Playing as guest',
-  accountSignIn: 'Link account',
   accountSignInGoogle: 'Sign in with Google',
   accountSignInApple: 'Sign in with Apple',
   accountSignedIn: 'Linked',
@@ -388,6 +353,5 @@ export const en: I18nStrings = {
   leaderboardMinGames: (n) => `Requires at least ${n} rated games`,
   leaderboardEmpty: 'No eligible players yet.',
   leaderboardLoading: 'Loading leaderboard...',
-  leaderboardRank: 'Rank',
   leaderboardPoints: 'Points',
 };

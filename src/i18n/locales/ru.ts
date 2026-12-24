@@ -27,14 +27,7 @@ export const ru: I18nStrings = {
   seatNames: SEAT_NAMES.ru,
   seatShortNames: SEAT_SHORT.ru,
 
-  homeTagline: 'Маленькие скачки — большое веселье',
-  modeBot: 'Игра с ботом',
-  modeBotDesc: '1 игрок + боты, офлайн',
-  modeLocal: 'На одном устройстве',
   modeLocalDesc: '2–4 игрока по очереди',
-  modeOnline: 'Онлайн-комната',
-  modeOnlineSoon: 'Скоро',
-  homeFootnote: 'Без аккаунта · Одно касание — ход',
   languageLabel: 'Язык',
   settingsButton: 'настройки',
   installAppButton: 'установить приложение',
@@ -63,7 +56,6 @@ export const ru: I18nStrings = {
   rulesButton: 'Правила',
 
   modeTitle: 'Выберите режим',
-  modePickHint: 'Скачки с ботом или 2–4 игрока по очереди на одном устройстве',
   modeVsAiTitle: 'Игра с ИИ',
   modeVsAiDesc: 'Выберите состав и сложность — и в бой',
   modeOnlineTitle: 'Онлайн-комната',
@@ -76,8 +68,6 @@ export const ru: I18nStrings = {
   oneDice: '1 кость',
   botDifficultyLabel: 'Сложность бота',
 
-  rulesTitle: 'Правила игры',
-  rulesClose: 'Закрыть правила',
   rulesSections: [
     {
       title: 'Поле',
@@ -105,21 +95,7 @@ export const ru: I18nStrings = {
     },
   ],
 
-  recordsTitle: 'Рекорды и история',
   recordsTabProfile: 'Профиль',
-  recordsTabMatches: 'Последние матчи',
-  recordsGames: 'Матчи',
-  recordsWins: 'Победы',
-  recordsWinRate: 'Процент побед',
-  recordsKicks: 'Съеденные фишки',
-  recordsProfileNote: 'Статистика хранится только на этом устройстве.',
-  recordsNoMatches: 'Матчей пока нет',
-  recordsNoMatchesHint: 'Завершите матч, чтобы начать свою историю.',
-  recordsWin: 'Победа',
-  recordsLoss: 'Поражение',
-  recordsDraw: 'Лимит ходов',
-  recordsTurns: (turns) => `${turns} ходов`,
-  recordsKicksInMatch: (kicks) => `${kicks} съест.`,
 
   onlineEntryTitle: 'Онлайн-комнаты',
   onlineEntryBody: 'Игра с друзьями по коду комнаты появится в версии v1.1 (Cloudflare Worker + Durable Object).',
@@ -139,7 +115,6 @@ export const ru: I18nStrings = {
   botSmart: 'Сложно',
   botSeatTag: 'Бот',
   humanSeatTag: 'Игрок',
-  seatLabel: (index) => `Место ${index + 1}`,
   startMatch: 'Начать',
   back: 'Назад',
   firstSeatLabel: 'Первый ход',
@@ -233,12 +208,9 @@ export const ru: I18nStrings = {
   pickDieTitle: 'Выберите кость',
   dieAria: (value) => `Кость ${value}`,
   dieUsedAria: (value) => `Кость ${value} использована`,
-  progressTitle: 'Прогресс',
   homePieces: (done) => `${done}/4 дома`,
-  menuButton: 'Меню',
   restartButton: 'Новый матч',
   homeButton: 'Главное меню',
-  closeButton: 'Закрыть',
   soundOn: 'Звук включён',
   soundOff: 'Звук выключен',
   cameraReset: 'Сбросить камеру',
@@ -246,12 +218,9 @@ export const ru: I18nStrings = {
   zoomOut: 'Отдалить',
   cameraLock: 'Заблокировать вращение',
 
-  rankRow: (seat, character, done, points) => `${seat} · ${character} — ${done}/4 дома · ${points} очк.`,
   playAgain: 'Ещё раз',
   victoryFinishedRoomNote: 'Комната завершила партию — создайте новую, чтобы сыграть снова.',
 
-  leaveConfirmTitle: 'Выйти из матча?',
-  leaveConfirmBody: 'Прогресс текущего матча будет потерян.',
   cancel: 'Остаться',
   confirm: 'Выйти',
 
@@ -276,7 +245,6 @@ export const ru: I18nStrings = {
 
   victoryKicker: 'Победа',
   victoryTurnLimitKicker: `Лимит ${TURN_CAP} ходов · по таблице`,
-  victoryForfeitKicker: 'Победа из-за выхода',
   victoryDrawTitle: 'Ничья — лимит ходов',
   victoryWinner: (name) => `${name} побеждает!`,
   victoryStatsTurns: (turns) => `${turns} ход.`,
@@ -331,11 +299,9 @@ export const ru: I18nStrings = {
   recordsLocalBadge: 'Лок.',
   recordsModeAi: 'с ботом',
   recordsModeLocal: 'На одном устр.',
-  recordsModeOnline: 'Онлайн',
   recordsLeaderboardLocalHint: 'Онлайн-рейтинг не подключён. Показана локальная статистика.',
   recordsLeaderboardEmpty: 'Сыграйте матч для первой записи.',
   recordsGuestHint: 'Локальный режим · браузер',
-  recordsRefresh: 'Обновить',
 
   turnLabel: (turns) => `Ход ${turns}`,
   bonusRollBadge: 'Бонус',
@@ -370,7 +336,6 @@ export const ru: I18nStrings = {
   replayOnlineUnavailable: 'Повтор недоступен (истёк срок или нет доступа).',
   accountButton: 'Аккаунт',
   accountGuest: 'Гость',
-  accountSignIn: 'Привязать аккаунт',
   accountSignInGoogle: 'Войти через Google',
   accountSignInApple: 'Войти через Apple',
   accountSignedIn: 'Привязан',
@@ -388,6 +353,5 @@ export const ru: I18nStrings = {
   leaderboardMinGames: (n) => `Нужно минимум ${n} зачётных партий`,
   leaderboardEmpty: 'Пока нет игроков с допуском.',
   leaderboardLoading: 'Загрузка таблицы...',
-  leaderboardRank: 'Место',
   leaderboardPoints: 'Очки',
 };

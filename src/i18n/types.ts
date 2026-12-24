@@ -52,14 +52,7 @@ export interface I18nStrings {
   seatNames: Record<SeatIndex, string>;
   seatShortNames: Record<SeatIndex, string>;
 
-  homeTagline: string;
-  modeBot: string;
-  modeBotDesc: string;
-  modeLocal: string;
   modeLocalDesc: string;
-  modeOnline: string;
-  modeOnlineSoon: string;
-  homeFootnote: string;
   languageLabel: string;
   settingsButton: string;
   installAppButton: string;
@@ -91,7 +84,6 @@ export interface I18nStrings {
   rulesButton: string;
 
   modeTitle: string;
-  modePickHint: string;
   modeVsAiTitle: string;
   modeVsAiDesc: string;
   modeOnlineTitle: string;
@@ -104,25 +96,9 @@ export interface I18nStrings {
   oneDice: string;
   botDifficultyLabel: string;
 
-  rulesTitle: string;
-  rulesClose: string;
   rulesSections: { title: string; body: string }[];
 
-  recordsTitle: string;
   recordsTabProfile: string;
-  recordsTabMatches: string;
-  recordsGames: string;
-  recordsWins: string;
-  recordsWinRate: string;
-  recordsKicks: string;
-  recordsProfileNote: string;
-  recordsNoMatches: string;
-  recordsNoMatchesHint: string;
-  recordsWin: string;
-  recordsLoss: string;
-  recordsDraw: string;
-  recordsTurns: (turns: number) => string;
-  recordsKicksInMatch: (kicks: number) => string;
 
   onlineEntryTitle: string;
   onlineEntryBody: string;
@@ -142,7 +118,6 @@ export interface I18nStrings {
   botSmart: string;
   botSeatTag: string;
   humanSeatTag: string;
-  seatLabel: (index: number) => string;
   startMatch: string;
   back: string;
   firstSeatLabel: string;
@@ -237,12 +212,9 @@ export interface I18nStrings {
   pickDieTitle: string;
   dieAria: (value: number) => string;
   dieUsedAria: (value: number) => string;
-  progressTitle: string;
   homePieces: (done: number) => string;
-  menuButton: string;
   restartButton: string;
   homeButton: string;
-  closeButton: string;
   soundOn: string;
   soundOff: string;
   cameraReset: string;
@@ -250,12 +222,9 @@ export interface I18nStrings {
   zoomOut: string;
   cameraLock: string;
 
-  rankRow: (seat: string, character: string, done: number, points: number) => string;
   playAgain: string;
   victoryFinishedRoomNote: string;
 
-  leaveConfirmTitle: string;
-  leaveConfirmBody: string;
   cancel: string;
   confirm: string;
 
@@ -281,7 +250,6 @@ export interface I18nStrings {
 
   victoryKicker: string;
   victoryTurnLimitKicker: string;
-  victoryForfeitKicker: string;
   victoryDrawTitle: string;
   victoryWinner: (name: string) => string;
   victoryStatsTurns: (turns: number) => string;
@@ -323,7 +291,6 @@ export interface I18nStrings {
   replayOnlineUnavailable: string;
   accountButton: string;
   accountGuest: string;
-  accountSignIn: string;
   accountSignInGoogle: string;
   accountSignInApple: string;
   accountSignedIn: string;
@@ -341,7 +308,6 @@ export interface I18nStrings {
   leaderboardMinGames: (n: number) => string;
   leaderboardEmpty: string;
   leaderboardLoading: string;
-  leaderboardRank: string;
   leaderboardPoints: string;
 
   recordsModalTitle: string;
@@ -362,11 +328,9 @@ export interface I18nStrings {
   recordsLocalBadge: string;
   recordsModeAi: string;
   recordsModeLocal: string;
-  recordsModeOnline: string;
   recordsLeaderboardLocalHint: string;
   recordsLeaderboardEmpty: string;
   recordsGuestHint: string;
-  recordsRefresh: string;
 
   turnLabel: (turns: number) => string;
   bonusRollBadge: string;

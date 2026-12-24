@@ -27,14 +27,7 @@ export const vn: I18nStrings = {
   seatNames: SEAT_NAMES.vn,
   seatShortNames: SEAT_SHORT.vn,
 
-  homeTagline: 'Một cuộc đua ngựa nhỏ, thật nhiều niềm vui',
-  modeBot: 'Đấu với máy',
-  modeBotDesc: '1 người + bot, chơi ngoại tuyến',
-  modeLocal: 'Chơi cùng máy',
   modeLocalDesc: '2–4 người chuyền tay',
-  modeOnline: 'Phòng online',
-  modeOnlineSoon: 'Sắp ra mắt',
-  homeFootnote: 'Không cần tài khoản · Một chạm để đi quân',
   languageLabel: 'Ngôn ngữ',
   settingsButton: 'cài đặt',
   installAppButton: 'cài đặt ứng dụng',
@@ -63,7 +56,6 @@ export const vn: I18nStrings = {
   rulesButton: 'Luật chơi',
 
   modeTitle: 'Chọn cách chơi',
-  modePickHint: 'Đấu với máy, hoặc chuyền tay 2–4 người trên cùng một thiết bị',
   modeVsAiTitle: 'Đấu với AI',
   modeVsAiDesc: 'Chọn số người, độ khó rồi vào trận',
   modeOnlineTitle: 'Phòng online',
@@ -76,8 +68,6 @@ export const vn: I18nStrings = {
   oneDice: '1 viên',
   botDifficultyLabel: 'Độ khó của bot',
 
-  rulesTitle: 'Luật chơi',
-  rulesClose: 'Đóng luật chơi',
   rulesSections: [
     {
       title: 'Bàn cờ',
@@ -105,21 +95,7 @@ export const vn: I18nStrings = {
     },
   ],
 
-  recordsTitle: 'Thành tích & lịch sử',
   recordsTabProfile: 'Hồ sơ',
-  recordsTabMatches: 'Ván gần đây',
-  recordsGames: 'Số ván',
-  recordsWins: 'Thắng',
-  recordsWinRate: 'Tỉ lệ thắng',
-  recordsKicks: 'Lần bắt quân',
-  recordsProfileNote: 'Thành tích được lưu ngay trên thiết bị này.',
-  recordsNoMatches: 'Chưa có ván nào',
-  recordsNoMatchesHint: 'Hoàn thành một ván đấu để bắt đầu ghi lại hành trình của bạn.',
-  recordsWin: 'Thắng',
-  recordsLoss: 'Thua',
-  recordsDraw: 'Hết lượt',
-  recordsTurns: (turns) => `${turns} lượt`,
-  recordsKicksInMatch: (kicks) => `${kicks} lần bắt quân`,
 
   onlineEntryTitle: 'Phòng online',
   onlineEntryBody: 'Chơi cùng bạn bè qua mã phòng sẽ có ở phiên bản v1.1 (Cloudflare Worker + Durable Object).',
@@ -139,7 +115,6 @@ export const vn: I18nStrings = {
   botSmart: 'Khó',
   botSeatTag: 'Bot',
   humanSeatTag: 'Người',
-  seatLabel: (index) => `Ghế ${index + 1}`,
   startMatch: 'Bắt đầu',
   back: 'Quay lại',
   firstSeatLabel: 'Người đi trước',
@@ -233,12 +208,9 @@ export const vn: I18nStrings = {
   pickDieTitle: 'Chọn viên xúc xắc để dùng',
   dieAria: (value) => `Xúc xắc ${value}`,
   dieUsedAria: (value) => `Xúc xắc ${value} đã dùng`,
-  progressTitle: 'Tiến độ',
   homePieces: (done) => `${done}/4 về đích`,
-  menuButton: 'Tùy chọn',
   restartButton: 'Ván mới',
   homeButton: 'Màn hình chính',
-  closeButton: 'Đóng',
   soundOn: 'Bật tiếng',
   soundOff: 'Tắt tiếng',
   cameraReset: 'Góc nhìn mặc định',
@@ -246,12 +218,9 @@ export const vn: I18nStrings = {
   zoomOut: 'Thu nhỏ',
   cameraLock: 'Khóa xoay bàn',
 
-  rankRow: (seat, character, done, points) => `${seat} · ${character} — ${done}/4 quân · ${points} điểm`,
   playAgain: 'Chơi lại',
   victoryFinishedRoomNote: 'Phòng đã kết thúc ván — tạo phòng mới để chơi tiếp.',
 
-  leaveConfirmTitle: 'Rời ván đấu?',
-  leaveConfirmBody: 'Tiến độ ván hiện tại sẽ mất.',
   cancel: 'Ở lại',
   confirm: 'Rời ván',
 
@@ -276,7 +245,6 @@ export const vn: I18nStrings = {
 
   victoryKicker: 'Chiến thắng',
   victoryTurnLimitKicker: `Chạm giới hạn ${TURN_CAP} lượt · thắng theo xếp hạng`,
-  victoryForfeitKicker: 'Kết thúc do bỏ cuộc',
   victoryDrawTitle: 'Hoà — hết giới hạn lượt',
   victoryWinner: (name) => `${name} thắng!`,
   victoryStatsTurns: (turns) => `${turns} lượt`,
@@ -331,11 +299,9 @@ export const vn: I18nStrings = {
   recordsLocalBadge: 'Tại chỗ',
   recordsModeAi: 'Đấu Bot',
   recordsModeLocal: 'Chuyền tay',
-  recordsModeOnline: 'Trực tuyến',
   recordsLeaderboardLocalHint: 'Bảng xếp hạng trực tuyến chưa được kết nối. Dưới đây là thành tích cục bộ trên thiết bị này.',
   recordsLeaderboardEmpty: 'Chơi một ván để ghi nhận thành tích đầu tiên.',
   recordsGuestHint: 'Chế độ cục bộ · lưu trên trình duyệt',
-  recordsRefresh: 'Làm mới',
 
   turnLabel: (turns) => `Lượt ${turns}`,
   bonusRollBadge: 'Tung thêm',
@@ -370,7 +336,6 @@ export const vn: I18nStrings = {
   replayOnlineUnavailable: 'Không thể tải replay ván này (hết hạn hoặc không có quyền).',
   accountButton: 'Tài khoản',
   accountGuest: 'Đang chơi khách',
-  accountSignIn: 'Liên kết tài khoản',
   accountSignInGoogle: 'Đăng nhập với Google',
   accountSignInApple: 'Đăng nhập với Apple',
   accountSignedIn: 'Đã liên kết',
@@ -388,6 +353,5 @@ export const vn: I18nStrings = {
   leaderboardMinGames: (n) => `Cần tối thiểu ${n} ván đủ điều kiện`,
   leaderboardEmpty: 'Chưa có người chơi đủ điều kiện hiển thị.',
   leaderboardLoading: 'Đang tải bảng xếp hạng...',
-  leaderboardRank: 'Hạng',
   leaderboardPoints: 'Điểm',
 };
