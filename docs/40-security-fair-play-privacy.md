@@ -309,7 +309,6 @@ người chơi bấm báo cáo
 | 2026-12-22 | ghi rõ bucket rate limit `RATE_SHARD` prune 24 giờ khi ghi, có thể dùng guest id thô làm khoá | diaryofagianna |
 | 2026-12-23 | siết `req-sec-002`: origin vòng lặp lại là cửa sau dev theo cờ `ALLOW_LOCALHOST_ORIGINS` (mặc định tắt) ở CORS, `redirect_uri` và `postMessage`; tra mã phòng phải kèm origin hợp lệ và bị giới hạn 60 lần mỗi phút theo ip băm (`test-sec-026/027/028`) | diaryofagianna |
 | 2026-12-23 | rate limit tạo/tham gia/reconnect kiểm cả bucket IP băm lẫn guest id; guest id không còn thay được bucket IP | diaryofagianna |
-| 2026-12-23 | rate limit tạo/tham gia/reconnect kiểm cả bucket IP băm lẫn guest id; guest id không còn thay được bucket IP | diaryofagianna |
 | 2026-12-23 | báo cáo chat ghi hàng đợi `reports` ở D1 (người báo, người bị báo, ván, seq + bản sao tin, 90 ngày), có rate limit 10/phút; HUD online gửi `report` và nút emoji gửi đúng nội dung | diaryofagianna |
 | 2026-12-23 | resume token phòng online chuyển sang cookie HttpOnly `zl_resume`; replay nhận cookie hoặc Bearer cũ (risk-016) | diaryofagianna |
 | 2026-12-24 | ghi biên giới tin cậy cho hai bề mặt client mới: bàn 2d chỉ tái hiển thị `legalMoves` của chính ghế, màn kết quả online chỉ hiển thị dữ liệu đã broadcast trong `matchended` | diaryofagianna |
