@@ -35,9 +35,9 @@ jobs:
         with:
           method: oidc
           identity-id: ${{ vars.INFISICAL_BACKUP_IDENTITY_ID }}
-          project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          project-slug: ${{ vars.INFISICAL_BACKUP_PROJECT_SLUG }}
           env-slug: prod
-          secret-path: /zodiacludo/ci/d1-backup
+          secret-path: /
           secret-name: CLOUDFLARE_API_TOKEN
 
       - name: Check configuration
