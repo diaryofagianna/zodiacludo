@@ -2,7 +2,7 @@ name: D1 off-site backup
 
 # Bản export được mã hoá bằng age rồi lưu dưới dạng artifact (30 ngày).
 # Không ghi vào git. Private key KHÔNG đặt trên GitHub.
-# Cần: secret CLOUDFLARE_D1_BACKUP_TOKEN (D1 Edit/Write) và các variable
+# Cần: secret CLOUDFLARE_API_TOKEN (D1 Edit/Write) và các variable
 # CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_D1_DATABASE_ID, D1_BACKUP_AGE_RECIPIENT
 # (public key age1...).
 
@@ -38,7 +38,7 @@ jobs:
           project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
           env-slug: prod
           secret-path: /zodiacludo/ci/d1-backup
-          secret-name: CLOUDFLARE_D1_BACKUP_TOKEN
+          secret-name: CLOUDFLARE_API_TOKEN
 
       - name: Check configuration
         env:
@@ -46,7 +46,7 @@ jobs:
           ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
         run: |
-          [ -n "${CLOUDFLARE_D1_BACKUP_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_D1_BACKUP_TOKEN"; exit 1; }
+          [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_API_TOKEN"; exit 1; }
           [ -n "$ACCOUNT_ID" ] || { echo "::error::Thiếu CLOUDFLARE_ACCOUNT_ID (repo variable)"; exit 1; }
           [ -n "$DATABASE_ID" ] || { echo "::error::Thiếu CLOUDFLARE_D1_DATABASE_ID (repo variable)"; exit 1; }
           [[ "$RECIPIENT" == age1* ]] || { echo "::error::Thiếu hoặc sai D1_BACKUP_AGE_RECIPIENT (cần public key age1...)"; exit 1; }
