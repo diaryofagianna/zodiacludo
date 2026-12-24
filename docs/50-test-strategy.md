@@ -430,7 +430,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-005, req-be-007 | — | — | `workers/room/core.ts` | test-e2e-020 | pass (CI) |
 | req-seat-004, req-be-007 | ac-23 | — | `src/hooks/useOnlineRoom.ts` | test-e2e-021 | pass (CI) |
 | req-be-007 | — | — | `workers/room/core.ts` | test-e2e-022 | pass (CI) |
-| req-prod-004 | — | r-adr-0008 | `src/components/AccountModal.tsx` | test-e2e-023 | pass (CI) |
+| req-prod-004, req-prod-009 | — | r-adr-0008 | `src/components/AccountModal.tsx` | test-e2e-023 | pass (CI) |
 | req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-024 | pass (CI) |
 | req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-025 | pass (CI) |
 | req-sec-008 | — | — | `src/components/AccountModal.tsx` | test-e2e-026 | pass (CI) |
@@ -453,7 +453,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-001 | pass (CI) |
 | req-proto-002, req-proto-003, req-proto-004, req-sec-010 | — | — | `src/game/protocol.ts` | test-proto-002 | pass (CI) |
 | req-proto-005, req-proto-006, req-proto-008, req-proto-009, req-proto-012, req-proto-013, req-seat-002, req-seat-004 | — | — | `src/game/protocol.ts` | test-proto-005 | pass (CI) |
-| req-proto-007 | ac-25 | — | `src/game/protocol.ts` | test-proto-006 | pass (CI) |
+| req-prod-003, req-proto-007 | ac-25 | — | `src/game/protocol.ts` | test-proto-006 | pass (CI) |
 | req-proto-007, req-proto-011 | — | — | `src/game/protocol.ts` | test-proto-007 | pass (CI) |
 | req-proto-010 | — | — | `src/game/protocol.ts` | test-proto-010 | pass (CI) |
 | req-proto-013 | — | — | `src/game/protocol.ts` | test-proto-012 | pass (CI) |
@@ -466,7 +466,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-001, req-cli-002 | — | — | `workers/room/security.ts` | test-sec-001 | pass (CI) |
 | req-sec-002 | — | — | `workers/room/security.ts` | test-sec-002 | pass (CI) |
 | req-sec-003 | — | — | `workers/room/security.ts` | test-sec-003 | pass (CI) |
-| req-sec-004, req-sec-011 | — | — | `workers/room/security.ts` | test-sec-004 | pass (CI) |
+| req-prod-003, req-sec-004, req-sec-011 | — | — | `workers/room/security.ts` | test-sec-004 | pass (CI) |
 | req-sec-005, req-sec-006, req-proto-010 | — | — | `workers/room/security.ts` | test-sec-005 | pass (CI) |
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-008 | pass (CI) |
 | req-sec-007, req-sec-009 | — | — | `workers/room/security.ts` | test-sec-009 | pass (CI) |
