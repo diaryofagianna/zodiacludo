@@ -30,28 +30,6 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - name: Fetch backup credential from Infisical
-        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
-        with:
-          method: oidc
-          export-type: env
-          identity-id: ${{ vars.INFISICAL_BACKUP_IDENTITY_ID }}
-          project-slug: ${{ vars.INFISICAL_BACKUP_PROJECT_SLUG }}
-          env-slug: prod
-          secret-path: /
-          secret-name: CLOUDFLARE_API_TOKEN
-
-      - name: Check configuration
-        env:
-          RECIPIENT: ${{ vars.D1_BACKUP_AGE_RECIPIENT }}
-          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
-        run: |
-          [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_API_TOKEN"; exit 1; }
-          [ -n "$ACCOUNT_ID" ] || { echo "::error::Thiếu CLOUDFLARE_ACCOUNT_ID (repo variable)"; exit 1; }
-          [ -n "$DATABASE_ID" ] || { echo "::error::Thiếu CLOUDFLARE_D1_DATABASE_ID (repo variable)"; exit 1; }
-          [[ "$RECIPIENT" == age1* ]] || { echo "::error::Thiếu hoặc sai D1_BACKUP_AGE_RECIPIENT (cần public key age1...)"; exit 1; }
-
       # Pin age v1.4.0: age-keygen v1.4 tạo khoá post-quantum (age1pq1...),
       # trong khi package `age` của Ubuntu có thể quá cũ để mã hoá tới khoá đó.
       - name: Install age
@@ -75,6 +53,30 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
         run: node scripts/render-wrangler-config.mjs --out "$RUNNER_TEMP/wrangler.ci.toml"
+
+      - name: Fetch backup credential from Infisical
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          export-type: env
+          identity-id: ${{ vars.INFISICAL_BACKUP_IDENTITY_ID }}
+          project-slug: ${{ vars.INFISICAL_BACKUP_PROJECT_SLUG }}
+          env-slug: prod
+          secret-path: /
+          recursive: false
+          include-imports: false
+
+      - name: Check configuration
+        env:
+          RECIPIENT: ${{ vars.D1_BACKUP_AGE_RECIPIENT }}
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+        run: |
+          [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_API_TOKEN"; exit 1; }
+          [ -n "$ACCOUNT_ID" ] || { echo "::error::Thiếu CLOUDFLARE_ACCOUNT_ID (repo variable)"; exit 1; }
+          [ -n "$DATABASE_ID" ] || { echo "::error::Thiếu CLOUDFLARE_D1_DATABASE_ID (repo variable)"; exit 1; }
+          [[ "$RECIPIENT" == age1* ]] || { echo "::error::Thiếu hoặc sai D1_BACKUP_AGE_RECIPIENT (cần public key age1...)"; exit 1; }
+
 
       - name: Export and encrypt
         env:
