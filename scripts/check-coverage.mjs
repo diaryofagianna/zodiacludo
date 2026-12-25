@@ -70,10 +70,11 @@ function listScope() {
 function parseLcov(text) {
   const byFile = new Map();
   let current = null;
-  for (const line of text.split('\n')) {
+  for (const line of text.split(/\r?\n/)) {
     if (line.startsWith('SF:')) {
       current = { lines: new Map(), branches: [] };
-      byFile.set(line.slice(3).trim(), current);
+      // Node ghi SF: theo dấu tách của hệ điều hành; scope dựng bằng "/" nên phải chuẩn hoá.
+      byFile.set(line.slice(3).trim().split('\\').join('/'), current);
     } else if (!current) {
       continue;
     } else if (line.startsWith('DA:')) {
