@@ -156,6 +156,9 @@ check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: D1 queries cover re
   const firing = findings.filter((finding) => finding.firing).map((finding) => finding.alert.id);
   assert.deepEqual(firing, ['p1-availability', 'p1-data-loss', 'p1-replay-24h', 'p2-reports']);
   assert.equal(findings.filter((finding) => finding.evaluated).length, 4);
+  const partial = evaluateMetrics({ command_success_rate: null, archive_loss_rate: 99 });
+  assert.equal(partial.find((finding) => finding.alert.id === 'p1-availability').evaluated, false);
+  assert.equal(partial.find((finding) => finding.alert.id === 'p1-data-loss').firing, true);
 });
 
 check('[test-perf-003][req-ops-004] .github/workflows/slo-monitor.yml: schedule matches p1-availability window and covers health + D1', () => {

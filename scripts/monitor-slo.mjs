@@ -118,11 +118,13 @@ export function d1Queries(now = Date.now()) {
 
 export function evaluateMetrics(metrics, alerts = loadConfig().alerts) {
   return alerts.map((alert) => {
-    const evaluated = Object.hasOwn(metrics, alert.metric);
+    const raw = metrics[alert.metric];
+    const evaluated =
+      Object.hasOwn(metrics, alert.metric) && raw !== null && raw !== undefined && !Number.isNaN(Number(raw));
     return {
       alert,
       evaluated,
-      ...(evaluated ? evaluateRule(alert, metrics[alert.metric]) : { firing: false, reason: 'no-data' }),
+      ...(evaluated ? evaluateRule(alert, raw) : { firing: false, reason: 'no-data' }),
     };
   });
 }
@@ -169,7 +171,8 @@ async function githubRequest(token, method, urlPath, body) {
 
 /** Open or refresh an issue on breach; close it with a recovery comment when back within budget. */
 export async function syncAlertIssues({ findings, token, repo, runUrl = '', dryRun = false }) {
-  const active = findings.filter((finding) => finding.evaluated);
+  // Never close an active incident because a probe or D1 query failed to produce data.
+  const active = findings.filter((finding) => finding.evaluated && finding.reason !== 'no-data');
   for (const finding of active) {
     const { alert } = finding;
     const label = `${ALERT_LABEL}:${alert.id}`;
