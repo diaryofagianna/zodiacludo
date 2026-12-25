@@ -68,7 +68,7 @@ npm run test:standings  # 9 ssr tests: VictoryModal, online results from matchen
 npm run test:coverage   # LCOV gate: engine rules.ts 95/90, guestId 80/80, whole Node-testable UI scope 80/80 (unloaded scope files count as 0%)
 npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games
 npm run check:trace     # AC/req → test matrix in docs/50 must match test tags
-npm run check:trace:audit  # every test id named in the docs/50 + docs/11 tables must exist in tests/
+npm run check:trace:audit  # every test id named in the docs/50 + docs/11 + docs/31 tables must exist in tests/
 npm run check:bundles   # verify docs/22 gzip bundle limits after build
 npm run test:all        # every local gate above + 24 browser e2e (playwright)
 ```

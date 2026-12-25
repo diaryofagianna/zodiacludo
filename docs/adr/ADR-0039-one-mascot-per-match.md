@@ -32,4 +32,4 @@
 - không cần thêm message online: do giữ `seatCharacters` và trả `character_taken` khi trùng (30, 31).
 - người chơi mới vào phòng thấy ngay con giáp nào còn trống, không phải thử rồi bị từ chối.
 
-liên kết: 01 §5.2; 20; 21; 31; req-cli-004; test-unit-061; q-011.
+liên kết: 01 §5.2; 20; 21; 31; req-cli-004; test-proto-015; q-011.

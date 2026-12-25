@@ -13,8 +13,8 @@
  *
  * `--audit` is the opposite direction of `--check`: instead of verifying that the
  * generated block matches the tests, it verifies that every test id claimed by a
- * hand-written table in docs/50 (outside the generated block) and docs/11 is backed
- * by a test under `tests/`. `--check` cannot catch a planned id that was never
+ * hand-written table in docs/50 (outside the generated block), docs/11 and docs/31 is
+ * backed by a test under `tests/`. `--check` cannot catch a planned id that was never
  * granted, because it only ever renders ids the tests already carry.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,11 @@ import path from 'node:path';
 const root = process.cwd();
 const testsDir = path.join(root, 'tests');
 const docPath = path.join(root, 'docs', '50-test-strategy.md');
-const planDocs = [docPath, path.join(root, 'docs', '11-rules-engine.md')];
+const planDocs = [
+  docPath,
+  path.join(root, 'docs', '11-rules-engine.md'),
+  path.join(root, 'docs', '31-room-session-lifecycle.md'),
+];
 const startMarker = '<!-- TRACE:START -->';
 const endMarker = '<!-- TRACE:END -->';
 const checkOnly = process.argv.includes('--check');

@@ -138,7 +138,7 @@ Rời trận giữa ván là con đường duy nhất để thoát: gửi `leave
 | req-seat-003 | `native-bot` không bao giờ là host, không có `humanstatus` | test-unit-054 |
 | req-seat-004 | 45 giây không khung hợp lệ → `humanstatus = disconnected`; 60 giây giữ chỗ không resume → `controller = bot`, `botreason = disconnect` | test-e2e-008 |
 | req-seat-005 | deadline do server phát; client không tự đếm | test-proto-014 |
-| req-seat-006 | rời trận → `forfeited`, thu hồi resume token, không hoàn tác | test-e2e-010 |
+| req-seat-006 | rời trận → `forfeited`, thu hồi resume token, không hoàn tác | (chưa cấp) |
 | req-seat-007 | `take_control` trả quyền từ lần tung kế tiếp, sau khi bot hoàn tất lượt | test-e2e-009 |
 | req-seat-008 | hết giờ 3 lượt liên tiếp → `controller = bot`, `botreason = timeout` | test-unit-048 |
 | req-seat-009 | host rời → chuyển cho người thật kế tiếp theo thứ tự tham gia | (chưa cấp) |
@@ -156,3 +156,5 @@ Rời trận giữa ván là con đường duy nhất để thoát: gửi `leave
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-24 | ghi rõ `finished` chặn chơi lại, bảng kết quả online vẽ theo `matchended.standings`, luồng thoát giữa ván đi qua `leave` → `forfeited` (điều khiển `remaining_human_wins`); thêm `req-seat-011` | diaryofagianna |
 | 2026-12-25 | bỏ `test-unit-061` khỏi `req-seat-010`: id chưa từng có trong `tests/`, phần chặn trùng con giáp do `test-proto-015` kiểm ở tầng room | diaryofagianna |
+| 2026-12-25 | hạ `test-e2e-010` của `req-seat-006` xuống `(chưa cấp)` vì chưa viết: 50 vẫn ghi `dự kiến: e2e-010`; hai vế engine đã có assert trong `tests/v11.test.mjs` (leave forfeits / rejects repeat leave / no_human_remaining) và fixture `009-forfeit-last.json`, chỉ chưa gắn id; vế thu hồi resume token thì chưa | diaryofagianna |
+| 2026-12-25 | bảng yêu cầu của tài liệu này nằm trong phạm vi cổng `check:trace:audit`, id khai ở cột test mà không có trong `tests/` sẽ làm CI đỏ | diaryofagianna |
