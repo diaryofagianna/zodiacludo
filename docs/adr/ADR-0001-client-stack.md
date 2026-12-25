@@ -4,6 +4,8 @@
 | --- | --- | --- | --- |
 | approved | 2026-12-20 | diaryofagianna | — |
 
+> 2026-12-25: [adr-0049](ADR-0049-client-stack-and-main-thread-bot.md) bổ sung phần chưa chốt trong adr-0001: không gsap (nội suy chạy trong vòng render three.js), test runner là script node với `node:assert/strict` và `check()` tự viết (không vitest, cũng không phải `node --test`), lint bằng `oxlint`, và chốt bot/local chạy main thread.
+
 ## bối cảnh
 
 - frontend là file tĩnh trên github pages: không server node, không biến môi trường lúc chạy.
@@ -39,3 +41,4 @@ react + typescript + vite + three.js dùng trực tiếp (không `@react-three/f
 | ngày | thay đổi | người |
 | --- | --- | --- |
 | 2026-12-24 | đồng bộ phần quyết định với code và `21`: three.js trực tiếp, engine `src/game/rules.ts`, tailwind css, không zustand/i18next; bỏ câu "chưa chốt"; sửa câu trả lời q-001 ở `61` | diaryofagianna |
+| 2026-12-25 | DIA-82: thêm blockquote dẫn adr-0049 cho các phần chưa nêu trong quyết định gốc (không gsap, test runner script node + `check()`, oxlint, bot main thread); adr-0001 giữ nguyên `approved` | diaryofagianna |

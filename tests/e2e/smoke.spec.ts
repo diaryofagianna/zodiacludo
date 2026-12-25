@@ -19,7 +19,7 @@ test.afterEach(async ({ page }) => {
   expect(errors, `page errors: ${errors.join(' | ')}`).toEqual([]);
 });
 
-test('test-e2e-001 [req-prod-001][ac-01] bot match starts without an account', async ({ page }) => {
+test('test-e2e-001 [req-cli-001][req-prod-001][ac-01] bot match starts without an account', async ({ page }) => {
   await enterHome(page);
   await startBotMatch(page);
   await expect(page.getByRole('button', { name: ROLL }).first()).toBeVisible();

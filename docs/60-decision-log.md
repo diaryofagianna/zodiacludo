@@ -31,6 +31,9 @@ quy tắc:
 - adr **must** được merge cùng pr thay đổi hành vi; không có ngoại lệ "sửa code trước, ghi sau".
 - quyết định mới thay quyết định cũ thì adr cũ đổi sang `superseded` và ghi id của adr mới, không xoá.
 - `open` chỉ sống trong 61; khi chốt thì mở adr và đóng câu hỏi ở 61.
+- trong file adr, cột thứ tư `thay thế` mang chiều **ADR mới → ADR bị thay thế**: chỉ ADR mới (`approved`) mới ghi link ADR cũ ở cột này; ADR bị thay thế (`superseded`) ghi `—` ở cột này và ghi blockquote "bị thay thế bởi …" ngay dưới bảng đầu trang.
+- trong danh mục dưới đây, cột cuối `thay thế bởi` mang chiều ngược lại **ADR cũ → ADR thay thế**: chỉ dòng `superseded` có ô khác `—` và phải chứa link markdown tới ADR thay thế (kèm ghi chú nếu chỉ thay một phần). Hai chiều phải khớp nhau, kiểm tự động bằng `npm run check:adr` (`scripts/check-adr-lifecycle.mjs`) trong job CI `verify`.
+- trạng thái `open` chỉ dùng cho câu hỏi/rủi ro ở `61`; mọi file ADR và dòng danh mục ADR không bao giờ mang trạng thái `open` (`proposed` còn lại chỉ khi chưa có code triển khai ngoài cờ tắt).
 
 ## mẫu một adr
 
@@ -76,20 +79,20 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0016](adr/ADR-0016-no-home-entry-same-session.md) | không vào đường đích trong cùng phiên tung sau khi tới cửa | approved | 2026-12-20 | — |
 | [adr-0017](adr/ADR-0017-target-order-six-to-three.md) | nấc đích giao 6, 5, 4, 3 theo thứ tự vào | approved | 2026-12-20 | — |
 | [adr-0018](adr/ADR-0018-no-overtaking-in-home.md) | không vượt nhau trong đường đích | approved | 2026-12-20 | — |
-| [adr-0019](adr/ADR-0019-turn-cap-400.md) | trần 400 lượt gốc mỗi ván | superseded | 2026-12-20 | adr-0041 |
+| [adr-0019](adr/ADR-0019-turn-cap-400.md) | trần 400 lượt gốc mỗi ván | superseded | 2026-12-20 | [adr-0041](adr/ADR-0041-turn-cap-2000-winner-by-standings.md) |
 | [adr-0020](adr/ADR-0020-ranking-groups-and-progress.md) | xếp hạng nhóm a/b cộng điểm tiến độ | approved | 2026-12-20 | — |
 | [adr-0021](adr/ADR-0021-seat-fields-and-controller-epoch.md) | bốn trường trạng thái ghế và `controllerEpoch` | approved | 2026-12-20 | — |
 | [adr-0022](adr/ADR-0022-seat-hold-45-60.md) | 45 giây phát hiện, 60 giây giữ chỗ, rồi bot tiếp quản | approved | 2026-12-20 | — |
 | [adr-0023](adr/ADR-0023-resume-token.md) | resume token 128-bit, một kết nối mỗi ghế | approved | 2026-12-20 | — |
 | [adr-0024](adr/ADR-0024-room-code-six-chars.md) | mã phòng 6 ký tự, `idFromName`, không dùng kv | approved | 2026-12-20 | — |
 | [adr-0025](adr/ADR-0025-snapshot-every-move.md) | snapshot sau mỗi nước đi cộng event log đầy đủ | approved | 2026-12-20 | — |
-| [adr-0026](adr/ADR-0026-replay-30-days-d1.md) | replay chép sang d1, giữ 30 ngày | superseded | 2026-12-20 | adr-0042 (phần truy xuất v1.1) |
+| [adr-0026](adr/ADR-0026-replay-30-days-d1.md) | replay chép sang d1, giữ 30 ngày | superseded | 2026-12-20 | [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md) (phần tiếp cận replay v1.1) |
 | [adr-0027](adr/ADR-0027-pwa-offline-bot-local.md) | pwa precache; offline chỉ cho bot và tại chỗ | approved | 2026-12-20 | — |
 | [adr-0037](adr/ADR-0037-glb-mascots-with-procedural-fallback.md) | linh vật lấy từ GLB, builder thủ tục là dự phòng | approved | 2026-12-20 | — |
 | [adr-0038](adr/ADR-0038-bot-smart-win-rate-band.md) | bot `smart` phải thắng 35-55% trên 1000 ván 4 người | approved | 2026-12-20 | — |
 | [adr-0039](adr/ADR-0039-one-mascot-per-match.md) | mỗi con giáp chỉ thuộc một ghế trong một ván, `classic` được miễn | approved | 2026-12-20 | — |
 | [adr-0028](adr/ADR-0028-three-languages.md) | ba ngôn ngữ vi, en, ru | approved | 2026-12-20 | — |
-| [adr-0029](adr/ADR-0029-stop-retry-after-60s.md) | sau 60 giây thất bại thì dừng hẹn giờ tự thử | proposed | 2026-12-20 | — |
+| [adr-0029](adr/ADR-0029-stop-retry-after-60s.md) | sau 60 giây thất bại thì dừng hẹn giờ tự thử | approved | 2026-12-20 | — |
 | [adr-0030](adr/ADR-0030-chat-and-reports.md) | chat có lọc, báo cáo có hạn 7 ngày, tắt chat khi quá tải | approved | 2026-12-20 | — |
 | [adr-0031](adr/ADR-0031-default-one-die.md) | mặc định một xúc xắc | superseded | 2026-12-20 | [adr-0047](adr/ADR-0047-default-two-dice.md) |
 | [adr-0032](adr/ADR-0032-guest-local-and-linking.md) | guest lưu cục bộ, liên kết tài khoản theo quy tắc hợp nhất | approved | 2026-12-20 | — |
@@ -98,14 +101,15 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0035](adr/ADR-0035-no-matchmaking-friends-tournaments.md) | không matchmaking công khai, không bạn bè, không giải đấu | rejected | 2026-12-20 | — |
 | [adr-0036](adr/ADR-0036-block-by-seat.md) | chặn người chơi theo ghế | proposed | 2026-12-20 | — |
 | [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md) | một xúc xắc thưởng lần tung khi ra 6 | approved | 2026-12-21 | — |
-| [adr-0041](adr/ADR-0041-turn-cap-2000-winner-by-standings.md) | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu xếp hạng thắng | approved | 2026-12-21 | adr-0019 (thay) |
-| [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md) | dời replay online sang v1.2; v1.1 chỉ giữ lưu event ở d1 | approved | 2026-12-22 | adr-0026 (phần truy xuất v1.1) |
+| [adr-0041](adr/ADR-0041-turn-cap-2000-winner-by-standings.md) | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu xếp hạng thắng | approved | 2026-12-21 | — |
+| [adr-0042](adr/ADR-0042-replay-online-deferred-to-v1.2.md) | dời replay online sang v1.2; v1.1 chỉ giữ lưu event ở d1 | approved | 2026-12-22 | — |
 | [adr-0043](adr/ADR-0043-global-rate-limit-shard.md) | rate limit tạo/tham gia phòng bằng durable object shard theo actor | approved | 2026-12-22 | — |
 | [adr-0044](adr/ADR-0044-push-snapshot-per-event-batch.md) | đẩy snapshot sau mỗi batch event trận, client không tự dựng state | approved | 2026-12-22 | — |
 | [adr-0045](adr/ADR-0045-tap-horse-single-destination.md) | chạm quân có một đích đi ngay, nhiều đích chọn bằng vòng sáng ô đích | approved | 2026-12-22 | — |
 | [adr-0046](adr/ADR-0046-online-dice-roll-animation.md) | online cũng tung xúc xắc 3d và phát tiếng lắc khi nhận `rolled` rồi `snapshot` | approved | 2026-12-22 | — |
 | [adr-0047](adr/ADR-0047-default-two-dice.md) | mặc định hai xúc xắc | approved | 2026-12-22 | — |
 | [adr-0048](adr/ADR-0048-draw-call-budget-160.md) | nới ngân sách draw call mỗi khung từ ≤ 80 lên ≤ 160 | approved | 2026-12-25 | — |
+| [adr-0049](adr/ADR-0049-client-stack-and-main-thread-bot.md) | hoàn thiện hợp đồng stack client và bot chạy main thread | approved | 2026-12-25 | — |
 
 ## đối chiếu với sổ quyết định nguồn
 
@@ -135,7 +139,7 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | adr-020 replay 30 ngày | adr-0026 | |
 | adr-021 pwa offline cho bot và local | adr-0027 | |
 | adr-022 ba ngôn ngữ | adr-0028 | |
-| adr-023 dừng tự thử sau 60 giây | adr-0029 | giữ `proposed` |
+| adr-023 dừng tự thử sau 60 giây | adr-0029 | đã duyệt `approved` ngày 2026-12-25 (DIA-139, owner diaryofagianna); hành vi khớp `30` §backoff |
 | adr-024 công thức điểm xếp hạng | adr-0008 | bản nguồn để `open`, ở đây đã chốt |
 | adr-025 ngưỡng win rate của bot smart | adr-0038 | q-008 đã đóng bằng adr-0038 (35–55%, mục tiêu 40%) |
 | adr-026 chat, báo cáo, tắt chat khi quá tải | adr-0030 | |
@@ -174,3 +178,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-24 | DIA-136 vận hành định kỳ: lặp lại restore backup D1 vào scratch mới vào ngày đầu mỗi quý; bắt buộc kiểm tra private key age còn giải mã được artifact gần nhất bằng null sink, kiểm ACL và nơi lưu key ngoài repository; so schema/row counts với production chỉ đọc, xác nhận integrity/RTO/cleanup, lưu report; tuyệt đối không commit hoặc truyền private key/plaintext | diaryofagianna |
 | 2026-12-24 | DIA-136 xác minh lại private key age: `scripts/verify-d1-backup-key.ps1` trả `PASS` cho artifact `51568974628`, age v1.4.0, SHA-256 khớp, decrypt exit code 0; key ở ngoài repository, không phát hiện quyền đọc rộng trong ACL, không tạo plaintext trên ổ đĩa (evidence metadata: `reports/backup-key-verification-51568974628-20261224.json`) | diaryofagianna |
 | 2026-12-25 | thêm adr-0048 (DIA-177): chốt ngân sách draw call mỗi khung ≤ 160 thay cho ≤ 80 cũ, theo số đo pc-002 run4 109 max trên iPhone 17 Pro Max và Samsung Galaxy S10+; giữ nguyên ngân sách tam giác ≤ 150k và ngưỡng fps; cập nhật liên kết ở docs/22, docs/50, docs/61 | diaryofagianna |
+| 2026-12-25 | DIA-139: owner `diaryofagianna` duyệt adr-0029 `proposed` → `approved` (khớp `30` §backoff và `netClient.ts`); chuẩn hoá chiều cột `thay thế` (file ADR: mới → cũ) và `thay thế bởi` (danh mục: cũ → mới) ở 0040/0041/0042/0047, 0013/0019/0026/0031; link hoá ô `thay thế bởi` của 0019/0026; sửa mapping adr-023; thêm adr-0049 (stack client và bot main thread, DIA-82); thêm cổng `npm run check:adr` | diaryofagianna |

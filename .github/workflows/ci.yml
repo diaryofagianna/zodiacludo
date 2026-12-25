@@ -5,10 +5,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Nightly bot simulation (DIA-72): chạy job simulation trên main HEAD; verify/deploy bỏ qua lịch này.
+  schedule:
+    - cron: '17 3 * * *'
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v7
 
@@ -55,6 +59,9 @@ jobs:
 
       - name: Planned test ids exist in tests/
         run: npm run check:trace:audit
+
+      - name: ADR lifecycle and supersession links (DIA-139)
+        run: npm run check:adr
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
@@ -241,7 +248,7 @@ jobs:
 
   simulation:
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'schedule'
     steps:
       - uses: actions/checkout@v7
 
@@ -253,5 +260,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Dice fairness (test-prop-004) & mass bot simulation (test-sim-001/002)
+      - name: Dice fairness (test-prop-004) & mass bot simulation (test-sim-001/002/003)
         run: npm run test:sim
+
+      # Báo cáo JSON mang commitSha, gắn đúng commit chạy job (push main, dispatch trước release hoặc nightly).
+      - name: Upload simulation JSON report (DIA-72)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-report-${{ github.run_id }}
+          path: reports/sim-latest.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 01, 03, 11, 30, 32 | adr-0001, adr-0004, adr-0009 | 2026-12-21 |
+| diaryofagianna | approved | v1.0 | 01, 03, 11, 30, 32 | adr-0001, adr-0004, adr-0009, adr-0027, adr-0049 | 2026-12-25 |
 
 > mục đích: cho cái nhìn tổng về các phần của hệ thống và cách chúng nối với nhau.
 > ngoài phạm vi: chi tiết từng phần (xem 11, 21, 30, 32), luật chơi (xem 10).
@@ -35,42 +35,38 @@ hệ thống **must not** phụ thuộc vào dịch vụ nào khác ngoài hai n
 ```
 flowchart TB
     subgraph browser["trình duyệt"]
-      web["web app: react, three, zustand"]
+      web["web app: react 19, three.js, tailwind, react hooks (main thread: bot + ván local)"]
       sw["service worker: precache shell và asset"]
-      bw["bot worker: @zodiac/rules cho bot và tại chỗ"]
     end
     subgraph edge["cloudflare"]
       api["api worker: định tuyến, origin, replay"]
       room["room durable object: một mỗi phòng"]
     end
     data[("d1: matches, match_events, accounts, leaderboard, reports")]
-    rules["@zodiac/rules: engine thuần, dùng chung"]
+    rules["src/game/rules.ts: engine typescript thuần, dùng chung"]
     web -->|"wss"| api
     api --> room
     room -->|"chép khi kết thúc"| data
     api -->|"đọc replay"| data
-    web --> bw
     web --> sw
     rules --- web
-    rules --- bw
     rules --- room
 ```
 
 | container | công nghệ | trách nhiệm | state | tài liệu |
 | --- | --- | --- | --- | --- |
-| web app | react, typescript, vite, three | hiển thị, thu ý định, đồng bộ event | store chỉ chứa state đã xác nhận | 21, 20, 22 |
-| service worker | workbox | precache shell và asset, cập nhật có nhắc | cache của trình duyệt | 21 |
-| bot worker | web worker chạy `@zodiac/rules` | ván bot và ván tại chỗ, không gọi mạng | state ván trong bộ nhớ worker | 12, 21 |
+| web app | react 19, typescript strict, vite, three.js trực tiếp, tailwind css 4 | hiển thị, thu ý định, đồng bộ event; chạy ván bot/tại chỗ và chọn nước bot trên main thread | react hooks chứa state đã xác nhận (online) hoặc state ván cục bộ | 21, 20, 22 |
+| service worker | workbox qua `vite-plugin-pwa` | precache shell và asset, cập nhật có nhắc | cache của trình duyệt | 21 |
 | api worker | cloudflare worker | định tuyến mã phòng, kiểm `origin`, phục vụ replay | không giữ state | 30, 32, 40 |
 | room durable object | durable object sqlite | luật, thứ tự, đồng hồ, bot tiếp quản, persist | event log và snapshot của một ván | 11, 31, 32 |
 | d1 | sqlite của cloudflare | read model: lịch sử, replay 30 ngày, tài khoản, bảng điểm, báo cáo | dữ liệu lâu dài | 33 |
-| `@zodiac/rules` | package typescript thuần | toàn bộ luật và rng, không i/o | không có | 10, 11 |
+| `src/game/rules.ts` | module typescript thuần trong repo (không phải package riêng) | toàn bộ luật và rng, không i/o, không import react/three | không có | 10, 11 |
 
 nguyên tắc xuyên suốt:
 
-1. **một bộ luật, ba nơi chạy**: cùng `@zodiac/rules` chạy trong room do, trong bot worker và trong engine mirror của client (11).
+1. **một bộ luật, hai môi trường chạy**: cùng module `src/game/rules.ts` chạy trong room do (server) và trong web app (ván bot/tại chỗ và mirror đánh dấu nước hợp lệ online, 11). Bot cục bộ chọn nước bằng `chooseBotChain` (`src/game/bot.ts`) trên main thread của web app, không dùng web worker (adr-0049).
 2. **server là nguồn sự thật** khi có mạng; client chỉ hiển thị state đã xác nhận (21).
-3. **không có state ván ngoài room do**; d1 chỉ là read model (32).
+3. **không có state ván online ngoài room do**; d1 chỉ là read model (32).
 4. **pages không giữ secret**; mọi thao tác đặc quyền ở worker (40).
 
 ## ràng buộc
@@ -110,15 +106,15 @@ mục tiêu 1, 2, 3, 9 và 10 chặn merge; 4, 5, 7 và 8 chặn release (50).
 ```
 người chơi mở app
   → service worker trả shell từ cache
-  → web app khởi động bot worker
-  → bot worker chạy @zodiac/rules, sinh nước đi theo mức đã chọn (12)
-  → web app áp event và chạy animation
-  → kết thúc: lưu vào lịch sử cục bộ, không gọi mạng
+  → web app khởi tạo ván cục bộ bằng `src/game/rules.ts` ngay trên main thread (không web worker)
+  → bot chọn nước bằng `chooseBotChain` (`src/game/bot.ts`) sau độ trễ 600–900 ms (`setTimeout`) rồi web app áp move bằng `src/game/rules.ts`
+  → web app cập nhật state qua react hooks và chạy animation three.js
+  → kết thúc: lưu vào lịch sử cục bộ (`localStorage`), không gọi mạng
 ```
 
 - không có request nào tới worker hay d1.
-- xúc xắc do bot worker sinh bằng pcg32 với seed cục bộ (11); không có cam kết seed vì không có ai để chứng minh.
-- lần chạy đầu cần mạng để tải shell và asset; sau đó chạy được offline (ADR-0027).
+- xúc xắc sinh trong `src/game/rules.ts` (`apply` lệnh `roll`) bằng pcg32 với seed cục bộ trên main thread (11); không có cam kết seed vì không có ai để chứng minh.
+- lần chạy đầu cần mạng để tải shell và asset; sau đó chạy được offline (adr-0027, adr-0049).
 
 ### tạo phòng
 
@@ -145,7 +141,7 @@ client gửi roll { controllerEpoch }
   → do ghi event rolled, commit, phát rolled { seq }
   → client áp event, chạy animation xúc xắc, đánh dấu nước hợp lệ
 client gửi move { pieceId, rollId, controllerEpoch }
-  → do kiểm luật bằng @zodiac/rules, áp dụng
+  → do kiểm luật bằng `src/game/rules.ts`, áp dụng
   → do ghi event moved, commit, phát moved { seq }
   → client áp event, chạy animation quân
   → do đặt alarm cho deadline lượt kế tiếp
@@ -216,3 +212,4 @@ flowchart LR
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-24 | sửa giới hạn webgl2: thiếu webgl2 hoặc mất drawing context không còn chặn chơi, bàn 2d thay thế vẫn tung và đi được (`req-cli-018`) | diaryofagianna |
 | 2026-12-25 | mục tiêu 3/6/7/8 không còn ghi id chưa tồn tại: `test-perf-001`, `test-prop-006`, `test-prop-008`, `test-perf-003` chuyển thành `dự kiến:` (mục 7 vẫn giữ `test-e2e-013` cho v1.2); bảng vào phạm vi `check:trace:audit` | diaryofagianna |
+| 2026-12-25 | DIA-82 (adr-0049): đồng bộ C4 mức 2 và runtime view với mã thật — bỏ container web worker bot và package `@zodiac/rules`, dùng react hooks + three.js trực tiếp + tailwind, engine tại `src/game/rules.ts` dùng chung cho web app và room do, bot local chạy main thread với độ trễ 600–900 ms | diaryofagianna |

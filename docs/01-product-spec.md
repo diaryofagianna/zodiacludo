@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 03, 10, 30, 31 | adr-0001, adr-0006 | 2026-12-22 |
+| diaryofagianna | approved | v1.0 | 03, 10, 30, 31 | adr-0001, adr-0006, adr-0049 | 2026-12-25 |
 
 > mục đích: nói rõ sản phẩm là gì, cho ai, đến đâu thì xong từng release.
 > ngoài phạm vi: cách làm kỹ thuật (xem 02) và luật chơi chi tiết (xem 10). thuật ngữ dùng trong tài liệu này nằm ở 03.
@@ -215,7 +215,7 @@ phân bổ release ở bảng trên đã chốt theo `q-006` (answered) ở `61`
 | req-prod-002 | guest id cục bộ là uuid v4, lưu trong trình duyệt | must |
 | req-prod-003 | phòng online cấp resume token cho ghế; guest id do client sinh, server không coi là bằng chứng sở hữu | must |
 | req-prod-004 | liên kết tài khoản theo quy tắc hợp nhất | must |
-| req-prod-005 | hỗ trợ vi/en/ru qua i18next, không hard-code chuỗi | must |
+| req-prod-005 | hỗ trợ vi/en/ru qua module i18n nội bộ `src/i18n` (không thư viện i18n ngoài, theo adr-0001/adr-0049), không hard-code chuỗi | must |
 | req-prod-006 | mobile-first: 44 px, 16 px, wcag 2.1 aa | must |
 | req-prod-007 | hướng dẫn nhập môn và luật trong game | must |
 | req-prod-008 | cài đặt âm thanh/hiệu ứng/camera được lưu và áp dụng ngay | must |
@@ -280,3 +280,4 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | 2026-12-24 | ghi rõ ngân sách bundle `ac-28` và bảng mục tiêu là JS gzip (300/400 kb) cho khớp `check:bundles` | diaryofagianna |
 | 2026-12-24 | thêm ac-31 (màn kết quả online vẽ theo `matchended.standings`, không chơi lại) và ac-32 (bàn 2d vẫn tung và đi được khi thiếu WebGL2 hoặc mất drawing context) | diaryofagianna |
 | 2026-12-25 | dọn id ma khỏi bảng acceptance criteria: 6 ô hạ xuống `dự kiến:` (`prop-001`, `unit-010`, `prop-003`, `unit-015`, `unit-022`, `unit-019`), `ac-11` repoint sang `test-unit-012` và `ac-12` sang `test-unit-011` theo đúng tag `ac` trong tên test; bảng này nay nằm trong phạm vi `npm run check:trace:audit` | diaryofagianna |
+| 2026-12-25 | DIA-82 (adr-0049): `req-prod-005` sửa từ thư viện i18n ngoài ban đầu sang module nội bộ `src/i18n` đang triển khai và đã có test-i18n-001/unit-071; đồng bộ adr liên quan | diaryofagianna |

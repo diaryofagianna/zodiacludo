@@ -2,7 +2,7 @@
 
 | trạng thái | ngày | người quyết định | thay thế |
 | --- | --- | --- | --- |
-| approved | 2026-12-21 | diaryofagianna | adr-0013 |
+| approved | 2026-12-21 | diaryofagianna | [adr-0013](ADR-0013-bonus-rolls-two-dice-only.md) |
 
 ## bối cảnh
 
@@ -27,3 +27,9 @@ một xúc xắc thưởng thêm một lần tung khi ra 6; hai xúc xắc thư�
 - vẫn cần `rollsThisTurn` và `bonusRollsUsed` trong state (11); inv-09 giữ trần 3 lần tung.
 
 liên kết: 10 mục bonus, 10 quy tắc 6, e1; adr-0013 (bị thay thế), adr-0014; req-dice-011; test-unit-024, test-unit-029.
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-25 | DIA-139: chuẩn hoá cột `thay thế` ở bảng đầu file theo chiều ADR mới → ADR bị thay thế (xem quy tắc `60`); trạng thái vòng đời không đổi | diaryofagianna |

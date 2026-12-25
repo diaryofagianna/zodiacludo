@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 02, 11 | adr-0001, adr-0045, adr-0046 | 2026-12-23 |
+| diaryofagianna | approved | v1.0 | 02, 11 | adr-0001, adr-0045, adr-0046, adr-0049 | 2026-12-25 |
 
 > mục đích: định nghĩa cấu trúc code client, ranh giới giữa ui, engine và 3d.
 > ngoài phạm vi: giao diện người dùng (xem 20), asset 3d (xem 22), message mạng (xem 30).
@@ -35,7 +35,8 @@ ràng buộc: chỉ web (không native); 3d cần webgl2; thiếu webgl2 hoặc 
 | i18n | module `src/i18n` tự viết | vi/en/ru, không cần thư viện |
 | state | react state trong `App`, `useGameSession`, `useOnlineRoom` | state ván nhỏ và đi qua một chiều |
 | pwa | workbox qua `vite-plugin-pwa` | precache shell và asset |
-| test | `node:test` kiểu tự viết + `@playwright/test`, `@axe-core/playwright` | unit, e2e, a11y |
+| test | script node (`node tests/*.test.mjs` dùng `node:assert/strict` + hàm `check()` tự viết), `tsx --test` cho ssr (`standings.test.tsx`), `@playwright/test`, `@axe-core/playwright` | unit, coverage lcov, e2e, a11y (không dùng test runner ngoài) |
+| lint | `oxlint` (`.oxlintrc.json`, `--deny-warnings`) | kiểm tĩnh độc lập với `tsc` (DIA-164, adr-0049) |
 | transport | WebSocket + `fetch` (`netClient.ts`, `useOnlineRoom.ts`) | server-authoritative, không cần thư viện query |
 
 ## kiến trúc
@@ -75,7 +76,7 @@ nguyên tắc:
 1. một chiều: `transport → store → view`. view không gọi transport trực tiếp mà qua action.
 2. **server là chân lý**: store chỉ chứa state đã xác nhận; dự đoán nằm ở lớp animation, không ở store.
 3. engine mirror chỉ để đánh dấu nước hợp lệ và kiểm tra snapshot, không quyết định kết quả.
-4. chế độ bot và tại chỗ dùng **cùng** `src/game/rules.ts`; hiện bot chạy trên main thread với `setTimeout` ngắn (chưa có web worker), engine thuần và nhanh nên không chặn ui đáng kể.
+4. chế độ bot và tại chỗ dùng **cùng** `src/game/rules.ts`; bot chọn nước bằng `chooseBotChain` chạy đồng bộ trên main thread với `setTimeout` độ trễ 600–900 ms (không web worker — quyết định chính thức ở adr-0049; cổng p95 chọn nước ≤ 5 ms ở test-sim-003).
 5. không có business logic trong component.
 
 ## cấu trúc module
@@ -172,7 +173,7 @@ function onEvent(e: ServerEvent) {
 
 ## chế độ bot và local
 
-- toàn bộ ván chạy cục bộ bằng `src/game/rules.ts` trên main thread; không gọi mạng.
+- toàn bộ ván chạy cục bộ bằng `src/game/rules.ts` trên main thread của web app (không web worker, adr-0049); không gọi mạng.
 - bot đi theo mức đã chọn (12); độ trễ 600–900 ms (`BOT_ACTION_DELAY_MIN_MS`/`BOT_ACTION_DELAY_MAX_MS` ở `src/game/bot.ts`), tắt được qua `botDelayEnabled` khi chạy simulation.
 - guest id là uuid v4 lưu trong `localStorage`.
 - lưu lịch sử 30 ván gần nhất và thành tích trên thiết bị; không đồng bộ lên server.
@@ -188,9 +189,9 @@ function onEvent(e: ServerEvent) {
 | `achievements` | thành tích trên thiết bị | 1 | người dùng đặt lại |
 | `seedCommitment` | cam kết seed của ván online đang chơi (30) | 1 | ván kết thúc |
 
-mọi khóa có `version`; gặp version lạ thì bỏ dữ liệu và ghi lại từ đầu thay vì đoán. không đưa resume token vào url, chat hay log; bản hiện tại lưu resume token ghế online trong `localStorage` (trang tĩnh không có nơi lưu an toàn hơn), còn access token tài khoản chỉ giữ trong bộ nhớ và refresh token nằm trong cookie `httpOnly` (v1.2, 40).
+mọi khóa có `version`; gặp version lạ thì bỏ dữ liệu và ghi lại từ đầu thay vì đoán. không đưa resume token vào url, chat hay log; từ risk-016 resume token ghế online nằm trong cookie `HttpOnly` (`zl_resume`) nên JavaScript không đọc được, `localStorage` chỉ giữ mã phòng (`zodiacludo.online.resume.v1` chỉ có `roomCode`); access token tài khoản chỉ giữ trong bộ nhớ và refresh token nằm trong cookie `httpOnly` (v1.2, 40).
 
-trong bản hiện tại của repo, các khóa `localStorage` thực tế đang dùng gồm: `zodiacludo.profile.v1` (hồ sơ, thống kê, lịch sử tối đa 30 ván và replay), `zodiacludo.guestId.v1` (guest id UUID v4), `zodiacludo_characters` (nhân vật đã chọn), `zodiacludo.lang` (ngôn ngữ), `zodiacludo.turnHandoff` (bật/tắt màn chuyển lượt pass-and-play), `zodiacludo_muted` (trạng thái tắt tiếng trong `src/utils/sound.ts`, mặc định tắt trên mobile) và `zodiacludo.online.resume.v1` (resume token ghế online).
+trong bản hiện tại của repo, các khóa `localStorage` thực tế đang dùng gồm: `zodiacludo.profile.v1` (hồ sơ, thống kê, lịch sử tối đa 30 ván và replay), `zodiacludo.guestId.v1` (guest id UUID v4), `zodiacludo_characters` (nhân vật đã chọn), `zodiacludo.lang` (ngôn ngữ), `zodiacludo.turnHandoff` (bật/tắt màn chuyển lượt pass-and-play), `zodiacludo_muted` (trạng thái tắt tiếng trong `src/utils/sound.ts`, mặc định tắt trên mobile) và `zodiacludo.online.resume.v1` (chỉ mã phòng để hiện nút vào lại, token nằm trong cookie HttpOnly), `zodiacludo.qualityTier` (mức chất lượng cảnh, `src/perf/qualityGovernor.ts`) và `zodiacludo.onboarding.v1` (đã xem hướng dẫn nhập môn lần đầu, `src/onboarding/onboarding.ts`).
 
 ## pwa và offline
 
@@ -225,7 +226,7 @@ lớp `net` chỉ tồn tại từ v1.1; message, `seq`, snapshot và reconnect 
 
 | id | yêu cầu | test |
 | --- | --- | --- |
-| req-cli-001 | stack react, typescript, vite, three.js, tailwind css | test-e2e-001 |
+| req-cli-001 | stack react 19, typescript strict, vite, three.js trực tiếp, tailwind css 4 (adr-0001, adr-0049) | test-unit-090, test-e2e-001 |
 | req-cli-002 | deploy tĩnh trên github pages, không chứa secret | test-sec-001 |
 | req-cli-013 | chỉ dẫn nước hợp lệ; chặn nước sai kèm lý do từ engine | test-e2e-004 |
 | req-cli-014 | đi quân một chạm, không hỏi xác nhận | dự kiến: e2e-012 |
@@ -256,3 +257,4 @@ ngân sách bundle (shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip,
 | 2026-12-24 | thêm `BoardFallback.tsx` (bàn 2d tung và đi được khi thiếu WebGL2 hoặc mất drawing context, `req-cli-018`), luồng kết quả online trong `GameModals.tsx` vẽ theo `matchended.standings` qua `src/game/onlineStandings.ts`, menu tạm online nối đúng luồng `leave`/forfeit | diaryofagianna |
 | 2026-12-25 | sửa số độ trễ bot cho khớp hằng số sau DIA-70 (`de62ad1`): 620–880 ms → 600–900 ms, nêu thêm `BOT_ACTION_DELAY_MIN_MS`/`BOT_ACTION_DELAY_MAX_MS` và cờ tắt trễ `botDelayEnabled`; comment tương ứng trong `src/hooks/useGameSession.ts` cũng sửa theo, dòng lịch sử 2026-12-23 giữ nguyên vì ghi lại trạng thái lúc đó | diaryofagianna |
 | 2026-12-25 | `req-cli-014` và `req-cli-017` hạ `test-e2e-012`/`test-e2e-005` xuống `dự kiến:` theo đúng ô danh mục 50; bảng vào phạm vi `check:trace:audit` | diaryofagianna |
+| 2026-12-25 | DIA-82 (adr-0049): stack bổ sung oxlint và ghi đúng runner script node + `assert`/`check()`; chốt bot/local chạy main thread không web worker; `req-cli-001` gán thêm test-unit-090. DIA-139/DIA-17: cập nhật khóa `localStorage` (`zodiacludo.qualityTier`, `zodiacludo.onboarding.v1`) và sửa mô tả resume token sang cookie HttpOnly (`risk-016`) | diaryofagianna |

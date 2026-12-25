@@ -1,9 +1,10 @@
 /**
  * Phủ logic client thuần Node cho cổng coverage toàn repo UI (DIA-165).
  * Các module ở đây chạy được không cần DOM/WebGL; lớp React/3D đã có cổng
- * browser E2E riêng (docs/50). Test id: test-unit-066…081.
+ * browser E2E riêng (docs/50). Test id: test-unit-066…081, 090.
  */
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import {
   CHARACTER_IDS,
   DEFAULT_SEAT_CHARACTERS,
@@ -520,7 +521,7 @@ await check('test-unit-075 [req-prod-004] authClient.login: popup bị chặn, m
   unmockWindow();
 });
 
-await check('test-unit-076 [req-cli-001] onlineConfig: ngoài Vite (Node) mọi giá trị mặc định tắt, không ném', () => {
+await check('test-unit-076 [req-cli-002] onlineConfig: ngoài Vite (Node) mọi giá trị mặc định tắt, không ném', () => {
   assert.equal(ONLINE_ENABLED, false);
   assert.equal(ONLINE_WS_BASE, '');
   assert.equal(ONLINE_API_BASE, '');
@@ -740,6 +741,77 @@ await check('test-unit-081 [req-proto-013][req-sec-011] netClient: lỗi termina
   b.ws.emitMessage({ v: 2, type: 'pong', serverTime: 1500, t: 1000 });
   assert.ok(b.client.getClockOffsetMs() > 0);
   assert.equal(b.client.getRemainingMs(1000), 0);
+});
+
+
+await check('test-unit-090 [req-cli-001] stack client theo adr-0001/adr-0049: react19+ts strict+vite+three+tailwind, i18n/rules noi bo, oxlint, bot main thread', () => {
+  const readRel = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+  const pkg = JSON.parse(readRel('package.json'));
+  const tsconfig = JSON.parse(readRel('tsconfig.json'));
+  const oxlintrc = JSON.parse(readRel('.oxlintrc.json'));
+  const allDeps = { ...pkg.dependencies, ...pkg.devDependencies };
+
+  // Runtime va build stack dung nhu dac ta da chot
+  assert.match(pkg.dependencies.react, /^\^?19\./, 'react 19 trong dependencies');
+  assert.ok(pkg.dependencies['react-dom'] && pkg.dependencies.three, 'react-dom va three co trong dependencies');
+  for (const dev of ['vite', 'typescript', 'tailwindcss', '@tailwindcss/vite', '@playwright/test', 'oxlint']) {
+    assert.ok(pkg.devDependencies[dev], `${dev} co trong devDependencies`);
+  }
+  // Khong keo lai cac thu vien bi adr-0001/adr-0049 loai tru
+  for (const banned of ['@react-three/fiber', '@react-three/drei', 'gsap', 'zustand', 'i18next', 'vitest', '@zodiac/rules']) {
+    assert.ok(!(banned in allDeps), `${banned} khong duoc xuat hien trong dependencies`);
+  }
+  assert.equal(tsconfig.compilerOptions.strict, true);
+  assert.equal(tsconfig.compilerOptions.noEmit, true);
+  assert.equal(oxlintrc.categories.correctness, 'error');
+  assert.ok(pkg.scripts.typecheck.includes('tsc --noEmit'));
+  assert.ok(pkg.scripts.lint.includes('oxlint') && pkg.scripts.lint.includes('--deny-warnings'));
+  assert.ok(pkg.scripts.test.includes('node tests/'), 'unit test chay bang script node, khong vitest/node --test');
+  assert.equal(pkg.scripts['test:sim'], 'node tests/sim.test.mjs');
+  assert.ok(pkg.scripts['check:adr'], 'co cong check:adr trong scripts');
+
+  // Engine dung chung tai src/game/rules.ts, khong phai package packages/rules, khong phu thuoc UI
+  assert.ok(!existsSync(new URL('../packages/rules', import.meta.url)), 'khong co packages/rules');
+  const rulesSrc = readRel('src/game/rules.ts');
+  assert.ok(!/from\s+['"](?:react|three)['"]/.test(rulesSrc), 'rules.ts khong import react/three');
+  assert.ok(!/from\s+['"]@zodiac\/rules['"]/.test(readRel('src/hooks/useGameSession.ts')), 'client import rules.ts noi bo');
+
+  // Tai lieu active (bo blockquote va lich su thay doi) khong con tuyen bo stack/bot worker cu
+  const activeText = (rel) => {
+    const out = [];
+    let inHistory = false;
+    for (const line of readRel(rel).replace(/\r\n/g, '\n').split('\n')) {
+      if (line.startsWith('## lịch sử thay đổi')) { inHistory = true; continue; }
+      if (line.startsWith('## ') && inHistory) inHistory = false;
+      if (inHistory || line.trim().startsWith('>')) continue;
+      out.push(line);
+    }
+    return out.join('\n');
+  };
+  const doc02 = activeText('docs/02-architecture-overview.md');
+  assert.ok(!/\bzustand\b|bot worker|@zodiac\/rules/i.test(doc02), 'docs/02 active khong con zustand/bot worker/@zodiac/rules');
+  assert.ok(doc02.includes('src/game/rules.ts') && doc02.toLowerCase().includes('main thread'), 'docs/02 ghi rules.ts va main thread');
+
+  const doc21 = activeText('docs/21-client-architecture.md');
+  const stackSec = doc21.slice(doc21.indexOf('## stack'), doc21.indexOf('## kiến trúc'));
+  for (const s of ['react 19', 'typescript strict', 'three.js', 'tailwind css 4', 'oxlint']) {
+    assert.ok(stackSec.toLowerCase().includes(s.toLowerCase()), `docs/21 stack ghi ${s}`);
+  }
+  assert.ok(!/\bvitest\b|\bi18next\b|\bzustand\b/.test(stackSec), 'docs/21 stack khong con vitest/i18next/zustand');
+  assert.ok(doc21.includes('adr-0049'), 'docs/21 dan chieu adr-0049 cho bot main thread');
+
+  const doc22 = activeText('docs/22-3d-assets.md');
+  assert.ok(!/\bgsap\b/i.test(doc22), 'docs/22 khong con khai bao gsap');
+  assert.ok(doc22.includes('exp(-6 * dt)'), 'docs/22 ghi nen suy camera thuc te cua three.js');
+
+  const doc01 = activeText('docs/01-product-spec.md');
+  assert.ok(!/\bi18next\b/i.test(doc01), 'docs/01 req-prod-005 dung i18n noi bo, khong i18next');
+
+  const adrDir = new URL('../docs/adr/', import.meta.url);
+  const f49 = readdirSync(adrDir).find((f) => /^ADR-0049-.*\.md$/.test(f));
+  assert.ok(f49, 'ADR-0049 ton tai');
+  const lines49 = readRel(`docs/adr/${f49}`).split('\n');
+  assert.ok(lines49[4].startsWith('| approved |'), 'ADR-0049 o trang thai approved');
 });
 
 console.log(`\n${passed} client logic tests passed`);

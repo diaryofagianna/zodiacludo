@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 60 | — | 2026-12-23 |
+| diaryofagianna | approved | v1.0 | 60 | — | 2026-12-25 |
 
 > mục đích: gom rủi ro, nợ kỹ thuật, giả định và câu hỏi chưa chốt, mỗi mục có người chịu trách nhiệm.
 > ngoài phạm vi: quyết định đã chốt (xem 60).
@@ -15,7 +15,7 @@
 | risk-002 | cảnh 3d không đạt ngân sách hiệu năng trên điện thoại tầm thấp | cao | cao | ngân sách đo được ở 22, mức chất lượng thấp, phương án 2d; đã đo lại build `aabe6853075f` trên Samsung Galaxy S10+ (Android 12, Chrome, `Adreno 640`; người sở hữu xác nhận là điện thoại tầm thấp): 16/16 GLB, 109 draw call ≤ 160 và 59,88 fps ≥ 30 ở mức `cao` | diaryofagianna | closed (2026-12-24) |
 | risk-003 | dấu tiếng việt và chữ cyrillic hiển thị sai trong texture 3d | trung bình | trung bình | chọn font đủ glyph, kiểm bằng ảnh chụp trong test | diaryofagianna | open |
 | risk-004 | github pages không hỗ trợ định tuyến động, link chia sẻ bị hỏng khi tải thẳng | cao | thấp | `public/404.html` (CSP chặt, `<base href="/zodiacludo/">`) + `public/spa-fallback.js` chuyển về gốc giữ `?room=`/hash; `test-e2e-034` kiểm deep link và artifact fallback | diaryofagianna | closed (2026-12-24) |
-| risk-005 | 14 tài liệu gate v1.0 thành nút cổ chai trước khi bắt đầu code | trung bình | trung bình | viết theo thứ tự phụ thuộc ở 00; gate chặn release, không chặn thử nghiệm | diaryofagianna | open |
+| risk-005 | 14 tài liệu gate v1.0 thành nút cổ chai trước khi bắt đầu code | trung bình | trung bình | viết theo thứ tự phụ thuộc ở 00; gate chặn release, không chặn thử nghiệm; đã đóng 2026-12-25 (DIA-139): bộ tài liệu gate v1.0 (00–41) đã merge trên `main`; cổng CI `verify` và môi trường bảo vệ `production` chặn release/deploy, không chặn thử nghiệm local/nhánh | diaryofagianna | closed (2026-12-25) |
 | risk-006 | người chơi hiểu "không bắt buộc đăng ký" là dữ liệu guest được giữ vĩnh viễn, rồi mất lịch sử khi xoá dữ liệu trình duyệt | cao | trung bình | màn hình "dữ liệu khách" ở lần chơi đầu và trong cài đặt (req-prod-009), nút liên kết tài khoản đặt ngay đó | diaryofagianna | open |
 | risk-007 | khôi phục durable object từ `state` cộng event log có thể ra state vi phạm bất biến nếu một lần ghi từng thiếu; phòng phải bị đánh dấu `corrupt` và người chơi mất ván | thấp | cao | kiểm `assertInvariants` khi khôi phục, ghi state và event trong cùng transaction, test khôi phục giả lập ở 50 | diaryofagianna | open |
 | risk-008 | bot dò mã phòng 6 ký tự để vào phòng lạ hoặc phá ván | trung bình | trung bình | 32⁶ tổ hợp, rate limit tạo và tham gia phòng, durable object không ghi khi từ chối | diaryofagianna | open |
@@ -127,3 +127,4 @@
 | 2026-12-24 | đóng risk-002 và xác nhận a-002: người sở hữu xác nhận Samsung Galaxy S10+ (Android 12, Chrome) là điện thoại tầm thấp; kết quả pc-002 build `aabe6853075f` đạt 16/16 GLB, 109 draw call ≤ 160 và 59,88 fps ≥ 30 ở mức `cao` | diaryofagianna |
 | 2026-12-24 | sửa q-001 cho khớp adr-0001/code (three.js trực tiếp, không r3f/drei); ghi rõ evidence k6 ở exempt-001 không lưu trong repo | diaryofagianna |
 | 2026-12-25 | `test-perf-001` (dòng miễn trừ exempt-001) và `test-perf-003` (a-001) hạ xuống `dự kiến:` vì hai test perf đó chưa viết; bảng vào phạm vi `check:trace:audit` | diaryofagianna |
+| 2026-12-25 | DIA-139: owner `diaryofagianna` phê duyệt đóng `risk-005` (`closed (2026-12-25)`) — 14 tài liệu gate v1.0 đã viết và merge cùng PR, gate CI chặn release chứ không chặn thử nghiệm; đóng kèm việc owner duyệt adr-0029 ở `60`. Cập nhật tham chiếu: `test-perf-003` (a-001/SLO) đã có test thật trong `tests/slo.test.mjs` chạy CI (dòng lịch sử trước đó phản ánh trạng thái lúc chưa viết test). Không mố lại `exempt-001`/`exempt-002` hay các nợ/rủi ro đã đóng | diaryofagianna |

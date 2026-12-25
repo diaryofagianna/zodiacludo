@@ -2,7 +2,7 @@
 
 | trạng thái | ngày | người quyết định | thay thế |
 | --- | --- | --- | --- |
-| approved | 2026-12-21 | diaryofagianna | adr-0019 |
+| approved | 2026-12-21 | diaryofagianna | [adr-0019](ADR-0019-turn-cap-400.md) |
 
 ## bối cảnh
 
@@ -39,3 +39,9 @@ giữ nguyên luật di chuyển, bắt quân, xúc xắc và về đích. chỉ
 - điều kiện tính điểm bảng xếp hạng (01 §6.3, mục 6) và `isRankedEligible` ở 32 đã được cập nhật cho khớp: ván chạm trần có người thắng (`winner !== null`) được tính điểm; chỉ ván chạm trần hoà (`winner === null`) bị loại.
 
 liên kết: 10 §9; req-rule-017; test-unit-016; adr-0019; adr-0020; adr-0038.
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-25 | DIA-139: chuẩn hoá cột `thay thế` ở bảng đầu file theo chiều ADR mới → ADR bị thay thế (xem quy tắc `60`); trạng thái vòng đời không đổi | diaryofagianna |

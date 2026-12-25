@@ -2,7 +2,7 @@
 
 | trạng thái | ngày | người quyết định | thay thế |
 | --- | --- | --- | --- |
-| approved | 2026-12-22 | diaryofagianna | adr-0026 (phần tiếp cận replay trong v1.1) |
+| approved | 2026-12-22 | diaryofagianna | [adr-0026](ADR-0026-replay-30-days-d1.md) (phần tiếp cận replay v1.1) |
 
 ## bối cảnh
 
@@ -39,3 +39,9 @@ Giữ nguyên cơ chế **lưu** replay đã deploy (`match_events` 30 ngày, `m
 - Dữ liệu replay vẫn là dữ liệu cá nhân (tên/guest id trong event log); chính sách dữ liệu ở `docs/privacy-policy.md` nêu rõ thời gian giữ 30 ngày và cơ chế xoá, dù chưa có giao diện xem lại.
 
 liên kết: 01 §9; 30 §replay; 32 §replay; 33 §archive và replay; 40 risk-012; 41 checklist; req-eng-006; req-be-004; ac-27; test-e2e-013; adr-0026.
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-25 | DIA-139: chuẩn hoá cột `thay thế` ở bảng đầu file theo chiều ADR mới → ADR bị thay thế (xem quy tắc `60`); trạng thái vòng đời không đổi | diaryofagianna |

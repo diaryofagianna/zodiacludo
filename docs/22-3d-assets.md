@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 20, 21 | adr-0001, adr-0045, adr-0046 | 2026-12-22 |
+| diaryofagianna | approved | v1.0 | 20, 21 | adr-0001, adr-0045, adr-0046, adr-0049 | 2026-12-25 |
 
 > mục đích: định nghĩa cảnh 3d, camera, linh vật, asset và ngân sách hiệu năng.
 > ngoài phạm vi: luật (xem 10), logic giao diện (xem 21), kiểm thử hiệu năng (xem 50).
@@ -59,7 +59,7 @@ mountThreeBoardScene (three.js trực tiếp, không reconciler)
 
 - preset mặc định: góc nhìn chéo 45°, `fov` 38°.
 - khoá camera: về preset, tắt input xoay và zoom, giữ nguyên mức zoom hiện tại.
-- nội suy bằng gsap `power2.out`, 500 ms; không cắt cứng.
+- nội suy trong vòng render three.js (`camera.position.lerp` và `controls.target.lerp` với hệ số `1 - Math.exp(-6 * dt)`, dừng khi khoảng cách < 0,08); không cắt cứng và không dùng thư viện tween ngoài.
 - clamp `pitch` 25°–90°, `distance` 10–30, `y > 2` để không xuyên bàn.
 - resize hoặc đổi hướng: tính lại framing, giữ preset.
 - reduced motion: không zoom camera, chuyển preset bằng cắt.
@@ -313,3 +313,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-25 | DIA-168: giảm tam giác GLB 12 con giáp thêm một lượt (gltf-transform weld + simplify ratio 0,6 error 0,05): tổng 12 mô hình 47.061 → 28.721 tam giác (−39%), file nhỏ hơn. Đo proxy trên bản build production, 4 ghế / 16 quân, có bật bóng đổ và pixelRatio 1,5 như máy thật: 159.936 → 112.632 tam giác mỗi khung với 4 con giáp mặc định, 137.896 với 4 con giáp nặng nhất, draw call 105 ≤ 160. Đã so sánh hình 12 mô hình trước/sau, không thấy khác biệt. Vẫn chờ đo lại pc-002 trên iPhone 17 Pro Max và Galaxy S10+ để đóng DIA-168 | diaryofagianna |
 | 2026-12-25 | DIA-85: `check:perf-snapshots` vào CI (job `verify`) và `test:all` — gate snapshot thiết bị thật mới nhất mỗi máy theo ngân sách draw call ≤ 160, tam giác ≤ 150 k, sàn fps | diaryofagianna |
 | 2026-12-25 | DIA-85: triển khai suy giảm chất lượng theo đặc tả ở `src/perf/qualityGovernor.ts` (đo fps mỗi 3 giây, 10 giây đầu chọn vừa/thấp, lưu mức theo thiết bị `zodiacludo.qualityTier`, người chơi tự chọn trong `SettingsMenu`) và áp vào cảnh: tắt bóng + `dpr` 1 + giảm particle (tia lửa 16 → 6, sao/spark vũ trụ 320/46 → 120/18) + tắt chuyển cảnh, báo người chơi bằng `role="status"`; 6 test mới trong `tests/perf.test.mjs` (coverage `qualityGovernor.ts` 100%) | diaryofagianna |
+| 2026-12-25 | DIA-82 (adr-0049): sửa dòng nội suy chuyển camera từ gsap sang `lerp` + `1 - Math.exp(-6 * dt)` trong `threeBoardRuntime.ts` đúng mã thật | diaryofagianna |

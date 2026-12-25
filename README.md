@@ -25,11 +25,11 @@
   <a href="./docs/privacy-policy.md">privacy policy</a>
 </p>
 
-3d ludo-style horse race themed on the 12 vietnamese zodiac animals. built with react + typescript + vite + three.js, with a pure, deterministic rules engine shared by the browser and the cloudflare worker that hosts online rooms.
+3d ludo-style horse race themed on the 12 vietnamese zodiac animals. built with react 19 + typescript (strict) + vite + three.js + tailwind css (no r3f/drei, gsap, zustand or external i18n library — see adr-0001 and adr-0049), with a pure, deterministic rules engine (`src/game/rules.ts`) shared by the browser and the cloudflare worker that hosts online rooms, and bot turns decided on the main thread (`chooseBotChain`).
 
-**status — v1.2.0 released 2026-12-22**: online rooms, chat/reports, resume token, reconnect and bot seat fill (v1.1), plus linked accounts, leaderboard scoring and participant-gated online replay (v1.2) are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. OIDC sign-in needs operator secrets (`OIDC_GOOGLE_*` / `OIDC_APPLE_*`); `AUTH_SIGNING_KEYS` is configured on prod (`signingReady: true`), but until provider secrets are set `/api/auth/config` returns `providers: []`, the auth endpoints fail closed and the UI shows "not configured". See [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) for the replay rollout and [docs/41](./docs/41-operations-delivery.md) for the release checklist.
+**status — v1.2.0 released 2026-12-22**: online rooms, chat/reports, resume token, reconnect and bot seat fill (v1.1), plus linked accounts, leaderboard scoring and participant-gated online replay (v1.2) are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. Post-v1.2.0 `main` adds onboarding/how-to-play (DIA-17), SLO monitoring workflow (`slo-monitor.yml`), and bot decision-latency + ADR lifecycle gates (`test-sim-003`, `npm run check:adr`). OIDC sign-in needs operator secrets (`OIDC_GOOGLE_*` / `OIDC_APPLE_*`); `AUTH_SIGNING_KEYS` is configured on prod (`signingReady: true`), but until provider secrets are set `/api/auth/config` returns `providers: []`, the auth endpoints fail closed and the UI shows "not configured". See [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) for the replay rollout and [docs/41](./docs/41-operations-delivery.md) for the release checklist.
 
-This repository started as a documentation-first project (19 specs + 48 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
+This repository started as a documentation-first project (19 specs + 49 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
 
 ## demo preview
 
@@ -57,20 +57,21 @@ npm run dev             # http://localhost:3000
 npm run build           # tsc --noEmit && vite build → dist/
 npm run preview         # serve the production build
 
-# gates used by CI and the v1.2.0 release
-npm test                # 60 core rules/assets/pregame/retry/perf/bot tests (node >= 22)
+# gates used by CI (plus nightly/scheduled workflows in .github/workflows/)
+npm test                # 79 core rules/assets/pregame/retry/perf/slo/bot checks (node >= 22)
 npm run test:v11        # 9 v1.1 engine/command/commit-reveal tests
 npm run test:proto      # 15 protocol checks + 11 seat-hold/timer/alarm checks
-npm run test:sec        # 23 origin/CSP/token/chat/rate-limit/flag checks
+npm run test:sec        # 23 origin/CSP/token/chat/rate-limit/flag checks (needs a fresh dist/)
 npm run test:v12        # 18 v1.2 auth/account/scoring/replay/board-tap checks (in-memory SQLite D1)
 npm run test:fixtures   # 12 canonical json rule fixtures
 npm run test:standings  # 9 ssr tests: VictoryModal, online results from matchended, BoardFallback, replay/leaderboard fetch states
-npm run test:coverage   # LCOV gate: engine rules.ts 95/90, guestId 80/80, whole Node-testable UI scope 80/80 (unloaded scope files count as 0%)
-npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games
+npm run test:coverage   # LCOV gate: engine rules.ts 95/90, guestId 80/80, whole Node-testable UI scope 80/80 (unloaded scope files count as 0%; runs clientLogic incl. test-unit-090)
+npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games + test-sim-003 decision p95 <= 5 ms gate; writes reports/sim-latest.json (use -- --out <path> to override)
 npm run check:trace     # AC/req → test matrix in docs/50 must match test tags
-npm run check:trace:audit  # every test id named in a repo markdown table (README + docs/) must exist in tests/
+npm run check:trace:audit  # every test id named in repo markdown prose/table edges (README + docs/) must exist in tests/
+npm run check:adr       # ADR lifecycle gate: allowed statuses (no open/draft), header schema, docs/60 catalog 1:1, supersession links both ways
 npm run check:bundles   # verify docs/22 gzip bundle limits after build
-npm run test:all        # every local gate above + 24 browser e2e (playwright)
+npm run test:all        # every local gate above + 25 browser e2e (playwright)
 ```
 
 Online E2E needs a local Worker: `npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true` (loopback origins are trusted only while that flag is on, req-sec-002) then `npm run test:e2e:online` (11 tests: 6 online, 5 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
@@ -221,8 +222,8 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 
 - cover, gifs & badges: `docs/assets/` (`cover.jpg` 1280×720, `demo.gif` 800×450, `finish-slot.gif` 800×450, `badge-official-demo.svg`, `badge-multiplayer-server.svg`) — frames captured from the live 3d app; social preview: `public/social-preview.jpg` (1200×630) for opengraph/twitter cards.
 - glb mascots: `public/assets/zodiac/` (12 files, all ≤ 141.6 kB each, ~1.5 MB total, per-seat instancing enabled). see `docs/22-3d-assets.md` and `docs/adr/ADR-0037-glb-mascots-with-procedural-fallback.md`.
-- the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations, traceability matrix (222 rows, plus an id audit gate), bundle budget checks, and both CI workflows.
-- still pending (manual): OIDC provider registration/secrets for Google + Apple. `pc-002` passed on 2026-12-23 (iPhone 17 Pro Max build `e916af6730a9`: 109 draw calls, 59.99 fps ≥ 60; low-end Samsung Galaxy S10+ build `aabe6853075f`: 109 draw calls, 59.88 fps ≥ 30 at quality `cao`), closing `exempt-002` and `risk-002`. Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.guestId.v1`, `zodiacludo_characters`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.online.resume.v1` keeps only the room code); the online resume token is in the HttpOnly `zl_resume` cookie, access JWTs are memory-only and refresh tokens are httpOnly cookies.
+- the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations with a bot decision-latency p95 ≤ 5 ms gate and JSON report artifact (`simulation` job runs on push to `main`, manual `workflow_dispatch`, and nightly at 03:17 UTC; `verify` and `deploy` skip the nightly schedule), traceability matrix (202 rows, plus an id audit gate and the ADR lifecycle gate `npm run check:adr`), bundle budget checks, and the workflows in `.github/workflows/` (`ci.yml`, `slo-monitor.yml`, `d1-backup.yml`, `infisical-backup-smoke-test.yml`).
+- still pending (manual): OIDC provider registration/secrets for Google + Apple. `pc-002` passed on 2026-12-23 (iPhone 17 Pro Max build `e916af6730a9`: 109 draw calls, 59.99 fps ≥ 60; low-end Samsung Galaxy S10+ build `aabe6853075f`: 109 draw calls, 59.88 fps ≥ 30 at quality `cao`), closing `exempt-002` and `risk-002`. Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.guestId.v1`, `zodiacludo_characters`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.qualityTier`, `zodiacludo.onboarding.v1`, `zodiacludo.online.resume.v1` keeps only the room code); the online resume token is in the HttpOnly `zl_resume` cookie, access JWTs are memory-only and refresh tokens are httpOnly cookies.
 - data handling: see the [privacy policy](./docs/privacy-policy.md) for guest ids, resume tokens, the 30-day event log, age-encrypted 30-day backups and how to request deletion.
 
 ---

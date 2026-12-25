@@ -2,9 +2,9 @@
 
 | trạng thái | ngày | người quyết định | thay thế |
 | --- | --- | --- | --- |
-| superseded | 2026-12-21 | diaryofagianna | bị thay thế bởi [adr-0040](ADR-0040-bonus-roll-on-six-one-die.md) |
+| superseded | 2026-12-21 | diaryofagianna | — |
 
-> 2026-12-21: quyết định này bị thay thế bởi adr-0040; nội dung bên dưới giữ nguyên để tra lại.
+> 2026-12-21: bị thay thế bởi [adr-0040](ADR-0040-bonus-roll-on-six-one-die.md); nội dung bên dưới giữ nguyên để tra lại.
 
 ## bối cảnh
 
@@ -27,3 +27,9 @@ một xúc xắc không có lượt thưởng; hai xúc xắc thưởng khi bộ
 - cần `rollsThisTurn` và `bonusRollsUsed` trong state (11).
 
 liên kết: 10 §5; req-dice-003, req-dice-004; test-unit-024, test-unit-025.
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-25 | DIA-139: chuẩn hoá cột `thay thế` ở bảng đầu file theo chiều ADR mới → ADR bị thay thế (xem quy tắc `60`); trạng thái vòng đời không đổi | diaryofagianna |

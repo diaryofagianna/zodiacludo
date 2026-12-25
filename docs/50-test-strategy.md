@@ -10,8 +10,9 @@
 > **trạng thái hiện tại (2026-12-21):** đã triển khai các cổng kiểm chứng cục bộ & CI trong repo:
 > - **đã có:** `npm test` (50 test, gồm `test-unit-001` cho guest id UUID v4 cục bộ theo `ac-02` / `req-prod-002`, replay command-log khớp `replayGame`, và kiểm tra mã phòng 6 ký tự), `npm run test:v11` (9 test cho `start`, `take_control`, `leave`, `timeout`, commit–reveal SHA-256), `npm run test:fixtures` (12 fixture JSON chuẩn kèm `stateHash` SHA-256 tại `tests/fixtures/`), `npm run test:standings` (4 test SSR), `npm run test:coverage` = `scripts/check-coverage.mjs` (DIA-165, nối CI và `test:all`): đo LCOV trên 10 file unit test, phạm vi 26 file logic UI thuần Node liệt kê từ đĩa — file trong phạm vi không được nạp tính 0% và đánh trượt; ngưỡng engine `rules.ts` 95/90 (~97.8% line / ~92.1% branch), `guestId.ts` 80/80 (~91.8% / ~90.5%), toàn phạm vi line/branch ≥ 80% (đạt ~94.4% line / ~86.9% branch, 6594/6989 dòng); con số lẻ lệch nhẹ theo bản vá Node 22, `npm run check:bundles` (kiểm ngân sách JS gzip shell ≤300 kB, 3D ≤400 kB), `.github/workflows/ci.yml`, và `npm run test:sim`:
 >   - `test-prop-004`: 10⁶ lần rút PCG32, `χ² = 5.450` (< `15.086`, `α = 0.01`, `df = 5`).
->   - `test-sim-001`: 200 ván 4 `casual` kết thúc 100% (99/200 chạm `turn_cap = 2000`), 0 vi phạm bất biến.
->   - `test-sim-002`: 1.000 ván (`1 smart + 3 casual`, luân phiên ghế) — tỷ lệ **thắng** của `smart` (kể cả thắng theo xếp hạng khi chạm trần, adr-0041): 1 xúc xắc `36.3%` (552/1000 ván tự kết thúc, 448 chạm `turn_cap = 2000`, 5 hoà, `avgCaptures = 292.04`); 2 xúc xắc `53.1%` (939/1000 tự kết thúc, 61 chạm trần, 1 hoà, `avgCaptures = 405.87`). cả hai nằm trong dải 35–55% của adr-0038. `test:sim` chạy khoảng 2 phút.
+>   - `test-sim-001`: 200 ván 4 `casual` kết thúc 100% (101 tự kết thúc, 99/200 chạm `turn_cap = 2000`), 0 vi phạm bất biến trên 766.615 lần kiểm `assertInvariants`; độ dài p50/p75/p95 = 1990/2000/2000; 54.712 lượt bị chặn (`turnended` `no_moves`), 55.893 lần tung bị bỏ qua (`rolled` `skipped=true`), trung bình 305,62 lần bắt quân/ván.
+>   - `test-sim-002`: 1.000 ván (`1 smart + 3 casual`, luân phiên ghế 250 ván/ghế) — tỷ lệ **thắng** của `smart` (kể cả thắng theo xếp hạng khi chạm trần, adr-0041): 1 xúc xắc `36,3%` (552 ván tự kết thúc trong đó smart thắng 184, 448 chạm `turn_cap = 2000` trong đó smart thắng 179, 5 hoà, `avgCaptures = 292,04`, p50/p75/p95 = 1903/2000/2000, tỷ lệ thắng smart theo ghế 0–3 = 35,6/35,6/32,4/41,6%); 2 xúc xắc `53,1%` (939 tự kết thúc trong đó smart thắng 501, 61 chạm trần trong đó smart thắng 30, 1 hoà, `avgCaptures = 405,87`, p50/p75/p95 = 1125/1441/2000, theo ghế = 55,2/53,2/54,4/49,6%). Cả hai nằm trong dải 35–55% của adr-0038.
+>   - `test-sim-003` (DIA-72): thởi gian gọi `chooseBotChain` đo bằng `performance.now()` (không tính `apply()` hay delay 600–900 ms) — p95 của `smart` **0,0718 ms** (1 xúc xắc, 419.406 lần gọi) và **1,2927 ms** (2 xúc xắc, 335.829 lần gọi); p95 toàn bộ nước bot là 0,0424 / 0,4795 ms. Ngưỡng chặn là p95 ≤ 5 ms (12 §đo chất lượng); giá trị max đơn lẻ là 18,91 ms / 206,12 ms (nhiễu GC/JIT). Số đo local chạy ngày 2026-12-25 trên Node 22 Windows trước khi commit (rules/bot giữ nguyên, mất ~479 giây khi bật đo); bản CI chạy trong job `simulation` trên chính commit phát hành và lưu JSON `reports/sim-latest.json` vào artifact `sim-report-<run_id>`.
 > - **browser gates đã có trong CI:** `npm run test:browser` gồm E2E smoke (`test-e2e-001/004/006`), axe WCAG 2.1 AA (`test-a11y-001`: 0 serious/critical, 44 px, tương phản) và i18n 5 khung hình × 3 ngôn ngữ (`test-i18n-001/002`); `npm run check:trace` chặn CI nếu ma trận truy vết lỗi thời. Khi chạy local cần Chrome (`CHROME_PATH`) hoặc bản Chromium do playwright cài.
 > - **đã đo (`npm run measure:perf`, headless Chrome + 4G giả lập, 2026-12-21):** proxy TTI (nút vào chơi đầu tiên) **1250 ms (1,25 s)** ≤ 3 s; home sau **8061 ms (8,06 s)** do màn hình boot cố ý 5,6 s; 0 vi phạm `color-contrast`; fps headless software WebGL 60,2 — **không** thay thế phép đo fps trên thiết bị thật. Kết quả JSON tại `reports/perf-measurement.json`.
 > - **đã diễn tập local (2026-12-21):** `npm run rehearse:rollback` đổi artifact frontend đang phục vụ từ bản lỗi sang bản tốt, xác nhận state trong localStorage sống qua cả hai lần đổi; 7/7 kiểm đạt, rollback xác nhận trong 87 ms (`reports/rollback-rehearsal.json`).
@@ -36,7 +37,7 @@
 | --- | --- | --- | --- | --- |
 | `unit` | engine, tiện ích, quy tắc biên | node với `check()` tự viết | mỗi push | v1.0 |
 | `prop` | bất biến của luật: 52 ô, không xuyên quân, không vượt trong đường đích | node, seed cố định (không dùng fast-check) | mỗi push | v1.0 |
-| `sim` | simulation hàng loạt bot đấu bot | `tests/sim.test.mjs` | nightly và trước release | v1.0 |
+| `sim` | simulation hàng loạt bot đấu bot | `tests/sim.test.mjs` (`npm run test:sim`) | mỗi push lên `main`, nightly 03:17 UTC (`schedule` trong `ci.yml`) và trước release / chạy tay (`workflow_dispatch`) | v1.0 |
 | `proto` | envelope, seq, idempotency, reconnect, `controllerEpoch` | node với `RoomCore`/mock websocket | mỗi push | v1.1 |
 | `e2e` | luồng người chơi, khoá camera, `take_control` | playwright | mỗi pr và trước release | v1.0 |
 | `perf` | ngân sách bundle và khung hình ở 22 | `measure:perf` (proxy), `check:perf-snapshots` (snapshot thiết bị thật theo dõi trong git) và HUD `?perf=1` trên thiết bị thật | mỗi pr (proxy + snapshot); đo tay trước release | v1.0 |
@@ -101,17 +102,33 @@ fixture then chốt (mỗi `req-rule-*`, `req-dice-*`, `req-seat-*` có ít nh�
 | phân bố độ dài ván | như trên | như trên | báo cáo p50, p75, p95 |
 | công bằng xúc xắc | ≥ 10⁶ lần đổ | — | chi-square với `α = 0.01` |
 | tỷ lệ thắng `smart` so với `casual` | như trên | như trên | 35–55% (mục tiêu 40%, adr-0038); tách báo cáo ván tự kết thúc và `turn_cap` |
+| thởi gian chọn nước bot | mọi lần gọi `chooseBotChain` trong `test-sim-002` (hơn 1,3 triệu lần mỗi chế độ) | seed cố định như trên | p95 ≤ 5 ms cho cả `smart` lẫn toàn bộ (test-sim-003); chỉ đo hàm chọn nước bằng `performance.now()`, không tính `apply()` và delay 600–900 ms |
 
-lệnh tham chiếu:
+lệnh chạy thật trong repo (npm, repo đơn không phải pnpm workspace và không có gói `@zodiac/sim`):
 
 ```
-pnpm --filter @zodiac/sim run -- \
-  --games 1000 --seed 42 --dice 2 \
-  --agents smart,casual,casual,casual \
-  --out reports/sim-42.json
+# Chạy đủ test-prop-004, test-sim-001, test-sim-002 và test-sim-003; mặc định ghi reports/sim-latest.json
+npm run test:sim
+
+# Chỉnh đường dẫn file JSON đầu ra (CI upload chính reports/sim-latest.json)
+node tests/sim.test.mjs --out reports/sim-42.json
 ```
 
-đầu ra json: histogram độ dài ván, số lượt bị chặn, số lần bắt quân, số ván chạm trần, tỷ lệ thắng theo ghế.
+Seed cố định tất định: `sim001-seed-<0..199>` cho `test-sim-001` và `<label>-seed-<0..999>` với `label` là `test-sim-002-one` / `test-sim-002-two` (ghế `smart` = `Math.floor(i / 250)` nên mỗi ghế đúng 250 ván). Cùng seed và cùng bộ luật cho cùng kết quả ván và tỷ lệ thắng; chỉ phân phối thởi gian đo (đo bằng đồng hồ tường) thay đổi giữa các máy.
+
+đầu ra json (`reports/sim-latest.json`, cấu trúc `schemaVersion: 1`): gồm `commitSha` (lấy từ `GITHUB_SHA` trong CI, hoặc `git rev-parse HEAD` khi chạy tay), `generatedAt`, `durationMs`, `environment` (Node, CPU, nền tảng, run id/event/ref của GitHub), `thresholds`, và báo cáo từng kịch bản (`testProp004`, `testSim001`, `testSim002`, `testSim003`). Mỗi kịch bản `test-sim-002` ghi đủ:
+
+- `turnLength`: `min`, `max`, `p50`, `p75`, `p95` và `histogram` theo thùng 100 lượt (thùng cuối là `2000` lượt chạm trần).
+- `blockedTurns` và `blockedTurnPct` (số event `turnended` có `reason === "no_moves"` — lượt gốc kết thúc vì bị chặn không có nước hợp lệ) cùng `blockedRolls` (số event `rolled` có `skipped === true`, gồm cả lần tung bị chặn nhưng vẫn có lượt thưởng hai xúc xắc). Định nghĩa cũng ghi trong trường `definitions` của json.
+- `captures` (`total`, `avgPerGame`), `finished` (số ván tự kết thúc, %, số smart thắng và % thắng smart trong nhóm này) tách khỏi `turnCap` (số ván chạm trần, %, số hoà `draws`, smart thắng trong nhóm), và `invariantChecks` (đếm số lần gọi `assertInvariants`; mọi ván kết thúc 100%, 0 vi phạm).
+- Tỷ lệ thắng theo ghế ở hai góc: `smartWinByRotatedSeat` (smart thắng bao nhiêu trên 250 ván ở từng ghế nó ngồi — đo độ mạnh riêng của ghế) và `winsBySeat` (tổng số lần ghế 0..3 làm `winner` trên 1.000 ván kể cả thắng theo trần, công thức `turnCapWinner`).
+- `decisionLatencyMs`: `count`, `p50Ms`, `p95Ms`, `maxMs` tách riêng `smart` và `all` (mục `testSim003` gom lại kèm cờ `pass`).
+
+Lịch nightly và chặn trước release trong `.github/workflows/ci.yml` (khớp chiến lược tầng `sim` ở bảng trên):
+
+- `on.schedule` đặt cron `17 3 * * *` (03:17 UTC mỗi ngày) trên nhánh `main`. Trên sự kiện `schedule` job `simulation` chạy (`if` cho phép `schedule`), còn `verify` đặt `if: github.event_name != 'schedule'` để không chạy lại bộ browser/online e2e mỗi đêm, và `deploy`/`deploy-worker` vốn chỉ chạy cho `push`/`workflow_dispatch`. Khi không có commit mới, kết quả nightly là phép kiểm chéo định kỳ trên cùng mã nguồn, không phải bằng chứng release mới.
+- Job `simulation` chạy trên mọi push lên `main` (bao gồm commit release được merge trên `main`), trên `workflow_dispatch` chạy tay trước release, và `npm run test:sim` cũng nằm trong `npm run test:all`. Vì vậy mọi commit release đều có một lượt chạy simulation gắn đúng `commitSha` của commit phát hành.
+- Bước cuối job `simulation` upload `reports/sim-latest.json` bằng `actions/upload-artifact@v4` với tên `sim-report-${{ github.run_id }}` (giữ 30 ngày, `if: always()` + `if-no-files-found: warn` để không che mất mã lỗi thật của test). Lưu ý: máy chạy GitHub-hosted là runner Linux/Node, không phải điện thoại tầm trung vật lý — cổng ≤ 5 ms p95 ở đây là chốt chặn hồi quy thuật toán chọn nước, còn ngân sách khung hình máy thật do `pc-002`/`?perf=1` đảm nhiệm.
 
 ## test giao thức
 
@@ -231,7 +248,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-unit-073 | `buildOnlineMoveMessage`: pieceId toàn cục, die là chỉ số viên 1-based / `sum` hai viên, rollId null thành rỗng | req-proto-013 |
 | test-unit-074 | `authClient`: config/restore/token cached/ws-ticket/linkGuest/delete/logout với fetch giả, lỗi mạng an toàn | req-prod-004 |
 | test-unit-075 | `authClient.login`: popup bị chặn, message sai nguồn/origin/loại bị bỏ qua, hết giờ, login trùng không mở popup thứ hai | req-prod-004 |
-| test-unit-076 | `onlineConfig`: ngoài Vite (Node) mọi giá trị mặc định tắt, không ném | req-cli-001 |
+| test-unit-076 | `onlineConfig`: ngoài Vite (Node) mọi giá trị mặc định tắt, không ném | req-cli-002 |
 | test-unit-077 | `shared.ts` re-export danh mục 12 con giáp đúng một nguồn từ `game/characters` | req-cli-004 |
 | test-unit-078 | `devicePerf`: nhận diện renderer phần mềm, lấy mẫu khung 20 ms, reset/stop ngoài trận | req-cli-006 |
 | test-unit-079 | `fetchOnlineReplay`: 403 → forbidden, lỗi tạm thời thử lại rồi thành công, thân sai/offline → unavailable | req-eng-006 |
@@ -245,6 +262,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-unit-087 | `getStandings` tiêu thụ thẳng `state.ranking` với cờ đồng hạng, ghế forfeited và ghế bị loại | req-rule-017, req-rule-018 |
 | test-unit-088 | replay từ command log khớp `replayGame` và giữ tương thích bản lưu cũ | req-eng-006 |
 | dự kiến: unit-089 | không đáp lên quân cùng phe | req-rule-009 |
+| test-unit-090 | hợp đồng stack client thật (`package.json`, `tsconfig.json` strict, `oxlint`, script node test, không r3f/gsap/zustand/i18next/vitest/`packages/rules`), tài liệu active và adr-0049 khớp bot main thread | req-cli-001 |
 
 ### property
 
@@ -263,8 +281,9 @@ pnpm --filter @zodiac/sim run -- \
 
 | id | nội dung | ngưỡng |
 | --- | --- | --- |
-| test-sim-001 | 200 ván `casual` 4 người | 100% kết thúc, 0 vi phạm bất biến |
-| test-sim-002 | 1000 ván 1 `smart` và 3 `casual`, seed cố định, ghế `smart` luân phiên 250 ván mỗi vị trí | tỷ lệ thắng của `smart` trong 35-55% (mục tiêu 40%, adr-0038); báo cáo cả độ dài ván và số lần bắt quân |
+| test-sim-001 | 200 ván `casual` 4 ghế | 100% kết thúc, 0 vi phạm bất biến, `turnCount ≤ 2000` |
+| test-sim-002 | 1000 ván 1 `smart` và 3 `casual` mỗi chế độ 1/2 xúc xắc, seed cố định, ghế `smart` luân phiên 250 ván mỗi vị trí | tỷ lệ thắng `smart` trong 35–55% (mục tiêu 40%, adr-0038); báo cáo histogram độ dài p50/p75/p95, lượt bị chặn (`blockedTurns`/`blockedRolls`), captures, tách ván tự kết thúc với `turn_cap` và tỷ lệ thắng theo ghế trong json |
+| test-sim-003 | thởi gian chọn nước bot `chooseBotChain` trong simulation (không tính delay 600–900 ms) | p95 ≤ 5 ms cho cả nước `smart` lẫn toàn bộ bot ở cả hai chế độ xúc xắc; đo bằng `performance.now()` và lưu số liệu vào json |
 
 ### protocol
 
@@ -348,12 +367,12 @@ pnpm --filter @zodiac/sim run -- \
 
 | lớp | công cụ | phạm vi |
 | --- | --- | --- |
-| unit | vitest | `store.apply`, hàng đợi animation, định dạng số và ngày |
-| component | testing library | hud, modal, trạng thái lỗi |
-| e2e | playwright | bot, tại chỗ, phòng online, reconnect, `take_control` |
-| visual | playwright screenshot | 5 khung hình × 3 ngôn ngữ |
-| hiệu năng | lighthouse ci và bài đo fps | ngân sách ở 21 và 22 |
-| tiếp cận | axe-core | 0 vi phạm mức serious hoặc critical |
+| unit | script node (`node tests/*.test.mjs` với `node:assert/strict` + `check()`, chạy qua `npm test` và `scripts/check-coverage.mjs`) | luật engine, tiện ích client (`playerProfile`, `onlineCommands`, `netClient` mock, `onlineConfig`), định dạng số và ngày, hợp đồng stack |
+| component / ssr | `tsx --test` (`tests/standings.test.tsx`) và playwright | bảng hạng/kết quả SSR; hud, modal và trạng thái lỗi kiểm qua e2e/a11y trong trình duyệt thật |
+| e2e | `@playwright/test` | bot, tại chỗ, phòng online, reconnect, `take_control` |
+| visual | `@playwright/test` (đo kích thước khung và chụp màn khi fail) | 5 khung hình × 3 ngôn ngữ (test-i18n-002) |
+| hiệu năng | `measure:perf` (proxy TTI/tương phản trong CI), `check:perf-snapshots` (snapshot máy thật) và HUD `?perf=1` | ngân sách ở 21 và 22; lighthouse CI chưa nối (nằm ở mục chờ hạ tầng ngoài ở đầu tài liệu) |
+| tiếp cận | `@axe-core/playwright` | 0 vi phạm mức serious hoặc critical (test-a11y-001) |
 
 khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 (ngang); ngôn ngữ: vi, en, ru.
 
@@ -472,7 +491,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-seat-008 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-seat-009 | — | — | `—` | — | chưa có test |
 | req-cli-008, req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
-| req-prod-001 | ac-01 | — | `src/App.tsx` | test-e2e-001 | pass (CI) |
+| req-cli-001, req-prod-001 | ac-01 | — | `src/App.tsx` | test-e2e-001 | pass (CI) |
 | req-prod-007, req-prod-009 | — | — | `src/App.tsx` | test-e2e-003 | pass (CI) |
 | req-cli-013 | — | — | `src/App.tsx` | test-e2e-004 | pass (CI) |
 | req-cli-003 | ac-07 | — | `src/App.tsx` | test-e2e-006 | pass (CI) |
@@ -558,6 +577,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-005, req-sec-002 | — | — | `workers/room/security.ts` | test-sec-037 | pass (CI) |
 | req-eng-005 | — | — | `src/game/bot.ts` | test-sim-001 | pass (CI) |
 | — | — | r-adr-0038, r-adr-0041 | `src/game/bot.ts` | test-sim-002 | pass (CI) |
+| — | — | r-adr-0049 | `src/game/bot.ts` | test-sim-003 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
 | req-prod-004 | ac-04 | — | `workers/room/auth.ts` | test-unit-002 | pass (CI) |
 | req-dice-011, req-rule-005, req-rule-006, req-rule-010 | ac-10, ac-12 | — | `src/game/rules.ts` | test-unit-011 | pass (CI) |
@@ -596,7 +616,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-proto-013 | — | — | `src/game/playerProfile.ts` | test-unit-073 | pass (CI) |
 | req-prod-004 | — | — | `src/game/playerProfile.ts` | test-unit-074 | pass (CI) |
 | req-prod-004 | — | — | `src/game/playerProfile.ts` | test-unit-075 | pass (CI) |
-| req-cli-001 | — | — | `src/game/playerProfile.ts` | test-unit-076 | pass (CI) |
+| req-cli-002 | — | — | `src/game/playerProfile.ts` | test-unit-076 | pass (CI) |
 | req-cli-004 | — | — | `src/game/playerProfile.ts` | test-unit-077 | pass (CI) |
 | req-cli-006 | — | — | `src/game/playerProfile.ts` | test-unit-078 | pass (CI) |
 | req-eng-006 | — | — | `src/game/playerProfile.ts` | test-unit-079 | pass (CI) |
@@ -609,6 +629,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-eng-008 | — | — | `src/game/rules.ts` | test-unit-086 | pass (CI) |
 | req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | test-unit-087 | pass (CI) |
 | req-eng-006 | — | — | `src/game/rules.ts` | test-unit-088 | pass (CI) |
+| req-cli-001 | — | — | `src/game/playerProfile.ts` | test-unit-090 | pass (CI) |
 <!-- TRACE:END -->
 
 script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. Quy ước cột `kết quả` (DIA-178/179/180): chỉ dòng có id `test-<tầng>-NNN` mới ghi `pass (CI)`; dòng chỉ có tag trong mã nguồn ghi `tag trong mã nguồn (chưa có test)`; mã `req-*` trong danh mục chưa có test được liệt kê riêng với `chưa có test`. Các dòng trùng id test được gộp thành một dòng (hợp nhất req/ac/luật/module) để mỗi id chỉ xuất hiện một lần. `npm run check:trace` chặn CI nếu bảng lỗi thời, có id trùng, thiếu `test-prop-004`/`test-sim-001`/`test-sim-002`, hoặc dòng không có test mà ghi `pass (CI)`; test không có tag `req`/`ac`/`r` chỉ được cảnh báo.
@@ -679,3 +700,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-25 | DIA-129 (kích hoạt): `test-perf-003` phủ thêm `scripts/monitor-slo.mjs` (đánh giá ngưỡng, tỷ lệ probe, nội dung issue kèm owner/runbook/thời gian phản hồi, truy vấn D1) và `.github/workflows/slo-monitor.yml` (cron 5 phút khớp cửa sổ `p1-availability`, job `health` + `d1`); bổ sung ghi chú lịch định kỳ ngoài bảng release gate | diaryofagianna |
 | 2026-12-25 | DIA-129 (SLI thật): `test-perf-003` lên 11 check, phủ `workers/room/sloMetrics.ts` (bucket 5 phút, histogram, merge khi flush), `coreRoom.ts` (`reconnectAttempt` trên resume thành công/thất bại), `migration 0005` và `aggregateSliMetrics` (đủ 6/6 rule); ma trận 200 dòng / 137 id, audit 122/122 | diaryofagianna |
 | 2026-12-25 | DIA-17: bổ sung hướng dẫn nhập môn lần đầu `src/components/OnboardingModal.tsx` + `src/onboarding/onboarding.ts` (3 bước theo `req-prod-001`, bước 3 ghi chú mất dữ liệu khách và nút liên kết khi bật online theo `req-prod-009`, mở luật trong game, i18n vn/en/ru, lưu `localStorage` `zodiacludo.onboarding.v1`, mở lại từ menu Cài đặt; Escape trên boot không tắt nhầm onboarding và Escape khi đang xem Luật đóng Luật trước). Danh mục `dự kiến: e2e-003` thăng thành `test-e2e-003` (`smoke.spec.ts`), ADR-0032 cập nhật liên kết, `enterHome`/`onlinev12` bỏ qua onboarding; ma trận `req-prod-007` chuyển từ `chưa có test` sang `test-e2e-003` (`pass (CI)`) | diaryofagianna |
+| 2026-12-25 | DIA-72: `test-sim-002` bổ sung đo p95 chọn nước `chooseBotChain`, `blockedTurns`/`blockedRolls`, histogram độ dài ván, tỷ lệ thắng theo ghế, tách `finished`/`turnCap` và ghi JSON (`--out`, mặc định `reports/sim-latest.json` mang `commitSha`); thêm `test-sim-003` chặn p95 > 5 ms. `ci.yml` thêm `schedule` cron `17 3 * * *` cho job `simulation` (kèm artifact upload), chỉ rõ `verify`/`deploy` không chạy nightly; thay lệnh pnpm giả bằng `npm run test:sim` thật; cập nhật lại số đo sim mới nhất. DIA-82: thêm `test-unit-090` (`req-cli-001`), gắn thêm `req-cli-001` vào `test-e2e-001`, chuyển `test-unit-076` sang `req-cli-002` cho đúng nội dung `onlineConfig`; sửa bảng công cụ mục client bỏ `vitest`/testing-library cũ; không tái sử dụng id dự kiến `unit-089` | diaryofagianna |

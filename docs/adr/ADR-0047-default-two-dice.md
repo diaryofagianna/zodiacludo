@@ -2,7 +2,7 @@
 
 | trạng thái | ngày | người quyết định | thay thế |
 | --- | --- | --- | --- |
-| approved | 2026-12-22 | diaryofagianna | adr-0031 |
+| approved | 2026-12-22 | diaryofagianna | [adr-0031](ADR-0031-default-one-die.md) |
 
 ## bối cảnh
 
@@ -33,3 +33,9 @@ mặc định **hai xúc xắc** cho mọi ván mới: `DEFAULT_SETUP.diceMode =
 - `test:sim` vẫn chạy cả hai chế độ; không đổi luật hay bất biến nào.
 
 liên kết: 10 biến thể luật; 01 §5.1; req-dice-002; dự kiến: unit-023; adr-0031; adr-0040.
+
+## lịch sử thay đổi
+
+| ngày | thay đổi | người |
+| --- | --- | --- |
+| 2026-12-25 | DIA-139: chuẩn hoá cột `thay thế` ở bảng đầu file theo chiều ADR mới → ADR bị thay thế (xem quy tắc `60`); trạng thái vòng đời không đổi | diaryofagianna |
