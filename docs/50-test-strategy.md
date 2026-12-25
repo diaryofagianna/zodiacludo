@@ -311,7 +311,7 @@ Lịch nightly và chặn trước release trong `.github/workflows/ci.yml` (kh�
 | dự kiến: e2e-002 | một do mỗi phòng, xử lý tuần tự; bot lấp ghế trống trước khi bắt đầu; tạo phòng và chia sẻ mã | req-be-001, req-prod-010, req-prod-011 |
 | test-e2e-003 | hướng dẫn nhập môn 3 bước ở lần chơi đầu, thông tin dữ liệu khách (và nút liên kết khi bật online), mở luật rồi Escape về lại hướng dẫn, lưu trạng thái không hiện lại sau tải lại, mở lại từ Cài đặt | req-prod-007, req-prod-009 |
 | test-e2e-004 | đánh dấu nước hợp lệ, đi một chạm (quân một đích đi ngay khi chạm), nước sai có lý do | req-cli-013 |
-| dự kiến: e2e-005 | bot và tại chỗ chạy offline sau lần tải đầu | req-cli-017 |
+| test-e2e-005 | bot và tại chỗ chạy offline sau lần tải đầu: sau lần tải đầu, service worker đã precache shell và runtime-cache 3 chunk 3D + GLB, chơi được ván bot khi ngắt mạng | req-cli-017 |
 | test-e2e-006 | khoá camera về mặc định, chặn xoay và zoom | req-cli-003 |
 | test-e2e-007 | hiển thị bốn trạng thái kết nối; deadline lượt do server đặt | req-be-006, req-cli-015 |
 | test-e2e-008 | 45 giây disconnected, 60 giây bot tiếp quản (`tests/roomTimers.test.mjs`, đồng hồ giả) | req-seat-004, req-be-007 |
@@ -358,7 +358,7 @@ Lịch nightly và chặn trước release trong `.github/workflows/ci.yml` (kh�
 | test-i18n-001 | vi, en, ru đủ key, không hard-code | req-cli-011, req-prod-005 |
 | test-i18n-002 | 5 khung hình không tràn, không cắt | req-cli-012 |
 | dự kiến: perf-001 | độ trễ event p95 ≤ 300 ms | req-ops-007 |
-| test-perf-002 | bundle shell, 3d và mô hình trong ngân sách; draw call ≤ 160; ci chạy đủ bước | req-cli-006, req-ops-001, req-ops-008 |
+| test-perf-002 | bundle shell, 3d và mô hình trong ngân sách; precache PWA ≤ 1,5 MB, không `.woff`/3 chunk 3D lazy, route runtime khớp GLB có query (DIA-186); draw call ≤ 160; ci chạy đủ bước | req-cli-006, req-ops-001, req-ops-008 |
 | test-perf-003 | cảnh báo SLO theo 41: mỗi rule có SLI, ngưỡng, cửa sổ, người nhận, runbook, thời gian phản hồi và khớp `config/slo-alerts.json`; dây nối `scripts/monitor-slo.mjs`, `workers/room/sloMetrics.ts`, migration `0005` và lịch `slo-monitor.yml` | req-ops-004 |
 | dự kiến: perf-003 | 100 phòng đồng thời | req-be-008, req-ops-006 |
 | dự kiến: load-004 | rate limit 20 lần vào phòng mỗi 10 phút, 5 tin chat mỗi 10 giây | req-sec-005 |
@@ -383,7 +383,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | mục | nguồn | trạng thái CI |
 | --- | --- | --- |
 | `typecheck` (tsc) và `lint` (oxlint độc lập, 0 lỗi/0 cảnh báo — DIA-164), `test`, `test:v11`, `test:proto`, `test:v12`, `test:fixtures`, `test:standings`, `test:coverage` (toàn phạm vi UI — DIA-165) | job `verify` | tự động |
-| `npm run build` + `npm run check:bundles` (ngân sách `docs/22`) | job `verify`, trước scan | tự động |
+| `npm run build` + `npm run check:bundles` (ngân sách `docs/22`, gồm precache PWA ≤ 1,5 MB — DIA-186) | job `verify`, trước scan | tự động |
 | `npm run check:perf-snapshots` (snapshot thiết bị thật trong `reports/pc-002-*.json`: draw call ≤ 160, tam giác ≤ 150 k, sàn fps; chấm snapshot mới nhất mỗi thiết bị — DIA-85) | job `verify`, sau `check:bundles` | tự động |
 | `npm run test:sec` + `scripts/scan-secrets.mjs` (fail nếu thiếu `dist/`) và `gitleaks detect --no-git --redact` | job `verify`, **sau build** | tự động |
 | `npm run check:trace` | job `verify` | tự động |
@@ -442,7 +442,6 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-012, req-prod-005 | ac-05 | — | `src/i18n.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-cli-014 | — | — | `—` | — | chưa có test |
 | req-cli-015 | — | — | `—` | — | chưa có test |
-| req-cli-017 | — | — | `—` | — | chưa có test |
 | req-cli-018 | ac-32 | — | `src/components/BoardFallback.tsx` | — | tag trong mã nguồn (chưa có test) |
 | req-dice-001 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-dice-001, req-eng-004 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
@@ -494,6 +493,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-001, req-prod-001 | ac-01 | — | `src/App.tsx` | test-e2e-001 | pass (CI) |
 | req-prod-007, req-prod-009 | — | — | `src/App.tsx` | test-e2e-003 | pass (CI) |
 | req-cli-013 | — | — | `src/App.tsx` | test-e2e-004 | pass (CI) |
+| req-cli-017 | — | — | `src/App.tsx` | test-e2e-005 | pass (CI) |
 | req-cli-003 | ac-07 | — | `src/App.tsx` | test-e2e-006 | pass (CI) |
 | req-be-006 | — | — | `src/hooks/useOnlineRoom.ts` | test-e2e-007 | pass (CI) |
 | req-seat-004, req-be-007 | ac-23 | — | `workers/room/core.ts` | test-e2e-008 | pass (CI) |
@@ -701,3 +701,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-25 | DIA-129 (SLI thật): `test-perf-003` lên 11 check, phủ `workers/room/sloMetrics.ts` (bucket 5 phút, histogram, merge khi flush), `coreRoom.ts` (`reconnectAttempt` trên resume thành công/thất bại), `migration 0005` và `aggregateSliMetrics` (đủ 6/6 rule); ma trận 200 dòng / 137 id, audit 122/122 | diaryofagianna |
 | 2026-12-25 | DIA-17: bổ sung hướng dẫn nhập môn lần đầu `src/components/OnboardingModal.tsx` + `src/onboarding/onboarding.ts` (3 bước theo `req-prod-001`, bước 3 ghi chú mất dữ liệu khách và nút liên kết khi bật online theo `req-prod-009`, mở luật trong game, i18n vn/en/ru, lưu `localStorage` `zodiacludo.onboarding.v1`, mở lại từ menu Cài đặt; Escape trên boot không tắt nhầm onboarding và Escape khi đang xem Luật đóng Luật trước). Danh mục `dự kiến: e2e-003` thăng thành `test-e2e-003` (`smoke.spec.ts`), ADR-0032 cập nhật liên kết, `enterHome`/`onlinev12` bỏ qua onboarding; ma trận `req-prod-007` chuyển từ `chưa có test` sang `test-e2e-003` (`pass (CI)`) | diaryofagianna |
 | 2026-12-25 | DIA-72: `test-sim-002` bổ sung đo p95 chọn nước `chooseBotChain`, `blockedTurns`/`blockedRolls`, histogram độ dài ván, tỷ lệ thắng theo ghế, tách `finished`/`turnCap` và ghi JSON (`--out`, mặc định `reports/sim-latest.json` mang `commitSha`); thêm `test-sim-003` chặn p95 > 5 ms. `ci.yml` thêm `schedule` cron `17 3 * * *` cho job `simulation` (kèm artifact upload), chỉ rõ `verify`/`deploy` không chạy nightly; thay lệnh pnpm giả bằng `npm run test:sim` thật; cập nhật lại số đo sim mới nhất. DIA-82: thêm `test-unit-090` (`req-cli-001`), gắn thêm `req-cli-001` vào `test-e2e-001`, chuyển `test-unit-076` sang `req-cli-002` cho đúng nội dung `onlineConfig`; sửa bảng công cụ mục client bỏ `vitest`/testing-library cũ; không tái sử dụng id dự kiến `unit-089` | diaryofagianna |
+| 2026-12-26 | DIA-186: `test-e2e-005` vào `tests/e2e/smoke.spec.ts` (offline ván bot sau lần tải đầu, `req-cli-017`); `check:bundles` chặn precache PWA ≤ 1,5 MB, cấm `.woff`/3 chunk 3D lazy và kiểm route runtime `zodiac-lazy-3d-js`/`zodiac-glb-cache` khớp GLB có `?v=`; cập nhật `test-perf-002` | diaryofagianna |

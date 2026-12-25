@@ -205,8 +205,27 @@ hai điều cần biết từ bảng này:
 | tổng 12 mô hình | ≤ 2 mb |
 | texture | ≤ 1024², ktx2 |
 | tam giác toàn cảnh | ≤ 150 k |
+| precache pwa lúc cài đặt | ≤ 1,5 MB |
 
-ngân sách 300/400 kb chỉ tính **JS gzip** (`scripts/check-bundles.mjs`); css, font, ảnh, glb và tổng `dist/assets` chỉ in để tham khảo, không chặn.
+ngân sách 300/400 kb chỉ tính **JS gzip** (`scripts/check-bundles.mjs`); css, font, ảnh, glb và tổng `dist/assets` chỉ in để tham khảo, không chặn. riêng precache pwa được `check:bundles` chặn cứng ≤ 1,5 MB, đồng thời cấm `.woff` và 3 chunk 3D lazy quay lại precache (DIA-186).
+
+### precache pwa (DIA-186)
+
+đo trên bản build production 2026-12-26 (`vite build` + `npm run check:bundles`):
+
+| hạng mục | trước (HEAD `fed947a`) | sau (DIA-186) | thay đổi |
+| --- | --- | --- | --- |
+| precache | 83 entries / 2.690,98 KiB | 50 entries / 1.406,95 KiB | **giảm 1.284,03 KiB ≈ 1,25 MB** |
+| `.woff` | 19 file / 233,7 KiB | 0 | bỏ khỏi `globPatterns` (giữ `woff2`) |
+| chunk 3D lazy | 3 file / 779,5 KiB | 0 trong precache | runtime `zodiac-lazy-3d-js` (CacheFirst, 30 ngày) |
+| asset không dùng khi chạy app | `social-preview.jpg` 142,3 · `game-icon.jpg/webp` 21,5 · `apple-touch-icon.png` 87,9 · `404.html` + `spa-fallback.js` 1,6 · JPEG fallback của `GameIconPicture` 14,8 | 0 trong precache (vẫn nằm trong `dist`) | thêm vào `globIgnores` |
+| icon manifest PNG | 3 file / 530,9 KiB | 3 file / 530,9 KiB | **giữ PNG**: đã cân nhắc WebP/AVIF nhưng giữ PNG cho manifest và iOS; thay vào đó bỏ các ảnh không cần lúc chạy khỏi precache |
+| `.woff2` | 16 file / 245,3 KiB | 19 file / 257,0 KiB | externalize 3 font nhỏ khỏi CSS để CSP `font-src 'self'` không chặn `data:` |
+| JS còn precache | 24 file | 20 file | bỏ 3 chunk 3D và `spa-fallback.js` |
+
+thay đổi trong `vite.config.ts`: bỏ `woff` khỏi `globPatterns` (giữ `woff2`); `globIgnores` cho `ThreeBoardCanvas-*`, `zodiacModels-*`, `clayEarthBootScene-*` và các asset không cần khi chạy app (`social-preview.jpg`, `game-icon.jpg/webp`, `apple-touch-icon.png`, `404.html`, `spa-fallback.js`, JPEG fallback của `GameIconPicture`); runtime cache `zodiac-lazy-3d-js` (CacheFirst, `ignoreVary`) và `zodiac-glb-cache` (regex khớp cả `?v=<buildId>`, DIA-168); `includeManifestIcons: false` để không sinh entry trùng; font không inline vào CSS. `src/pwa/warmLazy3dCache.ts` nạp lại 3 chunk đã tải trước khi service worker kiểm soát trang để lần tải đầu vẫn chơi offline (`test-e2e-005`).
+
+hệ quả: precache giảm **1,25 MB** (từ 2,69 MB xuống 1,37 MB; `check:bundles` báo 1.407,45 kB theo byte/1024), nằm trong khoảng nghiệm thu 1,2–1,5 MB; app vẫn chạy offline sau lần tải đầu và `check:bundles` xanh. manifest icon vẫn là PNG nên không đổi hợp đồng cài đặt PWA trên iOS/Android.
 
 ## animation và âm thanh
 
@@ -314,3 +333,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-25 | DIA-85: `check:perf-snapshots` vào CI (job `verify`) và `test:all` — gate snapshot thiết bị thật mới nhất mỗi máy theo ngân sách draw call ≤ 160, tam giác ≤ 150 k, sàn fps | diaryofagianna |
 | 2026-12-25 | DIA-85: triển khai suy giảm chất lượng theo đặc tả ở `src/perf/qualityGovernor.ts` (đo fps mỗi 3 giây, 10 giây đầu chọn vừa/thấp, lưu mức theo thiết bị `zodiacludo.qualityTier`, người chơi tự chọn trong `SettingsMenu`) và áp vào cảnh: tắt bóng + `dpr` 1 + giảm particle (tia lửa 16 → 6, sao/spark vũ trụ 320/46 → 120/18) + tắt chuyển cảnh, báo người chơi bằng `role="status"`; 6 test mới trong `tests/perf.test.mjs` (coverage `qualityGovernor.ts` 100%) | diaryofagianna |
 | 2026-12-25 | DIA-82 (adr-0049): sửa dòng nội suy chuyển camera từ gsap sang `lerp` + `1 - Math.exp(-6 * dt)` trong `threeBoardRuntime.ts` đúng mã thật | diaryofagianna |
+| 2026-12-26 | DIA-186: giảm precache PWA 2.690,98 → 1.406,95 KiB (−1.284,03 KiB ≈ 1,25 MB): bỏ `.woff` khỏi precache, 3 chunk 3D lazy sang runtime cache `zodiac-lazy-3d-js` + warm-up lần tải đầu, bỏ ảnh/asset không dùng khi chạy app khỏi precache (giữ icon manifest PNG), sửa route GLB khớp `?v=<buildId>`; `check:bundles` chặn precache ≤ 1,5 MB; thêm `test-e2e-005` (offline sau lần tải đầu) | diaryofagianna |
