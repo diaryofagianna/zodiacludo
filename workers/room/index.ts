@@ -793,9 +793,22 @@ export default {
       env.DB.prepare(`DELETE FROM auth_pending WHERE expires_at < ?`).bind(now),
       env.DB.prepare(`DELETE FROM auth_exchange_codes WHERE expires_at < ? OR used_at IS NOT NULL AND used_at < ?`).bind(now, ninetyDaysAgo),
       env.DB.prepare(`DELETE FROM auth_ws_tickets WHERE expires_at < ? OR used_at IS NOT NULL AND used_at < ?`).bind(now, ninetyDaysAgo),
-      // Keep 8 days of 5-minute SLI buckets (7-day reconnect window + 1 day buffer).
-      env.DB.prepare(`DELETE FROM slo_samples WHERE bucket_start < ?`).bind(eightDaysAgo),
     ]);
+    // Keep 8 days of 5-minute SLI buckets (7-day reconnect window + 1 day buffer).
+    // Separate from the main batch so a Worker deployed before migration 0005 cannot
+    // stall the other retention deletes.
+    try {
+      await env.DB.prepare(`DELETE FROM slo_samples WHERE bucket_start < ?`).bind(eightDaysAgo).run();
+    } catch (err) {
+      console.error(
+        JSON.stringify(
+          redactForLog({
+            event: 'd1_slo_retention_failed',
+            error: err instanceof Error ? err.message : 'unknown',
+          }),
+        ),
+      );
+    }
     await purgeDeletedAccounts(env.DB, now);
   },
 };
