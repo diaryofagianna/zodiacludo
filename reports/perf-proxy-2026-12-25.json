@@ -1,0 +1,58 @@
+{
+  "_instruction": "Proxy hinh hoc do DIA-168 (khong phai ket qua pc-002): Chromium headless + SwiftShader, chuoi GPU duoc gia lap de canh bat shadow pass va pixelRatio 1,5 nhu may that. Chi so trianglesAvg/drawCallsMax la so hoc xac dinh tu geometry; fps/softwareWebGL khong co gia tri tren thiet bi that.",
+  "notReferenceDevice": true,
+  "probe": {
+    "scene": "4 ghe / 16 quan GLB, PLAYING, 4 con giap mac dinh (dan, mui, mao, thin)",
+    "harness": "?perf=1 tren ban build production local (vite build + vite preview), window.__zodiacPerf.snapshot()",
+    "shadows": "bat (giong may that); renderer.info.render.triangles gom ca main pass va shadow pass",
+    "compared": {
+      "a60ba5b (truoc 847ded4)": {
+        "trianglesAvg": 294464,
+        "drawCallsMax": 107
+      },
+      "847ded4 (truoc giam tam giac GLB lan nay)": {
+        "trianglesAvg": 159936,
+        "drawCallsMax": 105
+      },
+      "hien tai (GLB simplify ratio 0.6)": {
+        "trianglesAvg": 112632,
+        "drawCallsMax": 105
+      },
+      "hien tai, 4 con giap nang nhat (uoc tinh tu so tam giac GLB)": {
+        "trianglesAvg": 137896
+      }
+    }
+  },
+  "measuredAt": "2026-12-25T08:37:25.070Z",
+  "harness": "zodiacludo on-device perf probe (docs/41 pc-002, exempt-002)",
+  "buildId": "local-20261225083637",
+  "status": "ready",
+  "elapsedMs": 11003,
+  "samples": 37,
+  "fpsAvg60s": 3.36,
+  "fpsAvg60sRaw": 3.362658,
+  "fpsRoundingTolerance": 0.01,
+  "frameP95Ms": 767.9,
+  "drawCallsAvg": 105,
+  "drawCallsMax": 105,
+  "trianglesAvg": 112632,
+  "pixelRatio": 1.5,
+  "renderer": "Apple GPU",
+  "softwareWebGL": false,
+  "playing": true,
+  "seats": 4,
+  "glbReadyPieces": 16,
+  "thresholds": {
+    "drawCallsMax": 160,
+    "trianglesMax": 150000,
+    "fpsAvgMinIPhone17ProMaxSafari": 60,
+    "fpsAvgMinMidRangeAndroidChrome": 30
+  },
+  "pass": {
+    "drawCallsWithin160": true,
+    "trianglesWithinBudget": true,
+    "fpsAtLeast60HighEnd": false,
+    "fpsAtLeast30MidRange": false
+  },
+  "note": "A rolling 60 s average of rendered frames. Pass flags allow a 0.01 fps rounding tolerance for the two-decimal fpsAvg60s display. Values from a headless/software WebGL container are a proxy only and do not satisfy exempt-002."
+}

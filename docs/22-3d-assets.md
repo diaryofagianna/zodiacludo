@@ -184,7 +184,7 @@ hai điều cần biết từ bảng này:
 | bước | công cụ | đầu vào | đầu ra |
 | --- | --- | --- | --- |
 | dựng mô hình | blender | mô hình gốc | `.glb` |
-| tối ưu | gltf-transform (prune, dedupe, weld) | `.glb` | `.glb` gọn hơn |
+| tối ưu | gltf-transform (prune, dedupe, weld; weld + simplify ratio 0,6 error 0,05 cho DIA-168) | `.glb` | `.glb` gọn hơn, ít tam giác hơn |
 | nén | draco cho geometry, ktx2 cho texture | `.glb` | `.glb` và `.ktx2` |
 | đặt tên | hash nội dung | file | `ten-<hash>.glb` |
 | phát hành | github pages | file | manifest asset |
@@ -305,3 +305,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-25 | chốt ngân sách draw call ≤ 160 bằng [adr-0048](adr/ADR-0048-draw-call-budget-160.md) (DIA-177); giữ nguyên số đo pc-002 109 max và ngân sách tam giác ≤ 150k | diaryofagianna |
 | 2026-12-24 | `ThreeBoardCanvas` báo `onUnavailable` (`no-webgl` / `context-lost`) để UI thay bàn 2d theo `req-cli-018` | diaryofagianna |
 | 2026-12-25 | `req-cli-004` repoint sang `test-unit-077` đang có, giữ `dự kiến: unit-051` cho phần hợp đồng 12 module; `req-cli-005` hạ `unit-052` xuống dự kiến. Bảng vào phạm vi `check:trace:audit` | diaryofagianna |
+| 2026-12-25 | DIA-168: giảm tam giác GLB 12 con giáp thêm một lượt (gltf-transform weld + simplify ratio 0,6 error 0,05): tổng 12 mô hình 47.061 → 28.721 tam giác (−39%), file nhỏ hơn. Đo proxy trên bản build production, 4 ghế / 16 quân, có bật bóng đổ và pixelRatio 1,5 như máy thật: 159.936 → 112.632 tam giác mỗi khung với 4 con giáp mặc định, 137.896 với 4 con giáp nặng nhất, draw call 105 ≤ 160. Đã so sánh hình 12 mô hình trước/sau, không thấy khác biệt. Vẫn chờ đo lại pc-002 trên iPhone 17 Pro Max và Galaxy S10+ để đóng DIA-168 | diaryofagianna |
