@@ -173,7 +173,7 @@ function onEvent(e: ServerEvent) {
 ## chế độ bot và local
 
 - toàn bộ ván chạy cục bộ bằng `src/game/rules.ts` trên main thread; không gọi mạng.
-- bot đi theo mức đã chọn (12); độ trễ 620–880 ms, tắt trong test.
+- bot đi theo mức đã chọn (12); độ trễ 600–900 ms (`BOT_ACTION_DELAY_MIN_MS`/`BOT_ACTION_DELAY_MAX_MS` ở `src/game/bot.ts`), tắt được qua `botDelayEnabled` khi chạy simulation.
 - guest id là uuid v4 lưu trong `localStorage`.
 - lưu lịch sử 30 ván gần nhất và thành tích trên thiết bị; không đồng bộ lên server.
 - chuyển lượt trong ván tại chỗ không có đồng hồ và không có màn hình chờ.
@@ -254,3 +254,4 @@ ngân sách bundle (shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip,
 | 2026-12-23 | đồng bộ tài liệu với code: react 19 + tailwind, three.js trực tiếp (không r3f/drei/gsap/zustand/i18next/tanstack/vitest), engine là `src/game/rules.ts`, bot chạy main thread với setTimeout 620–880 ms | diaryofagianna |
 | 2026-12-24 | ghi rõ ngân sách bundle 300/400 kb chỉ tính JS gzip (css/font/tổng asset chỉ tham khảo) cho khớp `check:bundles` | diaryofagianna |
 | 2026-12-24 | thêm `BoardFallback.tsx` (bàn 2d tung và đi được khi thiếu WebGL2 hoặc mất drawing context, `req-cli-018`), luồng kết quả online trong `GameModals.tsx` vẽ theo `matchended.standings` qua `src/game/onlineStandings.ts`, menu tạm online nối đúng luồng `leave`/forfeit | diaryofagianna |
+| 2026-12-25 | sửa số độ trễ bot cho khớp hằng số sau DIA-70 (`de62ad1`): 620–880 ms → 600–900 ms, nêu thêm `BOT_ACTION_DELAY_MIN_MS`/`BOT_ACTION_DELAY_MAX_MS` và cờ tắt trễ `botDelayEnabled`; comment tương ứng trong `src/hooks/useGameSession.ts` cũng sửa theo, dòng lịch sử 2026-12-23 giữ nguyên vì ghi lại trạng thái lúc đó | diaryofagianna |

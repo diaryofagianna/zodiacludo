@@ -294,7 +294,7 @@ export function useGameSession({
     setKeyboardMoveIndex(null);
   }, [selectedHorse]);
 
-  // Bot turn execution loop (620–880 ms pacing)
+  // Bot turn execution loop (600–900 ms pacing)
   useEffect(() => {
     if (!isPlayingScreen || pauseOpen || !game || game.phase === 'ENDED') return;
     const player = game.players[game.currentSeat];
