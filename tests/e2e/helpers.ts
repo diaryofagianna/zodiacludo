@@ -18,6 +18,23 @@ export const LANGS = [
 
 const languageGroup = (scope: Locator) => scope.getByRole('group', { name: 'language' });
 
+/** Dismiss the first-run onboarding guide when it is visible. */
+export async function dismissOnboarding(page: Page): Promise<void> {
+  const onboarding = page.getByTestId('onboarding-modal');
+  // Software WebGL stalls animation frames during boot, which makes Playwright's
+  // pointer/keyboard stability checks time out before dispatching. Dispatch the
+  // Skip button's real DOM click inside a retry loop instead.
+  await expect(async () => {
+    if (await onboarding.isVisible().catch(() => false)) {
+      await page
+        .getByTestId('onboarding-skip')
+        .evaluate((el: HTMLElement) => el.click())
+        .catch(() => {});
+    }
+    await expect(onboarding).toHaveCount(0);
+  }).toPass({ timeout: 20_000 });
+}
+
 /** Dismiss the boot dialog and land on the home screen, optionally selecting a language. */
 export async function enterHome(page: Page, langButton?: string): Promise<void> {
   const htmlLang = LANGS.find((lang) => lang.button === langButton)?.htmlLang;
@@ -25,7 +42,7 @@ export async function enterHome(page: Page, langButton?: string): Promise<void> 
   // Boot unmounts on a timer (and can be slow under CI load), so retry once with a
   // fresh load instead of failing the whole online test on a boot-screen race.
   for (let attempt = 0; attempt < 2; attempt++) {
-    const boot = page.getByRole('dialog');
+    const boot = page.getByTestId('boot-screen');
     await expect(boot).toBeVisible({ timeout: 20_000 });
     if (langButton) {
       await languageGroup(boot)
@@ -51,6 +68,7 @@ export async function enterHome(page: Page, langButton?: string): Promise<void> 
       await page.reload();
     }
   }
+  await dismissOnboarding(page);
   if (!langButton || !htmlLang) return;
   if ((await page.locator('html').getAttribute('lang')) === htmlLang) return;
   // The boot timer still won: finish the switch from the home settings menu, which has no

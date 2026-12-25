@@ -223,6 +223,29 @@ export const en: I18nStrings = {
   rulesCloseAria: 'Close rules',
   rulesAcknowledge: 'Got it',
 
+  onboardingButton: 'How to play',
+  onboardingTitle: 'Welcome to Zodiac Ludo',
+  onboardingCloseAria: 'Close onboarding guide',
+  onboardingSkip: 'Skip',
+  onboardingNext: 'Next',
+  onboardingFinish: 'Start playing',
+  onboardingStepLabel: (step, total) => `Step ${step} / ${total}`,
+  onboardingSteps: [
+    {
+      title: 'Pick a zodiac and jump in',
+      body: 'Tap a seat to choose one of the 12 zodiac mascots, then press Start playing. No account is required: play bots, pass-and-play locally, or open an online room.',
+    },
+    {
+      title: 'Roll and move legally',
+      body: 'Roll the dice, then tap a highlighted piece: valid destinations show a glowing ring and a single-destination piece moves on one tap. Invalid moves are explained; full rules are always in Settings → Rules.',
+    },
+    {
+      title: 'Guest data and account linking',
+      body: 'You start as a guest: settings, stats and the last 30 matches are kept only on this device, and are lost if you clear browser data, use private mode or switch devices. Link an account to keep your progress.',
+    },
+  ],
+  onboardingLinkAccount: 'Link account',
+
   pauseTitle: 'Pause',
   pauseModalTitle: 'Paused',
   pauseOnlineNote: 'The online match keeps running while this menu is open.',

@@ -75,6 +75,7 @@ interface PlayingHudProps {
   onZoomOut?: () => void;
   onExportBoard?: () => void;
   onOpenRules: () => void;
+  onOpenOnboarding?: () => void;
   onOpenMascotExport?: () => void;
   onOpenAccount?: () => void;
   onOpenPause: () => void;
@@ -121,6 +122,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
   onZoomOut,
   onExportBoard,
   onOpenRules,
+  onOpenOnboarding,
   onOpenMascotExport,
   onOpenAccount,
   onOpenPause,
@@ -361,6 +363,7 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
               qualityTier={qualityTier}
               onSelectQuality={onSelectQuality}
               onOpenRules={onOpenRules}
+              onOpenOnboarding={onOpenOnboarding}
               onOpenMascotExport={onOpenMascotExport}
               onOpenAccount={onOpenAccount}
               buttonClassName="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border flex items-center justify-center shadow-md transition-colors cursor-pointer shrink-0"

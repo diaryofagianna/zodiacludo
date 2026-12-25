@@ -26,6 +26,72 @@ test('test-e2e-001 [req-prod-001][ac-01] bot match starts without an account', a
   await expect(page.getByText(/0\/4|0 of 4|0 из 4/).first()).toBeVisible();
 });
 
+test('test-e2e-003 [req-prod-007][req-prod-009] first-run onboarding guide in 3 steps with guest-data notice, rules shortcut and persistence', async ({
+  page,
+}) => {
+  // Fresh browser context: empty localStorage shows the guide once after boot.
+  await page.goto('/');
+  const boot = page.getByTestId('boot-screen');
+  const home = page.locator('[data-start="true"]').first();
+  await expect(boot.or(home)).toBeVisible({ timeout: 20_000 });
+  if (await boot.isVisible().catch(() => false)) {
+    // Escape on boot must dismiss only the boot screen, not onboarding underneath it.
+    await page.keyboard.press('Escape');
+  }
+  await expect(boot).toHaveCount(0, { timeout: 15_000 });
+  await expect(home).toBeVisible({ timeout: 15_000 });
+
+  const onboarding = page.getByTestId('onboarding-modal');
+  const stepLabel = page.getByTestId('onboarding-step');
+  await expect(onboarding).toBeVisible({ timeout: 15_000 });
+  await expect(stepLabel).toHaveText(/(Bước|Step|Шаг)\s*1\s*\/\s*3/);
+
+  await page.getByTestId('onboarding-next').click();
+  await expect(stepLabel).toHaveText(/(Bước|Step|Шаг)\s*2\s*\/\s*3/);
+  await page.getByTestId('onboarding-next').click();
+  await expect(stepLabel).toHaveText(/(Bước|Step|Шаг)\s*3\s*\/\s*3/);
+
+  // Step 3 carries the guest-data loss notice (req-prod-009 / ADR-0032) and rules entry.
+  await expect(page.getByTestId('onboarding-body')).toContainText(
+    /dữ liệu trình duyệt|clear browser data|очистке данных браузера/i
+  );
+  const linkAccount = page.getByTestId('onboarding-link-account');
+  if (await linkAccount.isVisible().catch(() => false)) {
+    await linkAccount.click();
+    const accountDialog = page.getByRole('dialog', { name: /tài khoản|account|аккаунт/i });
+    await expect(accountDialog).toBeVisible();
+    await accountDialog.getByRole('button', { name: /đóng|close|закрыть/i }).first().click();
+    await expect(accountDialog).toHaveCount(0);
+    await expect(onboarding).toBeVisible();
+  }
+
+  await page.getByTestId('onboarding-rules').click();
+  await expect(page.locator('#rules-title')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Rules closes first and returns to onboarding at the same step.
+  await expect(page.locator('#rules-title')).toHaveCount(0);
+  await expect(onboarding).toBeVisible();
+  await expect(stepLabel).toHaveText(/3\s*\/\s*3/);
+
+  await page.getByTestId('onboarding-finish').click();
+  await expect(onboarding).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('zodiacludo.onboarding.v1'))).toBe('1');
+
+  // Reload must not re-show onboarding automatically.
+  await page.reload();
+  await expect(home).toBeVisible({ timeout: 20_000 });
+  await expect(onboarding).toHaveCount(0);
+
+  // Reopen from Settings and dismiss with Escape (persisted).
+  await page.getByRole('button', { name: /cài đặt|settings|настройки/i }).first().click();
+  await page.getByTestId('settings-onboarding').click();
+  await expect(onboarding).toBeVisible();
+  await expect(stepLabel).toHaveText(/(Bước|Step|Шаг)\s*1\s*\/\s*3/);
+  await page.keyboard.press('Escape');
+  await expect(onboarding).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('zodiacludo.onboarding.v1'))).toBe('1');
+});
+
 test('test-e2e-004 [req-cli-013] roll produces dice or an explicit no-move state', async ({ page }) => {
   await enterHome(page);
   await startBotMatch(page);

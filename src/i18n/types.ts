@@ -229,6 +229,17 @@ export interface I18nStrings {
   rulesCloseAria: string;
   rulesAcknowledge: string;
 
+  /** req-prod-007: first-run onboarding guide (<= 3 steps, reopenable from settings). */
+  onboardingButton: string;
+  onboardingTitle: string;
+  onboardingCloseAria: string;
+  onboardingSkip: string;
+  onboardingNext: string;
+  onboardingFinish: string;
+  onboardingStepLabel: (step: number, total: number) => string;
+  onboardingSteps: { title: string; body: string }[];
+  onboardingLinkAccount: string;
+
   pauseTitle: string;
   pauseModalTitle: string;
   pauseOnlineNote: string;

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { dismissOnboarding } from './helpers.ts';
 
 /**
  * v1.2 browser gates for the account panel and official leaderboard read model
@@ -6,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
  * stubs the Worker API so no live OAuth provider is required.
  */
 async function dismissBoot(page: Page): Promise<void> {
-  const boot = page.getByRole('dialog');
+  const boot = page.getByTestId('boot-screen');
   const home = page.locator('[data-start="true"]').first();
   // The boot screen auto-dismisses on a timer, so it can be gone (or unmounting)
   // before we press anything; wait for boot or home, then dismiss only if still there.
@@ -15,6 +16,7 @@ async function dismissBoot(page: Page): Promise<void> {
     await page.keyboard.press('Escape');
   }
   await expect(boot).toHaveCount(0, { timeout: 15_000 });
+  await dismissOnboarding(page);
   await expect(home).toBeVisible({ timeout: 15_000 });
 }
 

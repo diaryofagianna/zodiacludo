@@ -223,6 +223,29 @@ export const vn: I18nStrings = {
   rulesCloseAria: 'Đóng luật chơi',
   rulesAcknowledge: 'Đã hiểu',
 
+  onboardingButton: 'Hướng dẫn nhập môn',
+  onboardingTitle: 'Chào mừng đến Zodiac Ludo',
+  onboardingCloseAria: 'Đóng hướng dẫn nhập môn',
+  onboardingSkip: 'Bỏ qua',
+  onboardingNext: 'Tiếp',
+  onboardingFinish: 'Bắt đầu chơi',
+  onboardingStepLabel: (step, total) => `Bước ${step} / ${total}`,
+  onboardingSteps: [
+    {
+      title: 'Chọn linh vật, vào chơi ngay',
+      body: 'Chạm vào từng ghế để chọn một trong 12 con giáp, rồi bấm Bắt đầu chơi. Không cần tạo tài khoản; bạn có thể đấu với bot, chơi cùng máy hoặc tạo phòng online.',
+    },
+    {
+      title: 'Tung xúc xắc và đi quân hợp lệ',
+      body: 'Tung xúc xắc rồi chạm quân được sáng lên: ô đích hợp lệ hiện vòng sáng, quân có một đích đi ngay khi chạm. Nước đi sai sẽ được giải thích rõ; luật đầy đủ luôn có trong menu Cài đặt → Luật chơi.',
+    },
+    {
+      title: 'Dữ liệu khách và liên kết tài khoản',
+      body: 'Lần chơi đầu là khách: cài đặt, thành tích và 30 ván gần nhất chỉ lưu trên thiết bị này, sẽ mất nếu xoá dữ liệu trình duyệt, dùng chế độ ẩn danh hoặc đổi thiết bị. Liên kết tài khoản để giữ tiến trình.',
+    },
+  ],
+  onboardingLinkAccount: 'Liên kết tài khoản',
+
   pauseTitle: 'Tạm dừng',
   pauseModalTitle: 'Tạm dừng',
   pauseOnlineNote: 'Phòng trực tuyến vẫn tiếp tục khi bạn mở menu.',

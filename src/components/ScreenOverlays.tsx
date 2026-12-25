@@ -40,6 +40,7 @@ interface ScreenOverlaysProps {
   onStartVsAi: () => void;
   onStartLocalCustom: () => void;
   onOpenRules: () => void;
+  onOpenOnboarding?: () => void;
   onOpenRecords: (tab?: RecordsTab) => void;
   onOpenMascotExport?: () => void;
   onOpenAccount?: () => void;
@@ -100,6 +101,7 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
   onStartVsAi,
   onStartLocalCustom,
   onOpenRules,
+  onOpenOnboarding,
   onOpenRecords,
   onOpenMascotExport,
   onOpenAccount,
@@ -148,6 +150,7 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
           onChangeSeatCharacter={onChangeSeatCharacter}
           playerProfile={playerProfile}
           onOpenRules={onOpenRules}
+          onOpenOnboarding={onOpenOnboarding}
           onOpenRecords={onOpenRecords}
           onOpenMascotExport={onOpenMascotExport}
           onOpenAccount={onOpenAccount}
@@ -204,6 +207,7 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
             onSelectQuality={onSelectQuality}
             onOpenRecords={onOpenRecords}
             onOpenRules={onOpenRules}
+            onOpenOnboarding={onOpenOnboarding}
             onOpenMascotExport={onOpenMascotExport}
             onOpenAccount={onOpenAccount}
             recordsTab="LEADERBOARD"

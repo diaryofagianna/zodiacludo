@@ -290,7 +290,7 @@ pnpm --filter @zodiac/sim run -- \
 | --- | --- | --- |
 | test-e2e-001 | ván bot đầu tiên không cần tài khoản | req-cli-001 |
 | dự kiến: e2e-002 | một do mỗi phòng, xử lý tuần tự; bot lấp ghế trống trước khi bắt đầu; tạo phòng và chia sẻ mã | req-be-001, req-prod-010, req-prod-011 |
-| dự kiến: e2e-003 | màn hình dữ liệu khách ở lần chơi đầu, hướng dẫn nhập môn | req-prod-007, req-prod-009 |
+| test-e2e-003 | hướng dẫn nhập môn 3 bước ở lần chơi đầu, thông tin dữ liệu khách (và nút liên kết khi bật online), mở luật rồi Escape về lại hướng dẫn, lưu trạng thái không hiện lại sau tải lại, mở lại từ Cài đặt | req-prod-007, req-prod-009 |
 | test-e2e-004 | đánh dấu nước hợp lệ, đi một chạm (quân một đích đi ngay khi chạm), nước sai có lý do | req-cli-013 |
 | dự kiến: e2e-005 | bot và tại chỗ chạy offline sau lần tải đầu | req-cli-017 |
 | test-e2e-006 | khoá camera về mặc định, chặn xoay và zoom | req-cli-003 |
@@ -440,7 +440,6 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-ops-008 | — | — | `—` | — | chưa có test |
 | req-prod-005, req-cli-011 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-prod-005, req-prod-010 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-prod-007 | — | — | `—` | — | chưa có test |
 | req-prod-010 | — | — | `—` | — | chưa có test |
 | req-prod-011 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-prod-011 | — | r-adr-0024 | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
@@ -474,6 +473,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-seat-009 | — | — | `—` | — | chưa có test |
 | req-cli-008, req-prod-006 | ac-06 | — | `src/App.tsx` | test-a11y-001 | pass (CI) |
 | req-prod-001 | ac-01 | — | `src/App.tsx` | test-e2e-001 | pass (CI) |
+| req-prod-007, req-prod-009 | — | — | `src/App.tsx` | test-e2e-003 | pass (CI) |
 | req-cli-013 | — | — | `src/App.tsx` | test-e2e-004 | pass (CI) |
 | req-cli-003 | ac-07 | — | `src/App.tsx` | test-e2e-006 | pass (CI) |
 | req-be-006 | — | — | `src/hooks/useOnlineRoom.ts` | test-e2e-007 | pass (CI) |
@@ -678,3 +678,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-25 | DIA-129: thêm `test-perf-003` (`tests/slo.test.mjs`, chạy trong `npm test`/CI) kiểm `config/slo-alerts.json` khớp bảng SLO, bảng cảnh báo, mỏ neo runbook và chính sách sự cố ở `docs/41`; `req-ops-004` có test thay vì `dự kiến: perf-003` (100 phòng đồng thời vẫn dự kiến) | diaryofagianna |
 | 2026-12-25 | DIA-129 (kích hoạt): `test-perf-003` phủ thêm `scripts/monitor-slo.mjs` (đánh giá ngưỡng, tỷ lệ probe, nội dung issue kèm owner/runbook/thời gian phản hồi, truy vấn D1) và `.github/workflows/slo-monitor.yml` (cron 5 phút khớp cửa sổ `p1-availability`, job `health` + `d1`); bổ sung ghi chú lịch định kỳ ngoài bảng release gate | diaryofagianna |
 | 2026-12-25 | DIA-129 (SLI thật): `test-perf-003` lên 11 check, phủ `workers/room/sloMetrics.ts` (bucket 5 phút, histogram, merge khi flush), `coreRoom.ts` (`reconnectAttempt` trên resume thành công/thất bại), `migration 0005` và `aggregateSliMetrics` (đủ 6/6 rule); ma trận 200 dòng / 137 id, audit 122/122 | diaryofagianna |
+| 2026-12-25 | DIA-17: bổ sung hướng dẫn nhập môn lần đầu `src/components/OnboardingModal.tsx` + `src/onboarding/onboarding.ts` (3 bước theo `req-prod-001`, bước 3 ghi chú mất dữ liệu khách và nút liên kết khi bật online theo `req-prod-009`, mở luật trong game, i18n vn/en/ru, lưu `localStorage` `zodiacludo.onboarding.v1`, mở lại từ menu Cài đặt; Escape trên boot không tắt nhầm onboarding và Escape khi đang xem Luật đóng Luật trước). Danh mục `dự kiến: e2e-003` thăng thành `test-e2e-003` (`smoke.spec.ts`), ADR-0032 cập nhật liên kết, `enterHome`/`onlinev12` bỏ qua onboarding; ma trận `req-prod-007` chuyển từ `chưa có test` sang `test-e2e-003` (`pass (CI)`) | diaryofagianna |

@@ -23,6 +23,7 @@ interface HomeScreenProps {
   onChangeSeatCharacter: (seat: SeatIndex, character: CharacterId) => void;
   playerProfile: PlayerProfile;
   onOpenRules: () => void;
+  onOpenOnboarding?: () => void;
   onOpenRecords: (tab?: RecordsTab) => void;
   onOpenMascotExport?: () => void;
   onOpenAccount?: () => void;
@@ -43,6 +44,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onChangeSeatCharacter,
   playerProfile,
   onOpenRules,
+  onOpenOnboarding,
   onOpenRecords,
   onOpenMascotExport,
   onOpenAccount,
@@ -127,6 +129,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onSelectQuality={onSelectQuality}
           onOpenRecords={onOpenRecords}
           onOpenRules={onOpenRules}
+          onOpenOnboarding={onOpenOnboarding}
           onOpenMascotExport={onOpenMascotExport}
           onOpenAccount={onOpenAccount}
           recordsTab="PROFILE"

@@ -24,4 +24,4 @@ guest id là uuid v4 trong localStorage; liên kết tài khoản giữ nguyên 
 - xoá dữ liệu trình duyệt là mất dữ liệu guest; phải nói rõ ở lần chơi đầu.
 - bảng xếp hạng chỉ mở khi có tài khoản (v1.2).
 
-liên kết: 01 §6.1, 01 §6.2, 33; req-prod-009; dự kiến: e2e-003.
+liên kết: 01 §6.1, 01 §6.2, 33; req-prod-009; test-e2e-003.

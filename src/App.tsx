@@ -6,6 +6,8 @@ import { RecordsModal, type RecordsTab } from './components/RecordsModal.tsx';
 import { AccountModal } from './components/AccountModal.tsx';
 import { ReplayModal } from './components/ReplayModal.tsx';
 import { RulesModal } from './components/RulesModal.tsx';
+import { OnboardingModal } from './components/OnboardingModal.tsx';
+import { hasSeenOnboarding, markOnboardingSeen } from './onboarding/onboarding.ts';
 import { MascotExportModal } from './components/MascotExportModal.tsx';
 import { BoardFallback, type SceneFallbackReason } from './components/BoardFallback.tsx';
 import { ScreenOverlays } from './components/ScreenOverlays.tsx';
@@ -151,6 +153,15 @@ export const App: React.FC = () => {
   const [logOpen, setLogOpen] = useState(false);
   const [profile, setProfile] = useState<PlayerProfile>(loadPlayerProfile);
   const [rulesOpen, setRulesOpen] = useState(false);
+  // req-prod-007: show the three-step guide on first visit until skipped or finished.
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => {
+    try {
+      return !hasSeenOnboarding(window.localStorage);
+    } catch {
+      return true;
+    }
+  });
+  const [onboardingStep, setOnboardingStep] = useState(0);
   const [mascotExportOpen, setMascotExportOpen] = useState(false);
   const [recordsTab, setRecordsTab] = useState<RecordsTab | null>(null);
   const [replayMatch, setReplayMatch] = useState<MatchRecord | null>(null);
@@ -168,6 +179,20 @@ export const App: React.FC = () => {
     setLogOpen(false);
     setSceneIssue(null);
     setScreen('playing');
+  }, []);
+
+  const handleOpenOnboarding = useCallback(() => {
+    setOnboardingStep(0);
+    setOnboardingOpen(true);
+  }, []);
+
+  const handleCloseOnboarding = useCallback(() => {
+    setOnboardingOpen(false);
+    try {
+      markOnboardingSeen(window.localStorage);
+    } catch {
+      /* private browsing: the guide simply repeats on the next visit */
+    }
   }, []);
 
   const handleSelectQuality = useCallback((tier: QualityTier) => {
@@ -678,6 +703,21 @@ export const App: React.FC = () => {
       const key = event.key.toLowerCase();
 
       if (key === 'escape') {
+        if (accountOpen) {
+          event.preventDefault();
+          setAccountOpen(false);
+          return;
+        }
+        if (rulesOpen) {
+          event.preventDefault();
+          setRulesOpen(false);
+          return;
+        }
+        if (onboardingOpen && screen !== 'boot') {
+          event.preventDefault();
+          handleCloseOnboarding();
+          return;
+        }
         if (replayMatch !== null) {
           event.preventDefault();
           setReplayMatch(null);
@@ -686,11 +726,6 @@ export const App: React.FC = () => {
         if (mascotExportOpen) {
           event.preventDefault();
           setMascotExportOpen(false);
-          return;
-        }
-        if (rulesOpen) {
-          event.preventDefault();
-          setRulesOpen(false);
           return;
         }
         if (recordsTab !== null) {
@@ -716,7 +751,7 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (rulesOpen || recordsTab !== null || replayMatch !== null) return;
+      if (onboardingOpen || rulesOpen || recordsTab !== null || replayMatch !== null) return;
       if (handoffPendingSeat !== null) return;
       const kGame = onlineGame ?? game;
       const kMoves = onlineGame ? onlineMoves : moves;
@@ -815,6 +850,9 @@ export const App: React.FC = () => {
     replayMatch,
     mascotExportOpen,
     rulesOpen,
+    accountOpen,
+    onboardingOpen,
+    handleCloseOnboarding,
     screen,
     selectedDieFilter,
     selectedHorse,
@@ -1081,6 +1119,7 @@ export const App: React.FC = () => {
           onStartVsAi={handleStartVsAi}
           onStartLocalCustom={handleStartLocalCustom}
           onOpenRules={() => setRulesOpen(true)}
+          onOpenOnboarding={handleOpenOnboarding}
           onOpenRecords={(tab) => setRecordsTab(tab ?? 'PROFILE')}
           onOpenMascotExport={() => setMascotExportOpen(true)}
           onOpenAccount={ONLINE_ENABLED && ONLINE_API_BASE ? () => setAccountOpen(true) : undefined}
@@ -1173,6 +1212,7 @@ export const App: React.FC = () => {
           {...sceneControls}
           cameraLocked={cameraLocked}
           onOpenRules={() => setRulesOpen(true)}
+          onOpenOnboarding={handleOpenOnboarding}
           onOpenMascotExport={() => setMascotExportOpen(true)}
           onOpenAccount={ONLINE_ENABLED && ONLINE_API_BASE ? () => setAccountOpen(true) : undefined}
           onOpenPause={() => setPauseOpen(true)}
@@ -1262,6 +1302,15 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      <OnboardingModal
+        open={onboardingOpen && screen !== 'boot'}
+        lang={lang}
+        step={onboardingStep}
+        onStepChange={setOnboardingStep}
+        onClose={handleCloseOnboarding}
+        onOpenRules={() => setRulesOpen(true)}
+        onOpenAccount={ONLINE_ENABLED && ONLINE_API_BASE ? () => setAccountOpen(true) : undefined}
+      />
       <RulesModal open={rulesOpen} lang={lang} onClose={() => setRulesOpen(false)} />
       <MascotExportModal
         open={mascotExportOpen}

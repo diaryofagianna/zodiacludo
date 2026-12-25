@@ -186,6 +186,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={t.brandTitle}
+      data-testid="boot-screen"
       onPointerMove={handlePointerMove}
       onClick={() => {
         if (bootHandleRef.current?.consumeDraggedClick()) return;

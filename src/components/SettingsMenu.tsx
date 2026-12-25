@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, Gauge, ImageDown, Settings, Trophy, UserRound, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Compass, Gauge, ImageDown, Settings, Trophy, UserRound, Volume2, VolumeX } from 'lucide-react';
 import { I18N, type Lang } from '../i18n.ts';
 import { QUALITY_TIERS, type QualityTier } from '../perf/qualityGovernor.ts';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
@@ -12,6 +12,7 @@ interface SettingsMenuProps {
   muted: boolean;
   onToggleMute: () => void;
   onOpenRules?: () => void;
+  onOpenOnboarding?: () => void;
   onOpenRecords?: (tab?: RecordsTab) => void;
   onOpenMascotExport?: () => void;
   /** v1.2: open account/OIDC panel (only shown when online mode is deployed). */
@@ -29,6 +30,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   muted,
   onToggleMute,
   onOpenRules,
+  onOpenOnboarding,
   onOpenRecords,
   onOpenMascotExport,
   onOpenAccount,
@@ -186,8 +188,25 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             </div>
           )}
 
-          {(onOpenRecords || onOpenRules || onOpenMascotExport) && (
+          {(onOpenRecords || onOpenRules || onOpenOnboarding || onOpenMascotExport) && (
             <div className="h-px bg-[#321E14]/15 my-0.5" />
+          )}
+
+          {/* First-run onboarding guide, replayable from settings (DIA-17) */}
+          {onOpenOnboarding && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="settings-onboarding"
+              onClick={() => {
+                setOpen(false);
+                onOpenOnboarding();
+              }}
+              className="w-full h-10 px-2.5 rounded-xl bg-[#FFF9ED] border border-[#321E14]/20 hover:bg-[#FAD282] transition-colors flex items-center gap-2 text-xs font-bold text-[#321E14] cursor-pointer"
+            >
+              <Compass className="w-4 h-4 shrink-0" />
+              <span className="truncate">{t.onboardingButton}</span>
+            </button>
           )}
 
           {/* Records / Achievements */}
