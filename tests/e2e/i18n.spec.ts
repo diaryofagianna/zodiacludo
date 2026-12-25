@@ -8,7 +8,7 @@ for (const vp of VIEWPORTS) {
 
       test('[req-cli-012][req-prod-005][ac-05] five control frames x vi/en/ru render without clipping', async ({ page }) => {
         await enterHome(page, lang.button);
-        await expect(page.locator('html')).toHaveAttribute('lang', lang.id === 'vn' ? 'vi' : lang.id);
+        await expect(page.locator('html')).toHaveAttribute('lang', lang.htmlLang);
         await expectNoHorizontalOverflow(page);
 
         const start = page.locator('[data-start="true"]').first();
@@ -33,6 +33,6 @@ test('test-i18n-001 [req-cli-011][req-prod-005] all three languages switch throu
 }) => {
   for (const lang of LANGS) {
     await enterHome(page, lang.button);
-    await expect(page.locator('html')).toHaveAttribute('lang', lang.id === 'vn' ? 'vi' : lang.id);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang.htmlLang);
   }
 });
