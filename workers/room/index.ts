@@ -17,6 +17,13 @@ import { LEADERBOARD_MIN_GAMES, flushArchiveToD1, isoWeekKey, type D1DatabaseLik
 import { LEADERBOARD_CACHE_BROWSER_S, LEADERBOARD_CACHE_EDGE_S, REPLAY_EVENT_LIMIT } from './limits.ts';
 import { checkGlobalRateLimit, type GlobalRateLimitKind } from './rateShard.ts';
 import {
+  bucketStartFor,
+  createSloBucket,
+  flushSloBucket,
+  recordSloOutcome,
+  type SloOutcomeLike,
+} from './sloMetrics.ts';
+import {
   generateResumeToken,
   hashIpForRateLimit,
   hashResumeToken,
@@ -155,10 +162,35 @@ export class RoomDurableObject {
   private readonly env: Env;
   private core: RoomCore | null = null;
   private readonly sockets = new Map<string, WebSocketLike>();
+  private sloBucket: ReturnType<typeof createSloBucket> | null = null;
 
   constructor(state: DurableObjectStateLike, env: Env) {
     this.state = state;
     this.env = env;
+  }
+
+  /** Flush a finished 5-minute bucket to D1; telemetry failures never break gameplay. */
+  private async flushSloBucketIfRolled(roomCode: string, nowMs: number): Promise<void> {
+    const bucket = this.sloBucket;
+    if (!bucket || bucket.bucketStart >= bucketStartFor(nowMs)) return;
+    this.sloBucket = null;
+    try {
+      await flushSloBucket(this.env.DB, bucket, roomCode);
+    } catch (err) {
+      console.error(
+        JSON.stringify(
+          redactForLog({
+            event: 'd1_slo_flush_failed',
+            error: err instanceof Error ? err.message : 'unknown',
+          }),
+        ),
+      );
+    }
+  }
+
+  private async recordSlo(roomCode: string, outcome: SloOutcomeLike, latencyMs: number, nowMs: number): Promise<void> {
+    await this.flushSloBucketIfRolled(roomCode, nowMs);
+    this.sloBucket = recordSloOutcome(this.sloBucket ?? createSloBucket(nowMs), outcome, latencyMs, nowMs);
   }
 
   private async ensureCore(roomCode: string): Promise<RoomCore> {
@@ -409,6 +441,7 @@ export class RoomDurableObject {
     const resumeToken = isResumeToken(attachment.resumeToken) ? attachment.resumeToken : null;
     let accountId: string | null = attachment.accountId ?? null;
     this.sockets.set(connectionId, ws);
+    const startedAt = Date.now();
 
     const text =
       typeof rawMessage === 'string'
@@ -422,6 +455,7 @@ export class RoomDurableObject {
       } catch {
         // Socket already gone; nothing to do.
       }
+      await this.recordSlo(roomCode, { direct: [globalLimitError] }, Date.now() - startedAt, Date.now());
       return;
     }
 
@@ -434,11 +468,18 @@ export class RoomDurableObject {
         if (parsed && parsed.type === 'hello' && parsed.accountTicket !== undefined) {
           const bound = await consumeWsTicket(this.env.DB, parsed.accountTicket, Date.now());
           if (!bound) {
+            const invalidTicket: ServerToClientMessage = {
+              v: PROTOCOL_VERSION,
+              type: 'error',
+              code: 'invalid_token',
+              message: 'Account ticket is invalid or expired',
+            };
             try {
-              ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'error', code: 'invalid_token', message: 'Account ticket is invalid or expired' }));
+              ws.send(JSON.stringify(invalidTicket));
             } catch {
               // Socket already gone.
             }
+            await this.recordSlo(roomCode, { direct: [invalidTicket] }, Date.now() - startedAt, Date.now());
             return;
           }
           accountId = bound;
@@ -448,15 +489,19 @@ export class RoomDurableObject {
       }
     }
 
+    let sloOutcome: ReturnType<RoomCore['handleRawMessage']> | null = null;
     await this.state.blockConcurrencyWhile(async () => {
       const core = await this.ensureCore(roomCode);
       // A DO that hibernated (or was evicted) wakes with an empty in-memory connection
       // registry while the client's socket is still open; rebuild the link from the
       // persisted seat <-> connectionId pair so commands keep working.
       core.rehydrateConnection(connectionId, clientIpKey);
-      const outcome = core.handleRawMessage(connectionId, text, clientIpKey, Date.now(), accountId, resumeToken);
-      await this.commitAndDispatch(core, ws, outcome);
+      sloOutcome = core.handleRawMessage(connectionId, text, clientIpKey, Date.now(), accountId, resumeToken);
+      await this.commitAndDispatch(core, ws, sloOutcome);
     });
+    if (sloOutcome) {
+      await this.recordSlo(roomCode, sloOutcome, Date.now() - startedAt, Date.now());
+    }
   }
 
   /**
@@ -508,10 +553,11 @@ export class RoomDurableObject {
   }
 
   async webSocketClose(ws: WebSocketLike): Promise<void> {
-    const attachment = (ws.deserializeAttachment?.() ?? {}) as { connectionId?: string };
+    const attachment = (ws.deserializeAttachment?.() ?? {}) as { connectionId?: string; roomCode?: string };
     if (attachment.connectionId) {
       this.sockets.delete(attachment.connectionId);
     }
+    await this.flushSloBucketIfRolled(attachment.roomCode ?? 'AAAAAA', Date.now());
   }
 
   async alarm(): Promise<void> {
@@ -526,6 +572,7 @@ export class RoomDurableObject {
       }
       const outcome = this.core.processTimers(Date.now());
       await this.commitAndDispatch(this.core, null, outcome);
+      await this.flushSloBucketIfRolled(this.core.getRoomCode(), Date.now());
     });
   }
 }
@@ -721,6 +768,7 @@ export default {
     const now = Date.now();
     const ninetyDaysAgo = now - 90 * 24 * 60 * 60 * 1000;
     const twoYearsAgo = now - 730 * 24 * 60 * 60 * 1000;
+    const eightDaysAgo = now - 8 * 24 * 60 * 60 * 1000;
     const eightWeeksAgoWeek = isoWeekKey(now - 8 * 7 * 24 * 60 * 60 * 1000);
 
     await env.DB.batch([
@@ -745,6 +793,8 @@ export default {
       env.DB.prepare(`DELETE FROM auth_pending WHERE expires_at < ?`).bind(now),
       env.DB.prepare(`DELETE FROM auth_exchange_codes WHERE expires_at < ? OR used_at IS NOT NULL AND used_at < ?`).bind(now, ninetyDaysAgo),
       env.DB.prepare(`DELETE FROM auth_ws_tickets WHERE expires_at < ? OR used_at IS NOT NULL AND used_at < ?`).bind(now, ninetyDaysAgo),
+      // Keep 8 days of 5-minute SLI buckets (7-day reconnect window + 1 day buffer).
+      env.DB.prepare(`DELETE FROM slo_samples WHERE bucket_start < ?`).bind(eightDaysAgo),
     ]);
     await purgeDeletedAccounts(env.DB, now);
   },

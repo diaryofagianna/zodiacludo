@@ -96,6 +96,8 @@ export interface RoomActionOutcome {
   archiveReady?: MatchArchivePayload | null;
   /** Moderation row ready to insert into D1 `reports` after a chat report. */
   reportReady?: ReportRowPayload | null;
+  /** True when this `hello` attempted to resume a seat (SLI reconnect denominator, DIA-129). */
+  reconnectAttempt?: boolean;
   /** Next alarm timestamp in unix ms (or null to clear). */
   nextAlarmAt: number | null;
 }

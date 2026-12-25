@@ -240,6 +240,7 @@ export class RoomCore extends RoomCoreGameplay {
       return {
         ...this.emptyOutcome(false),
         direct: [makeError('invalid_token', 'Resume token is invalid or revoked')],
+        reconnectAttempt: true,
       };
     }
     const resumeSeat = payloadSeat ?? cookieSeat;
@@ -249,12 +250,14 @@ export class RoomCore extends RoomCoreGameplay {
         return {
           ...this.emptyOutcome(false),
           direct: [makeError('rate_limited', 'Too many reconnect attempts', { retryAfter: reconRate.retryAfterSeconds })],
+          reconnectAttempt: true,
         };
       }
       if (this.lifecycle === 'empty' || this.lifecycle === 'expired') {
         return {
           ...this.emptyOutcome(false),
           direct: [makeError('room_closed', 'Room is closed')],
+          reconnectAttempt: true,
         };
       }
       const seat = resumeSeat;
@@ -262,6 +265,7 @@ export class RoomCore extends RoomCoreGameplay {
         return {
           ...this.emptyOutcome(false),
           direct: [makeError('invalid_token', 'Resume token is invalid or revoked')],
+          reconnectAttempt: true,
         };
       }
 
@@ -328,6 +332,7 @@ export class RoomCore extends RoomCoreGameplay {
         broadcast,
         replaceConnectionId,
         mutated,
+        reconnectAttempt: true,
         nextAlarmAt: this.getNextAlarmAt(nowMs),
       };
     }

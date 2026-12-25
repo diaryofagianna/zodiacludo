@@ -3,21 +3,26 @@
  * breaches as GitHub issues carrying the owner, response time and runbook link from docs/41.
  *
  * Modes:
- *   --health          probe /health and derive command_success_rate (p1-availability)
- *   --d1              query D1 via wrangler (needs Cloudflare ids + token) and derive
- *                     reports_open, archive_loss_rate and replay_match_events_available
+ *   --health          probe /health and report health_probe_success_rate (outage fails the job)
+ *   --d1              query D1 via wrangler (needs Cloudflare ids + token) and derive all 6
+ *                     alert metrics from slo_samples, matches and reports
  *   --metrics <json>  evaluate a supplied JSON object of metric values (tests / manual)
  *   --dry-run         evaluate and print without opening or closing issues
  *
- * The /health probe rate is a synthetic availability proxy, not the full command success
- * rate of real WS commands; event_latency_ms and reconnect_* still require Worker-side
- * SLI instrumentation (docs/41).
+ * command_success_rate, event_latency_ms (p95) and reconnect_* come from the Worker's
+ * 5-minute `slo_samples` aggregation (workers/room/sloMetrics.ts, migration 0005).
+ * Telemetry is best-effort: rooms with no activity in a window contribute no samples.
  */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  LATENCY_BOUNDARIES_MS,
+  parseLatencyHist,
+  percentileFromHistogram,
+} from '../workers/room/sloMetrics.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 export const DOCS_RUNBOOK_BASE =
@@ -88,6 +93,50 @@ export function parseD1Result(stdout) {
   const parsed = JSON.parse(stdout);
   const entry = Array.isArray(parsed) ? parsed[0] : parsed;
   return entry?.results?.[0] ?? null;
+}
+
+/** Extract all rows from `wrangler d1 execute --json` output. */
+export function parseD1Rows(stdout) {
+  const parsed = JSON.parse(stdout);
+  const entry = Array.isArray(parsed) ? parsed[0] : parsed;
+  return Array.isArray(entry?.results) ? entry.results : [];
+}
+
+/** SQL queries against the Worker's 5-minute `slo_samples` aggregation. */
+export function sliQueries(now = Date.now()) {
+  const fiveMinAgo = now - 5 * 60 * 1000;
+  const tenMinAgo = now - 10 * 60 * 1000;
+  const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
+  return {
+    fiveMin:
+      `SELECT SUM(commands_total) AS commands_total, SUM(commands_success) AS commands_success, ` +
+      `SUM(reconnect_attempts) AS reconnect_attempts, SUM(reconnect_success) AS reconnect_success, ` +
+      `SUM(reconnect_failures) AS reconnect_failures FROM slo_samples WHERE bucket_start >= ${fiveMinAgo}`,
+    tenMinHist: `SELECT latency_hist_json FROM slo_samples WHERE bucket_start >= ${tenMinAgo}`,
+    week:
+      `SELECT SUM(reconnect_attempts) AS reconnect_attempts, SUM(reconnect_success) AS reconnect_success, ` +
+      `SUM(reconnect_failures) AS reconnect_failures FROM slo_samples WHERE bucket_start >= ${weekAgo}`,
+  };
+}
+
+/** Derive the 4 Worker SLI metrics from aggregated slo_samples rows; null means no data. */
+export function aggregateSliMetrics({ fiveMinRow, histRows, weekRow }) {
+  const totalCommands = Number(fiveMinRow?.commands_total ?? 0);
+  const latencyHist = LATENCY_BOUNDARIES_MS.map(() => 0);
+  for (const row of histRows ?? []) {
+    const bins = parseLatencyHist(row?.latency_hist_json);
+    bins.forEach((count, index) => {
+      latencyHist[index] += count;
+    });
+  }
+  const weekAttempts = Number(weekRow?.reconnect_attempts ?? 0);
+  const rate = (part, total) => (total > 0 ? (100 * Number(part ?? 0)) / total : null);
+  return {
+    command_success_rate: rate(fiveMinRow?.commands_success, totalCommands),
+    event_latency_ms: percentileFromHistogram(latencyHist, 95),
+    reconnect_success_rate: rate(weekRow?.reconnect_success, weekAttempts),
+    reconnect_failure_rate: rate(weekRow?.reconnect_failures, weekAttempts),
+  };
 }
 
 export function d1Queries(now = Date.now()) {
@@ -234,6 +283,14 @@ function writeSummary(findings, metrics) {
   appendFileSync(summaryPath, `${lines.join('\n')}\n`);
 }
 
+function runD1Sql(sql, configPath, token) {
+  return execFileSync(
+    'npx',
+    ['wrangler', 'd1', 'execute', 'DB', '--remote', '-y', '--json', '--command', sql, '--config', configPath],
+    { encoding: 'utf8', env: { ...process.env, CLOUDFLARE_API_TOKEN: token } }
+  );
+}
+
 function collectD1Metrics() {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const databaseId = process.env.CLOUDFLARE_D1_DATABASE_ID;
@@ -250,27 +307,27 @@ function collectD1Metrics() {
   const metrics = {};
   for (const query of d1Queries()) {
     try {
-      const stdout = execFileSync(
-        'npx',
-        [
-          'wrangler',
-          'd1',
-          'execute',
-          'DB',
-          '--remote',
-          '-y',
-          '--json',
-          '--command',
-          query.sql,
-          '--config',
-          configPath,
-        ],
-        { encoding: 'utf8', env: { ...process.env, CLOUDFLARE_API_TOKEN: token } }
-      );
-      metrics[query.metric] = query.read(parseD1Result(stdout));
+      metrics[query.metric] = query.read(parseD1Result(runD1Sql(query.sql, configPath, token)));
     } catch (error) {
       console.error(`D1 query failed for ${query.metric}: ${error.message}`);
       metrics[query.metric] = null;
+    }
+  }
+  const sql = sliQueries();
+  try {
+    const fiveMinRow = parseD1Result(runD1Sql(sql.fiveMin, configPath, token));
+    const histRows = parseD1Rows(runD1Sql(sql.tenMinHist, configPath, token));
+    const weekRow = parseD1Result(runD1Sql(sql.week, configPath, token));
+    Object.assign(metrics, aggregateSliMetrics({ fiveMinRow, histRows, weekRow }));
+  } catch (error) {
+    console.error(`D1 SLI query failed: ${error.message}`);
+    for (const metric of [
+      'command_success_rate',
+      'event_latency_ms',
+      'reconnect_success_rate',
+      'reconnect_failure_rate',
+    ]) {
+      metrics[metric] = null;
     }
   }
   return metrics;
@@ -305,7 +362,7 @@ async function main(argv) {
   const metrics = {};
   if (args.health) {
     const results = await probeHealth(args.url, args.count, args.intervalMs);
-    metrics.command_success_rate = probeSuccessRate(results);
+    metrics.health_probe_success_rate = probeSuccessRate(results);
     console.log(`health probes: ${results.filter((r) => r.ok).length}/${results.length} ok`);
   }
   if (args.d1) Object.assign(metrics, collectD1Metrics());
@@ -328,7 +385,8 @@ async function main(argv) {
     runUrl,
     dryRun: args.dryRun || process.env.SLO_MONITOR_DRY_RUN === 'true',
   });
-  return findings.some((finding) => finding.firing) ? 1 : 0;
+  const healthDown = args.health && metrics.health_probe_success_rate !== null && metrics.health_probe_success_rate < 100;
+  return findings.some((finding) => finding.firing) || healthDown ? 1 : 0;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

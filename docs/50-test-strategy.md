@@ -340,7 +340,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-i18n-002 | 5 khung hình không tràn, không cắt | req-cli-012 |
 | dự kiến: perf-001 | độ trễ event p95 ≤ 300 ms | req-ops-007 |
 | test-perf-002 | bundle shell, 3d và mô hình trong ngân sách; draw call ≤ 160; ci chạy đủ bước | req-cli-006, req-ops-001, req-ops-008 |
-| test-perf-003 | cảnh báo SLO theo 41: mỗi rule có SLI, ngưỡng, cửa sổ, người nhận, runbook, thời gian phản hồi và khớp `config/slo-alerts.json`; dây nối `scripts/monitor-slo.mjs` và lịch `slo-monitor.yml` | req-ops-004 |
+| test-perf-003 | cảnh báo SLO theo 41: mỗi rule có SLI, ngưỡng, cửa sổ, người nhận, runbook, thời gian phản hồi và khớp `config/slo-alerts.json`; dây nối `scripts/monitor-slo.mjs`, `workers/room/sloMetrics.ts`, migration `0005` và lịch `slo-monitor.yml` | req-ops-004 |
 | dự kiến: perf-003 | 100 phòng đồng thời | req-be-008, req-ops-006 |
 | dự kiến: load-004 | rate limit 20 lần vào phòng mỗi 10 phút, 5 tin chat mỗi 10 giây | req-sec-005 |
 
@@ -377,7 +377,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | load 100 phòng p95 ≤ 300 ms (`npm run load:online`, bằng chứng v1.1 `k6` prod) | không có job k6 trong CI | chạy tay |
 | Lighthouse mobile ≥ 85, đo FPS thiết bị thật, visual screenshot 5×3 | `measure:perf` chỉ mang tính thông tin; phép đo tay trên máy thật vẫn chạy tay, còn snapshot đo được thì `check:perf-snapshots` gate trong CI | chạy tay |
 
-Ngoài bảng trên, `.github/workflows/slo-monitor.yml` chạy **định kỳ 5 phút trên `main`** (không phải trên mọi push/PR): đánh giá `config/slo-alerts.json` bằng `scripts/monitor-slo.mjs` và mở/cập nhật/đóng GitHub issue có runbook khi vượt ngưỡng (DIA-129); chi tiết phạm vi và hạn chế ở `docs/41`.
+Ngoài bảng trên, `.github/workflows/slo-monitor.yml` chạy **định kỳ 5 phút trên `main`** (không phải trên mọi push/PR): đánh giá cả 6 rule trong `config/slo-alerts.json` bằng `scripts/monitor-slo.mjs` từ `slo_samples` (migration `0005`, ghi gộp bởi `workers/room/sloMetrics.ts`) và mở/cập nhật/đóng GitHub issue có runbook khi vượt ngưỡng (DIA-129); chi tiết định nghĩa SLI và hạn chế ở `docs/41`.
 
 - [x] replay dựng lại khớp `matchended`: ở tầng engine (`command-log replay` trong `tests/engine.test.mjs`) và đầu-cuối online (`test-e2e-013`, `test-e2e-031`, `test-unit-064`; endpoint participant-gated qua `Authorization` + `participant_token_hash`, cờ `PUBLIC_REPLAY_ENABLED = "true"`, archive 30 ngày).
 - [ ] mọi dòng **tự động** ở bảng trên xanh trên commit sẽ phát hành, và các mục **chạy tay** đã được đối chiếu riêng.
@@ -504,7 +504,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-cli-006 | — | — | `src/perf/devicePerf.ts, src/perf/qualityGovernor.ts, src/scene/deviceTier.ts, tests/perf.test.mjs` | test-perf-002 | pass (CI) |
-| req-ops-004 | — | — | `config/slo-alerts.json, scripts/monitor-slo.mjs` | test-perf-003 | pass (CI) |
+| req-ops-004 | — | — | `config/slo-alerts.json, scripts/monitor-slo.mjs, workers/room/coreRoom.ts, workers/room/sloMetrics.ts` | test-perf-003 | pass (CI) |
 | req-dice-001 | — | — | `src/game/bot.ts` | test-prop-004 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-000 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-001 | pass (CI) |
@@ -677,3 +677,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-25 | DIA-85: `test-perf-002` phủ thêm chính sách suy giảm chất lượng `src/perf/qualityGovernor.ts` (6 test mới: lưu mức theo thiết bị, ngưỡng 45/30 fps cho 10 giây đầu, hiệu ứng từng mức, cửa sổ 3 giây dưới 30 fps hạ mức thấp, người chơi tự chọn) — coverage `qualityGovernor.ts` 100% line/branch; ma trận 200 dòng / 136 id, audit 121 id / 0 thiếu | diaryofagianna |
 | 2026-12-25 | DIA-129: thêm `test-perf-003` (`tests/slo.test.mjs`, chạy trong `npm test`/CI) kiểm `config/slo-alerts.json` khớp bảng SLO, bảng cảnh báo, mỏ neo runbook và chính sách sự cố ở `docs/41`; `req-ops-004` có test thay vì `dự kiến: perf-003` (100 phòng đồng thời vẫn dự kiến) | diaryofagianna |
 | 2026-12-25 | DIA-129 (kích hoạt): `test-perf-003` phủ thêm `scripts/monitor-slo.mjs` (đánh giá ngưỡng, tỷ lệ probe, nội dung issue kèm owner/runbook/thời gian phản hồi, truy vấn D1) và `.github/workflows/slo-monitor.yml` (cron 5 phút khớp cửa sổ `p1-availability`, job `health` + `d1`); bổ sung ghi chú lịch định kỳ ngoài bảng release gate | diaryofagianna |
+| 2026-12-25 | DIA-129 (SLI thật): `test-perf-003` lên 11 check, phủ `workers/room/sloMetrics.ts` (bucket 5 phút, histogram, merge khi flush), `coreRoom.ts` (`reconnectAttempt` trên resume thành công/thất bại), `migration 0005` và `aggregateSliMetrics` (đủ 6/6 rule); ma trận 200 dòng / 137 id, audit 122/122 | diaryofagianna |

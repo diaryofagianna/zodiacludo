@@ -9,27 +9,48 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { RULES_VERSION } from '../src/game/rules.ts';
 import {
   DOCS_RUNBOOK_BASE,
   RESPONSE_TEXT,
+  aggregateSliMetrics,
   buildAlertIssue,
   d1Queries,
   evaluateMetrics,
   evaluateRule,
   parseD1Result,
+  parseD1Rows,
   probeSuccessRate,
+  sliQueries,
 } from '../scripts/monitor-slo.mjs';
+import { RoomCore } from '../workers/room/core.ts';
+import {
+  LATENCY_BOUNDARIES_MS,
+  createSloBucket,
+  flushSloBucket,
+  parseLatencyHist,
+  percentileFromHistogram,
+  recordSloOutcome,
+} from '../workers/room/sloMetrics.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const config = JSON.parse(readFileSync(path.join(root, 'config/slo-alerts.json'), 'utf8'));
 const opsDoc = readFileSync(path.join(root, 'docs/41-operations-delivery.md'), 'utf8');
 const monitorWorkflow = readFileSync(path.join(root, '.github/workflows/slo-monitor.yml'), 'utf8');
+const migration = readFileSync(path.join(root, 'workers/migrations/0005-12-25-slo-metrics.sql'), 'utf8');
 
 let passed = 0;
 function check(name, fn) {
-  fn();
+  const result = fn();
+  if (result && typeof result.then === 'function') {
+    return result.then(() => {
+      passed += 1;
+      console.log(`ok  - ${name}`);
+    });
+  }
   passed += 1;
   console.log(`ok  - ${name}`);
+  return undefined;
 }
 
 /** Returns the markdown table rows of a section, delimited by its heading and the next heading. */
@@ -168,6 +189,131 @@ check('[test-perf-003][req-ops-004] .github/workflows/slo-monitor.yml: schedule 
   assert.ok(monitorWorkflow.includes('node scripts/monitor-slo.mjs --d1'));
   assert.ok(monitorWorkflow.includes('issues: write'));
   assert.ok(monitorWorkflow.includes('environment: backup'));
+});
+
+check('[test-perf-003][req-ops-004] workers/room/sloMetrics.ts: buckets aggregate command success, latency histogram and reconnect outcomes', () => {
+  const t0 = 1_700_000_000_000;
+  let bucket = createSloBucket(t0);
+  bucket = recordSloOutcome(bucket, { direct: [{ v: 2, type: 'welcome' }], reconnectAttempt: true }, 120, t0 + 10);
+  bucket = recordSloOutcome(bucket, { direct: [{ v: 2, type: 'error' }], reconnectAttempt: true }, 900, t0 + 20);
+  bucket = recordSloOutcome(bucket, { direct: [{ v: 2, type: 'snapshot' }] }, 60, t0 + 30);
+  assert.equal(bucket.commandsTotal, 3);
+  assert.equal(bucket.commandsSuccess, 2);
+  assert.equal(bucket.reconnectAttempts, 2);
+  assert.equal(bucket.reconnectSuccess, 1);
+  assert.equal(bucket.reconnectFailures, 1);
+  assert.deepEqual(bucket.latencyHist, [0, 1, 2, 2, 2, 2, 3, 3, 3]);
+  assert.deepEqual(LATENCY_BOUNDARIES_MS, [50, 100, 200, 300, 500, 800, 1200, 2000, 5000]);
+  assert.equal(percentileFromHistogram(bucket.latencyHist, 95), 1200);
+  assert.equal(percentileFromHistogram([0, 0, 0, 0, 0, 0, 0, 0, 0], 95), null);
+  assert.deepEqual(parseLatencyHist('corrupt'), [0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const nextBucket = recordSloOutcome(bucket, { direct: [] }, 10, t0 + 5 * 60 * 1000);
+  assert.equal(nextBucket.commandsTotal, 1, 'bucket rolls over every 5 minutes');
+  assert.notEqual(nextBucket.bucketStart, bucket.bucketStart);
+});
+
+await check('[test-perf-003][req-ops-004] workers/room/sloMetrics.ts: flushSloBucket merges into an existing row without losing samples', async () => {
+  const bucket = createSloBucket(1_700_000_000_000);
+  recordSloOutcome(bucket, { direct: [], reconnectAttempt: true }, 40, 1_700_000_000_010);
+  let stored = { commands_total: 7, commands_success: 6, latency_hist_json: JSON.stringify([4, 4, 4, 4, 4, 4, 4, 4, 4]), reconnect_attempts: 3, reconnect_success: 3, reconnect_failures: 0 };
+  let inserted = null;
+  const fakeDb = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            async all() {
+              assert.ok(sql.includes('SELECT'));
+              return { results: [stored] };
+            },
+            async run() {
+              assert.ok(sql.includes('INSERT OR REPLACE'));
+              inserted = values;
+              return { success: true };
+            },
+          };
+        },
+      };
+    },
+  };
+  await flushSloBucket(fakeDb, bucket, 'ABC123');
+  assert.equal(inserted[2], 8);
+  assert.equal(inserted[3], 7);
+  assert.equal(JSON.parse(inserted[4])[0], 5);
+  assert.equal(inserted[5], 4);
+  assert.equal(inserted[6], 3);
+  assert.equal(inserted[7], 1);
+  stored = null;
+  await flushSloBucket(fakeDb, bucket, 'ABC123');
+  assert.equal(inserted[2], 1, 'flush works when no prior row exists');
+});
+
+check('[test-perf-003][req-ops-004] workers/room/coreRoom.ts: resume hello marks reconnectAttempt on success and failure', () => {
+  const code = 'SLQR29';
+  const t0 = 1_700_000_000_000;
+  const room = new RoomCore(code);
+  const hello = (connectionId, payload) =>
+    room.handleRawMessage(
+      connectionId,
+      JSON.stringify({ v: 2, type: 'hello', roomCode: code, clientVersion: '1.1.0', rulesVersion: RULES_VERSION, ...payload }),
+      'ip-sli',
+      t0,
+    );
+  const created = hello('c1', { intent: 'create', guestId: 'g-sli' });
+  assert.equal(created.direct[0].type, 'welcome');
+  assert.equal(created.reconnectAttempt, undefined, 'normal create is not a reconnect');
+  const token = created.direct[0].resumeToken;
+  const resumed = hello('c2', { intent: 'create', guestId: 'g-sli', resumeToken: token });
+  assert.equal(resumed.reconnectAttempt, true);
+  assert.equal(resumed.direct[0].type, 'welcome');
+  const invalid = hello('c3', { intent: 'create', guestId: 'g-sli', resumeToken: 'invalid-token' });
+  assert.equal(invalid.reconnectAttempt, true);
+  assert.equal(invalid.direct[0].code, 'invalid_token');
+});
+
+check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: slo_samples aggregates derive all six alert metrics', () => {
+  assert.ok(migration.includes('CREATE TABLE IF NOT EXISTS slo_samples'));
+  const sql = sliQueries(1_700_000_000_000);
+  assert.ok(sql.fiveMin.includes('bucket_start >= 1699999700000'));
+  assert.ok(sql.tenMinHist.includes('bucket_start >= 1699999400000'));
+  assert.ok(sql.week.includes('bucket_start >= 1699395200000'));
+  const hist = LATENCY_BOUNDARIES_MS.map(() => 0);
+  hist[4] = 10; // 10 frames <= 500 ms
+  assert.deepEqual(
+    aggregateSliMetrics({
+      fiveMinRow: { commands_total: 200, commands_success: 199, reconnect_attempts: 10, reconnect_success: 9, reconnect_failures: 1 },
+      histRows: [{ latency_hist_json: JSON.stringify(hist) }],
+      weekRow: { reconnect_attempts: 100, reconnect_success: 97, reconnect_failures: 3 },
+    }),
+    {
+      command_success_rate: 99.5,
+      event_latency_ms: 500,
+      reconnect_success_rate: 97,
+      reconnect_failure_rate: 3,
+    }
+  );
+  assert.deepEqual(aggregateSliMetrics({ fiveMinRow: null, histRows: [], weekRow: null }), {
+    command_success_rate: null,
+    event_latency_ms: null,
+    reconnect_success_rate: null,
+    reconnect_failure_rate: null,
+  });
+  assert.deepEqual(parseD1Rows(JSON.stringify([{ results: [{ latency_hist_json: '[]' }] }])), [
+    { latency_hist_json: '[]' },
+  ]);
+  const findings = evaluateMetrics({
+    command_success_rate: 98,
+    event_latency_ms: 900,
+    reconnect_failure_rate: 12,
+    reconnect_success_rate: 88,
+    reports_open: 10,
+    archive_loss_rate: 0,
+    replay_match_events_available: 100,
+  });
+  assert.deepEqual(
+    findings.filter((finding) => finding.firing).map((finding) => finding.alert.id),
+    ['p1-availability', 'p2-latency', 'p3-reconnect']
+  );
 });
 
 console.log(`\n${passed} tests passed`);

@@ -24,6 +24,7 @@
 | `auth_ws_tickets` | ticket WebSocket dùng một lần (chỉ lưu hash) | `ticket_hash` | v1.2 |
 | `guest_account_links` | liên kết guest id (dạng băm) với tài khoản | `guest_id_hash` | v1.2 |
 | `signing_keys` | siêu dữ liệu khoá ký ES256 xoay 90 ngày theo `kid` | `kid` | v1.2 |
+| `slo_samples` | tổng hợp SLI 5 phút/phòng cho `req-ops-004` (command, độ trễ p95, reconnect) | `(bucket_start, room_code)` | v1.2.1 |
 
 d1 là read model (32): không bảng nào ở đây nằm trên đường tới hạn của command. state đang chơi nằm trong durable object.
 
@@ -181,11 +182,24 @@ create table reports (
   resolved_at  integer
 );
 create index idx_reports_status on reports(status, created_at);
+
+create table slo_samples (
+  bucket_start        integer not null,          -- mốc bắt đầu bucket 5 phút (unix ms)
+  room_code           text not null,
+  commands_total      integer not null default 0,
+  commands_success    integer not null default 0,
+  latency_hist_json   text not null,             -- số khung tích luỹ <= [50,100,200,300,500,800,1200,2000,5000] ms
+  reconnect_attempts  integer not null default 0,
+  reconnect_success   integer not null default 0,
+  reconnect_failures  integer not null default 0,
+  primary key (bucket_start, room_code)
+);
+create index idx_slo_samples_bucket on slo_samples(bucket_start);
 ```
 
 - không có cột `rating` hay `rating_delta`: điểm theo thứ hạng, không elo ([adr-0008](adr/ADR-0008-leaderboard-scoring.md)).
 - `match_players.participant_token_hash` và `auth_sessions`/`guest_account_links`/`signing_keys` thêm bởi migration `0002` (additive, cột cũ vẫn NULL); không lưu refresh token hay resume token thô.
-- migration `0003` thêm `auth_pending`, `auth_exchange_codes`, `auth_ws_tickets` (chỉ lưu hash của mã/ticket); migration `0004` thêm `auth_exchange_codes.guest_link_status` (`none` | `linked` | `conflict`) để phân biệt không có guest id với guest id đã gắn tài khoản khác.
+- migration `0003` thêm `auth_pending`, `auth_exchange_codes`, `auth_ws_tickets` (chỉ lưu hash của mã/ticket); migration `0004` thêm `auth_exchange_codes.guest_link_status` (`none` | `linked` | `conflict`) để phân biệt không có guest id với guest id đã gắn tài khoản khác; migration `0005` thêm `slo_samples` và `idx_slo_samples_bucket` cho SLI của `req-ops-004` (ghi gộp mỗi 5 phút trong Room DO, không ghi D1 trên đường nóng của command).
 - `pair_history` luôn lưu cặp theo thứ tự chuỗi để một cặp chỉ có một dòng mỗi tuần.
 
 ## migration
@@ -213,6 +227,7 @@ create index idx_reports_status on reports(status, created_at);
 | `accounts` đã yêu cầu xoá | xoá mềm + làm ẩn danh ngay, xoá cứng trong 30 ngày | cron `purgeDeletedAccounts` xoá `accounts` cùng `auth_sessions`/`guest_account_links`/`auth_ws_tickets`/`auth_exchange_codes`; `leaderboard` và kết quả ván giữ dạng ẩn danh theo `account_id` |
 | `guest_account_links` | đến khi xoá tài khoản (bị xoá ngay); cron chỉ dọn bản ghi có `unlinked_at` quá 90 ngày (hiện chưa có luồng gỡ liên kết nên `unlinked_at` luôn `NULL`) | xoá ngay khi xoá tài khoản; cron chỉ khớp khi `unlinked_at` được set |
 | `signing_keys` | khoá cũ chuyển `retiring` sau 90 ngày, giữ 20 phút để xác minh token cũ rồi tự chuyển `retired`; cron xoá khoá `retired` quá 90 ngày | chỉ public JWK nằm ở D1, khoá riêng ở secrets store; `verifyAccessToken` từ chối mọi khoá đã quá grace dù trạng thái lưu là gì |
+| `slo_samples` | 8 ngày (cửa sổ reconnect 7 ngày + 1 ngày đệm) | cron xoá theo `bucket_start` |
 | nội dung chat | không lưu | chỉ lưu bản sao tin bị báo cáo, trong `reports` |
 
 ## archive và replay
@@ -293,3 +308,4 @@ ván vượt ngưỡng vẫn được ghi vào `matches` và `match_players` nh�
 | 2026-12-23 | `signing_keys`: `retiring` tự chuyển `retired` sau grace 20 phút; `verifyAccessToken` từ chối khoá quá hạn dù trạng thái lưu | diaryofagianna |
 | 2026-12-23 | resume token phòng online chuyển sang cookie HttpOnly `zl_resume` (risk-016); replay xác thực bằng cookie hoặc Bearer cũ | diaryofagianna |
 | 2026-12-24 | DIA-136: thêm `scripts/rehearse-restore.mjs` (`npm run rehearse:restore`) — diễn tập restore vào D1 scratch không đụng production, đo RTO đầu-cuối, nghiền plaintext; tự kiểm chứng đường ống chế độ local với dump tổng hợp + khoá age dùng một lần (`reports/restore-rehearsal-selftest.json`, pass, 14 bảng, integrity ok); artifact mới run `51552254594` đã tải + kiểm header `mlkem768x25519`/sha256 (`--check-only`); deploy-worker thật pass ở CI #153, backup OIDC pass ở run #7 | diaryofagianna |
+| 2026-12-25 | DIA-129: migration `0005` thêm `slo_samples` (14 bảng nghiệp vụ, 16 bảng kể cả `d1_migrations`/`sqlite_sequence`) lưu bucket SLI 5 phút/phòng do `workers/room/sloMetrics.ts` gộp trong Room DO; retention 8 ngày, cron xoá theo `bucket_start`; không ghi D1 trên đường nóng của command | diaryofagianna |
