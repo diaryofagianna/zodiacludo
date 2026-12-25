@@ -19,7 +19,7 @@
 2. *play vs bots* → 2 ghế → đặt mức bot còn lại là `smart` → chọn ghế đỏ → *start match*.
 3. chơi đủ 5 ván; sau mỗi ván ghi nhãn `dễ`/`vừa`/`khó` vào cột tương ứng của `Pxx` trong [`docs/playtest-pc-001-template.json`](playtest-pc-001-template.json). ghi chú ngắn tối đa một câu nếu có điểm bất tiện (ví dụ "bot bắt quân quá nhiều", "không hiểu vì sao bị mất lượt").
 4. ghi đánh giá chung của người đó sau 5 ván vào `overallRating`. lặp lại tới đủ `P10`.
-5. tổng hợp: đếm số phiếu `vừa` + `khó` trên **50 ván**, chia 50. ngưỡng đạt **≥ 60% (≥ 30/50)**. đồng thời báo cáo số người có `overallRating` là `vừa`/`khó` (tham chiếu, ≥ 6/10 để phát hiện lệch mẫu do 5 ván cùng một người không hoàn toàn độc lập).
+5. tổng hợp: đếm số phiếu `vừa` + `khó` trên **50 ván**, chia 50. ngưỡng đạt **≥ 60% (≥ 30/50)**. đồng thời báo cáo số người có `overallRating` là `vừa`/`khó` (tham chiếu, ≥ 6/10 để phát hiện lệch mẫu do 5 ván cùng một người không hoàn toàn độc lập). có thể dùng `npm run pc001:aggregate` (`scripts/pc-001-aggregate.mjs --in reports/pc-001-results.json --out reports/pc-001-results.json --block`): công cụ kiểm cấu trúc và ngưỡng cố định, điền `summary`, in sẵn khối `> pc-001 ...` để dán vào `41`, và **từ chối** tổng hợp khi còn ô `null`. nếu thu thập dạng bảng tính, dùng mẫu [`pc-001-ratings.csv`](pc-001-ratings.csv) rồi chuyển bằng `--from-csv`.
 6. chép kết quả vào một khối `> pc-001 ...` ngay dưới mục *cách chạy pc-001* của `docs/41`, kèm đường dẫn file json kết quả và commit deploy. **không sửa ngưỡng tại chỗ**; nếu trượt thì mở risk mới ở `61` theo quy định của 41.
 
 ## bảng thu thập

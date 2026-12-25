@@ -17,6 +17,8 @@ reports/*
 !reports/restore-rehearsal-51568974628.json
 !reports/restore-rehearsal-51568974628-remote.json
 !reports/backup-key-verification-51568974628-20261224.json
+# pc-001 playtest record (DIA-154): tracked as an all-null template until real ratings are collected.
+!reports/pc-001-results.json
 test-results/
 playwright-report/
 .wrangler/

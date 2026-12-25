@@ -34,6 +34,10 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # DIA-154: pc-001 playtest aggregator (fixed thresholds, refuses to summarise while any rating is null).
+      - name: pc-001 playtest aggregator tests
+        run: npm run test:pc001
+
       - name: v1.1 engine tests
         run: npm run test:v11
 
