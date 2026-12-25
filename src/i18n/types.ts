@@ -197,11 +197,7 @@ export interface I18nStrings {
 
   turnBanner: (seatName: string, characterName: string) => string;
   rollButton: string;
-  rollAgainButton: string;
   botThinking: string;
-  chooseHorseHint: string;
-  chooseTargetHint: string;
-  shortcutHint: string;
   movesTitle: string;
   moveDeploy: string;
   moveTrack: (steps: number) => string;
@@ -211,16 +207,8 @@ export interface I18nStrings {
   moveFinish: string;
   pickDieTitle: string;
   dieAria: (value: number) => string;
-  dieUsedAria: (value: number) => string;
-  homePieces: (done: number) => string;
-  restartButton: string;
-  homeButton: string;
   soundOn: string;
   soundOff: string;
-  cameraReset: string;
-  zoomIn: string;
-  zoomOut: string;
-  cameraLock: string;
 
   playAgain: string;
   victoryFinishedRoomNote: string;
