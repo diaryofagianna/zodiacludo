@@ -441,7 +441,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-eng-006 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-eng-008 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-eng-008 | — | — | `—` | — | chưa có test |
-| req-eng-009 | — | — | `—` | — | chưa có test |
+| req-eng-009 | — | — | `tests/bot.test.mjs` | — | tag trong mã nguồn (chưa có test) |
 | req-eng-010 | — | — | `—` | — | chưa có test |
 | req-eng-010, req-rule-018 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-ops-001 | — | — | `—` | — | chưa có test |
@@ -594,6 +594,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | test-unit-020 | pass (CI) |
 | req-dice-010 | ac-21 | — | `src/game/rules.ts` | test-unit-021 | pass (CI) |
 | req-eng-007 | — | — | `src/game/rules.ts` | test-unit-033 | pass (CI) |
+| req-eng-009 | — | — | `tests/bot.test.mjs` | test-unit-035 | pass (CI) |
 | req-be-011 | — | — | `workers/room/auth.ts` | test-unit-046 | pass (CI) |
 | req-be-012 | — | — | `workers/room/auth.ts` | test-unit-047 | pass (CI) |
 | req-seat-008, req-seat-007 | ac-24 | — | `src/game/rules.ts` | test-unit-048 | pass (CI) |
