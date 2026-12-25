@@ -10,6 +10,13 @@ import {
   type ConnectionStatus,
   type WebSocketFactory,
 } from '../game/netClient.ts';
+import {
+  COLD_START_BUDGET_MS,
+  createRoomRequestId,
+  getHttpAttemptTimeoutMs,
+  getRetryBackoffMs,
+  isRetryableRoomEntryFailure,
+} from '../game/roomEntryRetry.ts';
 import type {
   ClientToServerMessage,
   ProtocolSnapshotPayload,
@@ -131,14 +138,39 @@ export function useOnlineRoom({
       setClientId(guestId);
       // Đặt resume token vào cookie HttpOnly trước khi mở WebSocket (risk-016):
       // token không bao giờ đi qua JavaScript, và browser tự gửi cookie ở handshake.
+      // Dùng roomEntryRetry (ADR-0029) cho timeout/idempotency/backoff thực tế.
       if (apiBaseUrl) {
-        try {
-          await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/resume-session`, {
-            method: 'POST',
-            credentials: 'include',
+        const requestId = createRoomRequestId();
+        const deadline = Date.now() + COLD_START_BUDGET_MS;
+        for (let attempt = 0; ; attempt += 1) {
+          const remaining = deadline - Date.now();
+          const timeoutMs = getHttpAttemptTimeoutMs(remaining);
+          if (timeoutMs <= 0) break;
+          const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+          try {
+            const res = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/resume-session`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'x-request-id': requestId },
+              signal: controller?.signal,
+            });
+            if (timer !== null) window.clearTimeout(timer);
+            if (res.ok) break;
+            if (
+              !isRetryableRoomEntryFailure({ status: res.status, isNetworkOrTimeoutError: false })
+            ) {
+              break;
+            }
+          } catch {
+            if (timer !== null) window.clearTimeout(timer);
+            if (!isRetryableRoomEntryFailure({ isNetworkOrTimeoutError: true })) break;
+          }
+          const backoffMs = getRetryBackoffMs(attempt);
+          if (deadline - Date.now() <= backoffMs) break;
+          await new Promise<void>((resolve) => {
+            window.setTimeout(resolve, backoffMs);
           });
-        } catch {
-          // Cookie bị chặn: server vẫn mint token lúc upgrade và trả qua welcome (legacy).
         }
       }
       // v1.2: obtain a single-use account ticket (browser WS cannot send Authorization).
