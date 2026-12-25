@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CLOCKWISE_SEATS, type SeatIndex } from '../game/boardGeometry.ts';
-import { chooseBotChain } from '../game/bot.ts';
+import { chooseBotChain, resolveBotActionDelayMs } from '../game/bot.ts';
 import { recordMatch, type MatchRecord, type PlayerProfile } from '../game/playerProfile.ts';
 import {
   apply,
@@ -68,6 +68,8 @@ export interface UseGameSessionOptions {
   onVictory: () => void;
   onRecordMatch: (updater: (prev: PlayerProfile) => PlayerProfile) => void;
   onSessionStarted: () => void;
+  /** req-eng-009: when false, bot actions run without the 600–900ms pacing delay (simulations). */
+  botDelayEnabled?: boolean;
 }
 
 export function useGameSession({
@@ -77,6 +79,7 @@ export function useGameSession({
   onVictory,
   onRecordMatch,
   onSessionStarted,
+  botDelayEnabled = true,
 }: UseGameSessionOptions) {
   const [game, setGame] = useState<GameState | null>(null);
   const [matchKind, setMatchKind] = useState<'setup' | 'local'>('setup');
@@ -297,7 +300,7 @@ export function useGameSession({
     const player = game.players[game.currentSeat];
     if (player.control !== 'bot') return;
 
-    const delay = 620 + Math.random() * 260;
+    const delay = resolveBotActionDelayMs(Math.random, botDelayEnabled);
     const timer = window.setTimeout(() => {
       if (game.phase === 'ROLL') {
         const actingSeat = game.currentSeat;
@@ -332,7 +335,7 @@ export function useGameSession({
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [isPlayingScreen, pauseOpen, game, commitRoll, commitMove]);
+  }, [isPlayingScreen, pauseOpen, game, commitRoll, commitMove, botDelayEnabled]);
 
   // Pass-and-play turn handoff interstitial
   useEffect(() => {

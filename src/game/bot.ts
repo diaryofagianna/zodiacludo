@@ -12,6 +12,17 @@ import {
   type Rng,
 } from './rules.ts';
 
+// req-eng-009: bot action pacing (UI-only; engine stays pure).
+export const BOT_ACTION_DELAY_MIN_MS = 600;
+export const BOT_ACTION_DELAY_MAX_MS = 900;
+
+/** Resolve bot action delay (ms). Returns 0 when disabled (e.g. simulations). */
+export function resolveBotActionDelayMs(random: () => number, enabled = true): number {
+  if (!enabled) return 0;
+  const r = Math.min(1, Math.max(0, random()));
+  return BOT_ACTION_DELAY_MIN_MS + r * (BOT_ACTION_DELAY_MAX_MS - BOT_ACTION_DELAY_MIN_MS);
+}
+
 /**
  * Bot AI (docs/12): dùng chung `legalChains` của engine, chỉ khác heuristic chọn.
  * - `casual`: xếp hạng theo bậc ưu tiên (ăn → về đích → vào đường đích → xuất quân → nhiều bước hơn), chọn ngẫu nhiên khi thật sự bằng nhau.

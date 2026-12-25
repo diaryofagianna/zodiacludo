@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings src workers tests scripts",
-    "test": "node tests/engine.test.mjs && node tests/assets.test.mjs && node tests/pregame.test.mjs && node tests/roomEntryRetry.test.mjs && node tests/perf.test.mjs",
+    "test": "node tests/engine.test.mjs && node tests/assets.test.mjs && node tests/pregame.test.mjs && node tests/roomEntryRetry.test.mjs && node tests/perf.test.mjs && node tests/bot.test.mjs",
     "test:v11": "node tests/v11.test.mjs",
     "test:proto": "node tests/proto.test.mjs && node tests/roomTimers.test.mjs",
     "test:sec": "node tests/sec.test.mjs && node scripts/scan-secrets.mjs",
