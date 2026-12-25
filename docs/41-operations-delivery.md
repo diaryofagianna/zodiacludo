@@ -335,6 +335,8 @@ suy giảm chất lượng (req-cli-006, DIA-85): lúc chạy, cảnh tự đo f
 
 > quyết định khi tag `v1.1.0` (2026-12-22): `diaryofagianna` chấp nhận phát hành với `pc-002` chưa có số đo thiết bị thật. Đây là chấp nhận rủi ro có người và có hạn, **không** phải đổi ngưỡng: phải chạy đúng 5 bước ở trên trên iPhone 17 Pro Max và điện thoại tầm thấp Samsung Galaxy S10+ **trước 2027-01-05**, đính kết quả vào tag release. Trượt ngưỡng thì mở risk mới ở 61 theo đúng quy định; khi đó `risk-002` còn `open` cho phân khúc điện thoại tầm thấp ngoài phạm vi pc-002, đã đóng ngày 2026-12-24 bằng kết quả Samsung Galaxy S10+ (người sở hữu xác nhận là điện thoại tầm thấp) ở build `aabe6853075f`.
 
+> kiểm chứng a-001 ngày 2026-12-26 (DIA-141, HEAD `fed947a`): **100 phòng đồng thời không vừa gói miễn phí cho tải liên tục**. Đo trên `RoomDurableObject` thật (`scripts/measure-room-cost.mjs`, `reports/room-cost-2026-12-26.json`): mỗi khung client ghi 1 `put` (`room_state_v2`, ~1,2 MB sau 200 lượt do cửa sổ dedupe 256 cmdId) + 1 `setAlarm` = **2 rows written**, và Cloudflare tính cả hai là rows written (footnote 3 trang giá Durable Objects, đọc 2026-12-26 — `config/free-plan-limits.json`). Ở tải tham chiếu 100 phòng × 40 khung/phòng/phút: 11,52 triệu rows written/ngày = **115× hạn mức miễn phí 100.000/ngày**, hạn mức hết sau **12,5 phút**; chỉ riêng ping 20 giây (12 khung/phút/phòng) hết sau **41,7 phút** và một burst 1 giờ cần 144.000 rows written (ping-only) / 480.000 (đủ khung). Request DO (tỷ lệ 20:1) hết hạn mức sau 8,33 giờ, request worker sau 4,17 giờ; duration đạt (28,4% hạn mức với ngân sách 5 ms/khung, đo ~2,6 ms/khung). Trên Workers Paid: tối thiểu $5/tháng, 100 phòng 24/7 ước tính **$303,93/tháng** (rows written $295,60; request worker $2,18; request DO $1,15), hạn mức Paid chỉ chứa 208 phút/ngày ở 100 phòng. **Không đổi ngưỡng 100 phòng**: quyết định (chuyển Workers Paid, hạ trần đồng thời, hay giảm lượng ghi trước) chờ owner chốt; trạng thái a-001 ở `61`.
+
 ## yêu cầu
 
 | id | yêu cầu | test |
@@ -344,7 +346,7 @@ suy giảm chất lượng (req-cli-006, DIA-85): lúc chạy, cảnh tự đo f
 | req-ops-003 | deploy worker kèm migration | dự kiến: e2e-014 |
 | req-ops-004 | giám sát và cảnh báo theo bảng ở trên | test-perf-003 |
 | req-ops-005 | rollback dưới 5 phút, không mất ván đang chơi | test-sec-012; dự kiến: e2e-015 |
-| req-ops-006 | 100 phòng đồng thời trên gói miễn phí | dự kiến: perf-003 |
+| req-ops-006 | 100 phòng đồng thời trên gói miễn phí | test-perf-004 (ngân sách gói miễn phí; a-001 sai cho tải liên tục — xem 61) |
 | req-ops-007 | độ trễ event p95 ≤ 300 ms | dự kiến: perf-001 |
 | req-ops-008 | bundle shell, 3d và mô hình trong ngân sách | test-perf-002 |
 
@@ -433,3 +435,5 @@ suy giảm chất lượng (req-cli-006, DIA-85): lúc chạy, cảnh tự đo f
 | 2026-12-25 | DIA-129: đưa SLO và 6 rule cảnh báo thành cấu hình mã nguồn `config/slo-alerts.json` (SLI, ngưỡng, cửa sổ, thời gian phản hồi, người nhận, mỏ neo runbook) kiểm bởi `test-perf-003` trong `npm test`/CI; bổ sung SLI dẫn xuất vào bảng giám sát | diaryofagianna |
 | 2026-12-25 | DIA-129 (kích hoạt): thêm workflow `slo-monitor.yml` (cron 5 phút + `workflow_dispatch` có `dry_run`) và `scripts/monitor-slo.mjs` đánh giá config, mở/cập nhật/đóng GitHub issue kèm owner, thời gian phản hồi và liên kết runbook; job `health` probe `/health` (phát hiện mất dịch vụ), job `d1` dùng OIDC môi trường `backup` để tính `reports_open`, `archive_loss_rate`, `replay_match_events_available` | diaryofagianna |
 | 2026-12-25 | DIA-129 (SLI thật): migration `0005` thêm `slo_samples`; `workers/room/sloMetrics.ts` gộp bucket 5 phút/phòng (command_success_rate, histogram độ trễ p95, reconnect success/failure) rồi flush về D1 khi bucket cuộn/alarm/close; `coreRoom.ts` đánh dấu `reconnectAttempt` trên mọi nhánh resume; `slo-monitor.yml` + `monitor-slo.mjs` đánh giá đủ 6/6 rule từ số liệu thật; 8 ngày retention qua cron, `test-perf-003` lên 11 check | diaryofagianna |
+
+| 2026-12-26 | DIA-141: kiểm chứng a-001..a-005 bằng dữ liệu — a-001 sai cho tải liên tục (2 rows written/khung, 100 phòng hết hạn mức rows written 100.000/ngày sau 12,5 phút; Workers Paid ~$303,93/tháng cho 24/7), a-002 xác nhận bằng snapshot thiết bị, a-003..a-005 chưa đủ dữ liệu; thêm `config/free-plan-limits.json`, `scripts/measure-room-cost.mjs`, `reports/room-cost-2026-12-26.json`, `test-perf-004`; `req-ops-006` → `test-perf-004` | diaryofagianna |

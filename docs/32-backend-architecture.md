@@ -318,6 +318,8 @@ function isRankedEligible(m: Match): boolean {
 
 con số **must** được xác thực bằng load test trước phát hành.
 
+> đo 2026-12-26 (DIA-141, `reports/room-cost-2026-12-26.json`): bảng trên thiếu khoản **rows written của DO** — mỗi khung client ghi 1 `put` (`room_state_v2`) + 1 `setAlarm` = 2 rows written, nên ở 100 phòng và 40 khung/phòng/phút cần 11,52 triệu rows written/ngày, gấp 115× hạn mức gói miễn phí 100.000/ngày (hết sau 12,5 phút). `room_state_v2` tăng tới ~1,2 MB sau 200 lượt (cửa sổ dedupe 256 cmdId) và mỗi khung ghi lại toàn bộ state. Duration thì đạt (28,4% hạn mức với ngân sách 5 ms/khung, đo ~2,6 ms/khung). Xem `61` a-001 và quyết định chi phí ở `41`.
+
 ## ngân sách độ trễ
 
 | chặng | p95 |

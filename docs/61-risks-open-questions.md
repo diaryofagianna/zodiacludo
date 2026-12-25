@@ -11,7 +11,7 @@
 
 | id | rủi ro | khả năng | tác động | biện pháp | chủ sở hữu | trạng thái |
 | --- | --- | --- | --- | --- | --- | --- |
-| risk-001 | chi phí cloudflare vượt dự kiến do nhiều phòng nhàn rỗi vẫn giữ durable object và alarm | trung bình | cao | hibernation, alarm thưa, ngưỡng cảnh báo chi phí (41) | diaryofagianna | open |
+| risk-001 | chi phí cloudflare vượt dự kiến do nhiều phòng nhàn rỗi vẫn giữ durable object và alarm | trung bình | cao | hibernation, alarm thưa, ngưỡng cảnh báo chi phí (41); đo 2026-12-26 (DIA-141): mỗi khung = 2 rows written nên 100 phòng vượt hạn mức miễn phí sau 12,5 phút — xem a-001 | diaryofagianna | open |
 | risk-002 | cảnh 3d không đạt ngân sách hiệu năng trên điện thoại tầm thấp | cao | cao | ngân sách đo được ở 22, mức chất lượng thấp, phương án 2d; đã đo lại build `aabe6853075f` trên Samsung Galaxy S10+ (Android 12, Chrome, `Adreno 640`; người sở hữu xác nhận là điện thoại tầm thấp): 16/16 GLB, 109 draw call ≤ 160 và 59,88 fps ≥ 30 ở mức `cao` | diaryofagianna | closed (2026-12-24) |
 | risk-003 | dấu tiếng việt và chữ cyrillic hiển thị sai trong texture 3d | trung bình | trung bình | chọn font đủ glyph, kiểm bằng ảnh chụp trong test | diaryofagianna | open |
 | risk-004 | github pages không hỗ trợ định tuyến động, link chia sẻ bị hỏng khi tải thẳng | cao | thấp | `public/404.html` (CSP chặt, `<base href="/zodiacludo/">`) + `public/spa-fallback.js` chuyển về gốc giữ `?room=`/hash; `test-e2e-034` kiểm deep link và artifact fallback | diaryofagianna | closed (2026-12-24) |
@@ -52,13 +52,15 @@
 
 ## giả định
 
-| id | giả định | nếu sai thì | cách kiểm chứng |
-| --- | --- | --- | --- |
-| a-001 | 100 phòng đồng thời vừa gói miễn phí của cloudflare | chi phí tăng hoặc phải giảm trần phòng; risk-001 | dự kiến: perf-003 và theo dõi duration ở 41 |
-| a-002 | điện thoại tầm thấp tham chiếu (Samsung Galaxy S10+) đạt 30 fps với 16 quân instanced | phải hạ mức chất lượng mặc định hoặc bỏ particle; risk-002 | đã kiểm chứng 2026-12-23 trên Samsung Galaxy S10+ (Android 12, Chrome) build `aabe6853075f`: 16/16 GLB, 109 draw call, 59,88 fps ≥ 30 ở mức `cao`; test-perf-002 |
-| a-003 | người chơi chấp nhận chờ tối đa 105 giây trước khi bot tiếp quản | phải giảm 45 hoặc 60 giây; ảnh hưởng 31 | test-e2e-008 và phản hồi người chơi |
-| a-004 | một người vận hành đủ xử lý hàng đợi báo cáo | phải tắt chat (ADR-0030); risk-009 | đếm `reports_open` ở 41 |
-| a-005 | 30 ngày replay là đủ để giải quyết tranh chấp | phải tăng hạn và tính lại chi phí d1 | số tranh chấp thực tế sau v1.1 |
+| id | giả định | nếu sai thì | cách kiểm chứng | trạng thái (2026-12-26) | bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| a-001 | 100 phòng đồng thời vừa gói miễn phí của cloudflare | chi phí tăng hoặc phải giảm trần phòng; risk-001 | test-perf-004 (ngân sách gói miễn phí) và theo dõi duration ở 41 | **sai cho tải liên tục** — hạn mức rows written 100.000/ngày hết sau 12,5 phút ở 100 phòng (40 khung/phòng/phút); ping 20 giây một mình hết sau 41,7 phút; request DO hết sau 8,33 giờ, request worker sau 4,17 giờ; duration đạt (28,4% hạn mức với ngân sách 5 ms/khung) | `reports/room-cost-2026-12-26.json`, `config/free-plan-limits.json`, `test-perf-004`; quyết định cần chốt ở 41 (Workers Paid ~$304/tháng cho 24/7, hoặc hạ trần, hoặc giảm lượng ghi) |
+| a-002 | điện thoại tầm thấp tham chiếu (Samsung Galaxy S10+) đạt 30 fps với 16 quân instanced | phải hạ mức chất lượng mặc định hoặc bỏ particle; risk-002 | đã kiểm chứng 2026-12-23 trên Samsung Galaxy S10+ (Android 12, Chrome) build `aabe6853075f`: 16/16 GLB, 109 draw call, 59,88 fps ≥ 30 ở mức `cao`; test-perf-002 | đã kiểm chứng (2026-12-25) | `reports/pc-002-mid-range-android-2026-12-25.json` (59,88 fps, 107 draw call, 112.776 tam giác, build `0d4ff2bd20fe`), `check:perf-snapshots`; lần đo 2026-12-23 `aabe6853075f` 59,88 fps / 109 draw call |
+| a-003 | người chơi chấp nhận chờ tối đa 105 giây trước khi bot tiếp quản | phải giảm 45 hoặc 60 giây; ảnh hưởng 31 | test-e2e-008 và phản hồi người chơi | chưa đủ dữ liệu — cơ chế 45 s + 60 s đạt, chưa có phản hồi người chơi thật | `test-e2e-008` (`tests/roomTimers.test.mjs`); thiếu phản hồi người chơi thật hoặc số reconnect trong cửa sổ giữ ghế |
+| a-004 | một người vận hành đủ xử lý hàng đợi báo cáo | phải tắt chat (ADR-0030); risk-009 | đếm `reports_open` ở 41 | chưa đủ dữ liệu — metric và cảnh báo `p2-reports` > 50 đã có, chưa có số liệu production | `scripts/monitor-slo.mjs`, `config/slo-alerts.json`; thiếu chuỗi `reports_open` từ D1 production |
+| a-005 | 30 ngày replay là đủ để giải quyết tranh chấp | phải tăng hạn và tính lại chi phí d1 | số tranh chấp thực tế sau v1.1 | chưa đủ dữ liệu — retention 30 ngày đã chạy, chưa có tranh chấp nào được ghi | `wrangler.toml`, `docs/33-data-persistence.md`; thiếu số tranh chấp thực tế và tuổi ván của chúng |
+
+> kiểm chứng 2026-12-26 (DIA-141, HEAD `fed947a`): a-001 **sai** cho tải liên tục theo hạn mức chính thức của Cloudflare (`config/free-plan-limits.json`, đọc 2026-12-26) và số đo trên `RoomDurableObject` thật (`reports/room-cost-2026-12-26.json`): mỗi khung client ghi 1 `put` (toàn bộ `room_state_v2`) + 1 `setAlarm` = **2 rows written**. Ở 100 phòng và 40 khung/phòng/phút (ước lượng 32), gói miễn phí chỉ chịu được **12,5 phút/ngày** (ping 20 giây một mình: 41,7 phút); một burst 1 giờ cần 480.000 rows written (ping-only 144.000) so với 100.000/ngày. Duration thì đạt (28,4% hạn mức với ngân sách 5 ms/khung, đo ~2,6 ms/khung). Hệ quả: `risk-001` là thật; trên Workers Paid tối thiểu $5/tháng, 100 phòng 24/7 ước tính **$303,93/tháng** (rows written $295,60). **Không tự đổi ngưỡng 100 phòng**; quyết định (chuyển Workers Paid, hạ trần, hay giảm lượng ghi) đang chờ owner chốt và ghi ở `41`. a-002 xác nhận bằng snapshot thiết bị thật; a-003..a-005 chưa có dữ liệu người chơi/báo cáo/tranh chấp thật nên giữ nguyên trạng thái chưa kiểm chứng được.
 
 ## câu hỏi mở
 
@@ -128,3 +130,4 @@
 | 2026-12-24 | sửa q-001 cho khớp adr-0001/code (three.js trực tiếp, không r3f/drei); ghi rõ evidence k6 ở exempt-001 không lưu trong repo | diaryofagianna |
 | 2026-12-25 | `test-perf-001` (dòng miễn trừ exempt-001) và `test-perf-003` (a-001) hạ xuống `dự kiến:` vì hai test perf đó chưa viết; bảng vào phạm vi `check:trace:audit` | diaryofagianna |
 | 2026-12-25 | DIA-139: owner `diaryofagianna` phê duyệt đóng `risk-005` (`closed (2026-12-25)`) — 14 tài liệu gate v1.0 đã viết và merge cùng PR, gate CI chặn release chứ không chặn thử nghiệm; đóng kèm việc owner duyệt adr-0029 ở `60`. Cập nhật tham chiếu: `test-perf-003` (a-001/SLO) đã có test thật trong `tests/slo.test.mjs` chạy CI (dòng lịch sử trước đó phản ánh trạng thái lúc chưa viết test). Không mố lại `exempt-001`/`exempt-002` hay các nợ/rủi ro đã đóng | diaryofagianna |
+| 2026-12-26 | DIA-141: kiểm chứng a-001..a-005 bằng dữ liệu — a-001 sai cho tải liên tục (100 phòng cần 11,52 triệu rows written/ngày = 115× hạn mức gói miễn phí 100.000/ngày, hết sau 12,5 phút; Workers Paid ~$303,93/tháng cho 24/7), a-002 đã kiểm chứng (`reports/pc-002-mid-range-android-2026-12-25.json`), a-003..a-005 chưa đủ dữ liệu; thêm `test-perf-004`, `config/free-plan-limits.json`, `scripts/measure-room-cost.mjs`, `reports/room-cost-2026-12-26.json` | diaryofagianna |
