@@ -149,14 +149,14 @@ export function useOnlineRoom({
           const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
           const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
           try {
-            const res = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/resume-session`, {
+            const resumeUrl = `${apiBaseUrl.replace(/\/+$/, '')}/api/resume-session?requestId=${encodeURIComponent(requestId)}`;
+            const res = await fetch(resumeUrl, {
               method: 'POST',
               credentials: 'include',
-              headers: { 'x-request-id': requestId },
               signal: controller?.signal,
             });
             if (timer !== null) window.clearTimeout(timer);
-            if (res.ok) break;
+            if (res.ok || res.status === 404) break; // 404 = endpoint not deployed; don't burn retry budget.
             if (
               !isRetryableRoomEntryFailure({ status: res.status, isNetworkOrTimeoutError: false })
             ) {
@@ -166,6 +166,7 @@ export function useOnlineRoom({
             if (timer !== null) window.clearTimeout(timer);
             if (!isRetryableRoomEntryFailure({ isNetworkOrTimeoutError: true })) break;
           }
+          if (attempt >= 2) break; // best-effort preflight: cap retries to avoid blocking room open
           const backoffMs = getRetryBackoffMs(attempt);
           if (deadline - Date.now() <= backoffMs) break;
           await new Promise<void>((resolve) => {
