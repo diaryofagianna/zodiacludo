@@ -1,0 +1,46 @@
+{
+  "_instruction": "Kết quả pc-002 đo lại trên iPhone 17 Pro Max (Safari, Apple GPU) ở build 73d169c59696 (có giảm tam giác GLB DIA-168 và URL GLB kèm ?v=<buildId>). Đạt cả ba ngưỡng: draw call ≤ 160, tam giác ≤ 150k và fps ≥ 60.",
+  "deviceId": "iphone-17-pro-max",
+  "deviceModel": "iphone-17-pro-max",
+  "osVersion": "27.2.1",
+  "browser": "safari",
+  "deployedUrl": "https://diaryofagianna.github.io/zodiacludo/",
+  "deployCommit": "73d169c59696",
+  "buildId": "73d169c59696",
+  "quality": "cao",
+  "scene": "4 seats / 16 GLB pieces, PLAYING",
+  "harness": "?perf=1 on the deployed URL, window.__zodiacPerf.snapshot() after 60 s",
+  "measurement": {
+    "measuredAt": "2026-12-25T09:13:02.934Z",
+    "status": "ready",
+    "elapsedMs": 60000,
+    "samples": 3600,
+    "fpsAvg60s": 59.99,
+    "fpsAvg60sRaw": 59.993001,
+    "fpsRoundingTolerance": 0.01,
+    "frameP95Ms": 18,
+    "drawCallsAvg": 107,
+    "drawCallsMax": 107,
+    "trianglesAvg": 112776,
+    "pixelRatio": 1.5,
+    "renderer": "Apple GPU",
+    "softwareWebGL": false,
+    "playing": true,
+    "seats": 4,
+    "glbReadyPieces": 16
+  },
+  "thresholds": {
+    "drawCallsMax": 160,
+    "trianglesMax": 150000,
+    "fpsAvgMinIPhone17ProMaxSafari": 60,
+    "fpsAvgMinMidRangeAndroidChrome": 30
+  },
+  "result": {
+    "drawCallsWithin160": true,
+    "trianglesWithinBudget": true,
+    "fpsPass": true,
+    "passed": true
+  },
+  "measuredBy": "diaryofagianna",
+  "notes": "iPhone 17 Pro Max (iOS 27.2.1, Safari, Apple GPU, pixelRatio 1,5), buildId khớp 73d169c59696. drawCallsMax 107 ≤ 160, trianglesAvg 112.776 ≤ 150.000, fpsAvg60s 59,99 (raw 59,993001 trong dung sai 0,01) ≥ 60. Số tam giác trùng khớp bản Android 2026-12-25 và proxy 2026-12-25 (112.632 + 144 dao động trạng thái bàn), xác nhận máy đã nạp GLB mới thay vì cache cũ từ run4 (lần đo 2026-12-25 trên build 0d4ff2bd20fe ra 275.744 vì CacheFirst trả GLB cũ)."
+}
