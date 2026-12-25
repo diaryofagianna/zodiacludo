@@ -378,18 +378,20 @@ replay = chạy `apply` từ state khởi tạo với cùng seed và danh sách 
 
 ## yêu cầu
 
+cột **test** theo quy ước của `docs/50`: `test-<tầng>-NNN` là id đã có test thật, `dự kiến: <tầng>-NNN` là chưa có. `npm run check:trace:audit` chặn CI khi một id được nêu mà `tests/` không có.
+
 | id | yêu cầu | test |
 | --- | --- | --- |
-| req-eng-001 | `apply` là pure, không i/o, không đọc thời gian hệ thống | test-unit-030 |
-| req-eng-002 | state json round-trip không mất dữ liệu | test-unit-031 |
-| req-eng-003 | một `generateMoves` dùng cho người, bot, server | test-unit-032 |
-| req-eng-004 | `seq` tăng đúng bằng số event | test-prop-006 |
-| req-eng-005 | bất biến inv-01..inv-14 giữ sau mọi command | test-prop-007 |
-| req-eng-006 | replay từ event log cho cùng state hash | test-prop-008 |
+| req-eng-001 | `apply` là pure, không i/o, không đọc thời gian hệ thống | dự kiến: unit-030 |
+| req-eng-002 | state json round-trip không mất dữ liệu | dự kiến: unit-031 |
+| req-eng-003 | một `generateMoves` dùng cho người, bot, server | dự kiến: unit-032 |
+| req-eng-004 | `seq` tăng đúng bằng số event | dự kiến: prop-006 |
+| req-eng-005 | bất biến inv-01..inv-14 giữ sau mọi command | dự kiến: prop-007 |
+| req-eng-006 | replay từ event log cho cùng state hash | dự kiến: prop-008 |
 | req-eng-007 | bot `casual` đúng thứ tự ưu tiên | test-unit-033 |
-| req-eng-008 | bot `smart` đúng bảng điểm | test-unit-034 |
+| req-eng-008 | bot `smart` đúng bảng điểm | dự kiến: unit-034 |
 | req-eng-009 | bot delay 600–900 ms, tắt được | test-unit-035 |
-| req-eng-010 | `progressPoints` đúng công thức | test-unit-036 |
+| req-eng-010 | `progressPoints` đúng công thức | dự kiến: unit-036 |
 
 `test-prop-005` đã thuộc `req-rule-022` ở 10 (không có trạng thái treo lượt), nên ba yêu cầu prop ở đây dùng 006–008.
 

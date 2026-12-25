@@ -1,7 +1,7 @@
 /**
  * Generate the traceability matrix in docs/50 from tags embedded in test titles.
  * Tags: [req-xxx], [ac-xx], [r-xxx or rule id]. Test id: test-<layer>-<n>.
- * Usage: node scripts/gen-traceability.mjs [--check]
+ * Usage: node scripts/gen-traceability.mjs [--check|--audit]
  *
  * Rules (DIA-178/179/180):
  * - Only rows with a runnable `test-<layer>-<n>` id claim `pass (CI)`. Tagged
@@ -10,6 +10,12 @@
  *   modules), so every test id appears exactly once in the matrix.
  * - Every `req-*` code in the catalog (docs/50 §danh mục test) gets a row;
  *   codes with no tagged test are listed explicitly as `chưa có test`.
+ *
+ * `--audit` is the opposite direction of `--check`: instead of verifying that the
+ * generated block matches the tests, it verifies that every test id claimed by a
+ * hand-written table in docs/50 (outside the generated block) and docs/11 is backed
+ * by a test under `tests/`. `--check` cannot catch a planned id that was never
+ * granted, because it only ever renders ids the tests already carry.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,9 +23,12 @@ import path from 'node:path';
 const root = process.cwd();
 const testsDir = path.join(root, 'tests');
 const docPath = path.join(root, 'docs', '50-test-strategy.md');
+const planDocs = [docPath, path.join(root, 'docs', '11-rules-engine.md')];
 const startMarker = '<!-- TRACE:START -->';
 const endMarker = '<!-- TRACE:END -->';
 const checkOnly = process.argv.includes('--check');
+const auditOnly = process.argv.includes('--audit');
+const testIdRe = /\btest-[a-z0-9]+-\d+\b/g;
 
 const modulesForFile = {
   'engine.test.mjs': 'src/game/rules.ts',
@@ -61,8 +70,14 @@ function union(values, sep = ', ') {
 
 const rawRows = [];
 const untagged = [];
+// Ids as the matrix sees them (inside a test title) versus ids merely mentioned
+// somewhere in a test file: an id only in a comment or a console line is real but
+// untraceable, so `--audit` reports it separately instead of calling it missing.
+const titleIds = new Set();
+const mentionedIds = new Set();
 for (const file of walk(testsDir)) {
   const text = readFileSync(file, 'utf8');
+  for (const id of expandIds(text)) mentionedIds.add(id);
   // Normalize to POSIX separators so the matrix is identical on Windows and CI.
   const relFile = path.relative(root, file).replaceAll('\\', '/');
   // Match test(...) / check(...) titles written with single or double quotes.
@@ -70,7 +85,8 @@ for (const file of walk(testsDir)) {
   const titleRe = /(?<![\w.])(?:test(?:\.describe)?|check|it)\s*\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
   for (const match of text.matchAll(titleRe)) {
     const title = match[2];
-    const testId = title.match(/\btest-[a-z0-9]+-\d+\b/)?.[0] ?? '—';
+    const testId = title.match(testIdRe)?.[0] ?? '—';
+    for (const id of expandIds(title)) titleIds.add(id);
     const tags = Array.from(title.matchAll(/\[(req-[^\]]+|ac-[^\]]+|r-[^\]]+)\]/g), (m) => m[1]);
     const req = tags.filter((t) => t.startsWith('req-')).join(', ') || '—';
     const ac = tags.filter((t) => t.startsWith('ac-')).join(', ') || '—';
@@ -84,6 +100,72 @@ for (const file of walk(testsDir)) {
     }
     rawRows.push({ req, ac, rule, moduleName, testId });
   }
+}
+
+/**
+ * Expand an id mention into the ids it grants. `tests/proto.test.mjs` covers several
+ * planned ids in one check titled `test-proto-002 / 003 / 004`; without the shorthand
+ * the trailing ids look unimplemented to the audit while their scenarios do run.
+ */
+function expandIds(text) {
+  const found = [];
+  for (const match of text.matchAll(/\btest-([a-z0-9]+)-(\d+)((?:\s*\/\s*\d+)*)/g)) {
+    found.push(`test-${match[1]}-${match[2]}`);
+    for (const tail of match[3].matchAll(/(\d+)/g)) found.push(`test-${match[1]}-${tail[0].padStart(match[2].length, '0')}`);
+  }
+  return found;
+}
+
+/**
+ * Id claims made by hand-written tables: a table row whose id lives in the claim
+ * column — the first cell in docs/50, the last cell in docs/11. Reading only that
+ * cell keeps the changelog (first cell is a date) from asserting old ids.
+ */
+function plannedIdClaims(file) {
+  const rel = path.relative(root, file).replaceAll('\\', '/');
+  const claims = [];
+  let inGenerated = false;
+  readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .forEach((line, i) => {
+      if (line.includes(startMarker)) inGenerated = true;
+      const trimmed = line.trim();
+      if (!inGenerated && trimmed.startsWith('|')) {
+        const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+        for (const cell of new Set([cells[0], cells[cells.length - 1]])) {
+          for (const id of expandIds(cell ?? '')) claims.push({ id, at: `${rel}:${i + 1}` });
+        }
+      }
+      if (line.includes(endMarker)) inGenerated = false;
+    });
+  return claims;
+}
+
+if (auditOnly) {
+  const claims = planDocs.flatMap(plannedIdClaims);
+  const missing = new Map();
+  const untraceable = new Map();
+  for (const claim of claims) {
+    const bucket = mentionedIds.has(claim.id) ? (titleIds.has(claim.id) ? null : untraceable) : missing;
+    if (!bucket) continue;
+    bucket.set(claim.id, [...(bucket.get(claim.id) ?? []), claim.at]);
+  }
+  const report = (level, map, detail) => {
+    if (!map.size) return;
+    console.error(`${level}: ${map.size} planned test id(s) ${detail}`);
+    for (const [id, at] of [...map].sort((a, b) => a[0].localeCompare(b[0]))) {
+      console.error(`  ${id.padEnd(16)} ${at.join(', ')}`);
+    }
+  };
+  report('FAIL', missing, 'appear in no file under tests/');
+  report('WARN', untraceable, 'are not carried in a test title, so the matrix cannot trace them');
+  const distinct = new Set(claims.map((c) => c.id));
+  console.log(
+    `Traceability audit: ${distinct.size} planned id(s) in ${planDocs
+      .map((f) => path.relative(root, f).replaceAll('\\', '/'))
+      .join(' + ')}, ${distinct.size - missing.size} backed by a test, ${missing.size} missing.`
+  );
+  process.exit(missing.size ? 1 : 0);
 }
 
 // Merge rows that share a runnable test id (DIA-179: one id, one matrix row).

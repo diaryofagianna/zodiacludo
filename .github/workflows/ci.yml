@@ -53,6 +53,9 @@ jobs:
       - name: Traceability matrix is current
         run: npm run check:trace
 
+      - name: Planned test ids exist in tests/
+        run: npm run check:trace:audit
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 

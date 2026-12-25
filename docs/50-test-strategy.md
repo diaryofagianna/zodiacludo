@@ -162,7 +162,7 @@ pnpm --filter @zodiac/sim run -- \
 
 ## danh mục test
 
-> Danh mục này là **bản đồ id dự kiến** theo yêu cầu, không phải danh sách test đã chạy: ngày 2026-12-23 có 65/114 id chưa xuất hiện trong `tests/`. Nguồn sự thật của test đang có là ma trận truy vết sinh tự động ở cuối tài liệu; đừng đọc danh mục này như coverage.
+> Danh mục này là **bản đồ id**, không phải danh sách test đã chạy. Ô id ghi `test-<tầng>-NNN` nghĩa là đã có test thật mang id đó; ô ghi `dự kiến: <tầng>-NNN` là id chưa có test, giữ chỗ cho đợt viết test kế tiếp. Nguồn sự thật của test đang có là ma trận truy vết sinh tự động ở cuối tài liệu; đừng đọc danh mục này như coverage. Cổng `npm run check:trace:audit` chặn CI nếu một ô nêu `test-<tầng>-NNN` mà `tests/` không có id đó, và cảnh báo (không chặn) khi id chỉ nằm trong comment hay dòng `ok  -` chứ không nằm trong tên test. Đợt rà 2026-12-25 chuyển 62 id chưa có test sang dạng dự kiến; sau khi hợp nhất với main, `test-unit-035` đã có test thật nên hai ô trả về dạng claim. Hiện trạng: 75 id đang claim, 0 id thiếu, 2 id (`test-proto-011`, `test-proto-015`) mới nằm trong comment nên chỉ cảnh báo.
 
 ### unit
 
@@ -170,54 +170,54 @@ pnpm --filter @zodiac/sim run -- \
 | --- | --- | --- |
 | test-unit-001 | guest id là uuid v4, lưu cục bộ, không gửi trong ván bot | req-prod-002 |
 | test-unit-002 | hợp nhất tài khoản giữ cài đặt, lịch sử, thành tích | req-prod-004 |
-| test-unit-010 | `start(k)` và `gate(k)` đúng cho mọi ghế | req-rule-002 |
-| test-unit-011 | xuất quân bằng 1 hoặc 6, bắt quân, bị quân mình chặn | req-rule-005, req-rule-006 |
-| test-unit-012 | không đáp lên quân mình; bắt quân làm mất toàn bộ tiến độ | req-rule-008, req-rule-009, req-rule-010 |
-| test-unit-013 | vào đường đích từ ô cửa; vượt cửa bị từ chối | req-rule-011, req-rule-012 |
-| test-unit-014 | gán nấc đích 6, 5, 4, 3 theo thứ tự vào | req-rule-013 |
-| test-unit-015 | dừng tạm, hoàn tất, khoá quân | req-rule-015, req-rule-016 |
-| test-unit-016 | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu thắng | req-rule-017 |
-| test-unit-017 | xếp hạng nhóm a và b, đồng hạng | req-rule-018 |
-| test-unit-018 | số ghế theo số người, thứ tự lượt | req-rule-003, req-rule-004 |
-| test-unit-019 | một hành động mỗi lần tung; xuất quân không di chuyển thêm | req-rule-007, req-rule-020 |
+| dự kiến: unit-010 | `start(k)` và `gate(k)` đúng cho mọi ghế | req-rule-002 |
+| dự kiến: unit-011 | xuất quân bằng 1 hoặc 6, bắt quân, bị quân mình chặn | req-rule-005, req-rule-006 |
+| dự kiến: unit-012 | không đáp lên quân mình; bắt quân làm mất toàn bộ tiến độ | req-rule-008, req-rule-009, req-rule-010 |
+| dự kiến: unit-013 | vào đường đích từ ô cửa; vượt cửa bị từ chối | req-rule-011, req-rule-012 |
+| dự kiến: unit-014 | gán nấc đích 6, 5, 4, 3 theo thứ tự vào | req-rule-013 |
+| dự kiến: unit-015 | dừng tạm, hoàn tất, khoá quân | req-rule-015, req-rule-016 |
+| dự kiến: unit-016 | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu thắng | req-rule-017 |
+| dự kiến: unit-017 | xếp hạng nhóm a và b, đồng hạng | req-rule-018 |
+| dự kiến: unit-018 | số ghế theo số người, thứ tự lượt | req-rule-003, req-rule-004 |
+| dự kiến: unit-019 | một hành động mỗi lần tung; xuất quân không di chuyển thêm | req-rule-007, req-rule-020 |
 | test-unit-020 | ràng buộc cực đại khi tách hai xúc xắc | req-dice-006, req-dice-008 |
 | test-unit-021 | không vào đường đích trong cùng phiên tung | req-dice-010 |
-| test-unit-022 | không có ô an toàn: mọi ô đều bị bắt | req-rule-019 |
-| test-unit-023 | số xúc xắc cố định trước ván | req-dice-002 |
-| test-unit-024 | một xúc xắc: ra 6 được thêm một lần tung; ba lần 6 liên tiếp thì mất lượt | req-dice-011 |
-| test-unit-030 | `apply` thuần, không i/o, không đọc đồng hồ | req-eng-001 |
-| test-unit-031 | state json round-trip không mất dữ liệu | req-eng-002 |
-| test-unit-032 | một `generateMoves` cho người, bot, server | req-eng-003 |
+| dự kiến: unit-022 | không có ô an toàn: mọi ô đều bị bắt | req-rule-019 |
+| dự kiến: unit-023 | số xúc xắc cố định trước ván | req-dice-002 |
+| dự kiến: unit-024 | một xúc xắc: ra 6 được thêm một lần tung; ba lần 6 liên tiếp thì mất lượt | req-dice-011 |
+| dự kiến: unit-030 | `apply` thuần, không i/o, không đọc đồng hồ | req-eng-001 |
+| dự kiến: unit-031 | state json round-trip không mất dữ liệu | req-eng-002 |
+| dự kiến: unit-032 | một `generateMoves` cho người, bot, server | req-eng-003 |
 | test-unit-033 | bot `casual` đúng thứ tự ưu tiên | req-eng-007 |
-| test-unit-034 | bot `smart` đúng bảng điểm | req-eng-008 |
+| dự kiến: unit-034 | bot `smart` đúng bảng điểm | req-eng-008 |
 | test-unit-035 | độ trễ bot 600–900 ms, tắt được | req-eng-009 |
-| test-unit-036 | công thức `progressPoints` | req-eng-010 |
-| test-unit-040 | bốn trường trạng thái ghế tách biệt | req-seat-001 |
-| test-unit-041 | snapshot cộng event khôi phục đúng state | req-be-002 |
-| test-unit-042 | event có `seq`, `actor`, `at`, `v`, payload | req-be-003 |
-| test-unit-043 | quyết định của bot ghi event kèm lý do | req-be-005 |
-| test-unit-044 | không dùng kv hoặc d1 để tra mã phòng | req-be-009 |
-| test-unit-045 | phòng đóng sau retention và do bị xoá | req-be-010 |
+| dự kiến: unit-036 | công thức `progressPoints` | req-eng-010 |
+| dự kiến: unit-040 | bốn trường trạng thái ghế tách biệt | req-seat-001 |
+| dự kiến: unit-041 | snapshot cộng event khôi phục đúng state | req-be-002 |
+| dự kiến: unit-042 | event có `seq`, `actor`, `at`, `v`, payload | req-be-003 |
+| dự kiến: unit-043 | quyết định của bot ghi event kèm lý do | req-be-005 |
+| dự kiến: unit-044 | không dùng kv hoặc d1 để tra mã phòng | req-be-009 |
+| dự kiến: unit-045 | phòng đóng sau retention và do bị xoá | req-be-010 |
 | test-unit-046 | điều kiện tính điểm đúng sáu điều kiện | req-be-011 |
 | test-unit-047 | chống cày điểm theo cặp và theo tuần | req-be-012 |
-| test-unit-003 | cài đặt âm thanh, hiệu ứng và camera được lưu và áp dụng ngay | req-prod-008 |
-| test-unit-025 | hai xúc xắc: xuất quân khi có 1, 6 hoặc bộ đôi; tối đa một quân mỗi lần tung | req-dice-004 |
-| test-unit-026 | dùng tổng `d1 + d2` trên một quân, tiêu thụ cả hai viên | req-dice-005 |
-| test-unit-027 | server tính toàn bộ chuỗi và cho biết viên nào còn dùng được | req-dice-007 |
-| test-unit-028 | không có lệnh bỏ viên còn dùng; server quyết định phiên tung kết thúc | req-dice-009 |
-| test-unit-029 | lượt thưởng hai xúc xắc: bộ đôi hoặc cặp 1–6, tối đa ba lần tung | req-dice-011 |
+| dự kiến: unit-003 | cài đặt âm thanh, hiệu ứng và camera được lưu và áp dụng ngay | req-prod-008 |
+| dự kiến: unit-025 | hai xúc xắc: xuất quân khi có 1, 6 hoặc bộ đôi; tối đa một quân mỗi lần tung | req-dice-004 |
+| dự kiến: unit-026 | dùng tổng `d1 + d2` trên một quân, tiêu thụ cả hai viên | req-dice-005 |
+| dự kiến: unit-027 | server tính toàn bộ chuỗi và cho biết viên nào còn dùng được | req-dice-007 |
+| dự kiến: unit-028 | không có lệnh bỏ viên còn dùng; server quyết định phiên tung kết thúc | req-dice-009 |
+| dự kiến: unit-029 | lượt thưởng hai xúc xắc: bộ đôi hoặc cặp 1–6, tối đa ba lần tung | req-dice-011 |
 | test-unit-048 | ba lần hết giờ liên tiếp thì `controller = bot` với `botReason = timeout` | req-seat-008 |
-| test-unit-051 | hợp đồng 12 module linh vật: cùng chữ ký, không phụ thuộc ngoài, `tsc --strict` sạch | req-cli-004 |
-| test-unit-052 | mọi geometry của module linh vật đi qua `trackGeo` và được giải phóng khi gỡ cảnh | req-cli-005 |
-| test-unit-053 | không có nước hợp lệ thì lượt kết thúc ngay, không chờ người chơi | req-rule-021 |
+| dự kiến: unit-051 | hợp đồng 12 module linh vật: cùng chữ ký, không phụ thuộc ngoài, `tsc --strict` sạch | req-cli-004 |
+| dự kiến: unit-052 | mọi geometry của module linh vật đi qua `trackGeo` và được giải phóng khi gỡ cảnh | req-cli-005 |
+| dự kiến: unit-053 | không có nước hợp lệ thì lượt kết thúc ngay, không chờ người chơi | req-rule-021 |
 | test-unit-054 | `native-bot` không bao giờ là host và không có `humanStatus` | req-seat-003 |
-| test-unit-055 | bảng 52 toạ độ, `startTrackIndex`, `gateTrackIndex` và 6 `finishCells` khớp 10 §2 | req-rule-001, req-rule-002 |
-| test-unit-056 | 12 builder linh vật nạp theo chunk; chưa nạp xong thì trả `classic`, không vỡ cảnh | req-cli-004 |
-| test-unit-057 | 12 GLB nạp được, chuẩn hoá cao 1.0, chân ở `y = 0`, tâm ở gốc | req-cli-004 |
-| test-unit-058 | vật liệu `plastic_seat` được nhuộm đúng `SEAT_THEMES[seat].primary` cho cả 4 ghế | req-cli-004, req-rule-020 |
-| test-unit-059 | `dispose()` một quân không phá hình học chia sẻ của quân khác | req-cli-006 |
-| test-unit-060 | GLB lỗi hoặc thiếu thì rơi về builder, rồi về `classic` | req-cli-004 |
-| test-unit-061 | hai ghế không thể giữ cùng một con giáp; `classic` không bị khoá | req-seat-010 |
+| dự kiến: unit-055 | bảng 52 toạ độ, `startTrackIndex`, `gateTrackIndex` và 6 `finishCells` khớp 10 §2 | req-rule-001, req-rule-002 |
+| dự kiến: unit-056 | 12 builder linh vật nạp theo chunk; chưa nạp xong thì trả `classic`, không vỡ cảnh | req-cli-004 |
+| dự kiến: unit-057 | 12 GLB nạp được, chuẩn hoá cao 1.0, chân ở `y = 0`, tâm ở gốc | req-cli-004 |
+| dự kiến: unit-058 | vật liệu `plastic_seat` được nhuộm đúng `SEAT_THEMES[seat].primary` cho cả 4 ghế | req-cli-004, req-rule-020 |
+| dự kiến: unit-059 | `dispose()` một quân không phá hình học chia sẻ của quân khác | req-cli-006 |
+| dự kiến: unit-060 | GLB lỗi hoặc thiếu thì rơi về builder, rồi về `classic` | req-cli-004 |
+| dự kiến: unit-061 | hai ghế không thể giữ cùng một con giáp; `classic` không bị khoá | req-seat-010 |
 | test-proto-015 | `ready` trùng con giáp trả `character_taken`; `ready` lại sau khi rời ghế thì nhận | req-seat-010 |
 | test-unit-063 | gom nước theo ô đích (`groupMovesByDestination`): quân một đích đi ngay, quân hai đích cần chọn đích, hai cách đi về cùng đích gộp làm một | req-cli-013 |
 | test-unit-065 | `fetchLeaderboard` phân biệt tắt (403), lỗi (5xx/offline/sai dữ liệu), rỗng và thành công; SSR tab xếp hạng hiện đang tải vs gợi ý cục bộ | req-prod-004, req-prod-009 |
@@ -242,14 +242,14 @@ pnpm --filter @zodiac/sim run -- \
 
 | id | tính chất | req |
 | --- | --- | --- |
-| test-prop-001 | mỗi ô vòng ngoài tối đa một quân | req-rule-001 |
-| test-prop-002 | không nước đi nào đi xuyên qua quân | req-rule-008 |
-| test-prop-003 | không vượt nhau trong đường đích | req-rule-014 |
+| dự kiến: prop-001 | mỗi ô vòng ngoài tối đa một quân | req-rule-001 |
+| dự kiến: prop-002 | không nước đi nào đi xuyên qua quân | req-rule-008 |
+| dự kiến: prop-003 | không vượt nhau trong đường đích | req-rule-014 |
 | test-prop-004 | xúc xắc trong [1,6] và phân phối đều | req-dice-001 |
-| test-prop-005 | không tồn tại trạng thái treo lượt | req-rule-022 |
-| test-prop-006 | `seq` tăng đúng bằng số event | req-eng-004 |
-| test-prop-007 | bất biến inv-01..inv-14 giữ sau mọi command | req-eng-005 |
-| test-prop-008 | replay cho cùng state hash; `matchended` đúng một lần | req-eng-006 |
+| dự kiến: prop-005 | không tồn tại trạng thái treo lượt | req-rule-022 |
+| dự kiến: prop-006 | `seq` tăng đúng bằng số event | req-eng-004 |
+| dự kiến: prop-007 | bất biến inv-01..inv-14 giữ sau mọi command | req-eng-005 |
+| dự kiến: prop-008 | replay cho cùng state hash; `matchended` đúng một lần | req-eng-006 |
 
 ### simulation
 
@@ -281,20 +281,20 @@ pnpm --filter @zodiac/sim run -- \
 | id | nội dung | req |
 | --- | --- | --- |
 | test-e2e-001 | ván bot đầu tiên không cần tài khoản | req-cli-001 |
-| test-e2e-002 | một do mỗi phòng, xử lý tuần tự; bot lấp ghế trống trước khi bắt đầu; tạo phòng và chia sẻ mã | req-be-001, req-prod-010, req-prod-011 |
-| test-e2e-003 | màn hình dữ liệu khách ở lần chơi đầu, hướng dẫn nhập môn | req-prod-007, req-prod-009 |
+| dự kiến: e2e-002 | một do mỗi phòng, xử lý tuần tự; bot lấp ghế trống trước khi bắt đầu; tạo phòng và chia sẻ mã | req-be-001, req-prod-010, req-prod-011 |
+| dự kiến: e2e-003 | màn hình dữ liệu khách ở lần chơi đầu, hướng dẫn nhập môn | req-prod-007, req-prod-009 |
 | test-e2e-004 | đánh dấu nước hợp lệ, đi một chạm (quân một đích đi ngay khi chạm), nước sai có lý do | req-cli-013 |
-| test-e2e-005 | bot và tại chỗ chạy offline sau lần tải đầu | req-cli-017 |
+| dự kiến: e2e-005 | bot và tại chỗ chạy offline sau lần tải đầu | req-cli-017 |
 | test-e2e-006 | khoá camera về mặc định, chặn xoay và zoom | req-cli-003 |
 | test-e2e-007 | hiển thị bốn trạng thái kết nối; deadline lượt do server đặt | req-be-006, req-cli-015 |
 | test-e2e-008 | 45 giây disconnected, 60 giây bot tiếp quản (`tests/roomTimers.test.mjs`, đồng hồ giả) | req-seat-004, req-be-007 |
 | test-e2e-009 | `take_control` trả quyền từ lần tung kế tiếp (`tests/roomTimers.test.mjs`) | req-seat-007, req-cli-016 |
-| test-e2e-010 | rời trận, xếp cuối | req-seat-006 |
-| test-e2e-011 | chuyển host khi host rời | req-seat-009 |
-| test-e2e-012 | đi quân một chạm, không hỏi xác nhận; quân nhiều đích chọn bằng vòng sáng ô đích | req-cli-014 |
+| dự kiến: e2e-010 | rời trận, xếp cuối | req-seat-006 |
+| dự kiến: e2e-011 | chuyển host khi host rời | req-seat-009 |
+| dự kiến: e2e-012 | đi quân một chạm, không hỏi xác nhận; quân nhiều đích chọn bằng vòng sáng ô đích | req-cli-014 |
 | test-e2e-013 | replay dựng lại đúng `matchended` — **v1.2 theo adr-0042** (v1.1 chỉ kiểm replay ở tầng engine) | req-eng-006, req-be-004 |
-| test-e2e-014 | deploy pages và worker | req-ops-002, req-ops-003 |
-| test-e2e-015 | rollback không mất ván đang chơi | req-ops-005 |
+| dự kiến: e2e-014 | deploy pages và worker | req-ops-002, req-ops-003 |
+| dự kiến: e2e-015 | rollback không mất ván đang chơi | req-ops-005 |
 | test-e2e-016 | tạo phòng online, WebSocket mở và vào lobby | req-be-001, req-proto-002 |
 | test-e2e-017 | tham gia phòng bằng mã từ client thứ hai | req-be-002, req-proto-004 |
 | test-e2e-027 | phòng online: chủ phòng (ghế 0) tung, xúc xắc 3d lăn rồi dừng (`data-dice-rolling` qua MutationObserver, chờ 20 s) và tiếng lắc phát (oscillator Web Audio ≥ 4, adr-0046) | r-adr-0046 |
@@ -313,7 +313,7 @@ pnpm --filter @zodiac/sim run -- \
 | test-sec-004 | resume token không lộ trong url, chat hay log | req-sec-011 |
 | test-sec-005 | chat và tên hiển thị được làm sạch | req-sec-004 |
 | test-sec-006 | rate limit chat và báo cáo | req-sec-006, req-proto-010 |
-| test-sec-007 | log không chứa dữ liệu cá nhân hay ip thô | req-sec-007 |
+| dự kiến: sec-007 | log không chứa dữ liệu cá nhân hay ip thô | req-sec-007 |
 | test-sec-008 | xoá tài khoản trong 30 ngày | req-sec-008 |
 | test-sec-009 | danh mục dữ liệu cá nhân đúng | req-sec-009 |
 | test-sec-010 | dò mã phòng bị chặn, không tạo dữ liệu rác | req-sec-010 |
@@ -326,14 +326,14 @@ pnpm --filter @zodiac/sim run -- \
 | id | nội dung | req |
 | --- | --- | --- |
 | test-a11y-001 | axe 0 serious hoặc critical; 44 px; 16 px; tương phản | req-cli-008, req-prod-006 |
-| test-a11y-003 | reduced motion, âm thanh tắt mặc định | req-cli-009 |
-| test-a11y-004 | biểu tượng khác nhau cả màu và hình | req-cli-010 |
+| dự kiến: a11y-003 | reduced motion, âm thanh tắt mặc định | req-cli-009 |
+| dự kiến: a11y-004 | biểu tượng khác nhau cả màu và hình | req-cli-010 |
 | test-i18n-001 | vi, en, ru đủ key, không hard-code | req-cli-011, req-prod-005 |
 | test-i18n-002 | 5 khung hình không tràn, không cắt | req-cli-012 |
-| test-perf-001 | độ trễ event p95 ≤ 300 ms | req-ops-007 |
+| dự kiến: perf-001 | độ trễ event p95 ≤ 300 ms | req-ops-007 |
 | test-perf-002 | bundle shell, 3d và mô hình trong ngân sách; draw call ≤ 160; ci chạy đủ bước | req-cli-006, req-ops-001, req-ops-008 |
-| test-perf-003 | 100 phòng đồng thời; cảnh báo theo 41 | req-be-008, req-ops-004, req-ops-006 |
-| test-load-004 | rate limit 20 lần vào phòng mỗi 10 phút, 5 tin chat mỗi 10 giây | req-sec-005 |
+| dự kiến: perf-003 | 100 phòng đồng thời; cảnh báo theo 41 | req-be-008, req-ops-004, req-ops-006 |
+| dự kiến: load-004 | rate limit 20 lần vào phòng mỗi 10 phút, 5 tin chat mỗi 10 giây | req-sec-005 |
 
 ## client
 
@@ -671,3 +671,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-24 | đợt 8 (sửa CI #150/#151 + DIA-151): dời `REPLAY_EVENT_LIMIT`/`LEADERBOARD_CACHE_*` sang `workers/room/limits.ts` vì workerd từ chối export giá trị thường ở module entry ("Incorrect type for map entry"), thêm `test-sec-036` chặn tái diễn; tab xếp hạng phân biệt lỗi/tắt/rỗng/thành công với nút thử lại (`fetchLeaderboard` trả `LeaderboardFetch`), sửa ghi chú lịch sử guest 20→30 ván, thêm `test-unit-065`, `test-e2e-036` | diaryofagianna |
 | 2026-12-24 | đợt 9 (DIA-181): thêm cờ dev-only `E2E_RATE_LIMIT_RELAXED` (nhân trần shard ×10, chỉ hiệu lực khi `ALLOW_LOCALHOST_ORIGINS` bật) để bộ online E2E không cạn ngân sách `create_10m` khi `test-e2e-021` retry; `RateLimiter.check` nhận `limitOverride` tuỳ chọn, `checkGlobalRateLimit` chuyển cờ `relaxed` cho shard; CI + config online bật cờ này; thêm `test-sec-037` (truth table + trần production giữ nguyên), cập nhật docs/40 + ADR-0043 | diaryofagianna |
 | 2026-12-24 | đợt 10 (DIA-164/165): `lint` tách khỏi typecheck thành oxlint độc lập (`.oxlintrc.json`, `--deny-warnings`, 0 lỗi/0 cảnh báo sau khi dọn 92 finding: 88 import thừa, 2 callback chết ở App.tsx, spread/length-check thừa, regex ký tự điều khiển có chủ đích kèm disable); `test:coverage` = `scripts/check-coverage.mjs` đo LCOV toàn phạm vi 26 file logic UI (file không được nạp tính 0%), ngưỡng toàn phạm vi 80/80 đạt ~94.4/86.9, engine 95/90 giữ nguyên; thêm `tests/clientLogic.test.mjs` (16 test `test-unit-066…081`), `onlineConfig` dùng `import.meta.env?.` an toàn trong Node; CI tách bước typecheck/lint và đổi tên cổng coverage | diaryofagianna |
+| 2026-12-25 | thêm chế độ `--audit` (`npm run check:trace:audit`, nối vào `verify` ngay sau `check:trace` và vào `test:all`): mọi id `test-<tầng>-NNN` nêu ở ô id của bảng kế hoạch `docs/50` + `docs/11` phải có trong `tests/`, nhận dạng cả dạng rút gọn `test-proto-002 / 003 / 004`, chỉ đọc ô đầu/cuối nên dòng lịch sử thay đổi không bị tính là claim. Dọn bảng theo chiều ngược với `check:trace`: ở nền `a7d6fd9` có 62 ô id trong tài liệu này và 9 ô ở `docs/11` chưa có test thật nên chuyển thành `dự kiến: <tầng>-NNN`. Sau khi hợp nhất main, `de62ad1` thêm `tests/bot.test.mjs` cho DIA-70 nên `test-unit-035` quay lại dạng claim, còn `b49d0e6` đưa `test-prop-004`/`test-sim-001/002` vào tên test nên số cảnh báo giảm 5→2. Hiện trạng cổng: 75 ô claim + 61 ô `dự kiến` ở tài liệu này, 8 ô `dự kiến` ở `docs/11`, audit 0 id thiếu, ma trận tái sinh 222 dòng / 114 id duy nhất | diaryofagianna |
