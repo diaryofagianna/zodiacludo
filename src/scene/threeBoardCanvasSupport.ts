@@ -11,6 +11,7 @@ import {
 import type { GameState, HorseZone, MoveOption } from '../game/rules.ts';
 import type { CharacterId } from '../game/characters.ts';
 import type { Lang } from '../i18n.ts';
+import type { QualityTier } from '../perf/qualityGovernor.ts';
 
 export type SceneMode = 'SHOWCASE' | 'PLAYING' | 'VICTORY';
 
@@ -35,6 +36,10 @@ export interface ThreeBoardCanvasProps {
   onSceneReady?: () => void;
   /** Lets the owner swap in a playable 2D surface instead of only covering the board. */
   onUnavailable?: (reason: 'no-webgl' | 'context-lost') => void;
+  /** req-cli-006: graphics tier chosen by the player (Settings menu); stored per device. */
+  qualityTier?: QualityTier;
+  /** Fired when the runtime lowers the tier by itself (first-10 s probe or sustained low fps). */
+  onQualityTierChange?: (tier: QualityTier) => void;
 }
 
 export interface HorseAnimTrack {

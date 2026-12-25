@@ -57,6 +57,11 @@ import {
 } from './i18n.ts';
 import type { SceneMode } from './scene/ThreeBoardCanvas.tsx';
 import { soundFx } from './utils/sound.ts';
+import {
+  readStoredQualityTier,
+  writeStoredQualityTier,
+  type QualityTier,
+} from './perf/qualityGovernor.ts';
 
 const LazyThreeBoardCanvas = lazy(() => import('./scene/ThreeBoardCanvas.tsx'));
 
@@ -134,6 +139,14 @@ export const App: React.FC = () => {
   const [exportImageSignal, setExportImageSignal] = useState(0);
   const [zoomSignal, setZoomSignal] = useState<{ dir: 'in' | 'out'; seq: number } | null>(null);
   const [cameraLocked, setCameraLocked] = useState<boolean>(readInitialCameraLocked);
+  // req-cli-006: graphics tier (stored per device; the 3D runtime can lower it on slow frames).
+  const [qualityTier, setQualityTier] = useState<QualityTier>(() => {
+    try {
+      return readStoredQualityTier(window.localStorage) ?? 'high';
+    } catch {
+      return 'high';
+    }
+  });
   const [pauseOpen, setPauseOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [profile, setProfile] = useState<PlayerProfile>(loadPlayerProfile);
@@ -155,6 +168,20 @@ export const App: React.FC = () => {
     setLogOpen(false);
     setSceneIssue(null);
     setScreen('playing');
+  }, []);
+
+  const handleSelectQuality = useCallback((tier: QualityTier) => {
+    setQualityTier(tier);
+    try {
+      writeStoredQualityTier(window.localStorage, tier);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  // Automatic changes are already persisted by the 3D runtime; just reflect them in the UI.
+  const handleQualityTierChange = useCallback((tier: QualityTier) => {
+    setQualityTier(tier);
   }, []);
 
   const handleVictory = useCallback(() => {
@@ -1017,6 +1044,8 @@ export const App: React.FC = () => {
               onExecuteMove={handleExecuteMove}
               onAmbiguousMove={handleAmbiguousMove}
               onUnavailable={setSceneIssue}
+              qualityTier={qualityTier}
+              onQualityTierChange={handleQualityTierChange}
             />
           </Suspense>
           )}
@@ -1057,6 +1086,8 @@ export const App: React.FC = () => {
           onOpenAccount={ONLINE_ENABLED && ONLINE_API_BASE ? () => setAccountOpen(true) : undefined}
           muted={!soundOn}
           onToggleMute={toggleSound}
+          qualityTier={qualityTier}
+          onSelectQuality={handleSelectQuality}
           playerName={playerName}
           onChangePlayerName={setPlayerName}
           joinCodeInput={joinCodeInput}
@@ -1137,6 +1168,8 @@ export const App: React.FC = () => {
           onCopyRoomLink={handleCopyRoomLink}
           muted={!soundOn}
           onToggleMute={toggleSound}
+          qualityTier={qualityTier}
+          onSelectQuality={handleSelectQuality}
           {...sceneControls}
           cameraLocked={cameraLocked}
           onOpenRules={() => setRulesOpen(true)}

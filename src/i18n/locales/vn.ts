@@ -205,6 +205,11 @@ export const vn: I18nStrings = {
   dieAria: (value) => `Xúc xắc ${value}`,
   soundOn: 'Bật tiếng',
   soundOff: 'Tắt tiếng',
+  qualityLabel: 'Chất lượng đồ họa',
+  qualityHigh: 'Cao',
+  qualityMedium: 'Vừa',
+  qualityLow: 'Thấp',
+  qualityDegradedNotice: 'Đã giảm chất lượng đồ họa để giữ tốc độ mượt.',
 
   playAgain: 'Chơi lại',
   victoryFinishedRoomNote: 'Phòng đã kết thúc ván — tạo phòng mới để chơi tiếp.',

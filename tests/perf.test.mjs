@@ -5,6 +5,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isLowEndDevice } from '../src/scene/deviceTier.ts';
+import {
+  createQualityGovernor,
+  parseQualityTier,
+  pickStartupTier,
+  qualityEffects,
+  readStoredQualityTier,
+  writeStoredQualityTier,
+  QUALITY_STORAGE_KEY,
+  SPARK_COUNT,
+  REDUCED_SPARK_COUNT,
+} from '../src/perf/qualityGovernor.ts';
 
 let passed = 0;
 function check(name, fn) {
@@ -171,6 +182,148 @@ check('[test-perf-002][req-cli-006] check-perf-snapshots: the newest snapshot pe
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// --- req-cli-006 adaptive quality (docs/22 "suy giảm chất lượng" / "thiết bị yếu") ---
+const Q_BASE = { software: false, deviceMaxPixelRatio: 2 };
+
+/** Feeds frames into a governor and returns every change it reported, in order. */
+const feedFrames = (governor, frames, dtMs, playing = true) => {
+  const changes = [];
+  for (let i = 0; i < frames; i++) {
+    const change = governor.recordFrame(dtMs, playing);
+    if (change) changes.push(change);
+  }
+  return changes;
+};
+
+check('[test-perf-002][req-cli-006] src/perf/qualityGovernor.ts: tier storage reads back only known tiers and survives hostile storage', () => {
+  const map = new Map();
+  const storage = {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, String(value)),
+  };
+  assert.equal(readStoredQualityTier(null), null);
+  assert.equal(readStoredQualityTier(storage), null);
+  writeStoredQualityTier(storage, 'medium');
+  assert.equal(map.get(QUALITY_STORAGE_KEY), 'medium');
+  assert.equal(readStoredQualityTier(storage), 'medium');
+  storage.setItem(QUALITY_STORAGE_KEY, 'ultra');
+  assert.equal(readStoredQualityTier(storage), null);
+  assert.equal(parseQualityTier('low'), 'low');
+  assert.equal(parseQualityTier(''), null);
+  const hostile = {
+    getItem() {
+      throw new Error('blocked');
+    },
+    setItem() {
+      throw new Error('blocked');
+    },
+  };
+  assert.equal(readStoredQualityTier(hostile), null);
+  writeStoredQualityTier(hostile, 'low');
+  writeStoredQualityTier(null, 'low');
+});
+
+check('[test-perf-002][req-cli-006] src/perf/qualityGovernor.ts: startup thresholds pick low below 30 fps, medium below 45 fps, else high', () => {
+  assert.equal(pickStartupTier(29.99), 'low');
+  assert.equal(pickStartupTier(30), 'medium');
+  assert.equal(pickStartupTier(44.99), 'medium');
+  assert.equal(pickStartupTier(45), 'high');
+});
+
+check('[test-perf-002][req-cli-006] src/perf/qualityGovernor.ts: tier effects drop shadows and particles on medium, add DPR 1 and no transitions on low', () => {
+  assert.deepEqual(qualityEffects('high', Q_BASE), {
+    castShadows: true,
+    maxPixelRatio: 2,
+    sparkCount: SPARK_COUNT,
+    transitions: true,
+  });
+  assert.deepEqual(qualityEffects('medium', Q_BASE), {
+    castShadows: false,
+    maxPixelRatio: 2,
+    sparkCount: REDUCED_SPARK_COUNT,
+    transitions: true,
+  });
+  assert.deepEqual(qualityEffects('low', Q_BASE), {
+    castShadows: false,
+    maxPixelRatio: 1,
+    sparkCount: REDUCED_SPARK_COUNT,
+    transitions: false,
+  });
+  // Software WebGL (CI proxy) never gets shadows and always renders at pixel ratio 1.
+  assert.deepEqual(qualityEffects('high', { software: true, deviceMaxPixelRatio: 2 }), {
+    castShadows: false,
+    maxPixelRatio: 1,
+    sparkCount: SPARK_COUNT,
+    transitions: true,
+  });
+  // Low never raises a device-hint cap that is already below 1.
+  assert.equal(qualityEffects('low', { software: false, deviceMaxPixelRatio: 0.75 }).maxPixelRatio, 0.75);
+});
+
+check('[test-perf-002][req-cli-006] src/perf/qualityGovernor.ts: startup probe measures 10 s of match frames once and picks the tier', () => {
+  const at50 = createQualityGovernor({ tier: 'high', base: Q_BASE, startupProbe: true });
+  assert.equal(at50.recordFrame(16.6667, false), null, 'menu frames are not sampled');
+  assert.equal(at50.recordFrame(1500, true), null, 'a stall is not a slow frame');
+  assert.equal(at50.recordFrame(0, true), null);
+  assert.equal(at50.recordFrame(-5, true), null);
+  // 500 frames at 50 fps = 10 s -> high, reported once.
+  assert.deepEqual(feedFrames(at50, 500, 20), [{ tier: 'high', source: 'startup-probe' }]);
+  assert.equal(at50.tier(), 'high');
+  assert.deepEqual(feedFrames(at50, 60, 20), [], 'the probe does not run a second time');
+
+  const at40 = createQualityGovernor({ tier: 'high', base: Q_BASE, startupProbe: true });
+  assert.deepEqual(feedFrames(at40, 400, 25), [{ tier: 'medium', source: 'startup-probe' }]);
+  assert.equal(at40.effects().castShadows, false);
+  assert.equal(at40.effects().maxPixelRatio, 2);
+
+  const at20 = createQualityGovernor({ tier: 'high', base: Q_BASE, startupProbe: true });
+  assert.deepEqual(feedFrames(at20, 200, 50), [{ tier: 'low', source: 'startup-probe' }]);
+  assert.equal(at20.effects().maxPixelRatio, 1);
+  assert.equal(at20.effects().transitions, false);
+});
+
+check('[test-perf-002][req-cli-006] src/perf/qualityGovernor.ts: a 3 s window under 30 fps drops to low, notifies once, and can be overridden by the player', () => {
+  const g = createQualityGovernor({ tier: 'high', base: Q_BASE });
+  assert.deepEqual(feedFrames(g, 145, 20), [], '2,9 s of smooth frames is not a full window yet');
+  assert.deepEqual(feedFrames(g, 5, 20), [], 'a 3 s window at 50 fps closes without a change');
+  assert.deepEqual(feedFrames(g, 75, 40), [{ tier: 'low', source: 'sustained-low-fps' }]);
+  assert.equal(g.tier(), 'low');
+  assert.equal(g.effects().castShadows, false);
+  assert.equal(g.effects().maxPixelRatio, 1);
+  assert.equal(g.effects().transitions, false);
+  assert.equal(g.effects().sparkCount, REDUCED_SPARK_COUNT);
+  assert.deepEqual(feedFrames(g, 75, 40), [], 'already low: no repeated notice');
+
+  // A window at 32 fps keeps the current tier.
+  const ok = createQualityGovernor({ tier: 'high', base: Q_BASE });
+  assert.deepEqual(feedFrames(ok, 96, 31.25), []);
+  assert.equal(ok.tier(), 'high');
+
+  // Medium also degrades on a sustained window below 30 fps.
+  const medium = createQualityGovernor({ tier: 'medium', base: Q_BASE });
+  assert.deepEqual(feedFrames(medium, 75, 40), [{ tier: 'low', source: 'sustained-low-fps' }]);
+
+  // The player can pick any tier; selecting the same tier reports no change.
+  assert.equal(g.selectTier('high'), true);
+  assert.equal(g.tier(), 'high');
+  assert.equal(g.effects().castShadows, true);
+  assert.equal(g.selectTier('high'), false);
+  assert.deepEqual(feedFrames(g, 75, 40), [{ tier: 'low', source: 'sustained-low-fps' }]);
+});
+
+check('[test-perf-002][req-cli-006] src/perf/qualityGovernor.ts: a manual choice ends the startup probe and menu frames never degrade', () => {
+  const g = createQualityGovernor({ tier: 'high', base: Q_BASE, startupProbe: true });
+  assert.equal(g.recordFrame(20, true), null);
+  assert.equal(g.selectTier('low'), true);
+  assert.equal(g.tier(), 'low');
+  // 10 s more at 50 fps must not report a startup-probe change any more.
+  assert.deepEqual(feedFrames(g, 500, 20), []);
+  // A slow menu (not a match) never degrades either.
+  const menu = createQualityGovernor({ tier: 'high', base: Q_BASE });
+  assert.deepEqual(feedFrames(menu, 100, 50, false), []);
+  assert.equal(menu.tier(), 'high');
 });
 
 console.log(`\n${passed} tests passed`);

@@ -23,6 +23,7 @@ import {
   type GameState,
 } from '../game/rules.ts';
 import { I18N, formatGameLog, type GameLogEntry, type Lang } from '../i18n.ts';
+import type { QualityTier } from '../perf/qualityGovernor.ts';
 import {
   ConnectionStatusBadge,
   type ConnectionStatus,
@@ -65,6 +66,8 @@ interface PlayingHudProps {
   onCopyRoomLink: () => void;
   muted: boolean;
   onToggleMute: () => void;
+  qualityTier?: QualityTier;
+  onSelectQuality?: (tier: QualityTier) => void;
   onResetCamera?: () => void;
   cameraLocked?: boolean;
   onToggleCameraLock?: () => void;
@@ -109,6 +112,8 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
   onCopyRoomLink,
   muted,
   onToggleMute,
+  qualityTier,
+  onSelectQuality,
   onResetCamera,
   cameraLocked = false,
   onToggleCameraLock,
@@ -353,6 +358,8 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
               onChangeLang={onChangeLang}
               muted={muted}
               onToggleMute={onToggleMute}
+              qualityTier={qualityTier}
+              onSelectQuality={onSelectQuality}
               onOpenRules={onOpenRules}
               onOpenMascotExport={onOpenMascotExport}
               onOpenAccount={onOpenAccount}

@@ -209,6 +209,12 @@ export interface I18nStrings {
   dieAria: (value: number) => string;
   soundOn: string;
   soundOff: string;
+  /** req-cli-006 adaptive quality: Settings menu labels and the auto-degrade notice. */
+  qualityLabel: string;
+  qualityHigh: string;
+  qualityMedium: string;
+  qualityLow: string;
+  qualityDegradedNotice: string;
 
   playAgain: string;
   victoryFinishedRoomNote: string;

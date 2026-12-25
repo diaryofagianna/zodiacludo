@@ -205,6 +205,11 @@ export const ru: I18nStrings = {
   dieAria: (value) => `Кость ${value}`,
   soundOn: 'Звук включён',
   soundOff: 'Звук выключен',
+  qualityLabel: 'Качество графики',
+  qualityHigh: 'Высокое',
+  qualityMedium: 'Среднее',
+  qualityLow: 'Низкое',
+  qualityDegradedNotice: 'Качество графики снижено, чтобы игра работала плавно.',
 
   playAgain: 'Ещё раз',
   victoryFinishedRoomNote: 'Комната завершила партию — создайте новую, чтобы сыграть снова.',

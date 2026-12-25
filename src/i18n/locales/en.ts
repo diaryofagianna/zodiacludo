@@ -205,6 +205,11 @@ export const en: I18nStrings = {
   dieAria: (value) => `Die ${value}`,
   soundOn: 'Sound on',
   soundOff: 'Sound off',
+  qualityLabel: 'Graphics quality',
+  qualityHigh: 'High',
+  qualityMedium: 'Medium',
+  qualityLow: 'Low',
+  qualityDegradedNotice: 'Graphics quality was lowered to keep the game smooth.',
 
   playAgain: 'Play again',
   victoryFinishedRoomNote: 'This room has finished its match — open a new room to play again.',

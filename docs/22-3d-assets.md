@@ -238,21 +238,24 @@ ngân sách 300/400 kb chỉ tính **JS gzip** (`scripts/check-bundles.mjs`); cs
 
 `npm run check:perf-snapshots` (chạy tự động trong job `verify` của CI từ DIA-85) chấm snapshot thiết bị thật mới nhất của từng máy trong `reports/pc-002-*.json` theo đúng ba ngân sách draw call ≤ 160, tam giác ≤ 150 k và sàn fps; snapshot cũ hơn giữ làm lịch sử. Cổng này không thay phép đo tay `?perf=1` trước release ở `41`.
 
-suy giảm chất lượng:
+suy giảm chất lượng (req-cli-006; chính sách thuần ở `src/perf/qualityGovernor.ts`, áp vào cảnh ở `src/scene/threeBoardRuntime.ts`, kiểm bằng `test-perf-002`):
 
-- đo fps mỗi 3 giây; dưới 30 fps liên tục 3 giây thì tắt đổ bóng, hạ `dpr` xuống 1, giảm particle và báo cho người chơi.
-- tắt render khi tab ẩn.
+- đo fps mỗi 3 giây trên các khung hình của ván đang chạy (`PLAYING`); một cửa sổ 3 giây dưới 30 fps thì tắt đổ bóng, hạ `dpr` xuống 1, giảm particle (tia lửa cú đá 16 → 6, sao và spark đài sen vũ trụ 320/46 → 120/18) và báo cho người chơi bằng thông báo `role="status"` (`qualityDegradedNotice`, tự ẩn sau 6 giây).
+- 10 giây đầu của lần chơi đầu tiên (chưa có mức lưu): dưới 45 fps chọn mức vừa, dưới 30 fps chọn mức thấp, còn lại mức cao; kết quả lưu theo thiết bị ở `localStorage` khoá `zodiacludo.qualityTier` và dùng lại ở các lần sau. Khung hình menu và khoảng frame ≥ 1 giây (tab ẩn, khựng) không tính vào phép đo.
+- tắt render khi tab ẩn (`visibilitychange` → `pageHidden`).
 - không tạo object mới trong vòng lặp render (`requestAnimationFrame`).
+- người chơi tự chọn cao / vừa / thấp trong menu cài đặt (`SettingsMenu`, `menuitemradio`); lựa chọn lưu theo thiết bị, dừng phép đo 10 giây và không bị tự nâng lại, còn cửa sổ 3 giây dưới 30 fps vẫn có thể hạ tiếp về mức thấp.
+- WebGL phần mềm (headless CI) không tự hạ: bóng đổ tắt và `dpr` = 1 như cũ, nên `measure:perf` và cổng browser không đổi.
 
 ## thiết bị yếu
 
 | mức chất lượng | thay đổi so với mức cao | điều kiện tự chọn |
 | --- | --- | --- |
-| cao | — | mặc định trên máy tính |
+| cao | — | mặc định trên máy tính; lần chơi đầu đạt từ 45 fps trong 10 giây đầu |
 | vừa | tắt đổ bóng (`castShadows = false`), giảm particle | fps dưới 45 trong 10 giây đầu |
-| thấp | như mức vừa, thêm hạ `dpr` xuống 1 và tắt hiệu ứng chuyển cảnh | fps dưới 30, hoặc người chơi tự chọn |
+| thấp | như mức vừa, thêm hạ `dpr` xuống 1 và tắt hiệu ứng chuyển cảnh | fps dưới 30 trong 10 giây đầu, hoặc dưới 30 fps liên tục 3 giây, hoặc người chơi tự chọn |
 
-mức chất lượng do client chọn và lưu theo thiết bị; linh vật không tự quyết định vì module chỉ nhận `castShadows` từ ngoài.
+mức chất lượng do client chọn và lưu theo thiết bị (`zodiacludo.qualityTier`); linh vật không tự quyết định vì module chỉ nhận `castShadows` từ ngoài.
 
 ## yêu cầu
 
@@ -309,3 +312,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-25 | `req-cli-004` repoint sang `test-unit-077` đang có, giữ `dự kiến: unit-051` cho phần hợp đồng 12 module; `req-cli-005` hạ `unit-052` xuống dự kiến. Bảng vào phạm vi `check:trace:audit` | diaryofagianna |
 | 2026-12-25 | DIA-168: giảm tam giác GLB 12 con giáp thêm một lượt (gltf-transform weld + simplify ratio 0,6 error 0,05): tổng 12 mô hình 47.061 → 28.721 tam giác (−39%), file nhỏ hơn. Đo proxy trên bản build production, 4 ghế / 16 quân, có bật bóng đổ và pixelRatio 1,5 như máy thật: 159.936 → 112.632 tam giác mỗi khung với 4 con giáp mặc định, 137.896 với 4 con giáp nặng nhất, draw call 105 ≤ 160. Đã so sánh hình 12 mô hình trước/sau, không thấy khác biệt. Vẫn chờ đo lại pc-002 trên iPhone 17 Pro Max và Galaxy S10+ để đóng DIA-168 | diaryofagianna |
 | 2026-12-25 | DIA-85: `check:perf-snapshots` vào CI (job `verify`) và `test:all` — gate snapshot thiết bị thật mới nhất mỗi máy theo ngân sách draw call ≤ 160, tam giác ≤ 150 k, sàn fps | diaryofagianna |
+| 2026-12-25 | DIA-85: triển khai suy giảm chất lượng theo đặc tả ở `src/perf/qualityGovernor.ts` (đo fps mỗi 3 giây, 10 giây đầu chọn vừa/thấp, lưu mức theo thiết bị `zodiacludo.qualityTier`, người chơi tự chọn trong `SettingsMenu`) và áp vào cảnh: tắt bóng + `dpr` 1 + giảm particle (tia lửa 16 → 6, sao/spark vũ trụ 320/46 → 120/18) + tắt chuyển cảnh, báo người chơi bằng `role="status"`; 6 test mới trong `tests/perf.test.mjs` (coverage `qualityGovernor.ts` 100%) | diaryofagianna |

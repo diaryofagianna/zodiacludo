@@ -8,6 +8,7 @@ import type { SeatIndex } from '../../game/boardGeometry.ts';
 import type { CharacterId } from '../../game/characters.ts';
 import type { PlayerProfile } from '../../game/playerProfile.ts';
 import { I18N, type Lang } from '../../i18n.ts';
+import type { QualityTier } from '../../perf/qualityGovernor.ts';
 import { CharacterSelector } from '../CharacterSelector.tsx';
 import { GameIconPicture } from '../GameIconPicture.tsx';
 import { SettingsMenu } from '../SettingsMenu.tsx';
@@ -27,6 +28,8 @@ interface HomeScreenProps {
   onOpenAccount?: () => void;
   muted: boolean;
   onToggleMute: () => void;
+  qualityTier?: QualityTier;
+  onSelectQuality?: (tier: QualityTier) => void;
   onlineEnabled: boolean;
   wsConnecting: boolean;
   serverWaking?: boolean;
@@ -45,6 +48,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenAccount,
   muted,
   onToggleMute,
+  qualityTier,
+  onSelectQuality,
   onlineEnabled,
   wsConnecting,
   serverWaking = false,
@@ -118,6 +123,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onChangeLang={onChangeLang}
           muted={muted}
           onToggleMute={onToggleMute}
+          qualityTier={qualityTier}
+          onSelectQuality={onSelectQuality}
           onOpenRecords={onOpenRecords}
           onOpenRules={onOpenRules}
           onOpenMascotExport={onOpenMascotExport}

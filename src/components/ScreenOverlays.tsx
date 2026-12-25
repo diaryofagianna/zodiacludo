@@ -6,6 +6,7 @@ import type { PlayerProfile } from '../game/playerProfile.ts';
 import type { BotDifficulty, DiceMode, PlayerConfig, SeatControl } from '../game/rules.ts';
 import type { RoomSnapshot, StartingSeatMode, TurnTimerSeconds } from '../game/protocol.ts';
 import { I18N, type Lang } from '../i18n.ts';
+import type { QualityTier } from '../perf/qualityGovernor.ts';
 import { SettingsMenu } from './SettingsMenu.tsx';
 import type { ConnectionStatus } from './ConnectionStatusBadge.tsx';
 import type { RecordsTab } from './RecordsModal.tsx';
@@ -44,6 +45,8 @@ interface ScreenOverlaysProps {
   onOpenAccount?: () => void;
   muted: boolean;
   onToggleMute: () => void;
+  qualityTier?: QualityTier;
+  onSelectQuality?: (tier: QualityTier) => void;
   playerName: string;
   onChangePlayerName: (name: string) => void;
   joinCodeInput: string;
@@ -102,6 +105,8 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
   onOpenAccount,
   muted,
   onToggleMute,
+  qualityTier,
+  onSelectQuality,
   playerName,
   onChangePlayerName,
   joinCodeInput,
@@ -148,6 +153,8 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
           onOpenAccount={onOpenAccount}
           muted={muted}
           onToggleMute={onToggleMute}
+          qualityTier={qualityTier}
+          onSelectQuality={onSelectQuality}
           onlineEnabled={onlineEnabled}
           wsConnecting={wsConnecting}
           serverWaking={serverWaking}
@@ -193,6 +200,8 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
             onChangeLang={onChangeLang}
             muted={muted}
             onToggleMute={onToggleMute}
+            qualityTier={qualityTier}
+            onSelectQuality={onSelectQuality}
             onOpenRecords={onOpenRecords}
             onOpenRules={onOpenRules}
             onOpenMascotExport={onOpenMascotExport}

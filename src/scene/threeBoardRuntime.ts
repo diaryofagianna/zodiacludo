@@ -31,6 +31,14 @@ import {
   type SeatInstancer,
 } from './zodiacGlbModels.ts';
 import { recordPerfFrame } from '../perf/devicePerf.ts';
+import {
+  createQualityGovernor,
+  readStoredQualityTier,
+  writeStoredQualityTier,
+  SPARK_COUNT,
+  type QualityChangeSource,
+  type QualityTier,
+} from '../perf/qualityGovernor.ts';
 import { createToyBoard } from './boardModel.ts';
 import { create3DDice } from './diceModel.ts';
 import { createTapGestureTracker } from './tapGesture.ts';
@@ -75,6 +83,13 @@ export interface ThreeBoardRuntimeOptions {
   cameraZoomFnRef: { current: ((dir: 'in' | 'out') => void) | null };
   exportImageFnRef: { current: (() => void) | null };
   rebuildTargetsRef: { current: (() => void) | null };
+  /** Player-selected tier from React (Settings menu); the runtime applies it when it changes. */
+  qualityTierRef: { current: QualityTier };
+  qualitySelectFnRef: { current: ((tier: QualityTier) => void) | null };
+  /** Auto changes (startup probe / sustained low fps) reported back to React. */
+  onQualityChangeRef: {
+    current: ((tier: QualityTier, source: QualityChangeSource) => void) | undefined;
+  };
   setWebglError: (value: boolean) => void;
   setContextLostUi: (value: boolean) => void;
 }
@@ -101,6 +116,9 @@ export function mountThreeBoardScene(
     cameraZoomFnRef,
     exportImageFnRef,
     rebuildTargetsRef,
+    qualityTierRef,
+    qualitySelectFnRef,
+    onQualityChangeRef,
   } = options;
   const setWebglError = options.setWebglError;
   const setContextLostUi = options.setContextLostUi;
@@ -120,6 +138,26 @@ export function mountThreeBoardScene(
     const isLowEndMobile =
       !isSoftwareGl && isLowEndDevice({ deviceMemory, cpuCores, isSmallViewport });
 
+    // req-cli-006 adaptive quality (docs/22): device hints cap the pixel ratio; the stored
+    // tier (or the first 10 s probe on a first visit) decides shadows, particles and transitions.
+    const qualityStorage = (() => {
+      try {
+        return window.localStorage;
+      } catch {
+        return null;
+      }
+    })();
+    const storedQualityTier = isSoftwareGl ? null : readStoredQualityTier(qualityStorage);
+    const qualityGovernor = createQualityGovernor({
+      tier: storedQualityTier ?? (isSoftwareGl ? 'high' : qualityTierRef.current),
+      base: {
+        software: isSoftwareGl,
+        deviceMaxPixelRatio: isLowEndMobile ? 1.25 : isSmallViewport ? 1.5 : 2,
+      },
+      startupProbe: !isSoftwareGl && storedQualityTier === null,
+    });
+    const initialQuality = qualityGovernor.effects();
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -136,15 +174,8 @@ export function mountThreeBoardScene(
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.92;
-    const maxPixelRatio = isSoftwareGl
-      ? 1
-      : isLowEndMobile
-        ? 1.25
-        : isSmallViewport
-          ? 1.5
-          : 2;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
-    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, initialQuality.maxPixelRatio));
+    renderer.shadowMap.enabled = initialQuality.castShadows;
     renderer.shadowMap.type = isLowEndMobile
       ? THREE.PCFShadowMap
       : THREE.PCFSoftShadowMap;
@@ -248,7 +279,7 @@ export function mountThreeBoardScene(
 
     const keyLight = new THREE.DirectionalLight(0xffe5c2, 1.32);
     keyLight.position.set(7.5, 16, 9.5);
-    keyLight.castShadow = !isSoftwareGl;
+    keyLight.castShadow = initialQuality.castShadows;
     if (!isSoftwareGl) {
       const shadowSize = isLowEndMobile ? 512 : 1024;
       keyLight.shadow.mapSize.set(shadowSize, shadowSize);
@@ -543,7 +574,7 @@ export function mountThreeBoardScene(
     shockwaveMesh.visible = false;
     kickVfxGroup.add(shockwaveMesh);
 
-    const sparkCount = 16;
+    const sparkCount = SPARK_COUNT;
     const sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
     const sparkMat = new THREE.MeshBasicMaterial({
       color: '#ffffff',
@@ -552,6 +583,7 @@ export function mountThreeBoardScene(
       depthWrite: false,
     });
     const sparkInstanced = new THREE.InstancedMesh(sparkGeo, sparkMat, sparkCount);
+    sparkInstanced.count = initialQuality.sparkCount;
     sparkInstanced.visible = false;
     sparkInstanced.frustumCulled = false;
     kickVfxGroup.add(sparkInstanced);
@@ -591,6 +623,44 @@ export function mountThreeBoardScene(
       shockwaveMesh.position.set(pos.x, BOARD_3D_SURFACE_Y + 0.06, pos.z);
       shockwaveMesh.visible = true;
       sparkInstanced.visible = true;
+    };
+
+    // req-cli-006: one place that pushes the current tier into the live scene. Called when the
+    // governor changes tier (startup probe, 3 s low-fps window) or the player picks one.
+    let qualityTransitions = initialQuality.transitions;
+
+    const applyQualityEffects = () => {
+      const fx = qualityGovernor.effects();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, fx.maxPixelRatio));
+      if (renderer.shadowMap.enabled !== fx.castShadows) {
+        renderer.shadowMap.enabled = fx.castShadows;
+        keyLight.castShadow = fx.castShadows;
+        // Shadow sampling is a shader program parameter: recompile once when it flips.
+        scene.traverse((obj) => {
+          const material = (obj as THREE.Mesh).material as
+            | THREE.Material
+            | THREE.Material[]
+            | undefined;
+          if (!material) return;
+          if (Array.isArray(material)) {
+            material.forEach((m) => {
+              m.needsUpdate = true;
+            });
+          } else {
+            material.needsUpdate = true;
+          }
+        });
+      }
+      sparkInstanced.count = fx.sparkCount;
+      cosmicHandle.setReducedParticles(fx.sparkCount < SPARK_COUNT);
+      qualityTransitions = fx.transitions;
+      if (!qualityTransitions) camTransitionActive = false;
+    };
+
+    qualitySelectFnRef.current = (tier: QualityTier) => {
+      if (!qualityGovernor.selectTier(tier)) return;
+      applyQualityEffects();
+      writeStoredQualityTier(qualityStorage, tier);
     };
 
     // Target destination 3D discs (created on demand when a horse is selected)
@@ -1146,6 +1216,20 @@ export function mountThreeBoardScene(
         selectedHorse: selHorse,
       } = latestRef.current;
 
+      // req-cli-006 adaptive quality: fps is judged on rendered match frames only (software
+      // WebGL is a CI proxy and never degrades), see src/perf/qualityGovernor.ts.
+      if (!isSoftwareGl) {
+        const qualityChange = qualityGovernor.recordFrame(rawDt * 1000, mode === 'PLAYING');
+        if (qualityChange) {
+          applyQualityEffects();
+          writeStoredQualityTier(qualityStorage, qualityChange.tier);
+          onQualityChangeRef.current?.(qualityChange.tier, qualityChange.source);
+        }
+      }
+
+      // Low tier switches scene transitions off: camera and sky snap instead of easing.
+      const instantTransitions = isSoftwareGl || prefersReducedMotion || !qualityTransitions;
+
       if (prevMode !== mode) {
         camTransitionActive = true;
         prevMode = mode;
@@ -1187,7 +1271,7 @@ export function mountThreeBoardScene(
       scene.fog = sceneFog;
       renderer.setClearColor(currentBg, 1);
       const desiredBg = isVictory ? bgCosmic : bgTerracotta;
-      currentBg.lerp(desiredBg, 1 - Math.exp(-5 * dt));
+      currentBg.lerp(desiredBg, instantTransitions ? 1 : 1 - Math.exp(-5 * dt));
       sceneFog.color.copy(currentBg);
       sceneFog.density = isVictory ? 0.008 : 0.014;
 
@@ -1202,8 +1286,9 @@ export function mountThreeBoardScene(
         if (camTransitionActive) {
           _targetCamPos.set(0, isPortrait ? 2.5 : 2.2, 11.2 * portraitScale);
           _targetLookAt.set(0, isPortrait ? -0.65 : 0.2, 0);
-          camera.position.lerp(_targetCamPos, 1 - Math.exp(-4.5 * dt));
-          controls.target.lerp(_targetLookAt, 1 - Math.exp(-4.5 * dt));
+          const victoryCamAlpha = instantTransitions ? 1 : 1 - Math.exp(-4.5 * dt);
+          camera.position.lerp(_targetCamPos, victoryCamAlpha);
+          controls.target.lerp(_targetLookAt, victoryCamAlpha);
           if (camera.position.distanceTo(_targetCamPos) < 0.08) {
             camTransitionActive = false;
           }
@@ -1237,8 +1322,7 @@ export function mountThreeBoardScene(
             );
             _targetLookAt.set(0, 0.0, 0.45);
           }
-          const camAlpha =
-            isSoftwareGl || prefersReducedMotion ? 1 : 1 - Math.exp(-6 * dt);
+          const camAlpha = instantTransitions ? 1 : 1 - Math.exp(-6 * dt);
           camera.position.lerp(_targetCamPos, camAlpha);
           controls.target.lerp(_targetLookAt, camAlpha);
           if (camera.position.distanceTo(_targetCamPos) < 0.08) {
@@ -1365,6 +1449,7 @@ export function mountThreeBoardScene(
 
           sparkMat.opacity = 1 - vt;
           sparkVels.forEach((sv, idx) => {
+            if (idx >= sparkInstanced.count) return;
             const sx = kickVfxOrigin.x + sv.vx * kickVfxAge;
             const sy =
               kickVfxOrigin.y +

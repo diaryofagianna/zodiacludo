@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SEAT_CHARACTERS } from '../game/characters.ts';
 import { I18N } from '../i18n.ts';
 import type { ThreeBoardCanvasProps } from './threeBoardCanvasSupport.ts';
+import type { QualityChangeSource, QualityTier } from '../perf/qualityGovernor.ts';
 import {
   mountThreeBoardScene,
   type ThreeBoardLatestProps,
@@ -30,14 +31,46 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
   onAmbiguousMove,
   onSceneReady,
   onUnavailable,
+  qualityTier = 'high',
+  onQualityTierChange,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState(false);
   const [contextLostUi, setContextLostUi] = useState(false);
+  const [qualityNotice, setQualityNotice] = useState<QualityTier | null>(null);
   const onSceneReadyRef = useRef<(() => void) | undefined>(onSceneReady);
   onSceneReadyRef.current = onSceneReady;
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
+  const onQualityTierChangeRef = useRef(onQualityTierChange);
+  onQualityTierChangeRef.current = onQualityTierChange;
+  const qualityTierRef = useRef<QualityTier>(qualityTier);
+  qualityTierRef.current = qualityTier;
+  const qualitySelectFnRef = useRef<((tier: QualityTier) => void) | null>(null);
+  // The runtime reports automatic changes (first-10 s probe, sustained low fps); the player is
+  // told whenever quality was lowered without asking.
+  const qualityEventRef = useRef<(tier: QualityTier, source: QualityChangeSource) => void>(() => {});
+  qualityEventRef.current = (tier) => {
+    onQualityTierChangeRef.current?.(tier);
+    if (tier !== 'high') setQualityNotice(tier);
+  };
+
+  // Player's pick in the Settings menu: push it to the live scene. The first run only records
+  // the mount value (the runtime already started from the stored tier).
+  const qualitySyncedRef = useRef(false);
+  useEffect(() => {
+    if (!qualitySyncedRef.current) {
+      qualitySyncedRef.current = true;
+      return;
+    }
+    qualitySelectFnRef.current?.(qualityTier);
+  }, [qualityTier]);
+
+  useEffect(() => {
+    if (!qualityNotice) return;
+    const timer = window.setTimeout(() => setQualityNotice(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [qualityNotice]);
 
   useEffect(() => {
     if (webglError) onUnavailableRef.current?.('no-webgl');
@@ -144,6 +177,9 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
       cameraZoomFnRef,
       exportImageFnRef,
       rebuildTargetsRef,
+      qualityTierRef,
+      qualitySelectFnRef,
+      onQualityChangeRef: qualityEventRef,
       setWebglError,
       setContextLostUi,
     });
@@ -173,6 +209,16 @@ export const ThreeBoardCanvas: React.FC<ThreeBoardCanvasProps> = ({
         data-testid="three-board-canvas"
         className="w-full h-full touch-none select-none"
       />
+      {qualityNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="quality-notice"
+          className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 max-w-[calc(100vw-1.5rem)] rounded-2xl border-2 border-[#F3C75F] bg-[#321E14] px-3.5 py-2 text-center text-xs sm:text-sm font-bold text-[#FAF0DC] shadow-xl"
+        >
+          {t.qualityDegradedNotice}
+        </div>
+      )}
       {contextLostUi && (
         <div
           role="alert"

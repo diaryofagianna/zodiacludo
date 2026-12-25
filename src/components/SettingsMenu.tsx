@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, ImageDown, Settings, Trophy, UserRound, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Gauge, ImageDown, Settings, Trophy, UserRound, Volume2, VolumeX } from 'lucide-react';
 import { I18N, type Lang } from '../i18n.ts';
+import { QUALITY_TIERS, type QualityTier } from '../perf/qualityGovernor.ts';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 import type { RecordsTab } from './RecordsModal.tsx';
@@ -15,6 +16,9 @@ interface SettingsMenuProps {
   onOpenMascotExport?: () => void;
   /** v1.2: open account/OIDC panel (only shown when online mode is deployed). */
   onOpenAccount?: () => void;
+  /** req-cli-006: current graphics tier (stored per device) and the player's manual choice. */
+  qualityTier?: QualityTier;
+  onSelectQuality?: (tier: QualityTier) => void;
   recordsTab?: RecordsTab;
   buttonClassName?: string;
 }
@@ -28,6 +32,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   onOpenRecords,
   onOpenMascotExport,
   onOpenAccount,
+  qualityTier,
+  onSelectQuality,
   recordsTab = 'PROFILE',
   buttonClassName,
 }) => {
@@ -107,7 +113,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         <div
           role="menu"
           aria-label={t.settingsButton}
-          className="absolute right-0 top-full mt-2 z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#FAF0DC] border-2 border-[#321E14] shadow-2xl p-2 flex flex-col gap-1.5 text-[#321E14]"
+          className="absolute right-0 top-full mt-2 z-50 w-56 max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-4.5rem)] overflow-y-auto custom-scrollbar rounded-2xl bg-[#FAF0DC] border-2 border-[#321E14] shadow-2xl p-2 flex flex-col gap-1.5 text-[#321E14]"
         >
           {/* Language */}
           <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-[#FFF9ED] border border-[#321E14]/15">
@@ -142,6 +148,43 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               <span className="w-3 h-3 rounded-full bg-[#321E14]" />
             </span>
           </button>
+
+          {/* Graphics quality (req-cli-006): chosen per device, also lowered automatically on slow frames */}
+          {qualityTier && onSelectQuality && (
+            <div className="px-2 py-1.5 rounded-xl bg-[#FFF9ED] border border-[#321E14]/15 flex flex-col gap-1.5">
+              <span className="flex items-center gap-2 text-xs font-bold text-[#5B4435]">
+                <Gauge className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t.qualityLabel}</span>
+              </span>
+              <div role="group" aria-label={t.qualityLabel} className="grid grid-cols-3 gap-1">
+                {QUALITY_TIERS.map((tier) => {
+                  const active = qualityTier === tier;
+                  const label =
+                    tier === 'high'
+                      ? t.qualityHigh
+                      : tier === 'medium'
+                        ? t.qualityMedium
+                        : t.qualityLow;
+                  return (
+                    <button
+                      key={tier}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      onClick={() => onSelectQuality(tier)}
+                      className={`h-10 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#321E14] border-[#321E14] text-[#FAF0DC]'
+                          : 'bg-[#FAF0DC] border-[#321E14]/25 text-[#321E14] hover:bg-[#FAD282]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {(onOpenRecords || onOpenRules || onOpenMascotExport) && (
             <div className="h-px bg-[#321E14]/15 my-0.5" />

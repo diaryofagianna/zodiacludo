@@ -19,10 +19,16 @@ export interface CosmicVictoryHandle {
   getNervousGoatHitMesh(): THREE.Mesh | null;
   triggerNervousGoatInteraction(): void;
   setNervousGoatHovered(hovered: boolean): void;
+  /** req-cli-006: medium/low quality draws fewer stars and golden sparks (points draw range). */
+  setReducedParticles(reduced: boolean): void;
   dispose(): void;
 }
 
 const SEATS: SeatIndex[] = [0, 1, 2, 3];
+const STAR_COUNT = 320;
+const SPARK_STAR_COUNT = 46;
+const REDUCED_STAR_COUNT = 120;
+const REDUCED_SPARK_STAR_COUNT = 18;
 
 export function createCosmicVictoryDiorama(
   mats: SceneMaterialLibrary,
@@ -38,7 +44,7 @@ export function createCosmicVictoryDiorama(
   };
 
   // --- Bầu trời sao ---
-  const starCount = 320;
+  const starCount = STAR_COUNT;
   const starPositions = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const radius = 11 + Math.random() * 16;
@@ -64,7 +70,7 @@ export function createCosmicVictoryDiorama(
   group.add(stars);
 
   // Vài ngôi sao vàng lớn hơn
-  const sparkCount = 46;
+  const sparkCount = SPARK_STAR_COUNT;
   const sparkPositions = new Float32Array(sparkCount * 3);
   for (let i = 0; i < sparkCount; i++) {
     const radius = 7 + Math.random() * 9;
@@ -331,6 +337,10 @@ export function createCosmicVictoryDiorama(
     },
     setNervousGoatHovered(hovered) {
       goat.setHovered(hovered);
+    },
+    setReducedParticles(reduced) {
+      starGeo.setDrawRange(0, reduced ? REDUCED_STAR_COUNT : STAR_COUNT);
+      sparkGeo.setDrawRange(0, reduced ? REDUCED_SPARK_STAR_COUNT : SPARK_STAR_COUNT);
     },
     dispose() {
       orbitMascots.forEach((mascot) => {
