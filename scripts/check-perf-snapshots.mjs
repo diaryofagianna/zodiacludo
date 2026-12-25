@@ -4,6 +4,10 @@ import path from 'node:path';
 const root = process.cwd();
 const args = process.argv.slice(2);
 const enforce = !args.includes('--no-enforce');
+// Default: only the newest snapshot per device is the current result; older
+// files stay in reports/ as history and are listed as superseded. `--all`
+// evaluates every file (old behaviour).
+const checkAll = args.includes('--all');
 const files = args.filter((a) => !a.startsWith('--'));
 const reportDir = path.join(root, 'reports');
 
@@ -79,17 +83,60 @@ if (targets.length === 0) {
   process.exit(0);
 }
 
-let bad = 0;
+/** Newest snapshot per device: measuredAt wins, file name breaks ties / missing dates. */
+function measuredMs(file, snapshot) {
+  const raw = snapshot?.measurement?.measuredAt ?? snapshot?.measuredAt;
+  const ms = typeof raw === 'string' ? Date.parse(raw) : NaN;
+  return Number.isFinite(ms) ? ms : -Infinity;
+}
+
+const loaded = [];
 for (const file of targets) {
-  let snapshot;
   try {
-    snapshot = readJson(file);
+    const snapshot = readJson(file);
+    const { m } = pick(snapshot);
+    const device = snapshot?.deviceId ?? m?.deviceId ?? `file:${path.basename(file)}`;
+    loaded.push({ file, snapshot, device, at: measuredMs(file, snapshot) });
   } catch (err) {
+    loaded.push({ file, snapshot: null, device: null, at: -Infinity, error: err.message });
+  }
+}
+
+const newest = new Map();
+for (const entry of loaded) {
+  if (!entry.device) continue;
+  const prev = newest.get(entry.device);
+  if (
+    !prev ||
+    entry.at > prev.at ||
+    (entry.at === prev.at && path.basename(entry.file) > path.basename(prev.file))
+  ) {
+    newest.set(entry.device, entry);
+  }
+}
+const current = new Set([...newest.values()].map((entry) => entry.file));
+
+let bad = 0;
+let currentCount = 0;
+let superseded = 0;
+for (const entry of loaded) {
+  const { file } = entry;
+  if (entry.error !== undefined) {
     bad += 1;
-    console.log(`FAIL ${path.relative(root, file)}: invalid JSON (${err.message})`);
+    currentCount += 1;
+    console.log(`FAIL ${path.relative(root, file)}: invalid JSON (${entry.error})`);
     continue;
   }
-  const r = evaluate(snapshot);
+  if (!checkAll && !current.has(file)) {
+    superseded += 1;
+    const winner = newest.get(entry.device);
+    console.log(
+      `history ${path.relative(root, file)} (superseded by ${winner ? path.relative(root, winner.file) : '?'})`
+    );
+    continue;
+  }
+  currentCount += 1;
+  const r = evaluate(entry.snapshot);
   const status = r.problems.length === 0 ? 'PASS' : 'FAIL';
   if (status === 'FAIL') bad += 1;
   console.log(`${status} ${path.relative(root, file)}`);
@@ -97,10 +144,11 @@ for (const file of targets) {
   for (const p of r.problems) console.log(`  - ${p}`);
 }
 
+const suffix = superseded > 0 ? `; ${superseded} older file(s) kept as history` : '';
 if (bad > 0) {
-  console.log(`\nperf-snapshots: ${bad}/${targets.length} file(s) failed.`);
+  console.log(`\nperf-snapshots: ${bad}/${currentCount} current file(s) failed${suffix}.`);
   if (enforce) process.exit(1);
   console.log('perf-snapshots: --no-enforce set, exiting 0.');
   process.exit(0);
 }
-console.log(`\nperf-snapshots: ${targets.length} file(s) passed.`);
+console.log(`\nperf-snapshots: ${currentCount} file(s) passed${suffix}.`);

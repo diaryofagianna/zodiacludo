@@ -64,6 +64,19 @@ function assetBase(): string {
   return import.meta.env.BASE_URL;
 }
 
+/**
+ * URL tải GLB của một con giáp, kèm mã build. Rule `CacheFirst` của PWA
+ * (`zodiac-glb-cache`, 30 ngày, khoá theo URL) sẽ trả lại mô hình cũ sau khi
+ * deploy nếu URL không đổi — xem DIA-168: máy đã từng mở bản trước vẫn vẽ GLB
+ * cũ dù `buildId` đã mới. Đổi truy vấn theo build buộc lần nạp đầu tiên sau
+ * deploy đi mạng, các lần sau vẫn lấy từ cache.
+ */
+export function zodiacGlbUrl(character: CharacterId): string {
+  const build = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : '';
+  const query = build ? `?v=${encodeURIComponent(build)}` : '';
+  return `${assetBase()}assets/zodiac/${GLB_FILES[character]}${query}`;
+}
+
 const GLTF_MAG_FILTERS: Record<number, THREE.MagnificationTextureFilter> = {
   9728: THREE.NearestFilter,
   9729: THREE.LinearFilter,
@@ -318,7 +331,7 @@ export async function ensureZodiacGlbLoaded(character: CharacterId): Promise<boo
   const running = inflight.get(character);
   if (running) return running;
 
-  const url = `${assetBase()}assets/zodiac/${GLB_FILES[character]}`;
+  const url = zodiacGlbUrl(character);
   const promise = getLoader()
     .loadAsync(url)
     .then((gltf) => {

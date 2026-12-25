@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
-import { normalizeZodiacTemplate } from '../src/scene/zodiacGlbModels.ts';
+import { normalizeZodiacTemplate, setZodiacAssetBase, zodiacGlbUrl } from '../src/scene/zodiacGlbModels.ts';
 
 const ASSET_DIR = fileURLToPath(new URL('../public/assets/zodiac', import.meta.url));
 
@@ -130,4 +130,29 @@ test('[req-cli-004][r-adr-0037] normalizeZodiacTemplate dequantizes normalized I
   const size = new THREE.Vector3();
   box.getSize(size);
   assert.ok(Math.abs(size.y - 1.0) < 1e-4, `normalized height should be 1.0, got ${size.y}`);
+});
+
+test('[req-cli-004][r-adr-0037] zodiac GLB URLs carry the build id so the PWA CacheFirst rule cannot serve stale models', () => {
+  setZodiacAssetBase('/zodiacludo/');
+  globalThis.__BUILD_ID__ = '0d4ff2bd20fe';
+  try {
+    assert.equal(
+      zodiacGlbUrl('dan'),
+      '/zodiacludo/assets/zodiac/dan-ho.glb?v=0d4ff2bd20fe',
+      'GLB request URL must include the build id after the zodiac/ path'
+    );
+    assert.equal(
+      zodiacGlbUrl('thin'),
+      '/zodiacludo/assets/zodiac/thin-rong.glb?v=0d4ff2bd20fe'
+    );
+    globalThis.__BUILD_ID__ = 'next-build';
+    assert.notEqual(
+      zodiacGlbUrl('dan'),
+      '/zodiacludo/assets/zodiac/dan-ho.glb?v=0d4ff2bd20fe',
+      'a new build must produce a new cache key'
+    );
+  } finally {
+    setZodiacAssetBase(null);
+    delete globalThis.__BUILD_ID__;
+  }
 });

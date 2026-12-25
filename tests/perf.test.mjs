@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isLowEndDevice } from '../src/scene/deviceTier.ts';
 
 let passed = 0;
@@ -113,6 +118,59 @@ check('[test-perf-002][req-cli-006] src/perf/devicePerf.ts: triangle budget uses
   const s2 = snapshot();
   assert.equal(s2.trianglesAvg, 150_001);
   assert.equal(s2.pass.trianglesWithinBudget, false);
+});
+
+check('[test-perf-002][req-cli-006] check-perf-snapshots: the newest snapshot per device is the current result and older ones stay as history', () => {
+  const script = fileURLToPath(new URL('../scripts/check-perf-snapshots.mjs', import.meta.url));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zodiac-perf-snap-'));
+  const reports = path.join(dir, 'reports');
+  fs.mkdirSync(reports);
+  const snapshot = (deviceId, deviceModel, measuredAt, trianglesAvg) => ({
+    deviceId,
+    deviceModel,
+    measurement: {
+      measuredAt,
+      status: 'ready',
+      playing: true,
+      softwareWebGL: false,
+      drawCallsMax: 109,
+      trianglesAvg,
+      fpsAvg60s: 59.99,
+    },
+    thresholds: {
+      drawCallsMax: 160,
+      trianglesMax: 150000,
+      fpsAvgMinIPhone17ProMaxSafari: 60,
+      fpsAvgMinMidRangeAndroidChrome: 30,
+    },
+  });
+  const write = (name, data) => fs.writeFileSync(path.join(reports, name), JSON.stringify(data));
+  const run = (...extra) =>
+    spawnSync(process.execPath, [script, ...extra], { cwd: dir, encoding: 'utf8' });
+  try {
+    write('pc-002-phone-a-2026-12-20.json', snapshot('phone-a', 'mid-range-android', '2026-12-20T01:00:00.000Z', 294608));
+    write('pc-002-phone-a-2026-12-25.json', snapshot('phone-a', 'mid-range-android', '2026-12-25T01:00:00.000Z', 112776));
+    write('pc-002-phone-b-2026-12-20.json', snapshot('phone-b', 'iphone-17-pro-max', '2026-12-20T01:00:00.000Z', 294608));
+
+    const first = run();
+    assert.equal(first.status, 1, 'an outdated snapshot on another device must still fail the gate');
+    assert.match(first.stdout, /history reports[\\/]pc-002-phone-a-2026-12-20\.json/);
+    assert.match(first.stdout, /PASS reports[\\/]pc-002-phone-a-2026-12-25\.json/);
+    assert.match(first.stdout, /FAIL reports[\\/]pc-002-phone-b-2026-12-20\.json/);
+    assert.match(first.stdout, /1\/2 current file\(s\) failed; 1 older file\(s\) kept as history/);
+
+    fs.rmSync(path.join(reports, 'pc-002-phone-b-2026-12-20.json'));
+    const second = run();
+    assert.equal(second.status, 0, 'once every device has a passing newest snapshot the gate passes');
+    assert.match(second.stdout, /1 file\(s\) passed; 1 older file\(s\) kept as history/);
+
+    write('pc-002-phone-b-2026-12-20.json', snapshot('phone-b', 'iphone-17-pro-max', '2026-12-20T01:00:00.000Z', 294608));
+    const strict = run('--all');
+    assert.equal(strict.status, 1, '--all still evaluates every snapshot in reports/');
+    assert.match(strict.stdout, /2\/3 current file\(s\) failed/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 console.log(`\n${passed} tests passed`);

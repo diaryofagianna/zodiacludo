@@ -230,7 +230,7 @@ ngân sách 300/400 kb chỉ tính **JS gzip** (`scripts/check-bundles.mjs`); cs
 | khung hình mỗi giây | ≥ 30 fps đầy đủ hiệu ứng; ≥ 60 fps khi khoá camera và tắt bóng đổ | điện thoại tầm thấp Samsung Galaxy S10+ ở ma trận của 50 và 41 pc-002; iphone 17 pro max ở 41 pc-002 |
 | frame p95 | ≤ 33 ms (30 fps) | performance observer |
 | draw call mỗi khung | ≤ 160 ([adr-0048](adr/ADR-0048-draw-call-budget-160.md)); đo thật 109 max trên iPhone 17 Pro Max (build `e916af6730a9`) và Samsung Galaxy S10+ (build `aabe6853075f`) | `renderer.info.render.calls` |
-| tam giác mỗi khung | ≤ 150 k | `renderer.info.render.triangles` |
+| tam giác mỗi khung | ≤ 150 k; đo thật 112.776 trên Samsung Galaxy S10+ (build `0d4ff2bd20fe`); iPhone 17 Pro Max chờ đo lại vì lần đo 2026-12-25 còn phục vụ GLB cũ từ cache PWA | `renderer.info.render.triangles` |
 | bộ nhớ gpu | ≤ 32 mb texture | `renderer.info.memory.textures` |
 | bộ nhớ js | ≤ 150 mb | devtools |
 | dung lượng tải ban đầu | shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip | `npm run check:bundles` và lighthouse ci |
