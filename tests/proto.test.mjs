@@ -182,7 +182,7 @@ check('test-proto-002 / 003 / 004 [req-proto-002][req-proto-003][req-proto-004][
   assert.equal(dup.direct[0].code, 'room_exists');
 });
 
-check('test-proto-005 / 008 / 009 / 012 / 013 [req-proto-005][req-proto-006][req-proto-008][req-proto-009][req-proto-012][req-proto-013][req-seat-002][req-seat-004]: epoch, rollId, cmdId idempotency, snapshot fields, character_taken', () => {
+check('test-proto-005 / 008 / 009 / 011 / 012 / 013 [req-proto-005][req-proto-006][req-proto-008][req-proto-009][req-proto-012][req-proto-013][req-seat-002][req-seat-004]: epoch, rollId, cmdId idempotency, snapshot fields, character_taken, resume token closing the old connection', () => {
   const room = new RoomCore('ABCD23');
   const t0 = 1_700_000_000_000;
 
@@ -218,7 +218,7 @@ check('test-proto-005 / 008 / 009 / 012 / 013 [req-proto-005][req-proto-006][req
   );
   assert.equal(p2Res.direct[0].seat, 1);
 
-  // ADR-0039 unique zodiac lock (test-proto-015)
+  // ADR-0039 unique zodiac lock inside the started-match flow (own coverage: test-proto-015)
   const r1 = room.handleRawMessage(
     'c1',
     JSON.stringify({ v: 2, type: 'ready', cmdId: 'r-1', characterId: 'ngo-ngua' }),
@@ -317,7 +317,7 @@ check('test-proto-005 / 008 / 009 / 012 / 013 [req-proto-005][req-proto-006][req
     assert.equal(staleRoll.direct[0].code, 'stale_roll');
   }
 
-  // Reconnect with resumeToken replaces old socket (req-proto-012 / test-proto-011) & returns snapshot (req-proto-007)
+  // Reconnect with resumeToken replaces old socket (req-proto-012) & returns snapshot (req-proto-007)
   const resumed = room.handleRawMessage(
     'c1-new',
     JSON.stringify({
@@ -367,6 +367,56 @@ check('test-proto-005 / 008 / 009 / 012 / 013 [req-proto-005][req-proto-006][req
   );
   assert.equal(tc.broadcast[0].controller, 'human');
   assert.equal(tc.broadcast[0].controllerEpoch, postBotSnap.controllerEpoch[0] + 1);
+});
+
+check('test-proto-015 [req-seat-010]: duplicate zodiac is refused with character_taken, the zodiac is free again once its holder leaves, classic never locks', () => {
+  const room = new RoomCore('ABCD77');
+  const t0 = 1_700_000_000_000;
+  const hello = (connectionId, intent, guestId, ip, at) =>
+    room.handleRawMessage(
+      connectionId,
+      JSON.stringify({
+        v: 2,
+        type: 'hello',
+        roomCode: 'ABCD77',
+        intent,
+        guestId,
+        clientVersion: '1.1.0',
+        rulesVersion: RULES_VERSION,
+      }),
+      ip,
+      at,
+    );
+  hello('c1', 'create', 'g1', 'ip1', t0);
+  hello('c2', 'join', 'g2', 'ip2', t0 + 10);
+  const ready = (connectionId, cmdId, characterId, at) =>
+    room.handleRawMessage(
+      connectionId,
+      JSON.stringify({ v: 2, type: 'ready', cmdId, characterId }),
+      connectionId === 'c1' ? 'ip1' : 'ip2',
+      at,
+    );
+
+  assert.equal(ready('c1', 'z-1', 'ngo-ngua', t0 + 20).mutated, true);
+
+  const duplicate = ready('c2', 'z-2', 'ngo-ngua', t0 + 30);
+  assert.equal(duplicate.mutated, false);
+  assert.equal(duplicate.direct[0].code, 'character_taken');
+
+  assert.equal(ready('c2', 'z-3', 'classic', t0 + 40).mutated, true);
+
+  const left = room.handleRawMessage(
+    'c1',
+    JSON.stringify({ v: 2, type: 'leave', cmdId: 'z-4' }),
+    'ip1',
+    t0 + 50,
+  );
+  assert.equal(left.mutated, true);
+  assert.ok(left.broadcast.some((m) => m.type === 'playerleft'));
+
+  const released = ready('c2', 'z-5', 'ngo-ngua', t0 + 60);
+  assert.equal(released.mutated, true);
+  assert.notEqual(released.direct[0]?.code, 'character_taken');
 });
 
 check('test-proto-007 [req-proto-007][req-proto-011]: seq continuity check, requestsnapshot helper, and ZodiacNetClient resync', () => {
