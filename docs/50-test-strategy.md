@@ -162,7 +162,7 @@ pnpm --filter @zodiac/sim run -- \
 
 ## danh mục test
 
-> Danh mục này là **bản đồ id**, không phải danh sách test đã chạy. Ô id ghi `test-<tầng>-NNN` nghĩa là đã có test thật mang id đó; ô ghi `dự kiến: <tầng>-NNN` là id chưa có test, giữ chỗ cho đợt viết test kế tiếp. Nguồn sự thật của test đang có là ma trận truy vết sinh tự động ở cuối tài liệu; đừng đọc danh mục này như coverage. Cổng `npm run check:trace:audit` chặn CI nếu một ô nêu `test-<tầng>-NNN` mà `tests/` không có id đó, áp cho bảng kế hoạch của ba tài liệu `docs/50`, `docs/11` và `docs/31`, và cảnh báo (không chặn) khi id chỉ nằm trong comment hay dòng `ok  -` chứ không nằm trong tên test. Đợt rà 2026-12-25 chuyển 62 id chưa có test sang dạng dự kiến; sau khi hợp nhất với main, `test-unit-035` đã có test thật nên hai ô trả về dạng claim. Hiện trạng: 75 id đang claim, 0 id thiếu, 0 id chỉ nằm trong comment (`test-proto-011` và `test-proto-015` đã gắn vào tên test thật ngày 2026-12-25). Vòng mở rộng cùng ngày thêm `docs/31` vào phạm vi và xoá hai id ma ở tài liệu đó: `test-unit-061` (`req-seat-010`, chưa từng tồn tại — `rules.ts` không chặn trùng con giáp, phần này do `test-proto-015` kiểm ở tầng room) và `test-e2e-010` (`req-seat-006`, vẫn là `dự kiến: e2e-010` ở danh mục trên nên ô test hạ về `(chưa cấp)`).
+> Danh mục này là **bản đồ id**, không phải danh sách test đã chạy. Ô id ghi `test-<tầng>-NNN` nghĩa là đã có test thật mang id đó; ô ghi `dự kiến: <tầng>-NNN` là id chưa có test, giữ chỗ cho đợt viết test kế tiếp. Nguồn sự thật của test đang có là ma trận truy vết sinh tự động ở cuối tài liệu; đừng đọc danh mục này như coverage. Cổng `npm run check:trace:audit` chặn CI nếu một ô nêu `test-<tầng>-NNN` mà `tests/` không có id đó, áp cho bảng kế hoạch của ba tài liệu `docs/50`, `docs/11` và `docs/31`, và cảnh báo (không chặn) khi id chỉ nằm trong comment hay dòng `ok  -` chứ không nằm trong tên test. Đợt rà 2026-12-25 chuyển 62 id chưa có test sang dạng dự kiến; sau khi hợp nhất với main, `test-unit-035` đã có test thật nên hai ô trả về dạng claim. Hiện trạng: 96 id đang claim, 0 id thiếu, 0 id chỉ nằm trong comment (`test-proto-011` và `test-proto-015` đã gắn vào tên test thật ngày 2026-12-25). Đợt cấp id cùng ngày cho `tests/engine.test.mjs` thăng 14 ô `dự kiến: unit-…` (`011`, `012`, `013`, `014`, `016`, `017`, `024`, `025`, `026`, `029`, `030`, `031`, `034`, `036`) thành claim thật, repoint một test `recordMatch` sang `test-unit-068` đã tồn tại, và cấp bảy id mới `test-unit-082`–`088` cho các test engine chưa từng có id; số req danh mục chưa có test giảm từ 54 còn 36. Vòng mở rộng cùng ngày thêm `docs/31` vào phạm vi và xoá hai id ma ở tài liệu đó: `test-unit-061` (`req-seat-010`, chưa từng tồn tại — `rules.ts` không chặn trùng con giáp, phần này do `test-proto-015` kiểm ở tầng room) và `test-e2e-010` (`req-seat-006`, vẫn là `dự kiến: e2e-010` ở danh mục trên nên ô test hạ về `(chưa cấp)`).
 
 ### unit
 
@@ -171,27 +171,27 @@ pnpm --filter @zodiac/sim run -- \
 | test-unit-001 | guest id là uuid v4, lưu cục bộ, không gửi trong ván bot | req-prod-002 |
 | test-unit-002 | hợp nhất tài khoản giữ cài đặt, lịch sử, thành tích | req-prod-004 |
 | dự kiến: unit-010 | `start(k)` và `gate(k)` đúng cho mọi ghế | req-rule-002 |
-| dự kiến: unit-011 | xuất quân bằng 1 hoặc 6, bắt quân, bị quân mình chặn | req-rule-005, req-rule-006 |
-| dự kiến: unit-012 | không đáp lên quân mình; bắt quân làm mất toàn bộ tiến độ | req-rule-008, req-rule-009, req-rule-010 |
-| dự kiến: unit-013 | vào đường đích từ ô cửa; vượt cửa bị từ chối | req-rule-011, req-rule-012 |
-| dự kiến: unit-014 | gán nấc đích 6, 5, 4, 3 theo thứ tự vào | req-rule-013 |
+| test-unit-011 | xuất quân bằng 1 hoặc 6, bắt quân, bị quân mình chặn | req-rule-005, req-rule-006 |
+| test-unit-012 | không đáp lên quân mình; bắt quân làm mất toàn bộ tiến độ | req-rule-008, req-rule-009, req-rule-010 |
+| test-unit-013 | vào đường đích từ ô cửa; vượt cửa bị từ chối | req-rule-011, req-rule-012 |
+| test-unit-014 | gán nấc đích 6, 5, 4, 3 theo thứ tự vào | req-rule-013 |
 | dự kiến: unit-015 | dừng tạm, hoàn tất, khoá quân | req-rule-015, req-rule-016 |
-| dự kiến: unit-016 | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu thắng | req-rule-017 |
-| dự kiến: unit-017 | xếp hạng nhóm a và b, đồng hạng | req-rule-018 |
+| test-unit-016 | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu thắng | req-rule-017 |
+| test-unit-017 | xếp hạng nhóm a và b, đồng hạng | req-rule-018 |
 | dự kiến: unit-018 | số ghế theo số người, thứ tự lượt | req-rule-003, req-rule-004 |
 | dự kiến: unit-019 | một hành động mỗi lần tung; xuất quân không di chuyển thêm | req-rule-007, req-rule-020 |
 | test-unit-020 | ràng buộc cực đại khi tách hai xúc xắc | req-dice-006, req-dice-008 |
 | test-unit-021 | không vào đường đích trong cùng phiên tung | req-dice-010 |
 | dự kiến: unit-022 | không có ô an toàn: mọi ô đều bị bắt | req-rule-019 |
 | dự kiến: unit-023 | số xúc xắc cố định trước ván | req-dice-002 |
-| dự kiến: unit-024 | một xúc xắc: ra 6 được thêm một lần tung; ba lần 6 liên tiếp thì mất lượt | req-dice-011 |
-| dự kiến: unit-030 | `apply` thuần, không i/o, không đọc đồng hồ | req-eng-001 |
-| dự kiến: unit-031 | state json round-trip không mất dữ liệu | req-eng-002 |
+| test-unit-024 | một xúc xắc: ra 6 được thêm một lần tung; ba lần 6 liên tiếp thì mất lượt | req-dice-011 |
+| test-unit-030 | `apply` thuần, không i/o, không đọc đồng hồ | req-eng-001 |
+| test-unit-031 | state json round-trip không mất dữ liệu | req-eng-002 |
 | dự kiến: unit-032 | một `generateMoves` cho người, bot, server | req-eng-003 |
 | test-unit-033 | bot `casual` đúng thứ tự ưu tiên | req-eng-007 |
-| dự kiến: unit-034 | bot `smart` đúng bảng điểm | req-eng-008 |
+| test-unit-034 | bot `smart` đúng bảng điểm | req-eng-008 |
 | test-unit-035 | độ trễ bot 600–900 ms, tắt được | req-eng-009 |
-| dự kiến: unit-036 | công thức `progressPoints` | req-eng-010 |
+| test-unit-036 | công thức `progressPoints` | req-eng-010 |
 | dự kiến: unit-040 | bốn trường trạng thái ghế tách biệt | req-seat-001 |
 | dự kiến: unit-041 | snapshot cộng event khôi phục đúng state | req-be-002 |
 | dự kiến: unit-042 | event có `seq`, `actor`, `at`, `v`, payload | req-be-003 |
@@ -201,11 +201,11 @@ pnpm --filter @zodiac/sim run -- \
 | test-unit-046 | điều kiện tính điểm đúng sáu điều kiện | req-be-011 |
 | test-unit-047 | chống cày điểm theo cặp và theo tuần | req-be-012 |
 | dự kiến: unit-003 | cài đặt âm thanh, hiệu ứng và camera được lưu và áp dụng ngay | req-prod-008 |
-| dự kiến: unit-025 | hai xúc xắc: xuất quân khi có 1, 6 hoặc bộ đôi; tối đa một quân mỗi lần tung | req-dice-004 |
-| dự kiến: unit-026 | dùng tổng `d1 + d2` trên một quân, tiêu thụ cả hai viên | req-dice-005 |
+| test-unit-025 | hai xúc xắc: xuất quân khi có 1, 6 hoặc bộ đôi; tối đa một quân mỗi lần tung | req-dice-004 |
+| test-unit-026 | dùng tổng `d1 + d2` trên một quân, tiêu thụ cả hai viên | req-dice-005 |
 | dự kiến: unit-027 | server tính toàn bộ chuỗi và cho biết viên nào còn dùng được | req-dice-007 |
 | dự kiến: unit-028 | không có lệnh bỏ viên còn dùng; server quyết định phiên tung kết thúc | req-dice-009 |
-| dự kiến: unit-029 | lượt thưởng hai xúc xắc: bộ đôi hoặc cặp 1–6, tối đa ba lần tung | req-dice-011 |
+| test-unit-029 | lượt thưởng hai xúc xắc: bộ đôi hoặc cặp 1–6, tối đa ba lần tung | req-dice-011 |
 | test-unit-048 | ba lần hết giờ liên tiếp thì `controller = bot` với `botReason = timeout` | req-seat-008 |
 | dự kiến: unit-051 | hợp đồng 12 module linh vật: cùng chữ ký, không phụ thuộc ngoài, `tsc --strict` sạch | req-cli-004 |
 | dự kiến: unit-052 | mọi geometry của module linh vật đi qua `trackGeo` và được giải phóng khi gỡ cảnh | req-cli-005 |
@@ -237,6 +237,13 @@ pnpm --filter @zodiac/sim run -- \
 | test-unit-079 | `fetchOnlineReplay`: 403 → forbidden, lỗi tạm thời thử lại rồi thành công, thân sai/offline → unavailable | req-eng-006 |
 | test-unit-080 | `buildOnlineReplay`: từ chối sai rules_version/thiếu seed/JSON hỏng; lệch standings hoặc người thắng → verified=false | req-eng-006, req-proto-016 |
 | test-unit-081 | `netClient`: lỗi terminal ngắt hẳn, lỗi resync xin snapshot, welcome kèm snapshot, reconnect có resume token, URL không token | req-proto-013, req-sec-011 |
+| test-unit-082 | vòng playout giữ bất biến và luôn kết thúc: 60 ván một xúc xắc, 40 ván bot smart gặp casual hai xúc xắc, ván bốn ghế có ranking | req-eng-005, req-rule-022, req-rule-003 |
+| test-unit-083 | trần lượt gốc: lượt gốc thứ 2000 kết thúc ván thay vì phát lượt thưởng (một xúc xắc ra 6, hai xúc xắc bộ đôi), lượt kề trước vẫn được thưởng | req-rule-017, req-dice-011 |
+| test-unit-084 | `assertInvariants` bắt inv-10, inv-11, inv-12 và các trường stale STABLE/TRACK, inv-01, inv-09, inv-14 `lastDice` theo ghế | req-eng-005 |
+| test-unit-085 | hai xúc xắc bộ đôi: `legalChains` giữ các chuỗi đuôi khác nhau cùng một nước đầu, `legalMoves` khử trùng nước đầu | req-dice-006, req-dice-008 |
+| test-unit-086 | `computeCaptureProbability` khớp đúng xác suất tới ô và xác suất xuất quân cho một xúc xắc lẫn hai xúc xắc | req-eng-008 |
+| test-unit-087 | `getStandings` tiêu thụ thẳng `state.ranking` với cờ đồng hạng, ghế forfeited và ghế bị loại | req-rule-017, req-rule-018 |
+| test-unit-088 | replay từ command log khớp `replayGame` và giữ tương thích bản lưu cũ | req-eng-006 |
 
 ### property
 
@@ -398,7 +405,6 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req | ac | luật | module | test | kết quả |
 | --- | --- | --- | --- | --- | --- |
 | — | — | r-adr-0046 | `src/hooks/useOnlineRoom.ts` | — | tag trong mã nguồn (chưa có test) |
-| — | — | r-adr-0032 | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | — | — | r-adr-0029 | `src/game/roomEntryRetry.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-be-001, req-proto-002 | — | — | `src/hooks/useOnlineRoom.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-be-003 | — | — | `—` | — | chưa có test |
@@ -417,33 +423,11 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-dice-001 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-dice-001, req-eng-004 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-dice-002 | — | — | `—` | — | chưa có test |
-| req-dice-004 | — | — | `—` | — | chưa có test |
-| req-dice-004, req-dice-011 | — | r-adr-0014, r-adr-0040 | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-dice-004, req-dice-011 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-dice-005 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-dice-005 | — | — | `—` | — | chưa có test |
-| req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-dice-007 | — | — | `—` | — | chưa có test |
-| req-dice-008, req-eng-008 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-dice-009 | — | — | `—` | — | chưa có test |
-| req-dice-011 | — | r-adr-0040 | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-dice-011 | — | — | `—` | — | chưa có test |
-| req-dice-011, req-rule-017 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-eng-001 | — | r-adr-0002 | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-eng-001 | — | — | `—` | — | chưa có test |
-| req-eng-002 | — | r-adr-0002 | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-eng-002 | — | — | `—` | — | chưa có test |
 | req-eng-003 | — | — | `—` | — | chưa có test |
 | req-eng-004 | — | — | `—` | — | chưa có test |
-| req-eng-005 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-eng-005, req-rule-022 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-eng-005, req-rule-022, req-eng-007, req-eng-008 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-eng-006 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-eng-008 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-eng-008 | — | — | `—` | — | chưa có test |
 | req-eng-009 | — | — | `tests/bot.test.mjs` | — | tag trong mã nguồn (chưa có test) |
-| req-eng-010 | — | — | `—` | — | chưa có test |
-| req-eng-010, req-rule-018 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-ops-001 | — | — | `—` | — | chưa có test |
 | req-ops-003 | — | — | `—` | — | chưa có test |
 | req-ops-004 | — | — | `—` | — | chưa có test |
@@ -463,39 +447,19 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-proto-016, req-seat-011 | ac-31 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
 | req-rule-001 | — | — | `—` | — | chưa có test |
 | req-rule-002 | — | — | `—` | — | chưa có test |
-| req-rule-003 | — | — | `—` | — | chưa có test |
-| req-rule-003, req-rule-017, req-rule-018, req-eng-005 | — | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-rule-004 | — | — | `—` | — | chưa có test |
-| req-rule-005 | — | — | `—` | — | chưa có test |
-| req-rule-005, req-rule-006, req-rule-010, req-dice-011 | ac-10, ac-12 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-rule-006 | ac-10 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-rule-006 | — | — | `—` | — | chưa có test |
 | req-rule-007 | — | — | `—` | — | chưa có test |
-| req-rule-008 | — | — | `—` | — | chưa có test |
-| req-rule-008, req-rule-012 | ac-11, ac-13 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-rule-009 | — | — | `—` | — | chưa có test |
-| req-rule-010 | — | — | `—` | — | chưa có test |
 | req-rule-011 | — | — | `—` | — | chưa có test |
-| req-rule-012 | — | — | `—` | — | chưa có test |
-| req-rule-012, req-rule-013, req-dice-010 | ac-13, ac-14, ac-21 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-rule-013 | — | — | `—` | — | chưa có test |
-| req-rule-013, req-rule-014, req-dice-006 | ac-14 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
-| req-rule-014 | — | — | `—` | — | chưa có test |
 | req-rule-015 | — | — | `—` | — | chưa có test |
 | req-rule-016 | — | — | `—` | — | chưa có test |
 | req-rule-016, req-rule-018 | ac-16 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
-| req-rule-017 | ac-17 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-rule-017 | ac-17 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
-| req-rule-017 | — | — | `—` | — | chưa có test |
-| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
-| req-rule-018 | ac-18 | — | `src/game/rules.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-rule-018 | ac-18 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
-| req-rule-018 | — | — | `—` | — | chưa có test |
 | req-rule-019 | — | — | `—` | — | chưa có test |
 | req-rule-020 | — | — | `—` | — | chưa có test |
 | req-rule-021 | — | — | `—` | — | chưa có test |
-| req-rule-022 | — | — | `—` | — | chưa có test |
 | req-seat-001 | — | — | `—` | — | chưa có test |
 | req-seat-005 | — | — | `—` | — | chưa có test |
 | req-seat-006 | — | — | `—` | — | chưa có test |
@@ -591,10 +555,24 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | — | — | r-adr-0038, r-adr-0041 | `src/game/bot.ts` | test-sim-002 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
 | req-prod-004 | ac-04 | — | `workers/room/auth.ts` | test-unit-002 | pass (CI) |
+| req-dice-011, req-rule-005, req-rule-006, req-rule-010 | ac-10, ac-12 | — | `src/game/rules.ts` | test-unit-011 | pass (CI) |
+| req-rule-008, req-rule-012 | ac-11, ac-13 | — | `src/game/rules.ts` | test-unit-012 | pass (CI) |
+| req-rule-012, req-rule-013, req-dice-010 | ac-13, ac-14, ac-21 | — | `src/game/rules.ts` | test-unit-013 | pass (CI) |
+| req-rule-013, req-rule-014, req-dice-006 | ac-14 | — | `src/game/rules.ts` | test-unit-014 | pass (CI) |
+| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | test-unit-016 | pass (CI) |
+| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | test-unit-017 | pass (CI) |
 | req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | test-unit-020 | pass (CI) |
 | req-dice-010 | ac-21 | — | `src/game/rules.ts` | test-unit-021 | pass (CI) |
+| req-dice-011 | — | r-adr-0040 | `src/game/rules.ts` | test-unit-024 | pass (CI) |
+| req-dice-004, req-dice-011 | — | — | `src/game/rules.ts` | test-unit-025 | pass (CI) |
+| req-dice-005 | — | — | `src/game/rules.ts` | test-unit-026 | pass (CI) |
+| req-dice-004, req-dice-011 | — | r-adr-0014, r-adr-0040 | `src/game/rules.ts` | test-unit-029 | pass (CI) |
+| req-eng-001 | — | r-adr-0002 | `src/game/rules.ts` | test-unit-030 | pass (CI) |
+| req-eng-002 | — | r-adr-0002 | `src/game/rules.ts` | test-unit-031 | pass (CI) |
 | req-eng-007 | — | — | `src/game/rules.ts` | test-unit-033 | pass (CI) |
+| req-dice-008, req-eng-008 | — | — | `src/game/rules.ts` | test-unit-034 | pass (CI) |
 | req-eng-009 | — | — | `tests/bot.test.mjs` | test-unit-035 | pass (CI) |
+| req-eng-010, req-rule-018 | — | — | `src/game/rules.ts` | test-unit-036 | pass (CI) |
 | req-be-011 | — | — | `workers/room/auth.ts` | test-unit-046 | pass (CI) |
 | req-be-012 | — | — | `workers/room/auth.ts` | test-unit-047 | pass (CI) |
 | req-seat-008, req-seat-007 | ac-24 | — | `src/game/rules.ts` | test-unit-048 | pass (CI) |
@@ -605,7 +583,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-prod-004, req-prod-009 | — | — | `src/components/GameModals.tsx` | test-unit-065 | pass (CI) |
 | req-prod-008 | — | — | `src/game/playerProfile.ts` | test-unit-066 | pass (CI) |
 | req-prod-004 | ac-04 | — | `src/game/playerProfile.ts` | test-unit-067 | pass (CI) |
-| req-prod-004 | — | — | `src/game/playerProfile.ts` | test-unit-068 | pass (CI) |
+| req-prod-004 | — | r-adr-0032 | `src/game/playerProfile.ts, src/game/rules.ts` | test-unit-068 | pass (CI) |
 | req-prod-004 | — | — | `src/game/playerProfile.ts` | test-unit-069 | pass (CI) |
 | req-eng-006 | — | — | `src/game/playerProfile.ts` | test-unit-070 | pass (CI) |
 | req-prod-005, req-cli-012 | — | — | `src/game/playerProfile.ts` | test-unit-071 | pass (CI) |
@@ -619,6 +597,13 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-eng-006 | — | — | `src/game/playerProfile.ts` | test-unit-079 | pass (CI) |
 | req-eng-006, req-proto-016 | — | — | `src/game/playerProfile.ts` | test-unit-080 | pass (CI) |
 | req-proto-013, req-sec-011 | — | — | `src/game/playerProfile.ts` | test-unit-081 | pass (CI) |
+| req-eng-005, req-eng-007, req-eng-008, req-rule-003, req-rule-017, req-rule-018, req-rule-022 | — | — | `src/game/rules.ts` | test-unit-082 | pass (CI) |
+| req-dice-011, req-rule-017 | — | — | `src/game/rules.ts` | test-unit-083 | pass (CI) |
+| req-eng-005 | — | — | `src/game/rules.ts` | test-unit-084 | pass (CI) |
+| req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | test-unit-085 | pass (CI) |
+| req-eng-008 | — | — | `src/game/rules.ts` | test-unit-086 | pass (CI) |
+| req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | test-unit-087 | pass (CI) |
+| req-eng-006 | — | — | `src/game/rules.ts` | test-unit-088 | pass (CI) |
 <!-- TRACE:END -->
 
 script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. Quy ước cột `kết quả` (DIA-178/179/180): chỉ dòng có id `test-<tầng>-NNN` mới ghi `pass (CI)`; dòng chỉ có tag trong mã nguồn ghi `tag trong mã nguồn (chưa có test)`; mã `req-*` trong danh mục chưa có test được liệt kê riêng với `chưa có test`. Các dòng trùng id test được gộp thành một dòng (hợp nhất req/ac/luật/module) để mỗi id chỉ xuất hiện một lần. `npm run check:trace` chặn CI nếu bảng lỗi thời, có id trùng, thiếu `test-prop-004`/`test-sim-001`/`test-sim-002`, hoặc dòng không có test mà ghi `pass (CI)`; test không có tag `req`/`ac`/`r` chỉ được cảnh báo.
@@ -673,4 +658,7 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-24 | đợt 10 (DIA-164/165): `lint` tách khỏi typecheck thành oxlint độc lập (`.oxlintrc.json`, `--deny-warnings`, 0 lỗi/0 cảnh báo sau khi dọn 92 finding: 88 import thừa, 2 callback chết ở App.tsx, spread/length-check thừa, regex ký tự điều khiển có chủ đích kèm disable); `test:coverage` = `scripts/check-coverage.mjs` đo LCOV toàn phạm vi 26 file logic UI (file không được nạp tính 0%), ngưỡng toàn phạm vi 80/80 đạt ~94.4/86.9, engine 95/90 giữ nguyên; thêm `tests/clientLogic.test.mjs` (16 test `test-unit-066…081`), `onlineConfig` dùng `import.meta.env?.` an toàn trong Node; CI tách bước typecheck/lint và đổi tên cổng coverage | diaryofagianna |
 | 2026-12-25 | thêm chế độ `--audit` (`npm run check:trace:audit`, nối vào `verify` ngay sau `check:trace` và vào `test:all`): mọi id `test-<tầng>-NNN` nêu ở ô id của bảng kế hoạch `docs/50` + `docs/11` phải có trong `tests/`, nhận dạng cả dạng rút gọn `test-proto-002 / 003 / 004`, chỉ đọc ô đầu/cuối nên dòng lịch sử thay đổi không bị tính là claim. Dọn bảng theo chiều ngược với `check:trace`: ở nền `a7d6fd9` có 62 ô id trong tài liệu này và 9 ô ở `docs/11` chưa có test thật nên chuyển thành `dự kiến: <tầng>-NNN`. Sau khi hợp nhất main, `de62ad1` thêm `tests/bot.test.mjs` cho DIA-70 nên `test-unit-035` quay lại dạng claim, còn `b49d0e6` đưa `test-prop-004`/`test-sim-001/002` vào tên test nên số cảnh báo giảm 5→2. Hiện trạng cổng: 75 ô claim + 61 ô `dự kiến` ở tài liệu này, 8 ô `dự kiến` ở `docs/11`, audit thời điểm đó 0 id thiếu, ma trận tái sinh 222 dòng / 114 id duy nhất | diaryofagianna |
 | 2026-12-25 | gắn hai id còn lơ lửng trong comment vào tên test thật: `test-proto-011` (token mới đóng kết nối cũ, `req-proto-012`) nhập vào danh sách rút gọn của check `test-proto-005 / …` vì kịch bản reconnect đã được assert sẵn ở đó; `test-proto-015` (`req-seat-010`) thành check riêng `test-proto-015` vì vế "ready lại sau khi rời ghế thì nhận" chưa có ai kiểm — check mới dựng phòng lobby hai ghế, chặn con giáp trùng bằng `character_taken`, cho `classic` không bị khoá, rồi `leave` và chứng minh con giáp được giải phóng. Audit hết cảnh báo (2→0), ma trận 222 dòng / 115 id, `req-seat-010` rời danh sách "chưa có test" (55→54) | diaryofagianna |
-| 2026-12-25 | mở cổng `check:trace:audit` sang `docs/31` (thêm vào `planDocs` trong `scripts/gen-traceability.mjs`) và xoá hai id ma tài liệu đó nêu: `test-unit-061` của `req-seat-010` đổi sang `test-proto-015`, `test-e2e-010` của `req-seat-006` hạ về `(chưa cấp)` vì danh mục trên vẫn ghi `dự kiến: e2e-010`; `docs/adr/ADR-0039` cũng đổi ô `liên kết` sang `test-proto-015`. Đã dò cổng bằng cách tạm chèn `test-ghost-999` vào bảng `docs/31`: audit in `FAIL … docs/31-room-session-lifecycle.md:146` và exit 1, rồi khôi phục. Hiện 75 id claim / 0 thiếu / 0 cảnh báo trên cả ba tài liệu | diaryofagianna |
+| 2026-12-25 | mở cổng `check:trace:audit` sang `docs/31` (thêm vào `planDocs` trong `scripts/gen-traceability.mjs`) và xoá hai id ma tài liệu đó nêu: `test-unit-061` của `req-seat-010` đổi sang `test-proto-015`, `test-e2e-010` của `req-seat-006` hạ về `(chưa cấp)` vì danh mục trên vẫn ghi `dự kiến: e2e-010`; `docs/adr/ADR-0039` cũng đổi ô `liên kết` sang `test-proto-015`. Đã dò cổng bằng cách tạm chèn `test-ghost-999` vào bảng `docs/31`: audit in `FAIL … docs/31-room-session-lifecycle.md:146` và exit 1, then khôi phục. Audit tại thời điểm đó: 75 id claim / 0 thiếu / 0 cảnh báo trên cả ba tài liệu | diaryofagianna |
+| 2026-12-25 | cấp id cho `tests/engine.test.mjs` (32 test chỉ mang tag `req-*`/`ac-*` nên bị ma trận xếp là "tag trong mã nguồn (chưa có test)"): 14 test khớp kịch bản đã dự kiến trong danh mục nên thăng `test-unit-011`/`012`/`013`/`014`/`016`/`017`/`024`/`025`/`026`/`029`/`030`/`031`/`034`/`036` từ `dự kiến:` sang claim (test vượt cửa + vào đường đích ghi dạng rút gọn `test-unit-013 / 014`), một test `recordMatch` trùng kịch bản ô có sẵn nên repoint sang `test-unit-068` kèm `[req-prod-004]`, bảy id mới `test-unit-082`–`088` cấp cho playout bất biến, trần lượt gốc không phát lượt thưởng, `assertInvariants` inv-10/11/12 + stale fields, `legalChains` giữ đuôi trùng nước đầu, `computeCaptureProbability`, `getStandings`, replay command-log. Ma trận tái sinh 222→200 dòng (các test chung id gộp một dòng theo DIA-179) nhưng số id duy nhất tăng 115→136 và req danh mục chưa có test giảm 54→36; audit 96 id claim / 0 thiếu / 0 cảnh báo, `node tests/engine.test.mjs` 35/35 | diaryofagianna |
+| 2026-12-25 | sửa cổng `test:coverage` trên Windows: Node xuất `SF:` trong LCOV theo dấu tách của hệ điều hành còn danh sách scope dựng bằng `/`, nên cả 26 file đều tra không ra và bị kết luận "chưa được test nạp (0%)"; chuẩn hoá dấu tách (và đọc dòng theo `\r?\n`) thì cổng đo thật tại chỗ: `rules.ts` 98,31/92,89, `guestId.ts` 91,78/90,91, toàn phạm vi 94,38/87,03 — PASS. Trước đó cổng chỉ xanh trên CI Linux, lỗi không lộ ở máy Windows | diaryofagianna |
+| 2026-12-25 | `enterHome` kích hoạt nút ngôn ngữ bằng `press('Enter')` thay vì `.click()`: dialog boot bật `pointer-events:none` ngay khi bắt đầu rời nên click thua race retry đến hết 90s và vòng retry reload không bao giờ chạy; kèm bước kiểm `<html lang>` để tải lại nếu ngôn ngữ không dính. Hai case `360x640` (vn, en) hết đỏ, cả ba bảng `360x640` xanh | diaryofagianna |
