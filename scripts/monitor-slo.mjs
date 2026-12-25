@@ -20,6 +20,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   LATENCY_BOUNDARIES_MS,
+  SLO_BUCKET_MS,
+  bucketStartFor,
   parseLatencyHist,
   percentileFromHistogram,
 } from '../workers/room/sloMetrics.ts';
@@ -104,15 +106,23 @@ export function parseD1Rows(stdout) {
 
 /** SQL queries against the Worker's 5-minute `slo_samples` aggregation. */
 export function sliQueries(now = Date.now()) {
-  const fiveMinAgo = now - 5 * 60 * 1000;
-  const tenMinAgo = now - 10 * 60 * 1000;
+  // Align to flushed 5-minute buckets: the in-progress bucket lives only in DO memory
+  // until rollover, so querying `now - 5min` would almost always miss the just-flushed
+  // bucket. The most recently completed bucket matches the p1 5-minute window; the two
+  // most recent completed buckets match the p2 10-minute window.
+  const currentBucket = bucketStartFor(now);
+  const fiveMinFrom = currentBucket - SLO_BUCKET_MS;
+  const tenMinFrom = currentBucket - 2 * SLO_BUCKET_MS;
   const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
   return {
     fiveMin:
       `SELECT SUM(commands_total) AS commands_total, SUM(commands_success) AS commands_success, ` +
       `SUM(reconnect_attempts) AS reconnect_attempts, SUM(reconnect_success) AS reconnect_success, ` +
-      `SUM(reconnect_failures) AS reconnect_failures FROM slo_samples WHERE bucket_start >= ${fiveMinAgo}`,
-    tenMinHist: `SELECT latency_hist_json FROM slo_samples WHERE bucket_start >= ${tenMinAgo}`,
+      `SUM(reconnect_failures) AS reconnect_failures FROM slo_samples ` +
+      `WHERE bucket_start >= ${fiveMinFrom} AND bucket_start < ${currentBucket}`,
+    tenMinHist:
+      `SELECT latency_hist_json FROM slo_samples ` +
+      `WHERE bucket_start >= ${tenMinFrom} AND bucket_start < ${currentBucket}`,
     week:
       `SELECT SUM(reconnect_attempts) AS reconnect_attempts, SUM(reconnect_success) AS reconnect_success, ` +
       `SUM(reconnect_failures) AS reconnect_failures FROM slo_samples WHERE bucket_start >= ${weekAgo}`,

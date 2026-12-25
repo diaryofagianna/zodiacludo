@@ -274,8 +274,8 @@ check('[test-perf-003][req-ops-004] workers/room/coreRoom.ts: resume hello marks
 check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: slo_samples aggregates derive all six alert metrics', () => {
   assert.ok(migration.includes('CREATE TABLE IF NOT EXISTS slo_samples'));
   const sql = sliQueries(1_700_000_000_000);
-  assert.ok(sql.fiveMin.includes('bucket_start >= 1699999700000'));
-  assert.ok(sql.tenMinHist.includes('bucket_start >= 1699999400000'));
+  assert.ok(sql.fiveMin.includes('bucket_start >= 1699999500000 AND bucket_start < 1699999800000'));
+  assert.ok(sql.tenMinHist.includes('bucket_start >= 1699999200000 AND bucket_start < 1699999800000'));
   assert.ok(sql.week.includes('bucket_start >= 1699395200000'));
   const hist = LATENCY_BOUNDARIES_MS.map(() => 0);
   hist[4] = 10; // 10 frames <= 500 ms
