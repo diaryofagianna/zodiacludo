@@ -58,22 +58,22 @@ npm run build           # tsc --noEmit && vite build → dist/
 npm run preview         # serve the production build
 
 # gates used by CI and the v1.2.0 release
-npm test                # 57 core rules/assets/pregame/retry/perf tests (node >= 22)
+npm test                # 60 core rules/assets/pregame/retry/perf/bot tests (node >= 22)
 npm run test:v11        # 9 v1.1 engine/command/commit-reveal tests
-npm run test:proto      # 14 protocol checks + 9 seat-hold/timer/alarm checks
-npm run test:sec        # 20 origin/CSP/token/chat/rate-limit/flag checks
-npm run test:v12        # 14 v1.2 auth/account/scoring/replay/board-tap checks (in-memory SQLite D1)
+npm run test:proto      # 15 protocol checks + 11 seat-hold/timer/alarm checks
+npm run test:sec        # 23 origin/CSP/token/chat/rate-limit/flag checks
+npm run test:v12        # 18 v1.2 auth/account/scoring/replay/board-tap checks (in-memory SQLite D1)
 npm run test:fixtures   # 12 canonical json rule fixtures
-npm run test:standings  # 7 ssr tests: VictoryModal, online results from matchended, BoardFallback
+npm run test:standings  # 9 ssr tests: VictoryModal, online results from matchended, BoardFallback, replay/leaderboard fetch states
 npm run test:coverage   # LCOV gate: engine rules.ts 95/90, guestId 80/80, whole Node-testable UI scope 80/80 (unloaded scope files count as 0%)
 npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games
 npm run check:trace     # AC/req → test matrix in docs/50 must match test tags
 npm run check:trace:audit  # every test id named in the docs/50 + docs/11 tables must exist in tests/
 npm run check:bundles   # verify docs/22 gzip bundle limits after build
-npm run test:all        # every local gate above + 23 browser e2e (playwright)
+npm run test:all        # every local gate above + 24 browser e2e (playwright)
 ```
 
-Online E2E needs a local Worker: `npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true` (loopback origins are trusted only while that flag is on, req-sec-002) then `npm run test:e2e:online` (10 tests: 6 online, 4 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
+Online E2E needs a local Worker: `npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true` (loopback origins are trusted only while that flag is on, req-sec-002) then `npm run test:e2e:online` (11 tests: 6 online, 5 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
 
 `wrangler.toml` carries no Cloudflare ids: `account_id` and the D1 `database_id` come from the CI variables `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_D1_DATABASE_ID`. Remote commands render a config copy with `npm run wrangler:config -- --out <path>` (then `--config <path>`); local `--local` dev resolves the database by name.
 
@@ -169,10 +169,10 @@ zodiacludo/
 ├── .github/workflows/      ci.yml (lint, node gates, trace, browser e2e, local worker + D1, build,
 │                           bundles, sim, pages deploy) and d1-backup.yml (daily age-encrypted export as artifact)
 ├── reports/                durable release evidence (rollback drills, flag continuity, anonymized migration)
-├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, perf 5, v11 9,
-│                           protocol 13 + timers 7, security 18, v12 14, fixtures 12, SSR 4, sim 4
-│                           (= 136 node checks) plus 22 browser e2e (smoke 3, a11y 3, i18n 16)
-│                           and 9 online e2e (online 5, onlinev12 4)
+├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, perf 8, bot 2, v11 9,
+│                           protocol 15 + timers 11, security 23, v12 18, fixtures 12, SSR 9, sim 3
+│                           (= 160 node checks) plus 24 browser e2e (smoke 5, a11y 3, i18n 16)
+│                           and 11 online e2e (online 6, onlinev12 5)
 └── docs/                   19 specs + 47 adrs + privacy policy (source of truth)
 ```
 
