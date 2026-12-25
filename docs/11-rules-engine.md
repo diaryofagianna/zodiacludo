@@ -393,7 +393,7 @@ cột **test** theo quy ước của `docs/50`: `test-<tầng>-NNN` là id đã 
 | req-eng-009 | bot delay 600–900 ms, tắt được | test-unit-035 |
 | req-eng-010 | `progressPoints` đúng công thức | dự kiến: unit-036 |
 
-`test-prop-005` đã thuộc `req-rule-022` ở 10 (không có trạng thái treo lượt), nên ba yêu cầu prop ở đây dùng 006–008.
+`prop-005` vẫn dự kiến; `req-rule-022` ở 10 (không có trạng thái treo lượt) hiện do `test-unit-082` giữ ở tầng unit, nên ba yêu cầu prop ở đây dùng 006–008.
 
 ### phần bản cũ không dùng
 
@@ -421,3 +421,4 @@ bản cũ của tài liệu này mô tả một engine khác. những điểm đ
 | 2026-12-20 | ghi bảng các điểm của bản cũ bị thay thế; bỏ event `captured` (gộp vào `moved`) | openhands |
 | 2026-12-21 | bảng bản cũ ghi lại điều kiện lượt thưởng theo adr-0040: ra 6 ở một xúc xắc, bộ đôi hoặc cặp 1–6 ở hai xúc xắc | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
+| 2026-12-25 | câu phân bổ id prop sửa cho khớp hiện trạng: `prop-005` vẫn dự kiến còn `req-rule-022` đang do `test-unit-082` giữ ở tầng unit | diaryofagianna |

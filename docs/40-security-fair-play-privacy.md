@@ -273,9 +273,9 @@ người chơi bấm báo cáo
 | req-sec-002 | kiểm tra `origin` cho websocket và mọi route phòng; vòng lặp lại chỉ khi bật cờ dev; cửa origin nằm ở Worker trước khi đánh thức DO/đọc D1 | test-sec-002, test-sec-024, test-sec-026, test-sec-027, test-sec-030 |
 | req-sec-003 | csp đúng, không `unsafe-eval` | test-sec-003 |
 | req-sec-004 | chat và tên hiển thị được làm sạch, không html | test-sec-005 |
-| req-sec-005 | rate limit theo bảng ở trên | test-load-004 |
+| req-sec-005 | rate limit theo bảng ở trên | test-sec-015; dự kiến: load-004 |
 | req-sec-006 | báo cáo giữ 90 ngày, mục tiêu xử lý 7 ngày | test-sec-006 |
-| req-sec-007 | ip xoá sau 24 giờ, log không có ip thô | test-sec-007 |
+| req-sec-007 | ip xoá sau 24 giờ, log không có ip thô | test-sec-009; dự kiến: sec-007 |
 | req-sec-008 | xoá tài khoản trong 30 ngày | test-sec-008 |
 | req-sec-009 | danh mục dữ liệu cá nhân đúng, không thừa | test-sec-009 |
 | req-sec-010 | dò mã phòng bị giới hạn, không tạo dữ liệu rác | test-sec-010, test-sec-028 |
@@ -318,3 +318,4 @@ người chơi bấm báo cáo
 | 2026-12-24 | `req-sec-002` dời cửa origin vào Worker: `isWorkerOriginGatedRoute` khớp `/api/rooms/:code`, `/room/:code`, `/api/matches/:id/replay`, `/api/leaderboard`; origin lạ nhận 403 ngay ở router nên không đánh thức room DO, không gọi `RATE_SHARD` và không chạm D1; `/health` và `/api/auth/*` giữ nguyên, room DO vẫn kiểm lại (`test-sec-030`) | diaryofagianna |
 | 2026-12-24 | P1 bảo mật: `GET /api/auth/start` giới hạn 10/10 phút + 30/ngày theo ip băm trên `RATE_SHARD` trước khi ghi `auth_pending` (`test-sec-031`); POST `/api/auth/*` đổi phiên bắt buộc `application/json` để chặn simple request CSRF (`test-sec-032`); bước bot lỗi lùi alarm theo cấp số nhân 250 ms→30 s, dừng alarm tức thì sau 6 lần và phục hồi khi thành công (`test-e2e-033`) | diaryofagianna |
 | 2026-12-24 | DIA-181: cờ dev-only `E2E_RATE_LIMIT_RELAXED` nhân trần luật shard ×10 **chỉ khi** `ALLOW_LOCALHOST_ORIGINS` bật, để bộ online E2E không cạn `create_10m` khi `test-e2e-021` retry; production không đổi (`test-sec-037`) | diaryofagianna |
+| 2026-12-25 | `req-sec-005` repoint sang `test-sec-015` và `req-sec-007` sang `test-sec-009` (bộ lọc log thô đã có test), giữ `dự kiến: load-004` và `dự kiến: sec-007` cho hai vế chưa đo; bảng vào phạm vi `check:trace:audit` | diaryofagianna |

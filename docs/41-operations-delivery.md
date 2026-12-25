@@ -320,12 +320,12 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | id | yêu cầu | test |
 | --- | --- | --- |
 | req-ops-001 | ci chạy lint, typecheck, test, bundle, build | test-perf-002 |
-| req-ops-002 | deploy pages tự động từ main | test-e2e-014 |
-| req-ops-003 | deploy worker kèm migration | test-e2e-014 |
-| req-ops-004 | giám sát và cảnh báo theo bảng ở trên | test-perf-003 |
-| req-ops-005 | rollback dưới 5 phút, không mất ván đang chơi | test-e2e-015 |
-| req-ops-006 | 100 phòng đồng thời trên gói miễn phí | test-perf-003 |
-| req-ops-007 | độ trễ event p95 ≤ 300 ms | test-perf-001 |
+| req-ops-002 | deploy pages tự động từ main | test-e2e-034; dự kiến: e2e-014 |
+| req-ops-003 | deploy worker kèm migration | dự kiến: e2e-014 |
+| req-ops-004 | giám sát và cảnh báo theo bảng ở trên | dự kiến: perf-003 |
+| req-ops-005 | rollback dưới 5 phút, không mất ván đang chơi | test-sec-012; dự kiến: e2e-015 |
+| req-ops-006 | 100 phòng đồng thời trên gói miễn phí | dự kiến: perf-003 |
+| req-ops-007 | độ trễ event p95 ≤ 300 ms | dự kiến: perf-001 |
 | req-ops-008 | bundle shell, 3d và mô hình trong ngân sách | test-perf-002 |
 
 ### phần bản cũ không dùng
@@ -405,3 +405,4 @@ bản phát hành đã gắn sẵn công cụ đo, chỉ bật khi thêm `?perf=
 | 2026-12-24 | dispatch `deploy-worker` cho commit `a7d6fd9` (run `51524264664` #137) **fail ở Preflight**: `Authentication error [code: 10000]` khi liệt kê deployments và `Invalid access token [code: 9109]` khi gọi `/accounts` — secret `CLOUDFLARE_API_TOKEN` khi đó còn nằm trong GitHub Repository Secret (không sửa từ `2026-12-21T20:25:29Z`) đã bị Cloudflare thu hồi/hết hạn, dù năm lần dispatch trước đó ngày 2026-12-23 và 2026-12-24 đều xanh; bước `Check Cloudflare credentials` vẫn xanh vì chỉ kiểm biến khác rỗng. Fail trước `dry-run`/`migrations apply`/`deploy` nên prod không đổi, vẫn `6f9043b9`; `verify` và `simulation` xanh, `deploy` Pages skip. Chủ repo thay secret mới lúc `2026-12-24T06:29:41Z`; về sau token dời sang project Infisical `zodiacludo-worker-deploy` | diaryofagianna |
 | 2026-12-24 | deploy worker `a7d6fd9` qua `deploy-worker` (run `51527156079` #138, duyệt `production`, dùng secret vừa thay): version `0eae0686-11ea-4fe3-9119-d36cabfda00e` (100%, `2026-12-24T06:39:50Z`), version trước `6f9043b9` làm đích rollback, Preflight + dry-run xanh, `d1 migrations apply DB --remote` xanh nhưng không có migration chờ, `/health` OK. Probe prod bằng định danh mới: origin lạ `403 origin_not_allowed` ở `/api/leaderboard`, `/api/matches/:id/replay`, `/api/rooms/:code` và WS `/room/:code` (không upgrade); origin vòng lặp `403`; origin Pages `200 {"entries":[]}`, tra mã `200 {"exists":false}`, replay `403 replay_forbidden`, WS `101` kèm cookie `zl_resume` HttpOnly/Secure/SameSite=None + `Sec-WebSocket-Protocol: zodiac-ludo.v2`; không header `origin`: tra phòng `403` từ room DO, leaderboard `200` | diaryofagianna |
 | 2026-12-25 | thêm [runbook OIDC](#runbook-oidc) cho secret đăng nhập (mục môi trường): redirect URI cố định `<worker-origin>/api/auth/callback` suy từ request nên phải đăng ký client theo đúng hostname prod, bảng tên biến theo `AuthEnv` (`OIDC_GOOGLE_CLIENT_ID`/`_CLIENT_SECRET`; `OIDC_APPLE_CLIENT_ID` kèm `OIDC_APPLE_CLIENT_SECRET` **hoặc** bộ ba `OIDC_APPLE_TEAM_ID`/`KEY_ID`/`PRIVATE_KEY` với PEM PKCS#8), đặt qua `wrangler secret put --config /tmp/wrangler.ci.toml` không cần deploy lại, nghiệm thu bằng `/api/auth/config` + `/api/auth/start` (`503 auth_provider_unconfigured` khi thiếu), rollback bằng `wrangler secret delete` không đụng `AUTH_SIGNING_KEYS`; cột auth ở cờ tính năng nối liên kết tới runbook. Runbook chưa chạy end-to-end trên prod — bước đăng ký client và đặt secret cần người vận hành | diaryofagianna |
+| 2026-12-25 | bảng vận hành: 4 ô hạ xuống `dự kiến:`, `req-ops-002`→`test-e2e-034` và `req-ops-005`→`test-sec-012` repoint kèm ô dự kiến cho phần chưa có test; cổng `check:trace:audit` phủ tài liệu này | diaryofagianna |

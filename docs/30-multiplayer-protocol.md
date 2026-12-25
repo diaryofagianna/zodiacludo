@@ -389,3 +389,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-23 | browser client giữ resume token trong cookie HttpOnly `zl_resume` (server đọc ở upgrade); `hello.resumeToken` vẫn hợp lệ cho client cũ/test | diaryofagianna |
 | 2026-12-23 | thêm `setcharacter` và `claimseat` cho lobby: đổi linh vật ghế mình (host đổi mọi ghế) và chuyển sang ghế trống | diaryofagianna |
 | 2026-12-24 | thêm `req-proto-016`: màn kết quả online vẽ theo `matchended.standings` (hạng/đồng hạng/bỏ cuộc/bị loại), không có chơi lại vì phòng `finished` không quay lại ván; ghi rõ các trường hạng của `matchended` | diaryofagianna |
+| 2026-12-25 | bảng yêu cầu giao thức không phải sửa ô nào (mọi id đều có test thật), nhưng từ đợt này nó nằm trong phạm vi `check:trace:audit` vì cổng đọc toàn bộ markdown của repo thay vì danh sách ba tài liệu tay giữ | diaryofagianna |

@@ -80,7 +80,7 @@ trạng thái hiện tại: cả 19 tài liệu đã có nội dung và đã gá
 | khóa idempotency | uuid v7 | 30 | 32 |
 | kiểm sau phát hành | pc-001 | 41 | 60, adr/ |
 
-tầng của test: `unit`, `prop`, `sim`, `e2e`, `sec`, `proto`, `perf`, `i18n`, `a11y`, `load`; ví dụ `test-unit-011`, `test-prop-002`, `test-e2e-008`. yêu cầu sản phẩm ở 01 trích dẫn yêu cầu miền thay vì chép lại phát biểu của chúng.
+tầng của test: `unit`, `prop`, `sim`, `e2e`, `sec`, `proto`, `perf`, `i18n`, `a11y`, `load`; ví dụ `test-unit-011`, `test-prop-004`, `test-e2e-008`. yêu cầu sản phẩm ở 01 trích dẫn yêu cầu miền thay vì chép lại phát biểu của chúng.
 
 | đối tượng | quy ước | ví dụ |
 | --- | --- | --- |
@@ -89,7 +89,7 @@ tầng của test: `unit`, `prop`, `sim`, `e2e`, `sec`, `proto`, `perf`, `i18n`,
 | tài liệu mới | lấy số trống kế tiếp trong nhóm, không đánh số lại | `13-...` |
 | yêu cầu | `req-<miền>-NNN`, miền là prod, rule, dice, seat, proto, eng, cli, ops | `req-rule-002` |
 | acceptance criteria | `ac-NN` | `ac-09` |
-| test | `test-<tầng>-NNN` | `test-prop-002` |
+| test | `test-<tầng>-NNN` | `test-prop-004` |
 | command | chữ thường, tiếng anh, động từ | `roll`, `move`, `take_control` |
 | event | chữ thường, tiếng anh, quá khứ | `rolled`, `moved`, `turnended`, `matchended` |
 | trạng thái | chữ thường, tiếng anh | `waiting`, `playing`, `awaiting_roll` |
@@ -159,3 +159,4 @@ không nằm trong 19 tài liệu gate ở trên: [chính sách dữ liệu](pri
 | 2026-12-22 | cập nhật số adr trong sổ quyết định lên 46 (thêm adr-0046) | diaryofagianna |
 | 2026-12-22 | cập nhật số adr trong sổ quyết định lên 47 (thêm adr-0047 mặc định hai xúc xắc) | diaryofagianna |
 | 2026-12-24 | bổ sung `sim` và `load` vào danh sách tầng test cho khớp bảng tầng ở 50 | diaryofagianna |
+| 2026-12-25 | hai ví dụ định dạng test id đổi từ `test-prop-002` (chưa từng được cấp) sang `test-prop-004` đang có | diaryofagianna |

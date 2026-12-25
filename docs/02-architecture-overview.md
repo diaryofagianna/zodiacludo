@@ -90,12 +90,12 @@ nguyên tắc xuyên suốt:
 | --- | --- | --- | --- | --- |
 | 1 | vào chơi nhanh trên mạng di động | tti trên 4g | ≤ 3 s | test-perf-002 |
 | 2 | khung hình đủ mượt trên máy tầm trung | fps | ≥ 30 fps đầy đủ hiệu ứng; ≥ 60 fps khi khoá camera và tắt bóng đổ | test-perf-002 |
-| 3 | một lượt đi phản hồi nhanh khi chơi online | độ trễ event p95 | ≤ 300 ms | test-perf-001 |
+| 3 | một lượt đi phản hồi nhanh khi chơi online | độ trễ event p95 | ≤ 300 ms | dự kiến: perf-001 |
 | 4 | ván online chịu được rớt mạng ngắn | tỷ lệ reconnect thành công | ≥ 99% | test-e2e-007 |
 | 5 | dịch vụ ổn định | command thành công | ≥ 99.5% | 41 |
-| 6 | không mất event | `seq` liên tục, không lỗ hổng | 0 lỗ hổng | test-prop-006 |
-| 7 | công bằng kiểm chứng được | event log dựng lại khớp `matchended` | 100% | test-prop-008 (v1.1); test-e2e-013 (v1.2, adr-0042) |
-| 8 | chi phí trong gói miễn phí | số phòng đồng thời | 100 phòng | test-perf-003 |
+| 6 | không mất event | `seq` liên tục, không lỗ hổng | 0 lỗ hổng | dự kiến: prop-006 |
+| 7 | công bằng kiểm chứng được | event log dựng lại khớp `matchended` | 100% | dự kiến: prop-008 (v1.1); test-e2e-013 (v1.2, adr-0042) |
+| 8 | chi phí trong gói miễn phí | số phòng đồng thời | 100 phòng | dự kiến: perf-003 |
 | 9 | tiếp cận được | wcag 2.1 aa | 0 vi phạm serious hoặc critical | test-a11y-001 |
 | 10 | hiểu được với người mới ở ba ngôn ngữ | khung hình và ngôn ngữ | 5 khung hình × 3 ngôn ngữ, không tràn | test-i18n-002 |
 
@@ -215,3 +215,4 @@ flowchart LR
 | 2026-12-20 | viết C4 mức 1 và 2, ràng buộc, mười mục tiêu chất lượng có thang đo, bốn kịch bản runtime, deployment view, danh sách phần không có trong kiến trúc | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-24 | sửa giới hạn webgl2: thiếu webgl2 hoặc mất drawing context không còn chặn chơi, bàn 2d thay thế vẫn tung và đi được (`req-cli-018`) | diaryofagianna |
+| 2026-12-25 | mục tiêu 3/6/7/8 không còn ghi id chưa tồn tại: `test-perf-001`, `test-prop-006`, `test-prop-008`, `test-perf-003` chuyển thành `dự kiến:` (mục 7 vẫn giữ `test-e2e-013` cho v1.2); bảng vào phạm vi `check:trace:audit` | diaryofagianna |

@@ -17,7 +17,7 @@ yêu cầu miền `req-rule-001`…`req-rule-020` và `req-dice-001`…`req-dice
 - một hoặc hai xúc xắc, chọn trước khi bắt đầu và không đổi giữa trận.
 - mọi quyết định về xúc xắc, lượt, nước đi và trạng thái ghế do server đưa ra.
 - thứ tự lượt: `0 → 1 → 2 → 3 → 0` (theo chiều kim đồng hồ, trùng chiều vòng chính).
-- bản hiện thực của hình học là `boardGeometry.ts` ở client: 52 toạ độ ô trên lưới 15×15, `startTrackIndex` 0/13/26/39, `gateTrackIndex` 51/12/25/38, `finishCells` đúng 6 ô. hằng số `CLOCKWISE_SEATS = [3, 0, 1, 2]` là cùng vòng đó nhưng bắt đầu từ ghế 3, không phải thứ tự lượt khác. đổi hình học thì phải sửa cả tài liệu này và file đó (test-unit-055).
+- bản hiện thực của hình học là `boardGeometry.ts` ở client: 52 toạ độ ô trên lưới 15×15, `startTrackIndex` 0/13/26/39, `gateTrackIndex` 51/12/25/38, `finishCells` đúng 6 ô. hằng số `CLOCKWISE_SEATS = [3, 0, 1, 2]` là cùng vòng đó nhưng bắt đầu từ ghế 3, không phải thứ tự lượt khác. đổi hình học thì phải sửa cả tài liệu này và file đó (dự kiến: unit-055).
 - **một ván (match)**: 2–4 người, mỗi người 4 quân, chơi trên bàn 15×15, kết thúc khi xác định được thứ hạng.
 
 ### thiết lập trận
@@ -422,39 +422,39 @@ hết hành động -> được tung thưởng. tổng cộng tối đa 3 lần 
 
 | id | yêu cầu | test |
 | --- | --- | --- |
-| req-rule-001 | 52 ô, chỉ số 0–51, tối đa một quân/ô | test-prop-001 |
-| req-rule-002 | `start(k)=13k`, `gate(k)=(13k+51) mod 52` | test-unit-010 |
-| req-rule-003 | ghế dùng theo số người 2/3/4 | test-unit-018 |
-| req-rule-004 | lượt đi theo chiều kim đồng hồ qua ghế đang dùng | test-unit-018 |
+| req-rule-001 | 52 ô, chỉ số 0–51, tối đa một quân/ô | dự kiến: prop-001 |
+| req-rule-002 | `start(k)=13k`, `gate(k)=(13k+51) mod 52` | dự kiến: unit-010 |
+| req-rule-003 | ghế dùng theo số người 2/3/4 | dự kiến: unit-018 |
+| req-rule-004 | lượt đi theo chiều kim đồng hồ qua ghế đang dùng | dự kiến: unit-018 |
 | req-rule-005 | xuất quân bằng 1 hoặc 6 (1 xúc xắc) | test-unit-011 |
 | req-rule-006 | xuất quân bắt quân đối thủ, chặn bởi quân mình | test-unit-011 |
-| req-rule-007 | mỗi lần tung một hành động | test-unit-019 |
-| req-rule-008 | không đi xuyên qua bất kỳ quân nào | test-prop-002 |
+| req-rule-007 | mỗi lần tung một hành động | dự kiến: unit-019 |
+| req-rule-008 | không đi xuyên qua bất kỳ quân nào | test-unit-012 |
 | req-rule-009 | không đáp lên quân cùng phe | test-unit-012 |
 | req-rule-010 | bắt quân đối thủ, mất toàn bộ tiến độ | test-unit-012 |
 | req-rule-011 | đường đích riêng tư, không bắt, không chặn đối thủ | test-unit-013 |
 | req-rule-012 | chỉ vào đích từ ô cửa, ở lần tung sau, không vượt cửa | test-unit-013 |
 | req-rule-013 | gán nấc đích 6, 5, 4, 3 theo thứ tự vào | test-unit-014 |
-| req-rule-014 | không vượt nhau trong đường đích | test-prop-003 |
-| req-rule-015 | khoá quân tại nấc đích | test-unit-015 |
-| req-rule-016 | thắng khi cả 4 quân hoàn tất | test-unit-015 |
+| req-rule-014 | không vượt nhau trong đường đích | dự kiến: prop-003 |
+| req-rule-015 | khoá quân tại nấc đích | dự kiến: unit-015 |
+| req-rule-016 | thắng khi cả 4 quân hoàn tất | dự kiến: unit-015 |
 | req-rule-017 | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu thắng | test-unit-016 |
 | req-rule-018 | ghế `forfeited` xếp sau ghế người thật chưa forfeit | test-unit-017 |
-| req-rule-019 | không có ô an toàn | test-unit-022 |
-| req-rule-020 | kết quả dùng xuất quân không di chuyển quân vừa thêm | test-unit-019 |
+| req-rule-019 | không có ô an toàn | dự kiến: unit-022 |
+| req-rule-020 | kết quả dùng xuất quân không di chuyển quân vừa thêm | dự kiến: unit-019 |
 | req-dice-001 | server sinh xúc xắc; kết quả đã xác nhận ghi trong event log; seed không công bố | test-prop-004 |
 | req-dice-002 | một hoặc hai xúc xắc, chọn trước trận, không đổi giữa trận | (chưa cấp) |
 | req-dice-003 | server tung đồng thời hai xúc xắc; client không gửi giá trị | test-prop-004 |
 | req-dice-004 | hai xúc xắc: xuất quân khi có 1, 6 hoặc bộ đôi; tối đa một quân mỗi lần tung; chọn xuất quân thì dùng cả phiên | test-unit-025 |
 | req-dice-005 | dùng tổng `d1 + d2` trên một quân, tiêu thụ cả hai viên | test-unit-026 |
 | req-dice-006 | tách viên: tối đa hai nước đi, mỗi viên một lần, thứ tự và quân do người chơi chọn | (chưa cấp) |
-| req-dice-007 | server tính toàn bộ chuỗi hợp lệ và cho client biết viên nào còn dùng được sau mỗi nước | test-unit-027 |
+| req-dice-007 | server tính toàn bộ chuỗi hợp lệ và cho client biết viên nào còn dùng được sau mỗi nước | dự kiến: unit-027 |
 | req-dice-008 | chỉ chấp nhận chuỗi dùng số viên cực đại; nhiều chuỗi bằng nhau thì người chơi chọn | test-unit-020 |
-| req-dice-009 | không có lệnh bỏ viên còn dùng được; server quyết định phiên tung kết thúc | test-unit-028 |
+| req-dice-009 | không có lệnh bỏ viên còn dùng được; server quyết định phiên tung kết thúc | dự kiến: unit-028 |
 | req-dice-010 | không vào đường đích trong cùng phiên tung sau khi viên trước đưa quân tới cửa | test-unit-021 |
 | req-dice-011 | lượt thưởng: một xúc xắc khi ra 6, hai xúc xắc khi bộ đôi hoặc cặp 1–6; tối đa ba lần tung mỗi lượt gốc; điều kiện ở lần thứ ba không tạo thêm | test-unit-024, test-unit-029 |
-| req-rule-021 | không có nước hợp lệ thì lượt kết thúc ngay, không chờ người chơi | test-unit-053 |
-| req-rule-022 | không tồn tại trạng thái treo lượt: mọi lượt đều kết thúc bằng nước đi hoặc hết lượt | test-prop-005 |
+| req-rule-021 | không có nước hợp lệ thì lượt kết thúc ngay, không chờ người chơi | dự kiến: unit-053 |
+| req-rule-022 | không tồn tại trạng thái treo lượt: mọi lượt đều kết thúc bằng nước đi hoặc hết lượt | test-unit-082; dự kiến: prop-005 |
 
 ### yêu cầu cũ đã xử lý
 
@@ -483,3 +483,4 @@ bản luật gốc có sáu dòng chưa cấp id. kết luận:
 | 2026-12-21 | một xúc xắc thưởng lần tung khi ra 6 theo [adr-0040](adr/ADR-0040-bonus-roll-on-six-one-die.md): sửa mục bonus, quy tắc 6, biến thể luật và `req-dice-011` | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | mặc định hai xúc xắc theo [adr-0047](adr/ADR-0047-default-two-dice.md) | diaryofagianna |
+| 2026-12-25 | bảng yêu cầu hết id ma: 13 ô hạ xuống `dự kiến:`, `req-rule-008` repoint sang `test-unit-012` (test mang tag `ac-11`), `req-rule-022` ghi `test-unit-082` đang có kèm `dự kiến: prop-005`; ghi chú hình học ở đầu tài liệu cũng hạ `unit-055` về dự kiến. Cổng `check:trace:audit` nay chặn bảng này | diaryofagianna |

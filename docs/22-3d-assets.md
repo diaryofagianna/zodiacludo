@@ -257,8 +257,8 @@ mức chất lượng do client chọn và lưu theo thiết bị; linh vật kh
 | id | yêu cầu | test |
 | --- | --- | --- |
 | req-cli-003 | khoá camera đưa camera về mặc định và chặn xoay, zoom | test-e2e-006 |
-| req-cli-004 | đủ 12 linh vật, cùng một hợp đồng, không asset mô hình ngoài repo | test-unit-051 |
-| req-cli-005 | mọi geometry tạo trong module linh vật đi qua `trackGeo` để giải phóng khi gỡ cảnh | test-unit-052 |
+| req-cli-004 | đủ 12 linh vật, cùng một hợp đồng, không asset mô hình ngoài repo | test-unit-077; dự kiến: unit-051 |
+| req-cli-005 | mọi geometry tạo trong module linh vật đi qua `trackGeo` để giải phóng khi gỡ cảnh | dự kiến: unit-052 |
 | req-cli-006 | draw call ≤ 160, tam giác ≤ 150 k, fps theo mục tiêu ở trên | test-perf-002 |
 
 ngân sách bundle và mô hình là `req-ops-008` (01 `ac-28`).
@@ -303,3 +303,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-24 | ghi kết quả cuối pc-002 trên thiết bị tầm thấp Samsung Galaxy S10+ (109 draw call, 59,88 fps ≥ 30 ở mức `cao`) và đóng `risk-002` | diaryofagianna |
 | 2026-12-24 | đồng bộ câu chữ ngân sách với gate: 300/400 kb là JS gzip, css/font/tổng asset chỉ tham khảo; bỏ "r3f" và `useFrame` (three.js trực tiếp, `mountThreeBoardScene` + `requestAnimationFrame`); ngưỡng draw call trong bảng hiệu năng và `req-cli-006` sửa từ ≤ 80 cũ sang ≤ 160 đang áp dụng | diaryofagianna |
 | 2026-12-24 | `ThreeBoardCanvas` báo `onUnavailable` (`no-webgl` / `context-lost`) để UI thay bàn 2d theo `req-cli-018` | diaryofagianna |
+| 2026-12-25 | `req-cli-004` repoint sang `test-unit-077` đang có, giữ `dự kiến: unit-051` cho phần hợp đồng 12 module; `req-cli-005` hạ `unit-052` xuống dự kiến. Bảng vào phạm vi `check:trace:audit` | diaryofagianna |

@@ -13,9 +13,9 @@
  *
  * `--audit` is the opposite direction of `--check`: instead of verifying that the
  * generated block matches the tests, it verifies that every test id claimed by a
- * hand-written table in docs/50 (outside the generated block), docs/11 and docs/31 is
- * backed by a test under `tests/`. `--check` cannot catch a planned id that was never
- * granted, because it only ever renders ids the tests already carry.
+ * hand-written table in any repo markdown is backed by a test under `tests/`. `--check` cannot
+ * catch a planned id that was never granted, because it only ever renders ids the tests already
+ * carry.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -23,11 +23,21 @@ import path from 'node:path';
 const root = process.cwd();
 const testsDir = path.join(root, 'tests');
 const docPath = path.join(root, 'docs', '50-test-strategy.md');
-const planDocs = [
-  docPath,
-  path.join(root, 'docs', '11-rules-engine.md'),
-  path.join(root, 'docs', '31-room-session-lifecycle.md'),
-];
+/**
+ * Every markdown file carries a plan table someone can add a claim to, so the audit reads them
+ * all rather than a hand-kept list that silently rots. Only the first and last table cells count,
+ * which keeps `docs/adr` prose (`liên kết:` lines) and changelog rows out of the claim set.
+ */
+function listMarkdown(dir) {
+  const found = [];
+  for (const entry of readdirSync(dir)) {
+    const full = path.join(dir, entry);
+    if (statSync(full).isDirectory()) found.push(...listMarkdown(full));
+    else if (entry.endsWith('.md')) found.push(full);
+  }
+  return found.sort();
+}
+const planDocs = [path.join(root, 'README.md'), ...listMarkdown(path.join(root, 'docs'))];
 const startMarker = '<!-- TRACE:START -->';
 const endMarker = '<!-- TRACE:END -->';
 const checkOnly = process.argv.includes('--check');
@@ -165,9 +175,7 @@ if (auditOnly) {
   report('WARN', untraceable, 'are not carried in a test title, so the matrix cannot trace them');
   const distinct = new Set(claims.map((c) => c.id));
   console.log(
-    `Traceability audit: ${distinct.size} planned id(s) in ${planDocs
-      .map((f) => path.relative(root, f).replaceAll('\\', '/'))
-      .join(' + ')}, ${distinct.size - missing.size} backed by a test, ${missing.size} missing.`
+    `Traceability audit: ${distinct.size} planned id(s) in repo markdown (${planDocs.length} files), ${distinct.size - missing.size} backed by a test, ${missing.size} missing.`
   );
   process.exit(missing.size ? 1 : 0);
 }

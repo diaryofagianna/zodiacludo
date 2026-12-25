@@ -228,10 +228,10 @@ lớp `net` chỉ tồn tại từ v1.1; message, `seq`, snapshot và reconnect 
 | req-cli-001 | stack react, typescript, vite, three.js, tailwind css | test-e2e-001 |
 | req-cli-002 | deploy tĩnh trên github pages, không chứa secret | test-sec-001 |
 | req-cli-013 | chỉ dẫn nước hợp lệ; chặn nước sai kèm lý do từ engine | test-e2e-004 |
-| req-cli-014 | đi quân một chạm, không hỏi xác nhận | test-e2e-012 |
+| req-cli-014 | đi quân một chạm, không hỏi xác nhận | dự kiến: e2e-012 |
 | req-cli-015 | hiển thị đúng bốn trạng thái kết nối | test-e2e-007 |
 | req-cli-016 | hiện nút lấy lại quyền khi bot điều khiển | test-e2e-009 |
-| req-cli-017 | bot và tại chỗ chạy offline sau lần tải đầu | test-e2e-005 |
+| req-cli-017 | bot và tại chỗ chạy offline sau lần tải đầu | dự kiến: e2e-005 |
 | req-cli-018 | mất webgl hoặc mất drawing context thì bàn 2d thay thế vẫn tung và đi được, kèm nút thử lại 3d | test-e2e-032 |
 
 ngân sách bundle (shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip, mỗi mô hình ≤ 150 kb) là `req-ops-008`, kiểm bằng `test-perf-002`; chi tiết ở 22 và 41. gate `check:bundles` chỉ tính JS gzip; css/font/tổng asset chỉ in tham khảo.
@@ -255,3 +255,4 @@ ngân sách bundle (shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip,
 | 2026-12-24 | ghi rõ ngân sách bundle 300/400 kb chỉ tính JS gzip (css/font/tổng asset chỉ tham khảo) cho khớp `check:bundles` | diaryofagianna |
 | 2026-12-24 | thêm `BoardFallback.tsx` (bàn 2d tung và đi được khi thiếu WebGL2 hoặc mất drawing context, `req-cli-018`), luồng kết quả online trong `GameModals.tsx` vẽ theo `matchended.standings` qua `src/game/onlineStandings.ts`, menu tạm online nối đúng luồng `leave`/forfeit | diaryofagianna |
 | 2026-12-25 | sửa số độ trễ bot cho khớp hằng số sau DIA-70 (`de62ad1`): 620–880 ms → 600–900 ms, nêu thêm `BOT_ACTION_DELAY_MIN_MS`/`BOT_ACTION_DELAY_MAX_MS` và cờ tắt trễ `botDelayEnabled`; comment tương ứng trong `src/hooks/useGameSession.ts` cũng sửa theo, dòng lịch sử 2026-12-23 giữ nguyên vì ghi lại trạng thái lúc đó | diaryofagianna |
+| 2026-12-25 | `req-cli-014` và `req-cli-017` hạ `test-e2e-012`/`test-e2e-005` xuống `dự kiến:` theo đúng ô danh mục 50; bảng vào phạm vi `check:trace:audit` | diaryofagianna |

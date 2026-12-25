@@ -103,8 +103,8 @@ mã lỗi và cách client phản ứng ở 30.
 | id | yêu cầu | test |
 | --- | --- | --- |
 | req-cli-008 | chữ ≥ 16 px, vùng chạm ≥ 44 × 44 px, tương phản 4.5:1 và 3:1 | test-a11y-001 |
-| req-cli-009 | tôn trọng `prefers-reduced-motion`; âm thanh tắt mặc định trên mobile | test-a11y-003 |
-| req-cli-010 | mỗi ghế phân biệt bằng cả màu và hình | test-a11y-004 |
+| req-cli-009 | tôn trọng `prefers-reduced-motion`; âm thanh tắt mặc định trên mobile | dự kiến: a11y-003 |
+| req-cli-010 | mỗi ghế phân biệt bằng cả màu và hình | dự kiến: a11y-004 |
 | req-cli-011 | không hard-code chuỗi; đủ ba ngôn ngữ vi, en, ru | test-i18n-001 |
 | req-cli-012 | bố cục đúng năm khung hình kiểm | test-i18n-002 |
 
@@ -129,3 +129,4 @@ mã lỗi và cách client phản ứng ở 30.
 | 2026-12-24 | bổ sung focus trap/hoàn trả focus/Esc cho hướng dẫn cài PWA iOS (portal không làm đóng menu cha); giữ nguyên hoa-thường cho tên người chơi trong chat, thông báo lượt/thắng, thành tích, replay, hồ sơ và tên linh vật; tăng tương phản hover/nền đỏ và chip xanh ngọc đạt WCAG AA | diaryofagianna |
 | 2026-12-24 | tách màn kết quả thành hai dòng (bot/local có chơi lại, online vẽ theo `matchended` và không có chơi lại); thiết bị thiếu webgl2 hoặc mất drawing context chuyển sang bàn 2d chơi tiếp thay vì màn cảnh báo | diaryofagianna |
 | 2026-12-24 | tách màn kết quả cho online (theo `matchended`, không chơi lại) và ghi luồng bàn 2d khi thiếu webgl2/mất drawing context (`test-e2e-031`, `test-e2e-032`) | diaryofagianna |
+| 2026-12-25 | `req-cli-009` và `req-cli-010` hạ `test-a11y-003`/`test-a11y-004` xuống `dự kiến:` vì chưa có test a11y nào mang hai id đó; bảng vào phạm vi `check:trace:audit` | diaryofagianna |

@@ -236,15 +236,15 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | ac-05 | toàn bộ ui chuyển vi/en/ru không tràn layout ở 5 khung hình quy định | req-prod-005 | test-i18n-001 |
 | ac-06 | mọi vùng chạm ≥ 44 × 44 px, tất cả text ui đạt wcag 2.1 aa tương phản ≥ 4.5:1 | req-prod-006 | test-a11y-001 |
 | ac-07 | khoá camera đưa về góc mặc định và chặn xoay/zoom | req-cli-003 | test-e2e-006 |
-| ac-08 | bàn cờ có đúng 52 ô, mỗi ô tối đa một quân | req-rule-001 | test-prop-001 |
-| ac-09 | ô xuất phát/cửa của ghế k (k = 0–3) đúng `13k` và `(13k+51) mod 52` | req-rule-002 | test-unit-010 |
+| ac-08 | bàn cờ có đúng 52 ô, mỗi ô tối đa một quân | req-rule-001 | dự kiến: prop-001 |
+| ac-09 | ô xuất phát/cửa của ghế k (k = 0–3) đúng `13k` và `(13k+51) mod 52` | req-rule-002 | dự kiến: unit-010 |
 | ac-10 | xuất quân bằng 1 hoặc 6 ở chế độ một xúc xắc; không xuất được khi ô xuất phát có quân mình | req-rule-005 | test-unit-011 |
-| ac-11 | không nước đi nào đi xuyên qua quân khác | req-rule-008 | test-prop-002 |
-| ac-12 | đáp xuống quân đối thủ bắt quân về chuồng, mất toàn bộ tiến độ | req-rule-010 | test-unit-012 |
+| ac-11 | không nước đi nào đi xuyên qua quân khác | req-rule-008 | test-unit-012 |
+| ac-12 | đáp xuống quân đối thủ bắt quân về chuồng, mất toàn bộ tiến độ | req-rule-010 | test-unit-011 |
 | ac-13 | quân chỉ vào đường đích khi đứng đúng ô cửa và ở lần tung sau | req-rule-012 | test-unit-013 |
 | ac-14 | nấc đích được giao theo thứ tự 6, 5, 4, 3 khi quân lần đầu vào đường đích | req-rule-013 | test-unit-014 |
-| ac-15 | không quân nào vượt quân khác trong đường đích | req-rule-014 | test-prop-003 |
-| ac-16 | thắng khi cả 4 quân hoàn tất đúng nấc được giao | req-rule-016 | test-unit-015 |
+| ac-15 | không quân nào vượt quân khác trong đường đích | req-rule-014 | dự kiến: prop-003 |
+| ac-16 | thắng khi cả 4 quân hoàn tất đúng nấc được giao | req-rule-016 | dự kiến: unit-015 |
 | ac-17 | ván kết thúc ở 2000 lượt gốc, ghế dẫn đầu xếp hạng thắng, xếp hạng theo nhóm a/b | req-rule-017 | test-unit-016 |
 | ac-18 | ghế `forfeited` luôn xếp sau ghế người thật chưa forfeit | req-rule-018 | test-unit-017 |
 | ac-19 | xúc xắc do server sinh; kết quả đã xác nhận ghi trong event log; seed không công bố | req-dice-001 | test-prop-004 |
@@ -257,8 +257,8 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | ac-26 | thiếu `seq` thì client yêu cầu snapshot, không bỏ qua | req-proto-005 | test-proto-007 |
 | ac-27 | replay online dựng lại đúng `matchended` (reason, `humanwinnerseat`, `leaderboardeligible`, `placement`, `progresspoints`) — **v1.2 theo adr-0042** | req-eng-006, req-be-004 | test-e2e-013 (v1.2) |
 | ac-28 | shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip, mỗi mô hình ≤ 150 kb | req-ops-008 | test-perf-002 |
-| ac-29 | mọi ô vòng ngoài, kể cả ô xuất phát và ô cửa của mọi ghế, đều có thể bị bắt; không có ô an toàn | req-rule-019 | test-unit-022 |
-| ac-30 | kết quả dùng để xuất quân không di chuyển quân vừa ra bàn trong cùng lần tung | req-rule-020 | test-unit-019 |
+| ac-29 | mọi ô vòng ngoài, kể cả ô xuất phát và ô cửa của mọi ghế, đều có thể bị bắt; không có ô an toàn | req-rule-019 | dự kiến: unit-022 |
+| ac-30 | kết quả dùng để xuất quân không di chuyển quân vừa ra bàn trong cùng lần tung | req-rule-020 | dự kiến: unit-019 |
 | ac-31 | ván online kết thúc hiển thị đúng bảng hạng server gửi trong `matchended` (hạng, đồng hạng, bỏ cuộc, bot bị loại) và không có nút chơi lại | req-proto-016, req-seat-011 | test-e2e-031 |
 | ac-32 | thiếu WebGL2 hoặc mất drawing context giữa ván thì vẫn tung xúc xắc và đi quân trên bàn 2d thay thế, kèm nút thử lại 3d | req-cli-018 | test-e2e-032 |
 
@@ -279,3 +279,4 @@ các yêu cầu miền khác được trích dẫn trong acceptance criteria nh�
 | 2026-12-22 | ghi ngưỡng hiển thị 10 ván đủ điều kiện của bảng xếp hạng công khai ở §6.3 (adr-0008) | diaryofagianna |
 | 2026-12-24 | ghi rõ ngân sách bundle `ac-28` và bảng mục tiêu là JS gzip (300/400 kb) cho khớp `check:bundles` | diaryofagianna |
 | 2026-12-24 | thêm ac-31 (màn kết quả online vẽ theo `matchended.standings`, không chơi lại) và ac-32 (bàn 2d vẫn tung và đi được khi thiếu WebGL2 hoặc mất drawing context) | diaryofagianna |
+| 2026-12-25 | dọn id ma khỏi bảng acceptance criteria: 6 ô hạ xuống `dự kiến:` (`prop-001`, `unit-010`, `prop-003`, `unit-015`, `unit-022`, `unit-019`), `ac-11` repoint sang `test-unit-012` và `ac-12` sang `test-unit-011` theo đúng tag `ac` trong tên test; bảng này nay nằm trong phạm vi `npm run check:trace:audit` | diaryofagianna |
