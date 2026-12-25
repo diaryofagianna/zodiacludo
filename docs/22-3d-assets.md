@@ -236,6 +236,8 @@ ngân sách 300/400 kb chỉ tính **JS gzip** (`scripts/check-bundles.mjs`); cs
 | dung lượng tải ban đầu | shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip | `npm run check:bundles` và lighthouse ci |
 | tti trên 4g | ≤ 3 s | lighthouse ci |
 
+`npm run check:perf-snapshots` (chạy tự động trong job `verify` của CI từ DIA-85) chấm snapshot thiết bị thật mới nhất của từng máy trong `reports/pc-002-*.json` theo đúng ba ngân sách draw call ≤ 160, tam giác ≤ 150 k và sàn fps; snapshot cũ hơn giữ làm lịch sử. Cổng này không thay phép đo tay `?perf=1` trước release ở `41`.
+
 suy giảm chất lượng:
 
 - đo fps mỗi 3 giây; dưới 30 fps liên tục 3 giây thì tắt đổ bóng, hạ `dpr` xuống 1, giảm particle và báo cho người chơi.
@@ -306,3 +308,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-24 | `ThreeBoardCanvas` báo `onUnavailable` (`no-webgl` / `context-lost`) để UI thay bàn 2d theo `req-cli-018` | diaryofagianna |
 | 2026-12-25 | `req-cli-004` repoint sang `test-unit-077` đang có, giữ `dự kiến: unit-051` cho phần hợp đồng 12 module; `req-cli-005` hạ `unit-052` xuống dự kiến. Bảng vào phạm vi `check:trace:audit` | diaryofagianna |
 | 2026-12-25 | DIA-168: giảm tam giác GLB 12 con giáp thêm một lượt (gltf-transform weld + simplify ratio 0,6 error 0,05): tổng 12 mô hình 47.061 → 28.721 tam giác (−39%), file nhỏ hơn. Đo proxy trên bản build production, 4 ghế / 16 quân, có bật bóng đổ và pixelRatio 1,5 như máy thật: 159.936 → 112.632 tam giác mỗi khung với 4 con giáp mặc định, 137.896 với 4 con giáp nặng nhất, draw call 105 ≤ 160. Đã so sánh hình 12 mô hình trước/sau, không thấy khác biệt. Vẫn chờ đo lại pc-002 trên iPhone 17 Pro Max và Galaxy S10+ để đóng DIA-168 | diaryofagianna |
+| 2026-12-25 | DIA-85: `check:perf-snapshots` vào CI (job `verify`) và `test:all` — gate snapshot thiết bị thật mới nhất mỗi máy theo ngân sách draw call ≤ 160, tam giác ≤ 150 k, sàn fps | diaryofagianna |

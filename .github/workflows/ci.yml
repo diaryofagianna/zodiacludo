@@ -99,6 +99,13 @@ jobs:
       - name: Verify bundle budgets (docs/22)
         run: npm run check:bundles
 
+      # DIA-85 / req-cli-006: on-device snapshots are tracked in git (reports/pc-002-*.json).
+      # The gate judges the newest snapshot per reference device against draw call <= 160,
+      # triangles <= 150k and the fps floor; older snapshots stay as history. This does not
+      # replace the manual ?perf=1 measurement on real devices before a release (docs/41).
+      - name: Device perf snapshots within budget (req-cli-006)
+        run: npm run check:perf-snapshots
+
       # Secret scan runs on the built artifact (DIA-170 / risk-010): test:sec fails
       # when dist/ is missing, so an absent build can never turn the scan into a no-op.
       - name: Security / fairness tests + dist secret scan

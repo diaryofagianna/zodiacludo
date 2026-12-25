@@ -39,7 +39,7 @@
 | `sim` | simulation hàng loạt bot đấu bot | `tests/sim.test.mjs` | nightly và trước release | v1.0 |
 | `proto` | envelope, seq, idempotency, reconnect, `controllerEpoch` | node với `RoomCore`/mock websocket | mỗi push | v1.1 |
 | `e2e` | luồng người chơi, khoá camera, `take_control` | playwright | mỗi pr và trước release | v1.0 |
-| `perf` | ngân sách bundle và khung hình ở 22 | `measure:perf` (proxy) và HUD `?perf=1` trên thiết bị thật | mỗi pr (proxy); đo tay trước release | v1.0 |
+| `perf` | ngân sách bundle và khung hình ở 22 | `measure:perf` (proxy), `check:perf-snapshots` (snapshot thiết bị thật theo dõi trong git) và HUD `?perf=1` trên thiết bị thật | mỗi pr (proxy + snapshot); đo tay trước release | v1.0 |
 | `sec` | resume token, origin, rate limit | node và playwright | mỗi push | v1.1 |
 | `i18n` | 5 khung hình quy định, vi/en/ru | playwright | mỗi pr | v1.0 |
 | `a11y` | 44 px, tương phản, bàn phím | axe-core/playwright và kiểm tay | mỗi pr | v1.0 |
@@ -364,6 +364,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | --- | --- | --- |
 | `typecheck` (tsc) và `lint` (oxlint độc lập, 0 lỗi/0 cảnh báo — DIA-164), `test`, `test:v11`, `test:proto`, `test:v12`, `test:fixtures`, `test:standings`, `test:coverage` (toàn phạm vi UI — DIA-165) | job `verify` | tự động |
 | `npm run build` + `npm run check:bundles` (ngân sách `docs/22`) | job `verify`, trước scan | tự động |
+| `npm run check:perf-snapshots` (snapshot thiết bị thật trong `reports/pc-002-*.json`: draw call ≤ 160, tam giác ≤ 150 k, sàn fps; chấm snapshot mới nhất mỗi thiết bị — DIA-85) | job `verify`, sau `check:bundles` | tự động |
 | `npm run test:sec` + `scripts/scan-secrets.mjs` (fail nếu thiếu `dist/`) và `gitleaks detect --no-git --redact` | job `verify`, **sau build** | tự động |
 | `npm run check:trace` | job `verify` | tự động |
 | `npm run test:browser` (smoke, axe AA, i18n 5×3; upload artifact khi fail) | job `verify` | tự động |
@@ -373,7 +374,7 @@ khung hình kiểm: 360×640, 390×844, 412×915 (dọc) và 640×360, 844×390 
 | deploy Worker + migration D1 từ Infisical OIDC | job `deploy-worker` (`workflow_dispatch`, duyệt `production`) | thủ công |
 | không ADR `open` được bật; `proposed` chỉ sau cờ, mặc định tắt | kiểm tay (ADR-0029 / DIA-139 đang chờ owner) | chạy tay |
 | load 100 phòng p95 ≤ 300 ms (`npm run load:online`, bằng chứng v1.1 `k6` prod) | không có job k6 trong CI | chạy tay |
-| Lighthouse mobile ≥ 85, đo FPS thiết bị thật, visual screenshot 5×3 | `measure:perf` chỉ mang tính thông tin; không có gate | chạy tay |
+| Lighthouse mobile ≥ 85, đo FPS thiết bị thật, visual screenshot 5×3 | `measure:perf` chỉ mang tính thông tin; phép đo tay trên máy thật vẫn chạy tay, còn snapshot đo được thì `check:perf-snapshots` gate trong CI | chạy tay |
 
 - [x] replay dựng lại khớp `matchended`: ở tầng engine (`command-log replay` trong `tests/engine.test.mjs`) và đầu-cuối online (`test-e2e-013`, `test-e2e-031`, `test-unit-064`; endpoint participant-gated qua `Authorization` + `participant_token_hash`, cờ `PUBLIC_REPLAY_ENABLED = "true"`, archive 30 ngày).
 - [ ] mọi dòng **tự động** ở bảng trên xanh trên commit sẽ phát hành, và các mục **chạy tay** đã được đối chiếu riêng.
@@ -669,3 +670,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-25 | DIA-168: dựng lại bản build production tại chỗ và đo bằng Chromium headless (SwiftShader, giả lập chuỗi GPU để cảnh bật bóng đổ + pixelRatio 1,5 như máy thật) cho ván 4 ghế / 16 quân GLB: bản trước `847ded4` ra 294.464 tam giác, khớp số pc-002 run4 294.608 nên probe đếm đúng; bản `847ded4` vẫn 159.936 > 150.000 nên chưa đạt. Giảm tam giác GLB thêm một lượt (weld + simplify ratio 0,6 error 0,05; 47.061 → 28.721) đưa về 112.632 (4 con giáp mặc định) / 137.896 (4 con giáp nặng nhất), draw call 105 ≤ 160. Đây là proxy hình học, không thay thế pc-002; DIA-168 vẫn chờ đo lại trên hai máy thật | diaryofagianna |
 | 2026-12-25 | DIA-168 (tiếp): đo thật build `0d4ff2bd20fe`: Android Galaxy S10+ đạt — 107 draw call, 112.776 tam giác ≤ 150.000, 59,88 fps ≥ 30 (`reports/pc-002-mid-range-android-2026-12-25.json`, thay snapshot run4 Android cũ làm lịch sử). iPhone 17 Pro Max ra 275.744 tam giác = 37.616 + 2×118.992 + 144, tức vẫn vẽ GLB gốc trước `847ded4` do PWA `CacheFirst` (`zodiac-glb-cache`, 30 ngày, khoá theo URL) trả cache cũ — không dùng làm kết quả. Sửa: `zodiacGlbUrl` gắn `?v=<buildId>` (test mới trong `tests/assets.test.mjs`), `check:perf-snapshots` chỉ chấm snapshot mới nhất theo thiết bị, giữ file cũ làm lịch sử (`--all` để chấm tất cả; test mới trong `tests/perf.test.mjs`). Ma trận 200 dòng / 136 id; audit 121 id / 0 thiếu | diaryofagianna |
 | 2026-12-25 | DIA-168 (đóng): iPhone 17 Pro Max đo lại build `73d169c59696` (URL GLB kèm `?v=<buildId>`) ra 107 draw call, 112.776 tam giác ≤ 150.000, 59,99 fps ≥ 60 — đạt cả ba ngưỡng, khớp Android 112.776 và proxy 112.632 + 144. Cả hai thiết bị tham chiếu đạt pc-002 với ngân sách tam giác; `reports/pc-002-iphone-17-pro-max-2026-12-25.json` + `reports/pc-002-mid-range-android-2026-12-25.json`, `check:perf-snapshots` xanh 2/2, snapshot run4 giữ làm lịch sử | diaryofagianna |
+| 2026-12-25 | DIA-85: nối `npm run check:perf-snapshots` vào job `verify` của `.github/workflows/ci.yml` (sau `check:bundles`) và `test:all`, để CI tự gate draw call ≤ 160, tam giác ≤ 150 k và sàn fps trên snapshot thiết bị thật mới nhất mỗi máy (`reports/pc-002-*.json`); cập nhật bảng release gate (`check:perf-snapshots` là mục tự động, đo tay `?perf=1` trước release vẫn giữ) | diaryofagianna |
