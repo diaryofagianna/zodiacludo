@@ -37,7 +37,7 @@ Gom nước hợp lệ theo **ô đích** (`toZone:toProgress`) bằng `groupMov
 
 - `docs/20` bước 3/3b và `docs/21` phần bàn chơi và `docs/22` vòng sáng ô đích đã cập nhật theo quy tắc này.
 - `test-unit-063` (trong `tests/v12.test.mjs`) kiểm gom theo đích, một đích đi ngay, hai đích `[4,4]` cần chọn giữa 8 và 12, và hai cách đi về cùng đích gộp làm một.
-- `test-e2e-004` và `test-e2e-012` giữ nguyên id, chỉ chỉnh câu mô tả trong danh mục.
+- `test-e2e-004` giữ nguyên id, chỉ chỉnh câu mô tả trong danh mục; `dự kiến: e2e-012` vẫn giữ chỗ như cũ.
 - `scripts/gen-traceability.mjs` đọc tên module từ tiêu đề test nếu tiêu đề có nhắc đường dẫn `src/…` hoặc `workers/…`; nhờ vậy `test-unit-063` trỏ `src/hooks/useGameSession.ts` thay vì đoán `workers/room/auth.ts` theo file.
 - `ambiguousMoves` trong `App.tsx` và khóa i18n `pickDieTitle` thành mã chết: có thể dọn ở lần refactor sau, chưa ảnh hưởng hành vi.
 - chỉ cần build và deploy Pages lại; worker không đổi.

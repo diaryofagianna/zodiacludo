@@ -29,7 +29,7 @@
 
 **status — v1.2.0 released 2026-12-22**: online rooms, chat/reports, resume token, reconnect and bot seat fill (v1.1), plus linked accounts, leaderboard scoring and participant-gated online replay (v1.2) are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. OIDC sign-in needs operator secrets (`OIDC_GOOGLE_*` / `OIDC_APPLE_*`); `AUTH_SIGNING_KEYS` is configured on prod (`signingReady: true`), but until provider secrets are set `/api/auth/config` returns `providers: []`, the auth endpoints fail closed and the UI shows "not configured". See [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) for the replay rollout and [docs/41](./docs/41-operations-delivery.md) for the release checklist.
 
-This repository started as a documentation-first project (19 specs + 47 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
+This repository started as a documentation-first project (19 specs + 48 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
 
 ## demo preview
 
@@ -173,7 +173,7 @@ zodiacludo/
 │                           protocol 15 + timers 11, security 23, v12 18, fixtures 12, SSR 9, sim 3
 │                           (= 160 node checks) plus 24 browser e2e (smoke 5, a11y 3, i18n 16)
 │                           and 11 online e2e (online 6, onlinev12 5)
-└── docs/                   19 specs + 47 adrs + privacy policy (source of truth)
+└── docs/                   19 specs + 48 adrs + privacy policy (source of truth)
 ```
 
 ## rules engine (`src/game/rules.ts`)

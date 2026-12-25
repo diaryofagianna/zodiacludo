@@ -32,4 +32,4 @@ mặc định **hai xúc xắc** cho mọi ván mới: `DEFAULT_SETUP.diceMode =
 - phòng online tạo mới mặc định hai xúc xắc kể cả khi client không gửi settings.
 - `test:sim` vẫn chạy cả hai chế độ; không đổi luật hay bất biến nào.
 
-liên kết: 10 biến thể luật; 01 §5.1; req-dice-002; test-unit-023; adr-0031; adr-0040.
+liên kết: 10 biến thể luật; 01 §5.1; req-dice-002; dự kiến: unit-023; adr-0031; adr-0040.

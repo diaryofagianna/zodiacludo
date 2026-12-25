@@ -430,8 +430,8 @@ hết hành động -> được tung thưởng. tổng cộng tối đa 3 lần 
 | req-rule-006 | xuất quân bắt quân đối thủ, chặn bởi quân mình | test-unit-011 |
 | req-rule-007 | mỗi lần tung một hành động | dự kiến: unit-019 |
 | req-rule-008 | không đi xuyên qua bất kỳ quân nào | test-unit-012 |
-| req-rule-009 | không đáp lên quân cùng phe | test-unit-012 |
-| req-rule-010 | bắt quân đối thủ, mất toàn bộ tiến độ | test-unit-012 |
+| req-rule-009 | không đáp lên quân cùng phe | dự kiến: unit-089 |
+| req-rule-010 | bắt quân đối thủ, mất toàn bộ tiến độ | test-unit-011 |
 | req-rule-011 | đường đích riêng tư, không bắt, không chặn đối thủ | test-unit-013 |
 | req-rule-012 | chỉ vào đích từ ô cửa, ở lần tung sau, không vượt cửa | test-unit-013 |
 | req-rule-013 | gán nấc đích 6, 5, 4, 3 theo thứ tự vào | test-unit-014 |
@@ -484,3 +484,4 @@ bản luật gốc có sáu dòng chưa cấp id. kết luận:
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-22 | mặc định hai xúc xắc theo [adr-0047](adr/ADR-0047-default-two-dice.md) | diaryofagianna |
 | 2026-12-25 | bảng yêu cầu hết id ma: 13 ô hạ xuống `dự kiến:`, `req-rule-008` repoint sang `test-unit-012` (test mang tag `ac-11`), `req-rule-022` ghi `test-unit-082` đang có kèm `dự kiến: prop-005`; ghi chú hình học ở đầu tài liệu cũng hạ `unit-055` về dự kiến. Cổng `check:trace:audit` nay chặn bảng này | diaryofagianna |
+| 2026-12-25 | đối chiếu lại `req-rule-009`/`req-rule-010` với tag thật: `test-unit-012` chỉ mang `[req-rule-008][req-rule-012]` nên `req-rule-009` hạ về `dự kiến: unit-089` (cấp id giữ chỗ, chưa có test nào kiểm đáp lên quân cùng phe), `req-rule-010` trỏ `test-unit-011` (test mang tag `[req-rule-010]` khi bắt quân ở ô xuất phát); danh mục `docs/50` sửa theo | diaryofagianna |

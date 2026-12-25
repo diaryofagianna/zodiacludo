@@ -24,4 +24,4 @@ một xúc xắc: 1 hoặc 6. hai xúc xắc: 1, 6 hoặc bộ đôi. xuất qu�
 - 6 không còn là kết quả duy nhất có quyền lực.
 - bot casual xếp xuất quân ở mức ưu tiên thứ tư (12).
 
-liên kết: 10 §3; req-rule-005, req-rule-020; test-unit-011, test-unit-019.
+liên kết: 10 §3; req-rule-005, req-rule-020; test-unit-011, dự kiến: unit-019.

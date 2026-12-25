@@ -2,7 +2,7 @@
 
 | chủ sở hữu | trạng thái | release gate | phụ thuộc | adr liên quan | cập nhật |
 | --- | --- | --- | --- | --- | --- |
-| diaryofagianna | approved | v1.0 | 00 | — | 2026-12-22 |
+| diaryofagianna | approved | v1.0 | 00 | — | 2026-12-25 |
 
 > mục đích: ghi mọi quyết định kèm lý do, để tra lại sau này và để biết quyết định nào đã có hiệu lực.
 > ngoài phạm vi: rủi ro và câu hỏi chưa chốt (xem 61).
@@ -105,6 +105,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0045](adr/ADR-0045-tap-horse-single-destination.md) | chạm quân có một đích đi ngay, nhiều đích chọn bằng vòng sáng ô đích | approved | 2026-12-22 | — |
 | [adr-0046](adr/ADR-0046-online-dice-roll-animation.md) | online cũng tung xúc xắc 3d và phát tiếng lắc khi nhận `rolled` rồi `snapshot` | approved | 2026-12-22 | — |
 | [adr-0047](adr/ADR-0047-default-two-dice.md) | mặc định hai xúc xắc | approved | 2026-12-22 | — |
+| [adr-0048](adr/ADR-0048-draw-call-budget-160.md) | nới ngân sách draw call mỗi khung từ ≤ 80 lên ≤ 160 | approved | 2026-12-25 | — |
 
 ## đối chiếu với sổ quyết định nguồn
 
@@ -172,3 +173,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-24 | DIA-136 thực thi remote scratch từ artifact backup thật: run `51568974628`, scratch `a453bbe9-1460-44b5-b6b0-7cdce3699d2e` tạo mới, restore 14 bảng, SQLite integrity `ok`, schema khớp production, `rowCountDeltas={}`, 48.791 dòng, RTO `102586 ms`; scratch và plaintext đã xóa, `cleanup.errors=[]`, Cloudflare inventory sau cleanup chỉ còn production; production chỉ đọc, không ghi (evidence: `reports/restore-rehearsal-51568974628-remote.json`) | diaryofagianna |
 | 2026-12-24 | DIA-136 vận hành định kỳ: lặp lại restore backup D1 vào scratch mới vào ngày đầu mỗi quý; bắt buộc kiểm tra private key age còn giải mã được artifact gần nhất bằng null sink, kiểm ACL và nơi lưu key ngoài repository; so schema/row counts với production chỉ đọc, xác nhận integrity/RTO/cleanup, lưu report; tuyệt đối không commit hoặc truyền private key/plaintext | diaryofagianna |
 | 2026-12-24 | DIA-136 xác minh lại private key age: `scripts/verify-d1-backup-key.ps1` trả `PASS` cho artifact `51568974628`, age v1.4.0, SHA-256 khớp, decrypt exit code 0; key ở ngoài repository, không phát hiện quyền đọc rộng trong ACL, không tạo plaintext trên ổ đĩa (evidence metadata: `reports/backup-key-verification-51568974628-20261224.json`) | diaryofagianna |
+| 2026-12-25 | thêm adr-0048 (DIA-177): chốt ngân sách draw call mỗi khung ≤ 160 thay cho ≤ 80 cũ, theo số đo pc-002 run4 109 max trên iPhone 17 Pro Max và Samsung Galaxy S10+; giữ nguyên ngân sách tam giác ≤ 150k và ngưỡng fps; cập nhật liên kết ở docs/22, docs/50, docs/61 | diaryofagianna |

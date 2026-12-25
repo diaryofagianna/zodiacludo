@@ -24,4 +24,4 @@ bot cấu hình sẵn theo mức chủ phòng chọn; bot tiếp quản do hết
 - cần một hàm sinh nước đi duy nhất cho người, bot và server (req-eng-003).
 - quyết định của bot phải ghi event kèm lý do.
 
-liên kết: 12, 31; req-seat-006, req-eng-003; test-unit-049.
+liên kết: 12, 31; req-seat-006, req-eng-003; dự kiến: e2e-010, unit-032.

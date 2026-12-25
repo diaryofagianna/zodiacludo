@@ -24,4 +24,4 @@ chủ phòng chọn 1 hoặc 2 xúc xắc, mặc định là 1, cố định tr�
 - hai chế độ có nhịp và luật thưởng khác nhau (ADR-0040).
 - ui thiết lập phải nói rõ khác biệt.
 
-liên kết: 10, 01 §5.1; req-dice-002; test-unit-023.
+liên kết: 10, 01 §5.1; req-dice-002; dự kiến: unit-023.

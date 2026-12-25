@@ -24,4 +24,4 @@ người chơi chọn tổng hoặc tách; khi tách, nước đi đầu chỉ h
 - phải liệt kê toàn bộ chuỗi (`enumerateSplit`), tối đa 64 lá.
 - ngân sách dưới 0.5 ms p99 (11).
 
-liên kết: 10 §7; req-dice-006..009; test-unit-020, test-prop-002.
+liên kết: 10 §7; req-dice-006..009; test-unit-020, dự kiến: prop-002.

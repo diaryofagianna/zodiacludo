@@ -24,4 +24,4 @@ ghi state mới nhất sau mỗi nước đi cùng event trong một transaction
 - storage lớn hơn state-only; state dưới 8 kb nên chấp nhận được.
 - ghi state và event phải cùng transaction (32).
 
-liên kết: 32; req-be-002, req-be-003; test-unit-041, test-unit-042.
+liên kết: 32; req-be-002, req-be-003; dự kiến: unit-041, unit-042.

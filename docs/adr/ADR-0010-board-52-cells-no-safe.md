@@ -25,4 +25,4 @@ vòng ngoài 52 ô; mỗi ô tối đa một quân; không có ô an toàn và k
 - mọi ô đều bị bắt, kể cả ô xuất phát và ô cửa (req-rule-019).
 - ui không có biểu tượng ô an toàn.
 
-liên kết: 10 §2.1; req-rule-001, req-rule-019; test-unit-022.
+liên kết: 10 §2.1; req-rule-001, req-rule-019; dự kiến: unit-022.

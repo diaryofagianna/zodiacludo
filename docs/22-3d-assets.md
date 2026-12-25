@@ -229,7 +229,7 @@ ngân sách 300/400 kb chỉ tính **JS gzip** (`scripts/check-bundles.mjs`); cs
 | --- | --- | --- |
 | khung hình mỗi giây | ≥ 30 fps đầy đủ hiệu ứng; ≥ 60 fps khi khoá camera và tắt bóng đổ | điện thoại tầm thấp Samsung Galaxy S10+ ở ma trận của 50 và 41 pc-002; iphone 17 pro max ở 41 pc-002 |
 | frame p95 | ≤ 33 ms (30 fps) | performance observer |
-| draw call mỗi khung | ≤ 160; đo thật 109 max trên iPhone 17 Pro Max (build `e916af6730a9`) và Samsung Galaxy S10+ (build `aabe6853075f`) | `renderer.info.render.calls` |
+| draw call mỗi khung | ≤ 160 ([adr-0048](adr/ADR-0048-draw-call-budget-160.md)); đo thật 109 max trên iPhone 17 Pro Max (build `e916af6730a9`) và Samsung Galaxy S10+ (build `aabe6853075f`) | `renderer.info.render.calls` |
 | tam giác mỗi khung | ≤ 150 k | `renderer.info.render.triangles` |
 | bộ nhớ gpu | ≤ 32 mb texture | `renderer.info.memory.textures` |
 | bộ nhớ js | ≤ 150 mb | devtools |
@@ -302,5 +302,6 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-23 | sửa mục draw call theo số đo thiết bị thật (126/145 max, ngưỡng 160); ghi rõ ngân sách 300/400 kB là JS gzip và `check:bundles` in thêm css/font/tổng asset; bỏ mô tả ảnh boot không tồn tại | diaryofagianna |
 | 2026-12-24 | ghi kết quả cuối pc-002 trên thiết bị tầm thấp Samsung Galaxy S10+ (109 draw call, 59,88 fps ≥ 30 ở mức `cao`) và đóng `risk-002` | diaryofagianna |
 | 2026-12-24 | đồng bộ câu chữ ngân sách với gate: 300/400 kb là JS gzip, css/font/tổng asset chỉ tham khảo; bỏ "r3f" và `useFrame` (three.js trực tiếp, `mountThreeBoardScene` + `requestAnimationFrame`); ngưỡng draw call trong bảng hiệu năng và `req-cli-006` sửa từ ≤ 80 cũ sang ≤ 160 đang áp dụng | diaryofagianna |
+| 2026-12-25 | chốt ngân sách draw call ≤ 160 bằng [adr-0048](adr/ADR-0048-draw-call-budget-160.md) (DIA-177); giữ nguyên số đo pc-002 109 max và ngân sách tam giác ≤ 150k | diaryofagianna |
 | 2026-12-24 | `ThreeBoardCanvas` báo `onUnavailable` (`no-webgl` / `context-lost`) để UI thay bàn 2d theo `req-cli-018` | diaryofagianna |
 | 2026-12-25 | `req-cli-004` repoint sang `test-unit-077` đang có, giữ `dự kiến: unit-051` cho phần hợp đồng 12 module; `req-cli-005` hạ `unit-052` xuống dự kiến. Bảng vào phạm vi `check:trace:audit` | diaryofagianna |

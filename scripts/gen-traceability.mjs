@@ -13,9 +13,9 @@
  *
  * `--audit` is the opposite direction of `--check`: instead of verifying that the
  * generated block matches the tests, it verifies that every test id claimed by a
- * hand-written table in any repo markdown is backed by a test under `tests/`. `--check` cannot
- * catch a planned id that was never granted, because it only ever renders ids the tests already
- * carry.
+ * hand-written table cell or prose line in any repo markdown is backed by a test under
+ * `tests/`. `--check` cannot catch a planned id that was never granted, because it only
+ * ever renders ids the tests already carry.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -24,9 +24,11 @@ const root = process.cwd();
 const testsDir = path.join(root, 'tests');
 const docPath = path.join(root, 'docs', '50-test-strategy.md');
 /**
- * Every markdown file carries a plan table someone can add a claim to, so the audit reads them
- * all rather than a hand-kept list that silently rots. Only the first and last table cells count,
- * which keeps `docs/adr` prose (`liên kết:` lines) and changelog rows out of the claim set.
+ * Every markdown file carries a plan table or prose line someone can add a claim to, so the
+ * audit reads them all rather than a hand-kept list that silently rots. Table rows only
+ * contribute their first and last cells (the changelog's first cell is a date), and prose
+ * lines count too (`docs/adr` `liên kết:` lines name test ids the same way a cell does);
+ * blockquotes are skipped because they narrate ids that were removed.
  */
 function listMarkdown(dir) {
   const found = [];
@@ -131,9 +133,11 @@ function expandIds(text) {
 }
 
 /**
- * Id claims made by hand-written tables: a table row whose id lives in the claim
- * column — the first cell in docs/50, the last cell in docs/11. Reading only that
- * cell keeps the changelog (first cell is a date) from asserting old ids.
+ * Id claims made by hand-written markdown: a table row whose id lives in the claim
+ * column — the first cell in docs/50, the last cell in docs/11 — plus any non-empty
+ * prose line outside a blockquote (the `liên kết:` lines in docs/adr). Reading only
+ * those places keeps the changelog (first cell is a date) and blockquotes (which
+ * narrate removed ids) from asserting old ids.
  */
 function plannedIdClaims(file) {
   const rel = path.relative(root, file).replaceAll('\\', '/');
@@ -149,6 +153,8 @@ function plannedIdClaims(file) {
         for (const cell of new Set([cells[0], cells[cells.length - 1]])) {
           for (const id of expandIds(cell ?? '')) claims.push({ id, at: `${rel}:${i + 1}` });
         }
+      } else if (!inGenerated && trimmed && !trimmed.startsWith('>')) {
+        for (const id of expandIds(line)) claims.push({ id, at: `${rel}:${i + 1}` });
       }
       if (line.includes(endMarker)) inGenerated = false;
     });
@@ -197,7 +203,8 @@ for (const r of rawRows) {
 }
 const rows = Array.from(byId.values());
 
-const doc = readFileSync(docPath, 'utf8');
+// Normalize CRLF so `--check` compares the same text on Windows checkouts and Linux CI.
+const doc = readFileSync(docPath, 'utf8').replace(/\r\n/g, '\n');
 const catalogText = doc.slice(doc.indexOf('## danh mục test'), doc.indexOf('## client'));
 const catalogReqs = Array.from(new Set(catalogText.match(/\breq-[a-z]+-\d+\b/g) ?? [])).sort();
 const coveredReqs = new Set(

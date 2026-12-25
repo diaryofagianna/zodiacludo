@@ -24,4 +24,4 @@ mã phòng phải đọc qua điện thoại và tra cứu tức thời; kv nh�
 - 32⁶ khoảng 1,07 tỉ tổ hợp, cộng rate limit dò mã (40).
 - mã không đổi sau khi tạo.
 
-liên kết: 30, 31, 32; req-seat-010, req-be-009, req-sec-010; test-unit-044, test-sec-010.
+liên kết: 30, 31, 32; req-seat-010, req-be-009, req-sec-010; dự kiến: unit-044, test-sec-010.

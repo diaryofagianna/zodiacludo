@@ -24,4 +24,4 @@ bốn trường tách biệt; mỗi lần controller đổi thì `controllerEpoc
 - mọi command mang epoch (11).
 - bất biến inv-11: epoch không giảm.
 
-liên kết: 31; req-seat-001, req-seat-002; test-unit-040, test-proto-005.
+liên kết: 31; req-seat-001, req-seat-002; dự kiến: unit-040, test-proto-005.

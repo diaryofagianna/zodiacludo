@@ -24,4 +24,4 @@ quân vào đích trước luôn ở nấc cao hơn hoặc bằng; nước đi l
 - bất biến inv-07 kiểm theo `entryOrder`.
 - người chơi có thể bị chặn bởi quân của mình, phải hiện lý do.
 
-liên kết: 10 §4; req-rule-014; test-prop-003.
+liên kết: 10 §4; req-rule-014; dự kiến: prop-003.

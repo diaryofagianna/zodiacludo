@@ -24,4 +24,4 @@ quân trên vòng ngoài có `o` trong 0..51; ô xuất phát của ghế k là 
 - phải kiểm tra riêng việc vượt cửa (req-rule-012).
 - đường đích dùng `s` 1..6, không dùng `o`.
 
-liên kết: 10 §2; req-rule-002, req-rule-012; test-unit-010.
+liên kết: 10 §2; req-rule-002, req-rule-012; dự kiến: unit-010.

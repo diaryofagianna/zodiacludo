@@ -32,4 +32,4 @@ mô hình GLB đẹp và chi tiết hơn hẳn hình thủ tục, nhưng nặng 
 - bậc builder dự phòng đã hoạt động: `buildZodiacPiece` nằm ở `src/scene/zodiac/shared.ts` (đế tiện, mắt đốm sáng, biểu cảm theo ghế), 12 wrapper tại `src/scene/zodiac/builders/` re-export `src/mascots/<id>.ts` (DEBT-005 đã đóng 2026-12-21).
 - đổi sang CDN hay đổi gốc asset thì dùng `setZodiacAssetBase`.
 
-liên kết: 22; q-010; req-cli-004; test-unit-057, test-unit-058, test-unit-060.
+liên kết: 22; q-010; req-cli-004; dự kiến: unit-057, unit-058, unit-060.

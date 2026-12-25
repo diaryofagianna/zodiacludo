@@ -24,4 +24,4 @@ precache shell, mô hình và âm thanh; bot và tại chỗ chạy offline tron
 - cần cờ chơi offline để precache khoảng 2 mb mô hình.
 - cập nhật pwa phải có nhắc, không tự reload giữa ván.
 
-liên kết: 21; req-cli-017; test-e2e-005.
+liên kết: 21; req-cli-017; dự kiến: e2e-005.
