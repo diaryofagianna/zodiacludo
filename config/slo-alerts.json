@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "owner": "diaryofagianna",
+  "slo": {
+    "availability": { "target": 99.5, "unit": "%", "metric": "command_success_rate" },
+    "eventLatencyP95Ms": { "target": 300, "unit": "ms", "metric": "event_latency_ms" },
+    "reconnectSuccess": { "target": 99, "unit": "%", "metric": "reconnect_success_rate" },
+    "replayAvailability24h": { "target": 99, "unit": "%", "metric": "replay_match_events_available" }
+  },
+  "incident": {
+    "sev1UpdateMinutes": 30,
+    "postmortemDays": 5
+  },
+  "alerts": [
+    {
+      "id": "p1-availability",
+      "severity": "p1",
+      "sev": "sev-1",
+      "condition": "availability dưới 99% trong 5 phút",
+      "metric": "command_success_rate",
+      "operator": "<",
+      "threshold": 99,
+      "windowMinutes": 5,
+      "responseMinutes": 15,
+      "owner": "diaryofagianna",
+      "runbook": "#runbook-p1-availability"
+    },
+    {
+      "id": "p1-data-loss",
+      "severity": "p1",
+      "sev": "sev-1",
+      "condition": "mất dữ liệu trận/archive trên 1% (kể cả replay, từ v1.2 theo adr-0042)",
+      "metric": "archive_loss_rate",
+      "operator": ">",
+      "threshold": 1,
+      "windowMinutes": 5,
+      "responseMinutes": 15,
+      "owner": "diaryofagianna",
+      "runbook": "#runbook-p1-mat-du-lieu"
+    },
+    {
+      "id": "p1-replay-24h",
+      "severity": "p1",
+      "sev": "sev-1",
+      "condition": "replay không có sẵn trong 24 giờ (tỷ lệ ván có `match_events` truy xuất được < 99% trong cửa sổ 24 giờ)",
+      "metric": "replay_match_events_available",
+      "operator": "<",
+      "threshold": 99,
+      "windowMinutes": 1440,
+      "responseMinutes": 15,
+      "owner": "diaryofagianna",
+      "runbook": "#runbook-p1-mat-du-lieu"
+    },
+    {
+      "id": "p2-latency",
+      "severity": "p2",
+      "sev": "sev-2",
+      "condition": "p95 trên 800 ms trong 10 phút",
+      "metric": "event_latency_ms",
+      "operator": ">",
+      "threshold": 800,
+      "windowMinutes": 10,
+      "responseMinutes": 60,
+      "owner": "diaryofagianna",
+      "runbook": "#runbook-p2-do-tre"
+    },
+    {
+      "id": "p2-reports",
+      "severity": "p2",
+      "sev": "sev-2",
+      "condition": "hàng đợi báo cáo trên 50",
+      "metric": "reports_open",
+      "operator": ">",
+      "threshold": 50,
+      "windowMinutes": null,
+      "responseMinutes": 1440,
+      "owner": "diaryofagianna",
+      "runbook": "#runbook-p2-bao-cao"
+    },
+    {
+      "id": "p3-reconnect",
+      "severity": "p3",
+      "sev": "sev-3",
+      "condition": "tỷ lệ reconnect trên 10%",
+      "metric": "reconnect_failure_rate",
+      "operator": ">",
+      "threshold": 10,
+      "windowMinutes": 10080,
+      "responseMinutes": 10080,
+      "owner": "diaryofagianna",
+      "runbook": "#runbook-p3-reconnect"
+    }
+  ]
+}

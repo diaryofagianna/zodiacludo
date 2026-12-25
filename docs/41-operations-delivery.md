@@ -152,7 +152,7 @@ cờ là biến môi trường của worker; đổi cờ là một lần deploy 
 
 | loại | nội dung |
 | --- | --- |
-| metrics | `event_latency_ms`, `rooms_active`, `ws_errors`, `do_errors`, `reconnect_total`, `reports_open`, `bundle_kb` |
+| metrics | `event_latency_ms`, `rooms_active`, `ws_errors`, `do_errors`, `reconnect_total`, `reports_open`, `bundle_kb`; SLI dẫn xuất: `command_success_rate`, `archive_loss_rate`, `replay_match_events_available`, `reconnect_success_rate`, `reconnect_failure_rate` |
 | logs | json có `traceId`, `matchId`, `seat`, `level`; không token, không dữ liệu cá nhân |
 | traces | worker → do → d1 khi ván kết thúc |
 
@@ -177,6 +177,8 @@ cờ là biến môi trường của worker; đổi cờ là một lần deploy 
 | p3 | tỷ lệ reconnect trên 10% | ≤ 1 tuần | diaryofagianna | [p3 reconnect](#runbook-p3-reconnect) |
 
 mỗi cảnh báo **must** có đường dẫn tới runbook tương ứng. người nhận là một người vận hành duy nhất (`diaryofagianna`); nếu không phản hồi trong 15 phút thì leo thang qua liên lạc ngoài giờ. p1 mở incident sev-1 và cập nhật trạng thái mỗi 30 phút.
+
+Cấu hình cảnh báo dạng mã nguồn nằm ở [`config/slo-alerts.json`](../config/slo-alerts.json): mỗi rule có `id`, `severity`/`sev`, `condition`, `metric`, `operator`, `threshold`, `windowMinutes`, `responseMinutes`, `owner` và `runbook` (mỏ neo tới mục runbook ở trên). `test-perf-003` (`npm test`, chạy trong CI) kiểm bảng SLO, bảng cảnh báo, các mỏ neo runbook và chính sách sự cố luôn khớp với file này; sửa ngưỡng phải sửa cả hai để test chặn lệch. **Trạng thái kích hoạt:** file này là đặc tả cảnh báo để provisioning, chưa phải bằng chứng rule đã bật trên tài khoản Cloudflare; việc tạo notification policy (kênh nhận) và instrument hoá các SLI dẫn xuất tại Worker/D1 do người vận hành thực hiện với secret Cloudflare, không lưu trong repo.
 
 ### runbook p1 availability <a id="runbook-p1-availability"></a>
 
@@ -330,7 +332,7 @@ suy giảm chất lượng (req-cli-006, DIA-85): lúc chạy, cảnh tự đo f
 | req-ops-001 | ci chạy lint, typecheck, test, bundle, build | test-perf-002 |
 | req-ops-002 | deploy pages tự động từ main | test-e2e-034; dự kiến: e2e-014 |
 | req-ops-003 | deploy worker kèm migration | dự kiến: e2e-014 |
-| req-ops-004 | giám sát và cảnh báo theo bảng ở trên | dự kiến: perf-003 |
+| req-ops-004 | giám sát và cảnh báo theo bảng ở trên | test-perf-003 |
 | req-ops-005 | rollback dưới 5 phút, không mất ván đang chơi | test-sec-012; dự kiến: e2e-015 |
 | req-ops-006 | 100 phòng đồng thời trên gói miễn phí | dự kiến: perf-003 |
 | req-ops-007 | độ trễ event p95 ≤ 300 ms | dự kiến: perf-001 |
@@ -418,3 +420,4 @@ suy giảm chất lượng (req-cli-006, DIA-85): lúc chạy, cảnh tự đo f
 | 2026-12-25 | pc-002 iPhone 17 Pro Max đo lại build `73d169c59696`: 107 draw call, 112.776 tam giác ≤ 150.000, 59,99 fps ≥ 60 — đạt; cả hai thiết bị tham chiếu đạt `pc-002` trên bản giảm tam giác, `check:perf-snapshots` xanh 2/2 (snapshot run4 còn làm lịch sử); đóng DIA-168 | diaryofagianna |
 | 2026-12-25 | DIA-85: `npm run check:perf-snapshots` thành bước CI trong job `verify` (sau `check:bundles`) và trong `test:all` — CI gate draw call ≤ 160, tam giác ≤ 150 k, sàn fps trên snapshot mới nhất mỗi thiết bị; đo tay `?perf=1` trước release không đổi | diaryofagianna |
 | 2026-12-25 | DIA-85: tự động suy giảm chất lượng theo `docs/22` (`src/perf/qualityGovernor.ts` + `src/scene/threeBoardRuntime.ts`): đo fps mỗi 3 giây, dưới 30 fps liên tục 3 giây hạ mức thấp (tắt bóng, `dpr` 1, giảm particle, tắt chuyển cảnh) và báo người chơi; 10 giây đầu chọn cao/vừa/thấp, lưu theo thiết bị `zodiacludo.qualityTier`; người chơi tự chọn mức trong `SettingsMenu` | diaryofagianna |
+| 2026-12-25 | DIA-129: đưa SLO và 6 rule cảnh báo thành cấu hình mã nguồn `config/slo-alerts.json` (SLI, ngưỡng, cửa sổ, thời gian phản hồi, người nhận, mỏ neo runbook) kiểm bởi `test-perf-003` trong `npm test`/CI; bổ sung SLI dẫn xuất vào bảng giám sát và ghi rõ trạng thái kích hoạt trên Cloudflare vẫn là bước thủ công của người vận hành | diaryofagianna |

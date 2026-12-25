@@ -340,7 +340,8 @@ pnpm --filter @zodiac/sim run -- \
 | test-i18n-002 | 5 khung hình không tràn, không cắt | req-cli-012 |
 | dự kiến: perf-001 | độ trễ event p95 ≤ 300 ms | req-ops-007 |
 | test-perf-002 | bundle shell, 3d và mô hình trong ngân sách; draw call ≤ 160; ci chạy đủ bước | req-cli-006, req-ops-001, req-ops-008 |
-| dự kiến: perf-003 | 100 phòng đồng thời; cảnh báo theo 41 | req-be-008, req-ops-004, req-ops-006 |
+| test-perf-003 | cảnh báo SLO theo 41: mỗi rule có SLI, ngưỡng, cửa sổ, người nhận, runbook, thời gian phản hồi và khớp `config/slo-alerts.json` | req-ops-004 |
+| dự kiến: perf-003 | 100 phòng đồng thời | req-be-008, req-ops-006 |
 | dự kiến: load-004 | rate limit 20 lần vào phòng mỗi 10 phút, 5 tin chat mỗi 10 giây | req-sec-005 |
 
 ## client
@@ -432,7 +433,6 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-eng-009 | — | — | `tests/bot.test.mjs` | — | tag trong mã nguồn (chưa có test) |
 | req-ops-001 | — | — | `—` | — | chưa có test |
 | req-ops-003 | — | — | `—` | — | chưa có test |
-| req-ops-004 | — | — | `—` | — | chưa có test |
 | req-ops-006 | — | — | `—` | — | chưa có test |
 | req-ops-008 | ac-28 | r-adr-0037 | `public/assets/zodiac` | — | tag trong mã nguồn (chưa có test) |
 | req-ops-008 | — | — | `—` | — | chưa có test |
@@ -502,6 +502,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-011, req-prod-005 | — | — | `src/i18n.ts` | test-i18n-001 | pass (CI) |
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-cli-006 | — | — | `src/perf/devicePerf.ts, src/perf/qualityGovernor.ts, src/scene/deviceTier.ts, tests/perf.test.mjs` | test-perf-002 | pass (CI) |
+| req-ops-004 | — | — | `config/slo-alerts.json` | test-perf-003 | pass (CI) |
 | req-dice-001 | — | — | `src/game/bot.ts` | test-prop-004 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-000 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-001 | pass (CI) |
@@ -672,3 +673,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-25 | DIA-168 (đóng): iPhone 17 Pro Max đo lại build `73d169c59696` (URL GLB kèm `?v=<buildId>`) ra 107 draw call, 112.776 tam giác ≤ 150.000, 59,99 fps ≥ 60 — đạt cả ba ngưỡng, khớp Android 112.776 và proxy 112.632 + 144. Cả hai thiết bị tham chiếu đạt pc-002 với ngân sách tam giác; `reports/pc-002-iphone-17-pro-max-2026-12-25.json` + `reports/pc-002-mid-range-android-2026-12-25.json`, `check:perf-snapshots` xanh 2/2, snapshot run4 giữ làm lịch sử | diaryofagianna |
 | 2026-12-25 | DIA-85: nối `npm run check:perf-snapshots` vào job `verify` của `.github/workflows/ci.yml` (sau `check:bundles`) và `test:all`, để CI tự gate draw call ≤ 160, tam giác ≤ 150 k và sàn fps trên snapshot thiết bị thật mới nhất mỗi máy (`reports/pc-002-*.json`); cập nhật bảng release gate (`check:perf-snapshots` là mục tự động, đo tay `?perf=1` trước release vẫn giữ) | diaryofagianna |
 | 2026-12-25 | DIA-85: `test-perf-002` phủ thêm chính sách suy giảm chất lượng `src/perf/qualityGovernor.ts` (6 test mới: lưu mức theo thiết bị, ngưỡng 45/30 fps cho 10 giây đầu, hiệu ứng từng mức, cửa sổ 3 giây dưới 30 fps hạ mức thấp, người chơi tự chọn) — coverage `qualityGovernor.ts` 100% line/branch; ma trận 200 dòng / 136 id, audit 121 id / 0 thiếu | diaryofagianna |
+| 2026-12-25 | DIA-129: thêm `test-perf-003` (`tests/slo.test.mjs`, chạy trong `npm test`/CI) kiểm `config/slo-alerts.json` khớp bảng SLO, bảng cảnh báo, mỏ neo runbook và chính sách sự cố ở `docs/41`; `req-ops-004` có test thay vì `dự kiến: perf-003` (100 phòng đồng thời vẫn dự kiến) | diaryofagianna |
