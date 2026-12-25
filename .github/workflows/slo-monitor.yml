@@ -1,0 +1,90 @@
+name: SLO monitor
+
+# DIA-129 / req-ops-004: evaluate config/slo-alerts.json every 5 minutes (the
+# p1-availability window) and open/update/close GitHub issues with the owner,
+# response time and runbook link from docs/41.
+# - job `health`: no Cloudflare secret, probes /health as a synthetic availability proxy.
+# - job `d1`: reuses the `backup` environment / Infisical OIDC token to query D1
+#   for reports_open, archive_loss_rate and replay_match_events_available.
+# event_latency_ms and reconnect_* still need Worker-side SLI instrumentation.
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Evaluate only, do not open or close issues'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Probe /health and evaluate p1-availability
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SLO_MONITOR_DRY_RUN: ${{ inputs.dry_run }}
+          SLO_MONITOR_URL: https://zodiac-ludo-worker.diaryofagianna.workers.dev/health
+          SLO_MONITOR_PROBES: '5'
+          SLO_MONITOR_INTERVAL_MS: '1000'
+        run: node scripts/monitor-slo.mjs --health
+
+  d1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: backup
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Render Wrangler config with CI ids
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+        run: node scripts/render-wrangler-config.mjs --out "$RUNNER_TEMP/wrangler.ci.toml"
+
+      - name: Fetch read credential from Infisical
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          export-type: env
+          identity-id: ${{ vars.INFISICAL_BACKUP_IDENTITY_ID }}
+          oidc-audience: https://github.com/diaryofagianna
+          project-id: ${{ vars.INFISICAL_BACKUP_PROJECT_ID }}
+          env-slug: prod
+          secret-path: /
+          secret-name: CLOUDFLARE_API_TOKEN
+          recursive: false
+          include-imports: false
+
+      - name: Query D1 metrics and evaluate SLO alerts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SLO_MONITOR_DRY_RUN: ${{ inputs.dry_run }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+        run: node scripts/monitor-slo.mjs --d1

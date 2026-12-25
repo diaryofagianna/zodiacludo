@@ -63,7 +63,7 @@ const modulesForFile = {
   'sec.test.mjs': 'workers/room/security.ts',
   'v12.test.mjs': 'workers/room/auth.ts',
   'clientLogic.test.mjs': 'src/game/playerProfile.ts',
-  'slo.test.mjs': 'config/slo-alerts.json',
+  'slo.test.mjs': 'config/slo-alerts.json, scripts/monitor-slo.mjs',
   'online.spec.ts': 'src/hooks/useOnlineRoom.ts',
   'onlinev12.spec.ts': 'src/components/AccountModal.tsx',
 };

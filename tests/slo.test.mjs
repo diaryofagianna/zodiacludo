@@ -1,18 +1,29 @@
 /**
- * test-perf-003 / req-ops-004: SLO and alert policy-as-code consistency.
+ * test-perf-003 / req-ops-004: SLO and alert policy-as-code consistency and monitor wiring.
  *
- * Checks that config/slo-alerts.json, the alert/SLO tables in docs/41, the runbook anchors and
- * the incident policy cannot drift apart. This validates the declared policy; activating the
- * alert rules and notification channels on the Cloudflare account remains an owner action.
+ * Checks that config/slo-alerts.json, the alert/SLO tables in docs/41, the runbook anchors,
+ * the incident policy and scripts/monitor-slo.mjs + .github/workflows/slo-monitor.yml cannot
+ * drift apart. Worker-side SLI instrumentation for p95 latency and reconnect remains open.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  DOCS_RUNBOOK_BASE,
+  RESPONSE_TEXT,
+  buildAlertIssue,
+  d1Queries,
+  evaluateMetrics,
+  evaluateRule,
+  parseD1Result,
+  probeSuccessRate,
+} from '../scripts/monitor-slo.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const config = JSON.parse(readFileSync(path.join(root, 'config/slo-alerts.json'), 'utf8'));
 const opsDoc = readFileSync(path.join(root, 'docs/41-operations-delivery.md'), 'utf8');
+const monitorWorkflow = readFileSync(path.join(root, '.github/workflows/slo-monitor.yml'), 'utf8');
 
 let passed = 0;
 function check(name, fn) {
@@ -34,13 +45,6 @@ function sectionRows(heading) {
     .map((line) => line.trim().split('|').slice(1, -1).map((cell) => cell.trim()))
     .filter((cells) => cells.length >= 2 && !/^-+$/.test(cells[0]) && cells[0] !== 'mức' && cells[0] !== 'sli');
 }
-
-const RESPONSE_TEXT = {
-  15: '≤ 15 phút',
-  60: '≤ 1 giờ',
-  1440: '≤ 1 ngày',
-  10080: '≤ 1 tuần',
-};
 
 check('[test-perf-003][req-ops-004] config/slo-alerts.json: SLO targets match req-ops-004 and docs/41', () => {
   assert.deepEqual(
@@ -107,6 +111,60 @@ check('[test-perf-003][req-ops-004] docs/41: every alert row points to an existi
     assert.equal(row[3], alert.owner, `${alert.id} owner drift`);
     assert.ok(row[4].includes(`](${alert.runbook})`), `${alert.id}: runbook link drift`);
   }
+});
+
+check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: rule evaluation uses config operators and thresholds', () => {
+  const availability = config.alerts.find((alert) => alert.id === 'p1-availability');
+  const reports = config.alerts.find((alert) => alert.id === 'p2-reports');
+  assert.equal(evaluateRule(availability, 98.9).firing, true);
+  assert.equal(evaluateRule(availability, 99).firing, false);
+  assert.equal(evaluateRule(availability, null).reason, 'no-data');
+  assert.equal(evaluateRule(reports, 51).firing, true);
+  assert.equal(evaluateRule(reports, 50).firing, false);
+  assert.equal(probeSuccessRate([{ ok: true }, { ok: true }, { ok: true }, { ok: true }, { ok: false }]), 80);
+  assert.equal(probeSuccessRate([]), null);
+});
+
+check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: alert issues carry owner, response time and runbook link', () => {
+  for (const alert of config.alerts) {
+    const issue = buildAlertIssue(alert, 0, 'https://github.com/diaryofagianna/zodiacludo/actions/runs/1');
+    assert.ok(issue.title.includes(alert.id), `${alert.id}: title does not identify the rule`);
+    assert.ok(issue.body.includes(alert.owner), `${alert.id}: owner missing from issue`);
+    assert.ok(issue.body.includes(RESPONSE_TEXT[alert.responseMinutes]), `${alert.id}: response time missing`);
+    assert.ok(issue.body.includes(`${DOCS_RUNBOOK_BASE}${alert.runbook}`), `${alert.id}: runbook link missing`);
+    assert.ok(issue.body.includes(alert.condition), `${alert.id}: condition missing`);
+    assert.deepEqual(issue.labels, ['slo-alert', `slo-alert:${alert.id}`, alert.sev]);
+  }
+});
+
+check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: D1 queries cover reported metrics and parse wrangler JSON', () => {
+  const queries = d1Queries(1_700_000_000_000);
+  assert.deepEqual(
+    queries.map((query) => query.metric),
+    ['reports_open', 'archive_loss_rate', 'replay_match_events_available']
+  );
+  assert.deepEqual(parseD1Result(JSON.stringify([{ results: [{ reports_open: 12 }] }])), { reports_open: 12 });
+  assert.equal(queries[1].read({ total: 4, missing: 1 }), 25);
+  assert.equal(queries[1].read({ total: 0, missing: 0 }), null);
+  assert.equal(queries[2].read({ total: 4, available: 3 }), 75);
+  const findings = evaluateMetrics({
+    command_success_rate: 98,
+    archive_loss_rate: 2,
+    replay_match_events_available: 98,
+    reports_open: 51,
+  });
+  const firing = findings.filter((finding) => finding.firing).map((finding) => finding.alert.id);
+  assert.deepEqual(firing, ['p1-availability', 'p1-data-loss', 'p1-replay-24h', 'p2-reports']);
+  assert.equal(findings.filter((finding) => finding.evaluated).length, 4);
+});
+
+check('[test-perf-003][req-ops-004] .github/workflows/slo-monitor.yml: schedule matches p1-availability window and covers health + D1', () => {
+  assert.ok(monitorWorkflow.includes("cron: '*/5 * * * *'"), 'schedule must match the 5-minute p1-availability window');
+  assert.equal(config.alerts.find((alert) => alert.id === 'p1-availability').windowMinutes, 5);
+  assert.ok(monitorWorkflow.includes('node scripts/monitor-slo.mjs --health'));
+  assert.ok(monitorWorkflow.includes('node scripts/monitor-slo.mjs --d1'));
+  assert.ok(monitorWorkflow.includes('issues: write'));
+  assert.ok(monitorWorkflow.includes('environment: backup'));
 });
 
 console.log(`\n${passed} tests passed`);
