@@ -1,6 +1,11 @@
 {
   "name": "011-no-home-same-session",
   "description": "Reject home entry with second die after reaching gate in the same roll session",
+  "doc": [
+    "req-dice-001",
+    "req-dice-003",
+    "req-dice-010"
+  ],
   "stateHashBefore": "sha256:a5242b5c546322b9cce57336fd872466457c6e08aca8c9a0df741eb2d411e757",
   "state": {
     "matchId": "fx-011",

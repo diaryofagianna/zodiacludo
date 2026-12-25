@@ -1,6 +1,9 @@
 {
   "name": "003-no-jump",
   "description": "Reject track move that jumps over a blocking piece",
+  "doc": [
+    "req-rule-008"
+  ],
   "stateHashBefore": "sha256:d995fbaeb29e4c9da0d7d2cf97437825f80e3bb1b13c6020dea883ae1cfac1c8",
   "state": {
     "matchId": "fx-003",

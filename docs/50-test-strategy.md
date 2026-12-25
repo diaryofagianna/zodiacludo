@@ -76,22 +76,22 @@ quy tắc:
 - `stateHash` = sha-256 của canonical json (key sắp xếp, không khoảng trắng).
 - fixture chạy offline; `at` và `deadlineAt` là dữ liệu, không đọc đồng hồ.
 
-fixture then chốt:
+fixture then chốt (mỗi `req-rule-*`, `req-dice-*`, `req-seat-*` có ít nhất một fixture; mã yêu cầu ghi ở trường `doc` của fixture):
 
-| file | nội dung | yêu cầu |
+| file | nội dung | yêu cầu (`doc`) |
 | --- | --- | --- |
-| `001-deploy-one-six.json` | chỉ 1 hoặc 6 mới xuất quân | req-rule-005 |
-| `002-start-blocked-by-own.json` | quân mình chặn ô xuất phát | req-rule-006 |
+| `001-deploy-one-six.json` | chỉ 1 hoặc 6 mới xuất quân | req-rule-001, req-rule-002, req-rule-003, req-rule-004, req-rule-005, req-rule-020, req-dice-002 |
+| `002-start-blocked-by-own.json` | quân mình chặn ô xuất phát | req-rule-009, req-rule-019 |
 | `003-no-jump.json` | không đi xuyên quân | req-rule-008 |
-| `004-capture.json` | bắt quân, mất toàn bộ tiến độ | req-rule-010 |
-| `005-gate-exact.json` | vượt ô cửa bị từ chối | req-rule-012 |
-| `006-target-order.json` | gán nấc đích 6, 5, 4, 3 | req-rule-013 |
-| `007-no-overtake.json` | không vượt nhau trong đường đích | req-rule-014 |
-| `008-turn-cap.json` | dừng ở trần lượt gốc (2000); ghế dẫn đầu xếp hạng thắng | req-rule-017 |
-| `009-forfeit-last.json` | nhóm b xếp cuối | req-rule-018 |
-| `010-maximal-dice.json` | từ chối nước tham lam | req-dice-008 |
-| `011-no-home-same-session.json` | cấm vào đích trong cùng phiên tung | req-dice-010 |
-| `012-take-control.json` | trả quyền sau khi bot hoàn tất lượt | req-seat-007 |
+| `004-capture.json` | bắt quân, mất toàn bộ tiến độ | req-rule-006, req-rule-010 |
+| `005-gate-exact.json` | vượt ô cửa bị từ chối | req-rule-011, req-rule-012 |
+| `006-target-order.json` | gán nấc đích 6, 5, 4, 3 | req-rule-013, req-rule-015, req-rule-016 |
+| `007-no-overtake.json` | không vượt nhau trong đường đích | req-rule-007, req-rule-014 |
+| `008-turn-cap.json` | dừng ở trần lượt gốc (2000); ghế dẫn đầu xếp hạng thắng | req-rule-017, req-rule-018, req-rule-021, req-rule-022 |
+| `009-forfeit-last.json` | forfeit/nhóm b xếp cuối, phiên kết thúc | req-seat-001, req-seat-003, req-seat-006, req-seat-009, req-seat-011 |
+| `010-maximal-dice.json` | từ chối nước tham lam, chuỗi 2 xúc xắc tối đa | req-dice-004, req-dice-005, req-dice-006, req-dice-007, req-dice-008, req-dice-009, req-dice-011 |
+| `011-no-home-same-session.json` | cấm vào đích trong cùng phiên tung | req-dice-001, req-dice-003, req-dice-010 |
+| `012-take-control.json` | trả quyền sau khi bot hoàn tất lượt | req-seat-002, req-seat-004, req-seat-005, req-seat-007, req-seat-008, req-seat-010 |
 
 ## simulation hàng loạt
 

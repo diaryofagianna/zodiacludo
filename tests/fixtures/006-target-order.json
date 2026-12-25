@@ -1,6 +1,11 @@
 {
   "name": "006-target-order",
   "description": "Second piece entering home lane is assigned target 5 and finishes",
+  "doc": [
+    "req-rule-013",
+    "req-rule-015",
+    "req-rule-016"
+  ],
   "stateHashBefore": "sha256:388ec40cfcf37f3f30a19aa0b4d69e32340a3022ed1463edf984f2fca4f28889",
   "state": {
     "matchId": "fx-006",

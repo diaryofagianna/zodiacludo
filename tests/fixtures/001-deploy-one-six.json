@@ -1,6 +1,15 @@
 {
   "name": "001-deploy-one-six",
   "description": "Deploy a piece from stable to o=0 on a 6 (one die)",
+  "doc": [
+    "req-rule-001",
+    "req-rule-002",
+    "req-rule-003",
+    "req-rule-004",
+    "req-rule-005",
+    "req-rule-020",
+    "req-dice-002"
+  ],
   "stateHashBefore": "sha256:5258db320a34fd2e2e36cfcc80509afe7bb5f0833f47665023fa21d0600a397e",
   "state": {
     "matchId": "fx-001",

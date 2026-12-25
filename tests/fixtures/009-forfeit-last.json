@@ -1,6 +1,13 @@
 {
   "name": "009-forfeit-last",
   "description": "Human forfeit leaves one human who wins immediately",
+  "doc": [
+    "req-seat-001",
+    "req-seat-003",
+    "req-seat-006",
+    "req-seat-009",
+    "req-seat-011"
+  ],
   "stateHashBefore": "sha256:f5602821301145416306a0b891ba84e3b395cbc7a2e483375859971a294889b7",
   "state": {
     "matchId": "fx-009",

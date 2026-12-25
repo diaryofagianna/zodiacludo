@@ -1,6 +1,10 @@
 {
   "name": "002-start-blocked-by-own",
   "description": "Reject deploy when seat already occupies its start cell (o=0)",
+  "doc": [
+    "req-rule-009",
+    "req-rule-019"
+  ],
   "stateHashBefore": "sha256:3c917a90d14b813e4d444ad5fb23e8af6c6b1f283bd15d6a1ba3479466e9dd89",
   "state": {
     "matchId": "fx-002",

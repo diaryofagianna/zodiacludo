@@ -1,6 +1,10 @@
 {
   "name": "004-capture",
   "description": "Capture opponent piece by landing exactly on its cell",
+  "doc": [
+    "req-rule-006",
+    "req-rule-010"
+  ],
   "stateHashBefore": "sha256:e206881c86ed7d3292616fcdd0d42bf160366a6a645bfec60ac63d8263dce9d9",
   "state": {
     "matchId": "fx-004",

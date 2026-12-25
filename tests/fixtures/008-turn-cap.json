@@ -1,6 +1,12 @@
 {
   "name": "008-turn-cap",
   "description": "Timeout on the last base turn ends match with turn_cap; standings leader (seat 1) wins",
+  "doc": [
+    "req-rule-017",
+    "req-rule-018",
+    "req-rule-021",
+    "req-rule-022"
+  ],
   "stateHashBefore": "sha256:c05a7dc036962913dd0eee7293a3bc2421598d76d34cc658f4ab30043b0d8e10",
   "state": {
     "matchId": "fx-008",

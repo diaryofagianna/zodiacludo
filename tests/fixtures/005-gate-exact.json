@@ -1,6 +1,10 @@
 {
   "name": "005-gate-exact",
   "description": "Reject track move that overshoots gate (o=51)",
+  "doc": [
+    "req-rule-011",
+    "req-rule-012"
+  ],
   "stateHashBefore": "sha256:f9d70e6e5919cef94fc084985d0876391be66b0c1facc73d6d3a82959852f760",
   "state": {
     "matchId": "fx-005",

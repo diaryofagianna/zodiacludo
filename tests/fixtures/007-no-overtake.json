@@ -1,6 +1,10 @@
 {
   "name": "007-no-overtake",
   "description": "Reject home-lane move that overtakes an earlier-entered piece",
+  "doc": [
+    "req-rule-007",
+    "req-rule-014"
+  ],
   "stateHashBefore": "sha256:865af6e011233e406b46d85bf00ef693b651069eea9537e0b077624d92b0c1bb",
   "state": {
     "matchId": "fx-007",

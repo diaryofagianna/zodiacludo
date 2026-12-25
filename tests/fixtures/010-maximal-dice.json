@@ -1,6 +1,15 @@
 {
   "name": "010-maximal-dice",
   "description": "Reject non-maximal first move when a longer two-die split chain exists",
+  "doc": [
+    "req-dice-004",
+    "req-dice-005",
+    "req-dice-006",
+    "req-dice-007",
+    "req-dice-008",
+    "req-dice-009",
+    "req-dice-011"
+  ],
   "stateHashBefore": "sha256:40d46f62bfee0fd588487e2d64b3837065efd3e3f0a4219352b50afd5d2379e5",
   "state": {
     "matchId": "fx-010",

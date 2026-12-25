@@ -1,6 +1,14 @@
 {
   "name": "012-take-control",
   "description": "Human reclaims bot-controlled seat and increments controllerEpoch",
+  "doc": [
+    "req-seat-002",
+    "req-seat-004",
+    "req-seat-005",
+    "req-seat-007",
+    "req-seat-008",
+    "req-seat-010"
+  ],
   "stateHashBefore": "sha256:3b700c1fa3f6865d5a4fa9807e53f9c87da5f8e058815f2e996f3ea6fbebdfee",
   "state": {
     "matchId": "fx-012",
