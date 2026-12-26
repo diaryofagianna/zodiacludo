@@ -87,7 +87,7 @@ base-uri 'self';
 
 ## giới hạn tốc độ
 
-theo ip và guest id:
+theo cả ip băm lẫn guest id (một trong hai chạm ngưỡng là chặn; `chat`, `reaction` và `báo cáo chat` đều đi qua `checkActorRate`, không cho xoay guest id để đặt lại bucket ip — `test-sec-039`):
 
 | hành động | giới hạn |
 | --- | --- |
@@ -169,7 +169,7 @@ hai bề mặt client thêm ở đợt này không nới lỏng biên giới tr�
 
 ### lọc
 
-- danh sách từ cấm cho cả ba ngôn ngữ vi, en, ru; chuẩn hoá unicode và bỏ dấu tiếng việt trước khi so.
+- danh sách từ cấm cho cả ba ngôn ngữ vi, en, ru (DIA-188: mở rộng từ 11 lên bộ cụm từ, từ rút gọn và từ đơn đã chuẩn hoá); chuẩn hoá NFKD, bỏ dấu tiếng việt và chữ `đ`, gập homoglyph Cyrillic/Hy Lạp và leetspeak số, rồi so trên cả dạng có ranh giới từ lẫn dạng đã bỏ dấu phân cách nên chặn được `địt mẹ`, `d.i.t m.e`, `d ị t m ẹ`, `d1t m3`, `f u c k`, `dm`, `d.m`, `v1`, `cука`, `с у к а`, `блять`; giữ nguyên sanitize hiện có và tránh lỗi dương tính với tên phổ biến (`Huy`, `Huỳnh`, `admin`, `dim light`) (`test-sec-040`).
 - chặn link, chuỗi quá dài, ký tự điều khiển.
 - tên hiển thị, tên phòng và chat dùng chung một bộ lọc.
 
@@ -186,6 +186,8 @@ người chơi bấm báo cáo
 
 - báo cáo lưu: người báo, người bị báo, ván, `seq` tin nhắn, bản sao nội dung, thời điểm.
 - mục tiêu xử lý **7 ngày**. nếu hàng đợi vượt khả năng xử lý thủ công thì **must** tắt chat trước khi nhận thêm người chơi.
+- **truy vấn và quy trình cho người vận hành** (đếm `reports_open`, lấy báo cáo quá hạn 7 ngày, đóng `actioned`/`dismissed` có audit, rà soát báo cáo sai lặp lại) nằm ở [runbook p2 báo cáo](41-operations-delivery.md#runbook-p2-bao-cao); metric `reports_open` và cảnh báo `p2-reports` (> 50) do `scripts/monitor-slo.mjs` đo mỗi 5 phút (`test-sec-041`).
+- lạm dụng nút báo cáo bị khống chế bởi `report_1m` (10 lần/phút, kiểm cả băm ip lẫn guest id); báo cáo sai `dismissed` lặp lại được rà soát theo `reporter_id` trong runbook để cân nhắc mute/ban theo mục hình phạt.
 - chặn theo từng ghế hoặc từng người là việc của v1.2.
 
 ### hình phạt
@@ -272,9 +274,9 @@ người chơi bấm báo cáo
 | req-sec-001 | frontend không chứa secret; ci quét `dist/` | test-sec-001 |
 | req-sec-002 | kiểm tra `origin` cho websocket và mọi route phòng; vòng lặp lại chỉ khi bật cờ dev; cửa origin nằm ở Worker trước khi đánh thức DO/đọc D1 | test-sec-002, test-sec-024, test-sec-026, test-sec-027, test-sec-030 |
 | req-sec-003 | csp đúng, không `unsafe-eval` | test-sec-003 |
-| req-sec-004 | chat và tên hiển thị được làm sạch, không html | test-sec-005 |
-| req-sec-005 | rate limit theo bảng ở trên | test-sec-015; dự kiến: load-004 |
-| req-sec-006 | báo cáo giữ 90 ngày, mục tiêu xử lý 7 ngày | test-sec-006 |
+| req-sec-004 | chat và tên hiển thị được làm sạch, không html, chặn biến thể lách blocklist | test-sec-005, test-sec-040 |
+| req-sec-005 | rate limit theo bảng ở trên, theo cả ip lẫn guest id cho chat/reaction | test-sec-015, test-sec-039; dự kiến: load-004 |
+| req-sec-006 | báo cáo giữ 90 ngày, mục tiêu xử lý 7 ngày, có truy vấn/runbook cho người vận hành | test-sec-006, test-sec-039, test-sec-041 |
 | req-sec-007 | ip xoá sau 24 giờ, log không có ip thô | test-sec-009; dự kiến: sec-007 |
 | req-sec-008 | xoá tài khoản trong 30 ngày | test-sec-008 |
 | req-sec-009 | danh mục dữ liệu cá nhân đúng, không thừa | test-sec-009 |
@@ -319,3 +321,4 @@ người chơi bấm báo cáo
 | 2026-12-24 | P1 bảo mật: `GET /api/auth/start` giới hạn 10/10 phút + 30/ngày theo ip băm trên `RATE_SHARD` trước khi ghi `auth_pending` (`test-sec-031`); POST `/api/auth/*` đổi phiên bắt buộc `application/json` để chặn simple request CSRF (`test-sec-032`); bước bot lỗi lùi alarm theo cấp số nhân 250 ms→30 s, dừng alarm tức thì sau 6 lần và phục hồi khi thành công (`test-e2e-033`) | diaryofagianna |
 | 2026-12-24 | DIA-181: cờ dev-only `E2E_RATE_LIMIT_RELAXED` nhân trần luật shard ×10 **chỉ khi** `ALLOW_LOCALHOST_ORIGINS` bật, để bộ online E2E không cạn `create_10m` khi `test-e2e-021` retry; production không đổi (`test-sec-037`) | diaryofagianna |
 | 2026-12-25 | `req-sec-005` repoint sang `test-sec-015` và `req-sec-007` sang `test-sec-009` (bộ lọc log thô đã có test), giữ `dự kiến: load-004` và `dự kiến: sec-007` cho hai vế chưa đo; bảng vào phạm vi `check:trace:audit` | diaryofagianna |
+| 2026-12-26 | DIA-188 (risk-009): `handleChat`/`handleReaction` chuyển sang `checkActorRate` kiểm cả băm ip lẫn guest id; mở rộng blocklist + chuẩn hoá NFKD/`đ`/homoglyph/leetspeak/bỏ dấu phân cách chống lách mà giữ sanitize và tránh lỗi dương tính; thêm runbook p2 báo cáo ở 41 (truy vấn `reports_open`, quá hạn 7 ngày, đóng báo cáo có audit, rà soát báo cáo sai) (`test-sec-039/040/041`) | diaryofagianna |

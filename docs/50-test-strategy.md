@@ -577,6 +577,9 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-be-001 | — | — | `workers/room/security.ts` | test-sec-036 | pass (CI) |
 | req-sec-005, req-sec-002 | — | — | `workers/room/security.ts` | test-sec-037 | pass (CI) |
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-038 | pass (CI) |
+| req-sec-005, req-sec-006 | — | — | `workers/room/security.ts` | test-sec-039 | pass (CI) |
+| req-sec-004, req-sec-006 | — | — | `workers/room/security.ts` | test-sec-040 | pass (CI) |
+| req-sec-006 | — | — | `workers/room/security.ts` | test-sec-041 | pass (CI) |
 | req-eng-005 | — | — | `src/game/bot.ts` | test-sim-001 | pass (CI) |
 | — | — | r-adr-0038, r-adr-0041 | `src/game/bot.ts` | test-sim-002 | pass (CI) |
 | — | — | r-adr-0049 | `src/game/bot.ts` | test-sim-003 | pass (CI) |

@@ -16,19 +16,55 @@ const HTML_TAG_RE = /<[^>]*>/g;
 const DIACRITICS_RE = /[\u0300-\u036f]/g;
 const HEX_64_RE = /^[0-9a-f]{64}$/i;
 
-/** Compact baseline blocklist for VI/EN/RU moderation filter (docs/40). Extend via moderation config in v1.2. */
-const BLOCKED_TERMS_NORMALIZED = [
-  'fuck',
-  'shit',
-  'bitch',
-  'asshole',
-  'du ma',
-  'dit me',
-  'dm ',
-  'vl ',
-  'сука',
-  'блять',
-  'хуй',
+/**
+ * Homoglyph and leetspeak folding for VI/EN/RU moderation (DIA-188, docs/40).
+ * Cyrillic/Greek look-alikes fold to Latin so "cука" matches "cyka", while native
+ * Cyrillic profanity is also checked separately before folding (`хуй` must not
+ * become the common Vietnamese name `huy`).
+ */
+const MODERATION_HOMOGLYPHS: Record<string, string> = {
+  // Cyrillic (keys are Cyrillic code points, values are Latin look-alikes)
+  а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', у: 'y', х: 'x', і: 'i', ј: 'j', ѕ: 's', к: 'k',
+  // Greek
+  α: 'a', ε: 'e', ο: 'o', ρ: 'p', ι: 'i', ν: 'v', τ: 't', χ: 'x',
+};
+const HOMOGLYPH_RE = new RegExp(`[${Object.keys(MODERATION_HOMOGLYPHS).join('')}]`, 'gu');
+// `1` is deliberately excluded: it can stand for either `i` or `l` and is handled
+// by the compact/short-term matchers below.
+const MODERATION_LEET_MAP: Record<string, string> = {
+  '0': 'o', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's',
+};
+const LEET_RE = new RegExp(`[${Object.keys(MODERATION_LEET_MAP).join('')}]`, 'g');
+
+/** Multi-word phrases matched on word boundaries after folding (VI/EN). */
+const BLOCKED_PHRASES_NORMALIZED = [
+  'dit me', 'du ma', 'con dit', 'vai lon', 'vai loz', 'fuck you', 'son of a bitch',
+];
+
+/** Short abbreviations: arbitrary non-letter separators between characters (d.m, v 1, d*m). */
+const SHORT_BLOCKED_TERMS = ['dm', 'vl', 'vcl', 'dml'];
+const SHORT_TERM_PATTERNS = new Map(
+  SHORT_BLOCKED_TERMS.map((term) => [
+    term,
+    new RegExp(
+      `(?<![a-z])${term
+        .split('')
+        .map((ch) => (ch === 'l' ? '[l1]' : ch === 'i' ? '[i1]' : ch))
+        .join('[^a-z]*')}(?![a-z])`,
+    ),
+  ]),
+);
+
+/** Single-word terms matched on separator-stripped compact forms (f u c k, d.i.t m.e). */
+const BLOCKED_COMPACT_TERMS = [
+  'fuck', 'shit', 'bitch', 'asshole', 'motherfucker', 'cunt', 'nigger', 'faggot', 'bastard',
+  'ditme', 'duma', 'vailon', 'vailoz',
+  'cyka', 'blyat', 'blyad', 'pizda', 'eban', 'yoban', 'zhopa',
+];
+
+/** Native Cyrillic terms checked before homoglyph folding, with separators removed. */
+const BLOCKED_CYRILLIC_TERMS = [
+  'сука', 'блять', 'блядь', 'хуй', 'пизда', 'ебан', 'ёбан', 'член', 'мудак', 'долбоеб',
 ];
 
 export const RATE_LIMIT_RULES = {
@@ -170,20 +206,37 @@ export function isE2eRateRelaxed(env: {
   );
 }
 
-/** Normalize Unicode and strip Vietnamese diacritics for moderation matching (docs/40). */
+/** Normalize Unicode, strip Vietnamese diacritics, fold homoglyphs and common leetspeak (docs/40, DIA-188). */
 export function normalizeForModeration(input: string): string {
   return input
     .normalize('NFKD')
     .replace(DIACRITICS_RE, '')
-    .replace(/đ/gi, 'd')
     .toLowerCase()
+    .replace(/đ/g, 'd')
+    .replace(HOMOGLYPH_RE, (ch) => MODERATION_HOMOGLYPHS[ch] ?? ch)
+    .replace(LEET_RE, (ch) => MODERATION_LEET_MAP[ch] ?? ch)
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 export function containsBlockedTerm(input: string): boolean {
-  const normalized = ` ${normalizeForModeration(input)} `;
-  return BLOCKED_TERMS_NORMALIZED.some((term) => normalized.includes(term));
+  const normalized = normalizeForModeration(input);
+  const padded = ` ${normalized.replace(/[^a-z]+/g, ' ').trim()} `;
+  if (BLOCKED_PHRASES_NORMALIZED.some((phrase) => padded.includes(` ${phrase} `))) return true;
+  for (const pattern of SHORT_TERM_PATTERNS.values()) {
+    if (pattern.test(normalized)) return true;
+  }
+  // Drop separators so inserted spaces, dots and punctuation collapse onto the canonical
+  // terms; `1` is expanded to both `i` and `l` (`d1t m3` → `ditme`, `v1` → `vl`).
+  const kept = normalized.replace(/[^a-z1]+/g, '').replace(LEET_RE, (ch) => MODERATION_LEET_MAP[ch] ?? ch);
+  const compacts = [kept.replace(/1/g, 'i'), kept.replace(/1/g, 'l')];
+  if (BLOCKED_COMPACT_TERMS.some((term) => compacts.some((compact) => compact.includes(term)))) return true;
+  const cyrillic = input
+    .normalize('NFKD')
+    .replace(DIACRITICS_RE, '')
+    .toLowerCase()
+    .replace(/[^а-яё]+/g, '');
+  return BLOCKED_CYRILLIC_TERMS.some((term) => cyrillic.includes(term));
 }
 
 export interface SanitizeResult {

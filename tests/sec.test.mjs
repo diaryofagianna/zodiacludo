@@ -12,6 +12,7 @@ import {
   E2E_RATE_LIMIT_MULTIPLIER,
   RATE_LIMIT_RULES,
   RateLimiter,
+  containsBlockedTerm,
   generateResumeToken,
   hasClientSuppliedDice,
   hashIpForRateLimit,
@@ -21,6 +22,7 @@ import {
   isE2eRateRelaxed,
   isWorkerFlagEnabled,
   isWorkerOriginGatedRoute,
+  normalizeForModeration,
   normalizeRoomCode,
   redactForLog,
   sanitizeChatText,
@@ -1027,6 +1029,105 @@ await check('test-sec-037 [req-sec-005][req-sec-002]: dev-only E2E rate relaxati
   assert.equal(bodies.at(-1).relaxed, false, 'no localhost flag → never relaxed');
   await checkGlobalRateLimit({ RATE_SHARD: namespace }, 'x', 'create');
   assert.equal(bodies.at(-1).relaxed, false, 'production env → never relaxed');
+});
+
+check('test-sec-039 [DIA-188][req-sec-005][req-sec-006]: chat and reaction limits check both IP and guestId, so a second guest on a capped IP is refused', () => {
+  const t = 1_700_000_000_000;
+  const makeRoom = (code, sharedIp, guestIp = sharedIp) => {
+    const room = new RoomCore(code);
+    const hello = (conn, intent, guestId, ip, at) =>
+      room.handleRawMessage(
+        conn,
+        JSON.stringify({
+          v: 2,
+          type: 'hello',
+          roomCode: code,
+          intent,
+          guestId,
+          clientVersion: '1.1.0',
+          rulesVersion: RULES_VERSION,
+        }),
+        ip,
+        at,
+      );
+    hello('c0', 'create', 'g0', sharedIp, t);
+    hello('c1', 'join', 'g1', guestIp, t + 1);
+    return room;
+  };
+  const chat = (room, conn, cmdId, at) =>
+    room.handleRawMessage(conn, JSON.stringify({ v: 2, type: 'chat', cmdId, text: 'hello' }), 'ip-shared', at);
+  const reaction = (room, conn, cmdId, at) =>
+    room.handleRawMessage(conn, JSON.stringify({ v: 2, type: 'reaction', cmdId, emoji: '👍' }), 'ip-shared', at);
+
+  // chat_10s = 5/10s: seat 0 (guest g0) fills the shared IP bucket.
+  const chatRoom = makeRoom('CHT288', 'ip-shared');
+  for (let i = 0; i < RATE_LIMIT_RULES.chat_10s.limit; i++) {
+    assert.equal(chat(chatRoom, 'c0', `chat-${i}`, t + 2 + i).broadcast[0]?.type, 'chat', `chat ${i + 1} allowed`);
+  }
+  // A different guestId on the same IP previously opened a fresh guestId bucket and
+  // bypassed the IP cap; checkActorRate checks the IP bucket first.
+  const chatBypass = chatRoom.handleRawMessage(
+    'c1',
+    JSON.stringify({ v: 2, type: 'chat', cmdId: 'chat-rotated', text: 'hello' }),
+    'ip-shared',
+    t + 8,
+  );
+  assert.equal(chatBypass.direct[0]?.code, 'rate_limited', 'fresh guestId on a capped IP is blocked');
+  assert.ok(chatBypass.direct[0].retryAfter > 0, 'rate_limited carries retryAfter');
+
+  // reaction_10s = 10/10s: same dual-key rule.
+  const reactionRoom = makeRoom('RCT288', 'ip-shared');
+  for (let i = 0; i < RATE_LIMIT_RULES.reaction_10s.limit; i++) {
+    assert.equal(reaction(reactionRoom, 'c0', `react-${i}`, t + 2 + i).broadcast[0]?.type, 'reaction', `reaction ${i + 1} allowed`);
+  }
+  const reactionBypass = reaction(reactionRoom, 'c1', 'react-rotated', t + 13);
+  assert.equal(reactionBypass.direct[0]?.code, 'rate_limited', 'reaction fresh guestId on a capped IP is blocked');
+
+  // A client on another IP is unaffected by the shared-IP cap.
+  const otherIpRoom = makeRoom('NTH288', 'ip-shared', 'ip-other');
+  for (let i = 0; i < RATE_LIMIT_RULES.chat_10s.limit; i++) {
+    assert.equal(chat(otherIpRoom, 'c0', `ochat-${i}`, t + 2 + i).broadcast[0]?.type, 'chat');
+  }
+  const otherIp = otherIpRoom.handleRawMessage(
+    'c1',
+    JSON.stringify({ v: 2, type: 'chat', cmdId: 'ochat-other', text: 'hello' }),
+    'ip-other',
+    t + 8,
+  );
+  assert.equal(otherIp.broadcast[0]?.type, 'chat', 'an unrelated IP keeps its own budget');
+});
+
+check('test-sec-040 [DIA-188][req-sec-004][req-sec-006]: expanded blocklist catches separator, diacritic, leet and homoglyph evasion without false positives', () => {
+  const blocked = [
+    'địt mẹ', 'ĐỊT MẸ', 'dịt mé', 'dit me', 'd.i.t m.e', 'd-i-t m-e',
+    'd ị t  m ẹ', 'd1t m3', 'f u c k', 'f*u*c*k', 'F.U.C.K',
+    'dm', 'd.m', 'd m', 'd*m', 'vl', 'v.l', 'v l', 'v1',
+    'vãi lồn', 'vãi loz', 'сука', 'с у к а', 'cука', 'блять', 'б л я т ь',
+  ];
+  for (const text of blocked) {
+    assert.equal(containsBlockedTerm(text), true, `must block: ${text}`);
+    assert.equal(sanitizeChatText(text).reason, 'blocked_term', `sanitize must reject: ${text}`);
+  }
+  const allowed = [
+    'Xin chào!', 'Chúc mừng bạn thắng ván này', 'admin', 'dim light',
+    'Huy và Huỳnh cùng chơi', 'Tôi tên là Dmytro', 'video call', 'điểm số rất cao',
+  ];
+  for (const text of allowed) {
+    assert.equal(containsBlockedTerm(text), false, `false positive: ${text}`);
+    assert.equal(sanitizeChatText(text).ok, true, `sanitize must accept: ${text}`);
+  }
+  assert.equal(normalizeForModeration('ĐỊT MẸ'), 'dit me');
+});
+
+check('test-sec-041 [DIA-188][req-sec-006]: operator runbook for reports_open and 7-day report handling exists in docs/40 and docs/41', () => {
+  const docs40 = fs.readFileSync(path.resolve('docs/40-security-fair-play-privacy.md'), 'utf8');
+  const docs41 = fs.readFileSync(path.resolve('docs/41-operations-delivery.md'), 'utf8');
+  assert.ok(docs41.includes('<a id="runbook-p2-bao-cao"></a>'), 'docs/41 keeps the p2 report runbook anchor');
+  assert.match(docs41, /SELECT count\(\*\) AS reports_open FROM reports WHERE status = 'open'/);
+  assert.match(docs41, /created_at < .*7/);
+  assert.match(docs41, /UPDATE reports SET status = '(actioned|dismissed)'/);
+  assert.match(docs40, /7 ngày/);
+  assert.match(docs40, /report_1m/);
 });
 
 console.log(`\nsec.test.mjs: ${passed} passed`);

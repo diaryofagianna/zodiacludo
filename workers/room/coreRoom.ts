@@ -195,9 +195,9 @@ export class RoomCore extends RoomCoreGameplay {
       case 'leave':
         return this.handleLeave(ctx, msg, nowMs);
       case 'chat':
-        return this.handleChat(ctx, msg, clientIpKey, nowMs);
+        return this.handleChat(ctx, msg, nowMs);
       case 'reaction':
-        return this.handleReaction(ctx, msg, clientIpKey, nowMs);
+        return this.handleReaction(ctx, msg, nowMs);
       case 'report':
         return this.handleReport(ctx, msg, nowMs);
       default:

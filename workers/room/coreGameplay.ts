@@ -354,7 +354,6 @@ export class RoomCoreGameplay extends RoomCoreState {
   protected handleChat(
     ctx: ConnectionContext,
     msg: Extract<ClientToServerMessage, { type: 'chat' }>,
-    clientIpKey: string,
     nowMs: number,
   ): RoomActionOutcome {
     // `chat` kill switch (docs/41). Uses an existing v2 code so the frozen
@@ -368,7 +367,7 @@ export class RoomCoreGameplay extends RoomCoreState {
     const cached = this.getDedupe(msg.cmdId, nowMs);
     if (cached) return { ...this.emptyOutcome(false), direct: cached };
 
-    const rate = this.rateLimiter.check(ctx.guestId ?? clientIpKey, 'chat_10s', nowMs);
+    const rate = this.checkActorRate(ctx.guestId, ctx.clientIpKey, 'chat_10s', nowMs);
     if (!rate.allowed) {
       return {
         ...this.emptyOutcome(false),
@@ -421,13 +420,12 @@ export class RoomCoreGameplay extends RoomCoreState {
   protected handleReaction(
     ctx: ConnectionContext,
     msg: Extract<ClientToServerMessage, { type: 'reaction' }>,
-    clientIpKey: string,
     nowMs: number,
   ): RoomActionOutcome {
     const cached = this.getDedupe(msg.cmdId, nowMs);
     if (cached) return { ...this.emptyOutcome(false), direct: cached };
 
-    const rate = this.rateLimiter.check(ctx.guestId ?? clientIpKey, 'reaction_10s', nowMs);
+    const rate = this.checkActorRate(ctx.guestId, ctx.clientIpKey, 'reaction_10s', nowMs);
     if (!rate.allowed) {
       return {
         ...this.emptyOutcome(false),

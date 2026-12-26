@@ -215,8 +215,39 @@ Cấu hình cảnh báo dạng mã nguồn nằm ở [`config/slo-alerts.json`](
 | mức | điều kiện | thao tác đầu tiên | ngưỡng leo thang |
 | --- | --- | --- | --- |
 | p2 độ trễ | p95 > 800 ms trong 10 phút | so sánh `k6` p95 prod (baseline 19 ms); kiểm load REGION và `do_errors`; nếu > 1 giây hoặc reconnect > 20% thì mở sev-2 | > 1 giây trong 5 phút → áp [p1 availability](#runbook-p1-availability) |
-| p2 báo cáo | hàng đợi `reports_open` > 50 | tắt chat `wrangler deploy --config /tmp/wrangler.ci.toml --var CHAT_ENABLED:false` (đã diễn tập), dọn hàng đợi, bật lại khi dưới 50 | quá 1 ngày chưa xử lý → sev-2 |
+| p2 báo cáo | hàng đợi `reports_open` > 50 | xem [runbook p2 báo cáo](#runbook-p2-bao-cao): tắt chat `wrangler deploy --config /tmp/wrangler.ci.toml --var CHAT_ENABLED:false` (đã diễn tập), dọn hàng đợi, bật lại khi dưới 50 | quá 1 ngày chưa xử lý → sev-2 |
 | p3 reconnect | tỷ lệ reconnect > 10% trong 1 tuần | kiểm `ws_errors`, clock offset EWMA và `session_replaced`; nếu availability < 99% trong 5 phút → [p1 availability](#runbook-p1-availability) | > 20% → sev-2 |
+
+### runbook p2 báo cáo <a id="runbook-p2-bao-cao"></a>
+
+Người vận hành duy nhất (`diaryofagianna`) xử lý báo cáo chat trong **7 ngày** (docs/40, `req-sec-006`). `scripts/monitor-slo.mjs` (job `d1` của `slo-monitor.yml`, 5 phút/lần) đã tính `reports_open` và mở issue `p2-reports` khi > 50; dùng các truy vấn D1 sau để xem và dọn hàng đợi (thay `<now_ms>` bằng `date +%s` × 1000, `<now-7d>` = `<now_ms> - 604800000`):
+
+```bash
+# 1. Đếm hàng đợi (đúng với metric reports_open của monitor)
+npx wrangler d1 execute DB --remote --command \
+  "SELECT count(*) AS reports_open FROM reports WHERE status = 'open'"
+
+# 2. Lấy báo cáo cũ nhất trước, đánh dấu các báo cáo quá hạn 7 ngày
+npx wrangler d1 execute DB --remote --command \
+  "SELECT id, category, created_at, message_seq, substr(message_text, 1, 120) AS snippet \
+   FROM reports WHERE status = 'open' AND created_at < <now-7d> \
+   ORDER BY created_at ASC LIMIT 50"
+
+# 3. Đóng từng báo cáo sau khi xem nội dung tin bị báo cáo (ghi lý do, người thực hiện, thời điểm vào audit)
+npx wrangler d1 execute DB --remote --command \
+  "UPDATE reports SET status = 'actioned', resolved_at = <now_ms> WHERE id = '<report_id>'"
+# hoặc bỏ qua báo cáo sai:
+npx wrangler d1 execute DB --remote --command \
+  "UPDATE reports SET status = 'dismissed', resolved_at = <now_ms> WHERE id = '<report_id>'"
+
+# 4. Rà soát báo cáo sai lặp lại (lạm dụng nút báo cáo) trong 7 ngày gần nhất
+npx wrangler d1 execute DB --remote --command \
+  "SELECT reporter_id, count(*) AS dismissed FROM reports \
+   WHERE status = 'dismissed' AND created_at >= <now-7d> \
+   GROUP BY reporter_id ORDER BY dismissed DESC LIMIT 20"
+```
+
+Quy trình: nếu `reports_open` > 50 hoặc có báo cáo quá 7 ngày chưa xử lý thì **tắt chat trước** (`CHAT_ENABLED:false`, đã diễn tập), xử lý theo thứ tự `created_at` cũ nhất, rồi bật lại khi `reports_open` < 50. Quá 1 ngày kể từ cảnh báo mà chưa xử lý → mở sev-2. Báo cáo bị bỏ qua (`dismissed`) lặp nhiều lần từ cùng `reporter_id` bị giới hạn bởi `report_1m` (10 lần/phút, kiểm cả băm IP lẫn guest id); nếu vẫn lạm dụng thì áp mute/ban 24 giờ hoặc 7 ngày theo [hình phạt ở docs/40](40-security-fair-play-privacy.md#hình-phạt) với lý do và audit đầy đủ, không tiết lộ danh tính người báo. Hàng đợi đã đóng giữ 90 ngày rồi mới bị sweep.
 
 ### runbook p2 sao lưu D1 <a id="runbook-p2-sao-luu-d1"></a>
 
@@ -446,3 +477,4 @@ suy giảm chất lượng (req-cli-006, DIA-85): lúc chạy, cảnh tự đo f
 | 2026-12-25 | DIA-129 (SLI thật): migration `0005` thêm `slo_samples`; `workers/room/sloMetrics.ts` gộp bucket 5 phút/phòng (command_success_rate, histogram độ trễ p95, reconnect success/failure) rồi flush về D1 khi bucket cuộn/alarm/close; `coreRoom.ts` đánh dấu `reconnectAttempt` trên mọi nhánh resume; `slo-monitor.yml` + `monitor-slo.mjs` đánh giá đủ 6/6 rule từ số liệu thật; 8 ngày retention qua cron, `test-perf-003` lên 11 check | diaryofagianna |
 | 2026-12-26 | DIA-141: kiểm chứng a-001..a-005 bằng dữ liệu — a-001 sai cho tải liên tục (2 rows written/khung, 100 phòng hết hạn mức rows written 100.000/ngày sau 12,5 phút; Workers Paid ~$303,93/tháng cho 24/7), a-002 xác nhận bằng snapshot thiết bị, a-003..a-005 chưa đủ dữ liệu; thêm `config/free-plan-limits.json`, `scripts/measure-room-cost.mjs`, `reports/room-cost-2026-12-26.json`, `test-perf-004`; `req-ops-006` → `test-perf-004` | diaryofagianna |
 | 2026-12-26 | đo độ lệch schedule `d1-backup`: cron `30 3 * * *` nhưng `created_at` rơi +7h09/+7h18/+7h27 ở ba kỳ 12-23..12-25 với queue delay = 0 → trễ ở tầng scheduler GitHub (không phải runner, không phải múi giờ); đối chứng `slo-monitor` (`*/5`) chỉ giao 4/≈285 kỳ trong 24 h; khoảng hai bản liên tiếp 24h08m nên RPO 24 h dôi ~9 phút, ghi bullet độ lệch schedule trong mục sao lưu và để ngỏ kiểm tra độ tươi run backup 30 h | diaryofagianna |
+| 2026-12-26 | DIA-188 (risk-009): thêm [runbook p2 báo cáo](#runbook-p2-bao-cao) với truy vấn `reports_open`, báo cáo quá hạn 7 ngày, đóng `actioned`/`dismissed` có audit và rà soát báo cáo sai lặp lại; chat/reaction/báo cáo đều dùng `checkActorRate` hai khoá, blocklist chặn biến thể lách (`test-sec-039/040/041`) | diaryofagianna |
