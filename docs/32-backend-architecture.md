@@ -342,7 +342,7 @@ con số **must** được xác thực bằng load test trước phát hành.
 | req-be-005 | quyết định bot ghi event kèm `reason` | dự kiến: unit-043 |
 | req-be-006 | deadline lượt do server đặt | test-e2e-007 |
 | req-be-007 | giữ chỗ 45 giây và 60 giây do server | test-e2e-008 |
-| req-be-008 | 100 phòng đồng thời | dự kiến: perf-005 |
+| req-be-008 | 100 phòng đồng thời | dự kiến: load-005 |
 | req-be-009 | không dùng kv hoặc d1 để tra mã phòng | test-sec-028; dự kiến: unit-044 |
 | req-be-010 | phòng đóng sau retention, do bị xoá | dự kiến: unit-045 |
 | req-be-011 | điều kiện tính điểm đúng | test-unit-046 |
@@ -384,4 +384,4 @@ bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. nh�
 | 2026-12-24 | P1 bảo mật/tải: mở rộng shard sang `auth_start`, POST `/api/auth/*` đổi phiên bắt buộc JSON, bot lỗi lùi alarm 250 ms→30 s; tách delta chat `room_chat_v1`, giới hạn replay `match_events` 5000 dòng và cache leaderboard 30/60 giây (`test-sec-031/032/034/035`, `test-e2e-033/035`) | diaryofagianna |
 | 2026-12-25 | bảng yêu cầu backend: 4 ô hạ xuống `dự kiến:`, 3 ô repoint sang test thật đang claim cùng req (`req-be-001`→`test-e2e-016`, `req-be-002`→`test-e2e-017`, `req-be-009`→`test-sec-028`) và vẫn giữ ô `dự kiến` cho phần chưa phủ; cổng `check:trace:audit` phủ tài liệu này | diaryofagianna |
 | 2026-12-26 | DIA-141: thêm ghi chú đo được dưới bảng chi phí room do — bảng bỏ sót khoản rows written của durable object: mỗi khung client ghi 1 `put` (`room_state_v2`) + 1 `setAlarm` = 2 rows written, nên 100 phòng × 40 khung/phút cần 11,52 triệu rows/ngày, gấp 115 lần hạn mức gói miễn phí và hết sau 12,5 phút; duration vẫn đạt (28,4% hạn mức); giả định a-001 và quyết định chi phí dẫn ở `61` và `41` | diaryofagianna |
-| 2026-12-26 | DIA-141: `req-be-008` giữ id dự kiến mới `perf-005` thay `perf-003` (id đó do `test-perf-003` của SLO nắm); hạn mức gói miễn phí đo được ở `test-perf-004` ghi trong `41` và `61` | diaryofagianna |
+| 2026-12-26 | DIA-141: `req-be-008` đổi id dự kiến từ `perf-003` sang `load-005` — `perf-003` do `test-perf-003` của SLO nắm, còn tải 100 phòng thuộc tầng `load` (k6, trước release) theo bảng tầng ở `50`; hạn mức gói miễn phí đo được ở `test-perf-004` ghi trong `41` và `61` | diaryofagianna |
