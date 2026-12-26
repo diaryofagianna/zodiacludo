@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "checkedOn": "2026-12-26",
+  "note": "Giới hạn gói miễn phí của Cloudflare đọc từ tài liệu chính thức ngày 2026-12-26 (DIA-141). Sửa số ở đây phải sửa cả ngày kiểm và nguồn; test-perf-004 chặn lệch với docs/61 và reports/room-cost-2026-12-26.json.",
+  "sources": {
+    "durableObjectsPricing": "https://developers.cloudflare.com/durable-objects/platform/pricing/",
+    "durableObjectsLimits": "https://developers.cloudflare.com/durable-objects/platform/limits/",
+    "workersLimits": "https://developers.cloudflare.com/workers/platform/limits/",
+    "workersPricing": "https://developers.cloudflare.com/workers/platform/pricing/"
+  },
+  "workersFree": {
+    "requestsPerDay": 100000
+  },
+  "durableObjectsFree": {
+    "requestsPerDay": 100000,
+    "durationGbSecondsPerDay": 13000,
+    "rowsReadPerDay": 5000000,
+    "rowsWrittenPerDay": 100000,
+    "storageGbTotal": 5,
+    "websocketMessageBillingRatio": 20,
+    "setAlarmCountsAsRowWritten": true,
+    "sqliteStorageBillingStartsOn": "2026-01-07"
+  },
+  "workersPaid": {
+    "minimumMonthlyUsd": 5,
+    "requestsIncludedPerMonth": 10000000,
+    "requestsOverageUsdPerMillion": 0.3
+  },
+  "durableObjectsPaid": {
+    "requestsIncludedPerMonth": 1000000,
+    "requestsOverageUsdPerMillion": 0.15,
+    "durationIncludedGbSecondsPerMonth": 400000,
+    "durationOverageUsdPerMillionGbSeconds": 12.5,
+    "rowsWrittenIncludedPerMonth": 50000000,
+    "rowsWrittenOverageUsdPerMillion": 1
+  },
+  "referenceLoad": {
+    "note": "Ước lượng của docs/32 cho 100 phòng đồng thời, 4 người: ~40 khung DO/phòng/phút, ~4 request worker/phòng/phút; thời lượng DO mục tiêu < 20% thời lượng phòng. Đây là ước lượng thiết kế, chưa phải số đo production. Thời gian xử lý mỗi khung đo được 2,5-2,6 ms ở trạng thái ổn định (200 lượt) trong Node; ngân sách duration dùng 5 ms cho an toàn.",
+    "rooms": 100,
+    "messagesPerRoomPerMinute": 40,
+    "workerRequestsPerRoomPerMinute": 4,
+    "durationShareTarget": 0.2,
+    "handlerMsPerFrameForBudget": 5
+  },
+  "roomObject": {
+    "memoryGb": 0.128,
+    "note": "DO được tính 128 MB cho mỗi đối tượng (footnote 5 trang giá Durable Objects)."
+  }
+}
