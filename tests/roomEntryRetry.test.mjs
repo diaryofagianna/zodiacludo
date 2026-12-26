@@ -11,6 +11,8 @@ import {
   getHttpAttemptTimeoutMs,
   getRetryBackoffMs,
   isRetryableRoomEntryFailure,
+  shouldShowWakingNotice,
+  WAKING_NOTICE_DELAY_MS,
 } from '../src/game/roomEntryRetry.ts';
 
 let passed = 0;
@@ -130,6 +132,17 @@ test('[r-adr-0029] isRetryableRoomEntryFailure classifies network, 429, 5xx, bar
       false
     );
   }
+});
+
+test('test-unit-091 [DIA-189][req-cli-015] cold-start notice appears only after WAKING_NOTICE_DELAY_MS (src/game/roomEntryRetry.ts)', () => {
+  assert.equal(WAKING_NOTICE_DELAY_MS, 3_500);
+  assert.equal(shouldShowWakingNotice(0), false);
+  assert.equal(shouldShowWakingNotice(3_499), false);
+  assert.equal(shouldShowWakingNotice(3_500), true);
+  assert.equal(shouldShowWakingNotice(4_000), true);
+  assert.equal(shouldShowWakingNotice(COLD_START_BUDGET_MS), true);
+  assert.equal(shouldShowWakingNotice(NaN), false);
+  assert.equal(shouldShowWakingNotice(Infinity), false);
 });
 
 console.log(`\n${passed} roomEntryRetry tests passed`);

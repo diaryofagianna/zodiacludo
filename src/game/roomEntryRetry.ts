@@ -9,6 +9,14 @@ export const WS_ENTRY_REPLY_TIMEOUT_MS = 25_000;
 export const HTTP_ENTRY_ATTEMPT_TIMEOUT_MS = 25_000;
 export const WAKING_NOTICE_DELAY_MS = 3_500;
 
+/** Sau 3,5 s chờ kết nối, hiện thông báo "đang đánh thức máy chủ" (DIA-189). */
+export function shouldShowWakingNotice(
+  elapsedMs: number,
+  delayMs = WAKING_NOTICE_DELAY_MS,
+): boolean {
+  return Number.isFinite(elapsedMs) && Number.isFinite(delayMs) && elapsedMs >= delayMs;
+}
+
 export const RETRY_BACKOFF_SCHEDULE_MS = [1_500, 3_000, 5_000, 8_000] as const;
 
 const RETRYABLE_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);

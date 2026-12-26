@@ -12,6 +12,7 @@ import {
 } from '../game/netClient.ts';
 import {
   COLD_START_BUDGET_MS,
+  WAKING_NOTICE_DELAY_MS,
   createRoomRequestId,
   getHttpAttemptTimeoutMs,
   getRetryBackoffMs,
@@ -95,6 +96,8 @@ export function useOnlineRoom({
   const [clientId, setClientId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
+  const [serverWaking, setServerWaking] = useState(false);
+  const wakingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [resumableRoom, setResumableRoom] = useState<string | null>(
     () => readResume()?.roomCode ?? null
   );
@@ -113,6 +116,25 @@ export function useOnlineRoom({
   onGameStateRef.current = onGameState;
   onMatchEndedRef.current = onMatchEnded;
 
+  const clearWakingNotice = useCallback(() => {
+    if (wakingTimerRef.current !== null) {
+      clearTimeout(wakingTimerRef.current);
+      wakingTimerRef.current = null;
+    }
+    setServerWaking(false);
+  }, []);
+
+  const startWakingNotice = useCallback(() => {
+    if (wakingTimerRef.current !== null) clearTimeout(wakingTimerRef.current);
+    setServerWaking(false);
+    // Bắt đầu tính từ lúc mở phòng (kể cả preflight HTTP): Worker/DO nguội có thể
+    // mất 45–105 s để đánh thức; sau 3,5 s hiện thông báo thay vì spinner vô nghĩa.
+    wakingTimerRef.current = setTimeout(() => {
+      wakingTimerRef.current = null;
+      setServerWaking(true);
+    }, WAKING_NOTICE_DELAY_MS);
+  }, []);
+
   const disconnect = useCallback(() => {
     clientRef.current?.disconnect();
     clientRef.current = null;
@@ -120,9 +142,13 @@ export function useOnlineRoom({
     setMySeat(null);
     setClientId('');
     setConnecting(false);
-  }, []);
+    clearWakingNotice();
+  }, [clearWakingNotice]);
 
-  useEffect(() => () => clientRef.current?.disconnect(), []);
+  useEffect(() => () => {
+    clientRef.current?.disconnect();
+    if (wakingTimerRef.current !== null) clearTimeout(wakingTimerRef.current);
+  }, []);
 
   const open = useCallback(
     async (
@@ -133,6 +159,7 @@ export function useOnlineRoom({
       clientRef.current?.disconnect();
       setError(null);
       setConnecting(true);
+      startWakingNotice();
       setLastMatchEnded(null);
       const guestId = loadOrCreateGuestId();
       setClientId(guestId);
@@ -194,7 +221,10 @@ export function useOnlineRoom({
         webSocketFactory,
         onStatusChange: (next) => {
           setStatus(next);
-          if (next === 'connected' || next === 'disconnected') setConnecting(false);
+          if (next === 'connected' || next === 'disconnected') {
+            setConnecting(false);
+            clearWakingNotice();
+          }
         },
         onWelcome: (msg) => {
           setMySeat(msg.seat);
@@ -264,7 +294,7 @@ export function useOnlineRoom({
       clientRef.current = client;
       client.connect();
     },
-    [apiBaseUrl, playerName, webSocketFactory, wsBaseUrl]
+    [apiBaseUrl, clearWakingNotice, playerName, startWakingNotice, webSocketFactory, wsBaseUrl]
   );
 
   const createRoom = useCallback(
@@ -318,6 +348,7 @@ export function useOnlineRoom({
     clientId,
     error,
     connecting,
+    serverWaking,
     resumableRoom,
     lastMatchEnded,
     rollSignal,

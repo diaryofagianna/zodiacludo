@@ -814,4 +814,98 @@ await check('test-unit-090 [req-cli-001] stack client theo adr-0001/adr-0049: re
   assert.ok(lines49[4].startsWith('| approved |'), 'ADR-0049 o trang thai approved');
 });
 
+await check('test-unit-092 [DIA-189][req-proto-007] netClient: reconnect backoff resets only after welcome, not on open (src/game/netClient.ts)', () => {
+  class MockWebSocket {
+    constructor(url, protocol) {
+      this.url = url;
+      this.protocol = protocol;
+      this.readyState = 1;
+      this.sent = [];
+      this.onopen = null;
+      this.onmessage = null;
+      this.onclose = null;
+      this.onerror = null;
+    }
+    send(data) {
+      this.sent.push(JSON.parse(data));
+    }
+    close() {
+      this.readyState = 3;
+    }
+    emitOpen() {
+      this.onopen?.({});
+    }
+    emitMessage(obj) {
+      this.onmessage?.({ data: JSON.stringify(obj) });
+    }
+  }
+  const originalSetTimeout = globalThis.setTimeout;
+  let clock = 1000;
+  const scheduled = [];
+  globalThis.setTimeout = (fn, delay) => {
+    scheduled.push({ fn, delay });
+    return scheduled.length;
+  };
+  let current = null;
+  const sockets = [];
+  const client = new ZodiacNetClient({
+    wsBaseUrl: 'wss://api.example',
+    roomCode: 'k7m2qx',
+    intent: 'join',
+    clientVersion: '1.2.0',
+    resumeToken: 'rt',
+    webSocketFactory: (url, proto) => {
+      current = new MockWebSocket(url, proto);
+      sockets.push(current);
+      return current;
+    },
+    now: () => clock,
+    random: () => 0.5,
+  });
+  try {
+    client.connect();
+    current.emitOpen();
+    current.emitMessage({ v: 2, type: 'error', code: 'rate_limited', message: 'slow down' });
+    current.onclose?.({ code: 1006 });
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0].delay, 1000);
+    clock += 1000;
+    scheduled[0].fn();
+    current.emitOpen();
+    assert.equal(sockets.length, 2);
+    current.onclose?.({ code: 1006 });
+    assert.equal(scheduled.length, 2);
+    assert.equal(scheduled[1].delay, 2000, 'non-terminal rejected handshake must not restart backoff');
+    clock += 2000;
+    scheduled[1].fn();
+    current.emitOpen();
+    current.emitMessage({ v: 2, type: 'welcome', matchId: 'm1', seat: 0, seq: 1, resumeToken: 'rt', room: {} });
+    assert.equal(client.getStatus(), 'connected');
+    current.onclose?.({ code: 1006 });
+    assert.equal(scheduled.length, 3);
+    assert.equal(scheduled[2].delay, 1000, 'welcome resets backoff');
+  } finally {
+    client.disconnect();
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
+
+check('test-unit-093 [DIA-189][req-cli-015] cold-start notice wiring and dead-prop cleanup in App (src/App.tsx)', () => {
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const hook = readFileSync(new URL('../src/hooks/useOnlineRoom.ts', import.meta.url), 'utf8');
+  const overlays = readFileSync(new URL('../src/components/ScreenOverlays.tsx', import.meta.url), 'utf8');
+  const lobby = readFileSync(new URL('../src/components/screens/LobbyScreen.tsx', import.meta.url), 'utf8');
+  const hud = readFileSync(new URL('../src/components/PlayingHud.tsx', import.meta.url), 'utf8');
+  assert.ok(hook.includes('WAKING_NOTICE_DELAY_MS'), 'hook uses the shared 3.5s delay');
+  assert.ok(hook.includes('serverWaking'), 'hook exposes serverWaking');
+  assert.ok(app.includes('serverWaking={online.serverWaking}'), 'App wires serverWaking from hook');
+  assert.ok(!app.includes('serverWaking={false}'), 'no hardcoded serverWaking');
+  assert.ok(!app.includes('onConfigureRoomSeat={noop}'), 'no dead onConfigureRoomSeat prop');
+  assert.ok(!app.includes('rollingAnim={false}'), 'no dead rollingAnim prop');
+  assert.ok(!overlays.includes('onConfigureRoomSeat'), 'ScreenOverlays drops dead prop');
+  assert.ok(!lobby.includes('onConfigureRoomSeat'), 'LobbyScreen drops dead prop');
+  assert.ok(!hud.includes('rollingAnim'), 'PlayingHud drops dead prop');
+  assert.ok(lobby.includes('serverWaking'), 'LobbyScreen shows waking notice');
+});
+
 console.log(`\n${passed} client logic tests passed`);

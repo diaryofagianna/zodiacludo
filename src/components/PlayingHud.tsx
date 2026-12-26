@@ -46,7 +46,6 @@ interface PlayingHudProps {
   mySeat: SeatIndex | null;
   canHumanAct: boolean;
   showTwoDice: boolean;
-  rollingAnim: boolean;
   selectedHorse: { seat: SeatIndex; horseId: number } | null;
   selectedDieFilter: number | null;
   onSelectDieFilter: React.Dispatch<React.SetStateAction<number | null>>;
@@ -93,7 +92,6 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
   mySeat,
   canHumanAct,
   showTwoDice,
-  rollingAnim,
   selectedHorse,
   selectedDieFilter,
   onSelectDieFilter,
@@ -600,7 +598,6 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
                     key={idx}
                     compact
                     value={val}
-                    rolling={rollingAnim}
                     used={isUsed}
                     active={isActive}
                     onClick={
@@ -634,7 +631,6 @@ const PlayingHud: React.FC<PlayingHudProps> = ({
               <button
                 type="button"
                 onClick={onRoll}
-                disabled={rollingAnim}
                 className="h-10 px-3.5 rounded-xl bg-[#C43C34] border border-[#321E14] text-[#FAF0DC] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 hover:bg-[#A93229] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Dices className="w-4 h-4 shrink-0" />

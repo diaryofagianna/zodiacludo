@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import type { SeatIndex } from '../game/boardGeometry.ts';
 import type { CharacterId } from '../game/characters.ts';
 import type { PlayerProfile } from '../game/playerProfile.ts';
-import type { BotDifficulty, DiceMode, PlayerConfig, SeatControl } from '../game/rules.ts';
+import type { BotDifficulty, DiceMode, PlayerConfig } from '../game/rules.ts';
 import type { RoomSnapshot, StartingSeatMode, TurnTimerSeconds } from '../game/protocol.ts';
 import { I18N, type Lang } from '../i18n.ts';
 import type { QualityTier } from '../perf/qualityGovernor.ts';
@@ -68,7 +68,6 @@ interface ScreenOverlaysProps {
   onJoinRoom: () => void;
   onLeaveRoom: () => void;
   onClaimSeat: (seat: SeatIndex) => void;
-  onConfigureRoomSeat: (seat: SeatIndex, control: SeatControl) => void;
   onSetRoomSeatCharacter: (seat: SeatIndex, character: CharacterId) => void;
   onSetRoomDiceMode: (mode: DiceMode) => void;
   onSetRoomSettings?: (settings: {
@@ -129,7 +128,6 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
   onJoinRoom,
   onLeaveRoom,
   onClaimSeat,
-  onConfigureRoomSeat,
   onSetRoomSeatCharacter,
   onSetRoomDiceMode,
   onSetRoomSettings,
@@ -277,8 +275,8 @@ export const ScreenOverlays: React.FC<ScreenOverlaysProps> = ({
                 seatCharacters={seatCharacters}
                 onlineError={onlineError}
                 connectionStatus={connectionStatus}
+                serverWaking={serverWaking}
                 onClaimSeat={onClaimSeat}
-                onConfigureRoomSeat={onConfigureRoomSeat}
                 onSetRoomSeatCharacter={onSetRoomSeatCharacter}
                 onSetRoomDiceMode={onSetRoomDiceMode}
                 onSetRoomSettings={onSetRoomSettings}

@@ -1136,7 +1136,7 @@ export const App: React.FC = () => {
           mySeat={online.mySeat}
           onlineError={onlineError}
           wsConnecting={online.connecting}
-          serverWaking={false}
+          serverWaking={online.serverWaking}
           connectionStatus={online.status}
           onlineEnabled={ONLINE_ENABLED}
           apiBaseUrl={ONLINE_API_BASE}
@@ -1147,7 +1147,6 @@ export const App: React.FC = () => {
           onJoinRoom={handleJoinRoom}
           onLeaveRoom={handleLeaveRoom}
           onClaimSeat={handleClaimSeat}
-          onConfigureRoomSeat={noop}
           onSetRoomSeatCharacter={handleSetRoomSeatCharacter}
           onSetRoomDiceMode={handleSetRoomDiceMode}
           onSetRoomSettings={handleSetRoomSettings}
@@ -1184,7 +1183,6 @@ export const App: React.FC = () => {
           mySeat={online.mySeat}
           canHumanAct={isOnlineMatch ? onlineCanAct : canHumanAct}
           showTwoDice={activePlayGame.diceMode === 'two'}
-          rollingAnim={false}
           selectedHorse={selectedHorse}
           selectedDieFilter={selectedDieFilter}
           onSelectDieFilter={(val) => {

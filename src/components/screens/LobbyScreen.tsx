@@ -3,7 +3,7 @@ import { Check, Copy, Play, Share2, Trash2 } from 'lucide-react';
 import { CLOCKWISE_SEATS, type SeatIndex } from '../../game/boardGeometry.ts';
 import type { CharacterId } from '../../game/characters.ts';
 import type { RoomSnapshot, StartingSeatMode, TurnTimerSeconds } from '../../game/protocol.ts';
-import type { BotDifficulty, DiceMode, SeatControl } from '../../game/rules.ts';
+import type { BotDifficulty, DiceMode } from '../../game/rules.ts';
 import { I18N, type Lang } from '../../i18n.ts';
 import { CharacterSelector } from '../CharacterSelector.tsx';
 import {
@@ -21,8 +21,8 @@ interface LobbyScreenProps {
   seatCharacters: Record<SeatIndex, CharacterId>;
   onlineError: string | null;
   connectionStatus?: ConnectionStatus;
+  serverWaking?: boolean;
   onClaimSeat: (seat: SeatIndex) => void;
-  onConfigureRoomSeat: (seat: SeatIndex, control: SeatControl) => void;
   onSetRoomSeatCharacter: (seat: SeatIndex, character: CharacterId) => void;
   onSetRoomDiceMode: (mode: DiceMode) => void;
   onSetRoomSettings?: (settings: {
@@ -48,8 +48,8 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
   seatCharacters,
   onlineError,
   connectionStatus,
+  serverWaking = false,
   onClaimSeat,
-  onConfigureRoomSeat,
   onSetRoomSeatCharacter,
   onSetRoomDiceMode,
   onSetRoomSettings,
@@ -180,6 +180,19 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
         </div>
       </div>
 
+      {serverWaking && connectionStatus !== 'connected' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="p-3 rounded-2xl bg-[#FAD282]/75 border border-[#321E14]/45 text-xs text-[#321E14]"
+        >
+          <div className="font-bold">{t.wakingServerTitle}</div>
+          <p className="mt-0.5 text-[11px] font-medium text-[#321E14]/85 leading-relaxed">
+            {t.wakingServerDesc}
+          </p>
+        </div>
+      )}
+
       {onlineError && (
         <div
           role="alert"
@@ -265,28 +278,6 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       className="min-h-[44px] px-2.5 py-1.5 rounded-xl bg-[#FAD282]/75 border border-[#321E14]/25 text-[11px] font-bold text-[#321E14] hover:bg-[#FAD282] cursor-pointer whitespace-nowrap"
                     >
                       {(info.botDifficulty ?? 'smart') === 'smart' ? t.botSmart : t.botCasual}
-                    </button>
-                  )}
-                  {isHost && !info.occupantClientId && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onConfigureRoomSeat(
-                          seat,
-                          info.control === 'human'
-                            ? 'bot'
-                            : info.control === 'bot'
-                              ? 'off'
-                              : 'human'
-                        )
-                      }
-                      className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#E8EFCF] border border-[#321E14]/25 text-xs font-bold text-[#321E14] hover:bg-[#FAD282] cursor-pointer whitespace-nowrap"
-                    >
-                      {info.control === 'human'
-                        ? t.seatWaitShort
-                        : info.control === 'bot'
-                          ? t.seatBotShort
-                          : t.seatOffShort}
                     </button>
                   )}
                 </div>

@@ -248,8 +248,8 @@ export class ZodiacNetClient {
     this.ws = socket;
 
     socket.onopen = () => {
-      this.reconnectAttempt = 0;
-      this.reconnectStartedAt = null;
+      // Backoff chỉ được reset sau `welcome`: handshake bị từ chối không terminal
+      // (vd. `rate_limited`) phải tiếp tục leo thổn backoff, không quay về 1 s (DIA-189).
       this.startPingLoop();
       this.sendRaw({
         v: PROTOCOL_VERSION,
@@ -480,6 +480,8 @@ export class ZodiacNetClient {
       this.matchId = msg.matchId;
       this.seatJoined = true;
       this.welcomed = true;
+      this.reconnectAttempt = 0;
+      this.reconnectStartedAt = null;
       this.setStatus('connected');
       // Commands issued while offline/connecting waited for this welcome; they go
       // out before the app enqueues any fresh onWelcome commands.

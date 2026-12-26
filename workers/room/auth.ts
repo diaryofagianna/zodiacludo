@@ -800,7 +800,59 @@ async function linkGuestToAccount(
   return 'linked';
 }
 
-async function verifyOidcIdToken(
+/** Short bounded JWKS cache (DIA-189): honours provider Cache-Control/Expires without unbounded TTL. */
+export const JWKS_CACHE_MIN_TTL_MS = 60_000;
+export const JWKS_CACHE_MAX_TTL_MS = 3_600_000;
+export const JWKS_CACHE_DEFAULT_TTL_MS = 300_000;
+
+interface JwksCacheEntry {
+  keys: Jwk[];
+  expiresAtMs: number;
+}
+const jwksCache = new Map<string, JwksCacheEntry>();
+
+/** Parse `max-age` (or `Expires`) into a clamped short TTL in ms. */
+export function parseJwksCacheTtlMs(
+  cacheControl: string | null,
+  expires: string | null = null,
+  nowMs = Date.now(),
+): number {
+  const maxAge = cacheControl?.match(/max-age\s*=\s*(\d+)/i)?.[1];
+  let ttlMs = typeof maxAge === 'string' ? Number(maxAge) * 1000 : NaN;
+  if (!Number.isFinite(ttlMs) && expires) {
+    const expiresMs = Date.parse(expires);
+    if (Number.isFinite(expiresMs)) ttlMs = expiresMs - nowMs;
+  }
+  if (!Number.isFinite(ttlMs)) {
+    ttlMs = /no-store|no-cache/i.test(cacheControl ?? '')
+      ? JWKS_CACHE_MIN_TTL_MS
+      : JWKS_CACHE_DEFAULT_TTL_MS;
+  }
+  return Math.min(JWKS_CACHE_MAX_TTL_MS, Math.max(JWKS_CACHE_MIN_TTL_MS, ttlMs));
+}
+
+async function fetchProviderJwks(
+  jwksUri: string,
+  fetchImpl: typeof fetch,
+  nowMs: number,
+  force = false,
+): Promise<Jwk[] | null> {
+  const cached = jwksCache.get(jwksUri);
+  if (!force && cached && cached.expiresAtMs > nowMs) return cached.keys;
+  const jwksRes = await fetchImpl(jwksUri);
+  if (!jwksRes.ok) return null;
+  const jwks = (await jwksRes.json()) as { keys?: Jwk[] };
+  const keys = Array.isArray(jwks.keys) ? jwks.keys : [];
+  const ttlMs = parseJwksCacheTtlMs(
+    jwksRes.headers.get('cache-control'),
+    jwksRes.headers.get('expires'),
+    nowMs,
+  );
+  jwksCache.set(jwksUri, { keys, expiresAtMs: nowMs + ttlMs });
+  return keys;
+}
+
+export async function verifyOidcIdToken(
   idToken: string,
   provider: OidcProviderId,
   clientId: string,
@@ -817,12 +869,18 @@ async function verifyOidcIdToken(
   }
   const kid = typeof header.kid === 'string' ? header.kid : '';
   if (!kid) return null;
-  const jwksRes = await fetchImpl(cfg.jwksUri);
-  if (!jwksRes.ok) return null;
-  const jwks = (await jwksRes.json()) as { keys?: Jwk[] };
-  const jwk = (jwks.keys ?? []).find((k) => k.kid === kid);
-  if (!jwk) return null;
-  const claims = await verifyCompactJwt(idToken, jwk, ['RS256', 'ES256']);
+  const verifyWithKeys = async (keys: Jwk[]) => {
+    const jwk = keys.find((k) => k.kid === kid);
+    return jwk ? verifyCompactJwt(idToken, jwk, ['RS256', 'ES256']) : null;
+  };
+  const cachedKeys = await fetchProviderJwks(cfg.jwksUri, fetchImpl, nowMs);
+  let claims = cachedKeys ? await verifyWithKeys(cachedKeys) : null;
+  if (!claims) {
+    // `kid` mới hoặc khoá public xoay mà vẫn dùng chung kid: xoá cache và thử lại đúng một lần.
+    jwksCache.delete(cfg.jwksUri);
+    const freshKeys = await fetchProviderJwks(cfg.jwksUri, fetchImpl, nowMs, true);
+    claims = freshKeys ? await verifyWithKeys(freshKeys) : null;
+  }
   if (!claims) return null;
   const nowSec = Math.floor(nowMs / 1000);
   if (claims.iss !== cfg.issuer) return null;

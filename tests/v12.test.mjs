@@ -15,6 +15,8 @@ import {
   ensureActiveSigningKey,
   generateSigningKeyPair,
   handleAuthRequest,
+  parseJwksCacheTtlMs,
+  verifyOidcIdToken,
   mergeGuestProfile,
   purgeDeletedAccounts,
   REFRESH_TOKEN_TTL_MS,
@@ -1168,6 +1170,48 @@ await check('test-sec-035 [r-adr-0008][req-ops-007]: leaderboard uses a short ed
   } finally {
     globalThis.caches = realCaches;
   }
+});
+
+await check('test-sec-038 [req-sec-008] OIDC JWKS is cached by Cache-Control TTL and refreshes on key rotation', async () => {
+  assert.equal(parseJwksCacheTtlMs('public, max-age=300'), 300_000);
+  assert.equal(parseJwksCacheTtlMs('public, max-age=0'), 60_000, 'TTL clamped to lower bound');
+  assert.equal(parseJwksCacheTtlMs('public, max-age=99999'), 3_600_000, 'TTL clamped to upper bound');
+  assert.equal(parseJwksCacheTtlMs('no-store'), 60_000, 'no-store clamps to short lower bound');
+  assert.equal(parseJwksCacheTtlMs(''), 300_000, 'default short TTL');
+
+  const withCacheHeader = (fetchImpl, onCerts) => async (url) => {
+    const res = await fetchImpl(url);
+    if (String(url).includes('/certs')) {
+      onCerts();
+      return new Response(res.body, {
+        status: res.status,
+        headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' },
+      });
+    }
+    return res;
+  };
+  const { fetchImpl } = await makeOidcFetch({ nonce: 'nonce-jwks' });
+  let jwksCalls = 0;
+  const cachedFetch = withCacheHeader(fetchImpl, () => { jwksCalls += 1; });
+  const tokenRes = await cachedFetch('https://oauth2.googleapis.com/token');
+  const { id_token: idToken } = await tokenRes.json();
+  const nowMs = Date.now();
+  assert.ok(await verifyOidcIdToken(idToken, 'google', 'google-client-id', 'nonce-jwks', nowMs, cachedFetch));
+  assert.equal(jwksCalls, 1);
+  assert.ok(await verifyOidcIdToken(idToken, 'google', 'google-client-id', 'nonce-jwks', nowMs + 60_000, cachedFetch));
+  assert.equal(jwksCalls, 1, 'repeated callbacks reuse cached JWKS');
+  assert.ok(await verifyOidcIdToken(idToken, 'google', 'google-client-id', 'nonce-jwks', nowMs + 301_000, cachedFetch));
+  assert.equal(jwksCalls, 2, 'JWKS refetched after TTL expiry');
+
+  const rotated = await makeOidcFetch({ nonce: 'nonce-jwks' });
+  let rotatedCalls = 0;
+  const rotateFetch = withCacheHeader(rotated.fetchImpl, () => { rotatedCalls += 1; });
+  const rotatedToken = (await (await rotateFetch('https://oauth2.googleapis.com/token')).json()).id_token;
+  assert.ok(
+    await verifyOidcIdToken(rotatedToken, 'google', 'google-client-id', 'nonce-jwks', nowMs + 301_000, rotateFetch),
+    'signature mismatch against cached key forces a JWKS refresh',
+  );
+  assert.equal(rotatedCalls, 1, 'exactly one refresh after cached key fails');
 });
 
 console.log(`\nv12.test.mjs: ${passed} passed`);
