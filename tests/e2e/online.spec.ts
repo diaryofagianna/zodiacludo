@@ -122,6 +122,15 @@ test.describe('[req-be-001][req-proto-002] online room (v1.1)', () => {
       second.getByText(/Phòng chờ trực tuyến|Online Room Lobby|Комната ожидания/)
     ).toBeVisible({ timeout: 20_000 });
 
+    // DIA-184: the guest's ready button is a real two-way toggle backed by the
+    // server `ready` flag, not a cosmetic aria-pressed switch.
+    const readyBtn = second.getByRole('button', { name: /^Sẵn sàng$|^Ready$|^Готов$/ });
+    const cancelBtn = second.getByRole('button', { name: /^Hủy sẵn sàng$|^Not Ready$|^Не готов$/ });
+    await readyBtn.click();
+    await expect(cancelBtn).toBeVisible({ timeout: 15_000 });
+    await cancelBtn.click();
+    await expect(readyBtn).toBeVisible({ timeout: 15_000 });
+
     await first.close();
     await second.close();
   });

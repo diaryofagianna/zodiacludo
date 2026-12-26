@@ -101,7 +101,7 @@ resume token **must not** xuất hiện trong url, chat, log hay referral. token
 | `roll` | `controllerEpoch` | chỉ hợp lệ khi đến lượt, chưa tung trong lần này, `controller = human` |
 | `move` | `rollId`, `controllerEpoch`, `pieceId`, `die` (`1`, `2`, `"sum"`) | từ chối nếu `rollId` không phải phiên hiện hành hoặc nước đi không thuộc chuỗi cực đại |
 | `take_control` | `controllerEpoch` | lấy lại quyền từ bot; từ chối nếu ghế đã `forfeited` |
-| `ready` | `characterId` | phòng chờ; do từ chối nếu ghế khác đã giữ con giáp đó (adr-0039), trừ `classic` |
+| `ready` | `characterId`, `ready?: boolean` (mặc định `true`) | phòng chờ; `ready: false` huỷ sẵn sàng, giữ nguyên con giáp và đưa phòng về `waiting`; khi `true`, từ chối nếu ghế khác đã giữ con giáp đó (adr-0039), trừ `classic` |
 | `setcharacter` | `seat`, `characterId` | phòng chờ; ghế mình, hoặc mọi ghế nếu là host; không đổi trạng thái sẵn sàng |
 | `claimseat` | `seat` | phòng chờ; chuyển sang ghế trống (bot), ghế cũ trở lại bot, quyền host đi theo nếu là host |
 | `startmatch` | — | chỉ host, chỉ khi mọi người thật đã sẵn sàng và mọi ghế đã được lấp |
@@ -390,3 +390,4 @@ bản cũ của tài liệu này là một thế hệ giao thức khác (v1, tic
 | 2026-12-23 | thêm `setcharacter` và `claimseat` cho lobby: đổi linh vật ghế mình (host đổi mọi ghế) và chuyển sang ghế trống | diaryofagianna |
 | 2026-12-24 | thêm `req-proto-016`: màn kết quả online vẽ theo `matchended.standings` (hạng/đồng hạng/bỏ cuộc/bị loại), không có chơi lại vì phòng `finished` không quay lại ván; ghi rõ các trường hạng của `matchended` | diaryofagianna |
 | 2026-12-25 | bảng yêu cầu giao thức không phải sửa ô nào (mọi id đều có test thật), nhưng từ đợt này nó nằm trong phạm vi `check:trace:audit` vì cổng đọc toàn bộ markdown của repo thay vì danh sách ba tài liệu tay giữ | diaryofagianna |
+| 2026-12-26 | DIA-184: `ready` nhận thêm `ready?: boolean` (mặc định `true` để tương thích client v2 cũ), cho phép huỷ sẵn sàng hai chiều; huỷ không đổi con giáp và không bị chặn bởi `character_taken` | diaryofagianna |

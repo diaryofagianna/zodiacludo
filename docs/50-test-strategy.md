@@ -540,6 +540,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-proto-015 | — | — | `src/game/protocol.ts` | test-proto-018 | pass (CI) |
 | req-proto-015, req-proto-006 | — | — | `src/game/protocol.ts` | test-proto-019 | pass (CI) |
 | req-proto-013 | — | — | `src/game/protocol.ts` | test-proto-020 | pass (CI) |
+| req-proto-015 | — | — | `src/game/protocol.ts` | test-proto-021 | pass (CI) |
 | req-sec-001, req-cli-002 | — | — | `workers/room/security.ts` | test-sec-001 | pass (CI) |
 | req-sec-002 | — | — | `workers/room/security.ts` | test-sec-002 | pass (CI) |
 | req-sec-003 | — | — | `workers/room/security.ts` | test-sec-003 | pass (CI) |
@@ -634,6 +635,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-015 | — | — | `src/game/roomEntryRetry.ts` | test-unit-091 | pass (CI) |
 | req-proto-007 | — | — | `src/game/netClient.ts` | test-unit-092 | pass (CI) |
 | req-cli-015 | — | — | `src/App.tsx` | test-unit-093 | pass (CI) |
+| req-proto-015 | — | — | `src/App.tsx` | test-unit-094 | pass (CI) |
 <!-- TRACE:END -->
 
 script đọc tag trong test để sinh bảng này (`npm run gen:trace`); không sửa tay. Quy ước cột `kết quả` (DIA-178/179/180): chỉ dòng có id `test-<tầng>-NNN` mới ghi `pass (CI)`; dòng chỉ có tag trong mã nguồn ghi `tag trong mã nguồn (chưa có test)`; mã `req-*` trong danh mục chưa có test được liệt kê riêng với `chưa có test`. Các dòng trùng id test được gộp thành một dòng (hợp nhất req/ac/luật/module) để mỗi id chỉ xuất hiện một lần. `npm run check:trace` chặn CI nếu bảng lỗi thời, có id trùng, thiếu `test-prop-004`/`test-sim-001`/`test-sim-002`, hoặc dòng không có test mà ghi `pass (CI)`; test không có tag `req`/`ac`/`r` chỉ được cảnh báo.

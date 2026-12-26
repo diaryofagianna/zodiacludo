@@ -44,7 +44,7 @@ sơ đồ nguồn: [`diagrams/room-state-machine.puml`](diagrams/room-state-mach
 | --- | --- | --- | --- |
 | tạo phòng | người chơi bất kỳ, kể cả guest | chưa ở trong phòng khác | phòng `waiting`, người tạo là host, server cấp mã 6 ký tự |
 | vào phòng | người có mã hoặc liên kết | phòng `waiting` hoặc `ready`, còn ghế | nhận ghế, nhận **resume token**, xem thiết lập trước khi sẵn sàng |
-| sẵn sàng | từng người thật | đã vào phòng | gửi `ready` kèm `characterId`; do từ chối trùng con giáp (adr-0039); phòng sang `ready` khi mọi ghế đã có người thật hoặc bot |
+| sẵn sàng / huỷ sẵn sàng | từng người thật | đã vào phòng | gửi `ready` kèm `characterId` và `ready?: boolean` (mặc định `true`); `ready: false` giữ nguyên con giáp, đưa phòng về `waiting` và chặn `startmatch`; khi `true`, do từ chối trùng con giáp (adr-0039); phòng sang `ready` khi mọi ghế đã có người thật hoặc bot |
 | bắt đầu | host | `ready` và mọi người thật đã sẵn sàng; ghế bot không cần sẵn sàng | `playing`, phát `matchended` khi kết thúc |
 
 gán ghế mặc định theo thứ tự tham gia; host được đổi. số người chơi, mức bot từng ghế, số xúc xắc, thời gian mỗi lượt và người đi trước do host chọn (01 §5.1).
@@ -158,3 +158,4 @@ Rời trận giữa ván là con đường duy nhất để thoát: gửi `leave
 | 2026-12-25 | bỏ `test-unit-061` khỏi `req-seat-010`: id chưa từng có trong `tests/`, phần chặn trùng con giáp do `test-proto-015` kiểm ở tầng room | diaryofagianna |
 | 2026-12-25 | hạ `test-e2e-010` của `req-seat-006` xuống `(chưa cấp)` vì chưa viết: 50 vẫn ghi `dự kiến: e2e-010`; hai vế engine đã có assert trong `tests/v11.test.mjs` (leave forfeits / rejects repeat leave / no_human_remaining) và fixture `009-forfeit-last.json`, chỉ chưa gắn id; vế thu hồi resume token thì chưa | diaryofagianna |
 | 2026-12-25 | bảng yêu cầu của tài liệu này nằm trong phạm vi cổng `check:trace:audit`, id khai ở cột test mà không có trong `tests/` sẽ làm CI đỏ | diaryofagianna |
+| 2026-12-26 | DIA-184: bổ sung bước huỷ sẵn sàng qua `ready: false` (trở về `waiting`, `startmatch` bị từ chối), nút lobby không còn `aria-pressed` gây nhiễu | diaryofagianna |

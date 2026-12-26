@@ -349,11 +349,10 @@ export const App: React.FC = () => {
   );
   const handleSetReady = useCallback(
     (ready: boolean) => {
-      void ready;
       const mySeat = online.mySeat ?? 0;
       const character =
         online.room?.seats[mySeat]?.character ?? seatCharacters[mySeat] ?? 'classic';
-      online.send({ v: 2, type: 'ready', cmdId: '', characterId: character });
+      online.send({ v: 2, type: 'ready', cmdId: '', characterId: character, ready });
     },
     [online, seatCharacters]
   );
@@ -382,7 +381,7 @@ export const App: React.FC = () => {
     // before sending the start command on the same socket.
     const hostSeat = online.mySeat ?? 0;
     const character = online.room?.seats[hostSeat]?.character ?? 'classic';
-    online.send({ v: 2, type: 'ready', cmdId: '', characterId: character });
+    online.send({ v: 2, type: 'ready', cmdId: '', characterId: character, ready: true });
     online.send({ v: 2, type: 'startmatch', cmdId: '' });
   }, [online]);
   const handleLeaveRoom = useCallback(() => {

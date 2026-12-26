@@ -175,6 +175,8 @@ export type ClientToServerMessage =
       type: 'ready';
       cmdId: string;
       characterId: CharacterId | 'classic';
+      /** Optional two-way flag; omitted means `true` for v2 clients (DIA-184). */
+      ready?: boolean;
     })
   | (EnvelopeBase & {
       type: 'setcharacter';
@@ -462,7 +464,13 @@ export function parseClientEnvelope(raw: unknown): ClientToServerMessage | null 
       if (typeof raw.t !== 'number' || !Number.isFinite(raw.t)) return null;
       break;
     case 'ready':
-      if (!isNonEmptyString(raw.cmdId) || !isNonEmptyString(raw.characterId)) return null;
+      if (
+        !isNonEmptyString(raw.cmdId) ||
+        !isNonEmptyString(raw.characterId) ||
+        (raw.ready !== undefined && typeof raw.ready !== 'boolean')
+      ) {
+        return null;
+      }
       break;
     case 'setcharacter':
       if (

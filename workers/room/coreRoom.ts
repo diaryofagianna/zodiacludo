@@ -529,8 +529,11 @@ export class RoomCore extends RoomCoreGameplay {
       };
     }
 
-    // ADR-0039: unique character per room except `classic`.
-    if (msg.characterId !== 'classic') {
+    const wantsReady = msg.ready ?? true;
+
+    // ADR-0039: unique character per room except `classic`. Cancelling readiness
+    // keeps the existing mascot, so it must not be blocked by a taken characterId.
+    if (wantsReady && msg.characterId !== 'classic') {
       const takenByOther = SEATS.some(
         (s) => s !== ctx.seat && this.seats[s].seatType === 'human' && this.seats[s].character === msg.characterId,
       );
@@ -543,15 +546,15 @@ export class RoomCore extends RoomCoreGameplay {
     }
 
     const seat = this.seats[ctx.seat];
-    seat.character = msg.characterId;
-    seat.ready = true;
+    if (wantsReady) seat.character = msg.characterId;
+    seat.ready = wantsReady;
     this.updateLobbyLifecycle();
 
     const seq = this.nextSeq();
     this.recordEvent(seq, 'playerjoined', nowMs, ctx.guestId ?? `seat:${ctx.seat}`, {
       seat: ctx.seat,
       characterId: seat.character,
-      ready: true,
+      ready: wantsReady,
     });
     const broadcast: ServerToClientMessage[] = [
       {

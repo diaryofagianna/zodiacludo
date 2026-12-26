@@ -442,7 +442,6 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <button
               type="button"
               onClick={() => onSetRoomReady(!myReady)}
-              aria-pressed={myReady}
               className={`h-12 px-5 rounded-2xl border-2 font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
                 myReady
                   ? 'bg-[#C3DCCA] border-[#227D6B] text-[#321E14]'

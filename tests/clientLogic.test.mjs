@@ -908,4 +908,17 @@ check('test-unit-093 [DIA-189][req-cli-015] cold-start notice wiring and dead-pr
   assert.ok(lobby.includes('serverWaking'), 'LobbyScreen shows waking notice');
 });
 
+check('test-unit-094 [DIA-184][req-proto-015] App forwards the ready boolean and LobbyScreen drops the misleading aria-pressed (src/App.tsx)', () => {
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const lobby = readFileSync(new URL('../src/components/screens/LobbyScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(!app.includes('void ready'), 'handleSetReady no longer discards the ready argument');
+  assert.ok(
+    app.includes("type: 'ready', cmdId: '', characterId: character, ready })"),
+    'handleSetReady sends the requested ready flag'
+  );
+  assert.ok(lobby.includes('onSetRoomReady(!myReady)'), 'lobby toggles readiness both ways');
+  assert.ok(!lobby.includes('aria-pressed={myReady}'), 'action button does not claim toggle state');
+  assert.ok(lobby.includes('myReady ? t.lobbyNotReadyBtn : t.lobbyReadyBtn'), 'both action labels remain reachable');
+});
+
 console.log(`\n${passed} client logic tests passed`);

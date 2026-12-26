@@ -1277,4 +1277,65 @@ check('test-proto-020 [req-proto-013]: commands issued offline or before welcome
   client.disconnect();
 });
 
+check('test-proto-021 [DIA-184][req-proto-015]: ready accepts an optional boolean flag so a seat can cancel readiness', () => {
+  const base = { v: 2, type: 'ready', cmdId: 'rd', characterId: 'ty' };
+  assert.ok(parseClientEnvelope(base), 'legacy ready without flag is valid');
+  assert.ok(parseClientEnvelope({ ...base, ready: true }), 'ready:true is valid');
+  assert.ok(parseClientEnvelope({ ...base, ready: false }), 'ready:false is valid');
+  for (const bad of ['false', 0, 1, null, {}]) {
+    assert.equal(
+      parseClientEnvelope({ ...base, ready: bad }),
+      null,
+      `non-boolean ready (${String(bad)}) is rejected`,
+    );
+  }
+
+  const code = 'RDY284';
+  const room = new RoomCore(code);
+  const t0 = 1_700_000_000_000;
+  const send = (conn, payload, at) =>
+    room.handleRawMessage(conn, JSON.stringify({ v: 2, ...payload }), 'ip1', at);
+  const lastSnapshot = (outcome, label) => {
+    const snap = outcome.broadcast[outcome.broadcast.length - 1];
+    assert.equal(snap.type, 'snapshot', `${label}: authoritative snapshot pushed`);
+    return snap.snapshot;
+  };
+
+  send(
+    'c1',
+    { type: 'hello', roomCode: code, intent: 'create', guestId: 'g-host', clientVersion: '1.2.0', rulesVersion: RULES_VERSION },
+    t0,
+  );
+  send(
+    'c2',
+    { type: 'hello', roomCode: code, intent: 'join', guestId: 'g-guest', clientVersion: '1.2.0', rulesVersion: RULES_VERSION },
+    t0 + 1,
+  );
+
+  const r1 = send('c1', { type: 'ready', cmdId: 'rd-1', characterId: 'ty', ready: true }, t0 + 2);
+  assert.equal(lastSnapshot(r1, 'ready true').room.seats[0].ready, true);
+
+  const r2 = send('c2', { type: 'ready', cmdId: 'rd-2', characterId: 'dan' }, t0 + 3);
+  assert.equal(lastSnapshot(r2, 'implicit ready').room.seats[1].ready, true, 'v2 default still marks ready');
+
+  // Cancelling readiness must not be blocked by another seat holding the same mascot,
+  // and must preserve the seat's existing mascot.
+  const cancel = send('c2', { type: 'ready', cmdId: 'rd-3', characterId: 'ty', ready: false }, t0 + 4);
+  assert.equal(cancel.direct.length, 0, 'unready produces no error even with a taken characterId');
+  assert.equal(cancel.broadcast[0].type, 'playerjoined', 'unready is acknowledged by playerjoined');
+  const cancelSnap = lastSnapshot(cancel, 'ready false');
+  assert.equal(cancelSnap.room.seats[1].ready, false);
+  assert.equal(cancelSnap.room.seats[1].character, 'dan', 'unready keeps the existing mascot');
+
+  const blockedStart = send('c1', { type: 'startmatch', cmdId: 'sm-blocked' }, t0 + 5);
+  assert.equal(blockedStart.direct[0]?.code, 'illegal_move', 'lobby returned to waiting when a seat cancelled ready');
+  assert.equal(blockedStart.broadcast.some((m) => m.type === 'matchstarted'), false);
+
+  const reReady = send('c2', { type: 'ready', cmdId: 'rd-4', characterId: 'dan', ready: true }, t0 + 6);
+  assert.equal(lastSnapshot(reReady, 're-ready').room.seats[1].ready, true);
+
+  const started = send('c1', { type: 'startmatch', cmdId: 'sm-ok' }, t0 + 7);
+  assert.equal(started.broadcast.some((m) => m.type === 'matchstarted'), true, 're-ready restores the ready lifecycle');
+});
+
 console.log(`\nproto.test.mjs: ${passed} passed`);
