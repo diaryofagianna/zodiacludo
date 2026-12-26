@@ -195,6 +195,14 @@ export async function measureRoomCost({ turns = 200 } = {}) {
       }
     }
 
+    // Steady-state warm-up, not recorded as a frame: the turn loop only touches the active seat,
+    // so the idle seats' heartbeat deadlines sit in the past, and a batch that only appends chat
+    // deliberately does not re-arm a past deadline (workers/room/index.ts) — which made "one
+    // setAlarm per frame" depend on how the dice landed. Matches the four-clients-ping-20s load
+    // model that computeBudget prices.
+    for (const s of sockets) {
+      await send(s, { type: 'ping', t: nowRef.now });
+    }
     nowRef.now += 1_000;
     await record('ping', () => send(sockets[0], { type: 'ping', t: nowRef.now }));
     nowRef.now += 1_000;
