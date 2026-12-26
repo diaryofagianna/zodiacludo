@@ -360,7 +360,8 @@ Lịch nightly và chặn trước release trong `.github/workflows/ci.yml` (kh�
 | dự kiến: perf-001 | độ trễ event p95 ≤ 300 ms | req-ops-007 |
 | test-perf-002 | bundle shell, 3d và mô hình trong ngân sách; precache PWA ≤ 1,5 MB, không `.woff`/3 chunk 3D lazy, route runtime khớp GLB có query (DIA-186); draw call ≤ 160; ci chạy đủ bước | req-cli-006, req-ops-001, req-ops-008 |
 | test-perf-003 | cảnh báo SLO theo 41: mỗi rule có SLI, ngưỡng, cửa sổ, người nhận, runbook, thời gian phản hồi và khớp `config/slo-alerts.json`; dây nối `scripts/monitor-slo.mjs`, `workers/room/sloMetrics.ts`, migration `0005` và lịch `slo-monitor.yml` | req-ops-004 |
-| dự kiến: perf-003 | 100 phòng đồng thời | req-be-008, req-ops-006 |
+| test-perf-004 | kiểm chứng a-001..a-005 bằng dữ liệu: `scripts/measure-room-cost.mjs` đo rows written/khung trên `RoomDurableObject` thật, tính ngân sách gói miễn phí từ `config/free-plan-limits.json`, đối chiếu `reports/room-cost-2026-12-26.json` và trạng thái trong `docs/61`; a-002 đối chiếu snapshot thiết bị, a-003 45 + 60 = 105 s | req-ops-006 |
+| dự kiến: load-005 | 100 phòng đồng thời | req-be-008 |
 | dự kiến: load-004 | rate limit 20 lần vào phòng mỗi 10 phút, 5 tin chat mỗi 10 giây | req-sec-005 |
 
 ## client
@@ -453,7 +454,6 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-eng-009 | — | — | `tests/bot.test.mjs` | — | tag trong mã nguồn (chưa có test) |
 | req-ops-001 | — | — | `—` | — | chưa có test |
 | req-ops-003 | — | — | `—` | — | chưa có test |
-| req-ops-006 | — | — | `—` | — | chưa có test |
 | req-ops-008 | ac-28 | r-adr-0037 | `public/assets/zodiac` | — | tag trong mã nguồn (chưa có test) |
 | req-ops-008 | — | — | `—` | — | chưa có test |
 | req-prod-005, req-cli-011 | — | — | `src/game/guestId.ts` | — | tag trong mã nguồn (chưa có test) |
@@ -524,6 +524,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-012 | — | — | `src/i18n.ts` | test-i18n-002 | pass (CI) |
 | req-cli-006 | — | — | `src/perf/devicePerf.ts, src/perf/qualityGovernor.ts, src/scene/deviceTier.ts, tests/perf.test.mjs` | test-perf-002 | pass (CI) |
 | req-ops-004 | — | — | `config/slo-alerts.json, scripts/monitor-slo.mjs, workers/room/coreRoom.ts, workers/room/sloMetrics.ts` | test-perf-003 | pass (CI) |
+| req-ops-006 | — | — | `tests/assumptions.test.mjs` | test-perf-004 | pass (CI) |
 | req-dice-001 | — | — | `src/game/bot.ts` | test-prop-004 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-000 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-001 | pass (CI) |
@@ -701,4 +702,6 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-25 | DIA-129 (SLI thật): `test-perf-003` lên 11 check, phủ `workers/room/sloMetrics.ts` (bucket 5 phút, histogram, merge khi flush), `coreRoom.ts` (`reconnectAttempt` trên resume thành công/thất bại), `migration 0005` và `aggregateSliMetrics` (đủ 6/6 rule); ma trận 200 dòng / 137 id, audit 122/122 | diaryofagianna |
 | 2026-12-25 | DIA-17: bổ sung hướng dẫn nhập môn lần đầu `src/components/OnboardingModal.tsx` + `src/onboarding/onboarding.ts` (3 bước theo `req-prod-001`, bước 3 ghi chú mất dữ liệu khách và nút liên kết khi bật online theo `req-prod-009`, mở luật trong game, i18n vn/en/ru, lưu `localStorage` `zodiacludo.onboarding.v1`, mở lại từ menu Cài đặt; Escape trên boot không tắt nhầm onboarding và Escape khi đang xem Luật đóng Luật trước). Danh mục `dự kiến: e2e-003` thăng thành `test-e2e-003` (`smoke.spec.ts`), ADR-0032 cập nhật liên kết, `enterHome`/`onlinev12` bỏ qua onboarding; ma trận `req-prod-007` chuyển từ `chưa có test` sang `test-e2e-003` (`pass (CI)`) | diaryofagianna |
 | 2026-12-25 | DIA-72: `test-sim-002` bổ sung đo p95 chọn nước `chooseBotChain`, `blockedTurns`/`blockedRolls`, histogram độ dài ván, tỷ lệ thắng theo ghế, tách `finished`/`turnCap` và ghi JSON (`--out`, mặc định `reports/sim-latest.json` mang `commitSha`); thêm `test-sim-003` chặn p95 > 5 ms. `ci.yml` thêm `schedule` cron `17 3 * * *` cho job `simulation` (kèm artifact upload), chỉ rõ `verify`/`deploy` không chạy nightly; thay lệnh pnpm giả bằng `npm run test:sim` thật; cập nhật lại số đo sim mới nhất. DIA-82: thêm `test-unit-090` (`req-cli-001`), gắn thêm `req-cli-001` vào `test-e2e-001`, chuyển `test-unit-076` sang `req-cli-002` cho đúng nội dung `onlineConfig`; sửa bảng công cụ mục client bỏ `vitest`/testing-library cũ; không tái sử dụng id dự kiến `unit-089` | diaryofagianna |
+| 2026-12-26 | DIA-141: thêm `test-perf-004` (`tests/assumptions.test.mjs`, chạy trong `npm test`/CI) — đo 2 rows written/khung, ngân sách gói miễn phí (a-001 sai cho tải liên tục: hết hạn mức sau 12,5 phút ở 100 phòng), đối chiếu báo cáo `reports/room-cost-2026-12-26.json` và trạng thái a-001..a-005 ở `61`; `req-ops-006` có test thay vì `dự kiến: perf-003` | diaryofagianna |
 | 2026-12-26 | DIA-186: `test-e2e-005` vào `tests/e2e/smoke.spec.ts` (offline ván bot sau lần tải đầu, `req-cli-017`); `check:bundles` chặn precache PWA ≤ 1,5 MB, cấm `.woff`/3 chunk 3D lazy và kiểm route runtime `zodiac-lazy-3d-js`/`zodiac-glb-cache` khớp GLB có `?v=`; cập nhật `test-perf-002` | diaryofagianna |
+| 2026-12-26 | DIA-141: id dự kiến cho "100 phòng đồng thời" đổi từ `perf-003` sang `load-005` — `test-perf-003` đã thuộc bài kiểm tra cảnh báo SLO (DIA-129) nên hai ô cùng ghi một id là lỗi cấp id, không phải id trống; tầng cũng phải là `load` vì bảng tầng đầu tài liệu mapping "100 phòng đồng thời, rate limit" sang k6 chạy trước release. Dòng này chỉ còn `req-be-008` vì `req-ops-006` do `test-perf-004` claim | diaryofagianna |

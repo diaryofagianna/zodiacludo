@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "taskId": "DIA-141",
+  "recordedOn": "2026-12-26",
+  "commit": "fed947a7853829b5681355ae3b8dce688542dd81",
+  "harness": "scripts/measure-room-cost.mjs",
+  "config": "config/free-plan-limits.json",
+  "method": "RoomDurableObject thật (4 ghế người, 2 xúc xắc) chạy trong Node với storage đếm get/put/delete/setAlarm; mỗi khung client ghi 1 put (room_state_v2) + 1 setAlarm. Ngân sách dùng hạn mức chính thức của Cloudflare (config/free-plan-limits.json) và tải tham chiếu của docs/32 (100 phòng, ~40 khung/phòng/phút).",
+  "measurement": {
+    "turnsPlayed": {
+      "rolls": 188,
+      "moves": 200
+    },
+    "stateBytesAtMatchStart": 22763,
+    "stateBytesAfterTurns": 1199174,
+    "frames": [
+      {
+        "type": "chat",
+        "count": 1,
+        "putsPerFrame": 1,
+        "setAlarmsPerFrame": 1,
+        "rowsWrittenPerFrame": 2,
+        "putBytesAvg": 1066515,
+        "handlerMsMedian": 2.514,
+        "handlerMsMax": 2.514
+      },
+      {
+        "type": "hello",
+        "count": 4,
+        "putsPerFrame": 1,
+        "setAlarmsPerFrame": 1,
+        "rowsWrittenPerFrame": 2,
+        "putBytesAvg": 2332,
+        "handlerMsMedian": 0.651,
+        "handlerMsMax": 4.336
+      },
+      {
+        "type": "move",
+        "count": 200,
+        "putsPerFrame": 1,
+        "setAlarmsPerFrame": 1,
+        "rowsWrittenPerFrame": 2,
+        "putBytesAvg": 932492,
+        "handlerMsMedian": 2.525,
+        "handlerMsMax": 4.467
+      },
+      {
+        "type": "ping",
+        "count": 1,
+        "putsPerFrame": 1,
+        "setAlarmsPerFrame": 1,
+        "rowsWrittenPerFrame": 2,
+        "putBytesAvg": 1185240,
+        "handlerMsMedian": 4.142,
+        "handlerMsMax": 4.142
+      },
+      {
+        "type": "ready",
+        "count": 4,
+        "putsPerFrame": 1,
+        "setAlarmsPerFrame": 1,
+        "rowsWrittenPerFrame": 2,
+        "putBytesAvg": 7139,
+        "handlerMsMedian": 0.154,
+        "handlerMsMax": 0.326
+      },
+      {
+        "type": "requestsnapshot",
+        "count": 1,
+        "putsPerFrame": 1,
+        "setAlarmsPerFrame": 1,
+        "rowsWrittenPerFrame": 2,
+        "putBytesAvg": 1185240,
+        "handlerMsMedian": 2.758,
+        "handlerMsMax": 2.758
+      },
+      {
+        "type": "roll",
+        "count": 188,
+        "putsPerFrame": 1,
+        "setAlarmsPerFrame": 1,
+        "rowsWrittenPerFrame": 2,
+        "putBytesAvg": 916578,
+        "handlerMsMedian": 2.49,
+        "handlerMsMax": 4.64
+      },
+      {
+        "type": "startmatch",
+        "count": 1,
+        "putsPerFrame": 1,
+        "setAlarmsPerFrame": 1,
+        "rowsWrittenPerFrame": 2,
+        "putBytesAvg": 22763,
+        "handlerMsMedian": 1.729,
+        "handlerMsMax": 1.729
+      },
+      {
+        "type": "updatesettings",
+        "count": 1,
+        "putsPerFrame": 1,
+        "setAlarmsPerFrame": 1,
+        "rowsWrittenPerFrame": 2,
+        "putBytesAvg": 11659,
+        "handlerMsMedian": 0.443,
+        "handlerMsMax": 0.443
+      }
+    ]
+  },
+  "budget": {
+    "inputs": {
+      "rowsWrittenPerFrame": 2,
+      "handlerMsPerFrame": 5,
+      "messagesPerRoomPerMinute": 40,
+      "workerRequestsPerRoomPerMinute": 4,
+      "rooms": 100
+    },
+    "freePlanAt100Rooms": {
+      "rowsWrittenPerRoomPerMinute": 80,
+      "rowsWrittenPerDay": 11520000,
+      "rowsWrittenQuotaPerDay": 100000,
+      "rowsWrittenQuotaMultipleOfLimit": 115.2,
+      "rowsWrittenQuotaLastsMinutes": 12.5,
+      "pingOnlyRowsPerRoomPerMinute": 24,
+      "pingOnlyQuotaLastsMinutes": 41.7,
+      "oneHourBurstRowsWritten": 480000,
+      "pingOnlyOneHourBurstRowsWritten": 144000,
+      "doRequestsPerDay": 288000,
+      "doRequestsQuotaLastsHours": 8.33,
+      "doRequestsQuotaLastsMinutesIfCounted1to1": 25,
+      "workerRequestsPerDay": 576000,
+      "workerRequestsQuotaLastsHours": 4.17,
+      "durationActiveFractionPct": 0.3333,
+      "durationGbSecondsPerDay": 3686.4,
+      "durationQuotaPerDay": 13000,
+      "durationShareOfQuotaPct": 28.4,
+      "durationGbSecondsPerDayAtDesignTarget": 221184
+    },
+    "breakEvenRooms24x7OnFreePlan": {
+      "rowsWritten": 0.87,
+      "doRequests": 34.7,
+      "workerRequests": 17.4,
+      "duration": 353
+    },
+    "paidPlanAt100Rooms24x7": {
+      "subscriptionUsd": 5,
+      "doRequestsUsd": 1.15,
+      "doDurationUsd": 0,
+      "doRowsWrittenUsd": 295.6,
+      "workerRequestsUsd": 2.18,
+      "totalUsd": 303.93,
+      "includedRowsWrittenMinutesPerDayAt100Rooms": 208
+    },
+    "sensitivity": [
+      {
+        "messagesPerRoomPerMinute": 27,
+        "freeRowsWrittenQuotaLastsMinutes": 18.5
+      },
+      {
+        "messagesPerRoomPerMinute": 32,
+        "freeRowsWrittenQuotaLastsMinutes": 15.6
+      },
+      {
+        "messagesPerRoomPerMinute": 40,
+        "freeRowsWrittenQuotaLastsMinutes": 12.5
+      },
+      {
+        "messagesPerRoomPerMinute": 42,
+        "freeRowsWrittenQuotaLastsMinutes": 11.9
+      },
+      {
+        "messagesPerRoomPerMinute": 52,
+        "freeRowsWrittenQuotaLastsMinutes": 9.6
+      }
+    ]
+  },
+  "assumptions": [
+    {
+      "id": "a-001",
+      "claim": "100 phòng đồng thời vừa gói miễn phí của Cloudflare",
+      "status": "refuted",
+      "verdict": "Sai cho tải liên tục: ở 40 khung/phòng/phút, 100 phòng cần 11,520,000 rows written/ngày = 115.2× hạn mức 100,000/ngày; hạn mức hết sau 12.5 phút. Chỉ riêng ping 20 giây (12 khung/phút/phòng) đã hết hạn mức sau 41.7 phút và một burst 1 giờ cần 144,000 rows written. Request DO (tỷ lệ 20:1) hết hạn mức sau 8.33 giờ, request Worker sau 4.17 giờ. Duration đạt: 3686.4 GB-s/ngày = 28.4% hạn mức 13,000 GB-s/ngày (ngân sách 5 ms/khung, đo ~2,6 ms). Gói miễn phí chịu được tối đa 0.87 phòng chạy 24/7 theo rows written.",
+      "consequence": "risk-001 (chi phí) là thật, không chỉ là rủi ro: trên Workers Paid tối thiểu $5/tháng; 100 phòng 24/7 ở 40 khung/phút ước tính $303.93/tháng (rows written $295.6, request Worker $2.18, request DO $1.15, duration $0); hạn mức rows written của gói Paid chỉ chứa 208 phút/ngày ở 100 phòng.",
+      "decisionNeeded": "Owner chốt: (1) chuyển Workers Paid (tối thiểu $5/tháng; ~$304/tháng nếu 100 phòng chạy 24/7 với mức ghi hiện tại), hoặc (2) giữ gói miễn phí và hạ trần đồng thời về mức vừa ngân sách, hoặc (3) giảm lượng ghi trước (ping không persist, gộp alarm, bỏ ghi full state mỗi khung). Không tự đổi ngưỡng 100 phòng.",
+      "evidence": [
+        "config/free-plan-limits.json",
+        "reports/room-cost-2026-12-26.json",
+        "docs/32-backend-architecture.md"
+      ]
+    },
+    {
+      "id": "a-002",
+      "claim": "điện thoại tầm thấp tham chiếu (Samsung Galaxy S10+) đạt 30 fps với 16 quân instanced",
+      "status": "confirmed",
+      "verdict": "Đã kiểm chứng trên thiết bị thật: Samsung Galaxy S10+ (Android 12, Chrome, Adreno 640), mức chất lượng cao, 16/16 GLB, build 0d4ff2bd20fe (2026-12-25): 59,88 fps ≥ 30, 107 draw call ≤ 160, 112.776 tam giác ≤ 150.000; lần đo 2026-12-23 (build aabe6853075f) cũng đạt 59,88 fps / 109 draw call.",
+      "consequence": "không có — giả định đúng; risk-002 đã đóng 2026-12-24.",
+      "decisionNeeded": "không.",
+      "evidence": [
+        "reports/pc-002-mid-range-android-2026-12-25.json",
+        "reports/pc-002-mid-range-android-2026-12-23-run4.json",
+        "scripts/check-perf-snapshots.mjs"
+      ]
+    },
+    {
+      "id": "a-003",
+      "claim": "người chơi chấp nhận chờ tối đa 105 giây trước khi bot tiếp quản",
+      "status": "insufficient_data",
+      "verdict": "Cơ chế đạt: 45 s mất heartbeat + 60 s giữ ghế = 105 s do test-e2e-008 (tests/roomTimers.test.mjs, chạy CI) kiểm. Chưa có phản hồi của người chơi thật nên chưa kết luận được về sự chấp nhận.",
+      "consequence": "nếu sai: giảm 45 hoặc 60 giây (ảnh hưởng 31, ADR-0022).",
+      "decisionNeeded": "chưa — chờ dữ liệu; không đổi ngưỡng 45/60 giây.",
+      "evidence": [
+        "tests/roomTimers.test.mjs"
+      ],
+      "dataNeeded": "phản hồi người chơi thật (playtest) hoặc số lần reconnect thành công trong cửa sổ giữ ghế từ slo_samples production."
+    },
+    {
+      "id": "a-004",
+      "claim": "một người vận hành đủ xử lý hàng đợi báo cáo",
+      "status": "insufficient_data",
+      "verdict": "Đã có phép đo: scripts/monitor-slo.mjs truy vấn reports_open và cảnh báo p2-reports > 50 (config/slo-alerts.json), vượt ngưỡng thì tắt chat theo ADR-0030. Chưa có số liệu vận hành thật: bảng production 0 dòng tại lần export 2026-12-21.",
+      "consequence": "nếu sai: tắt chat (ADR-0030); risk-009.",
+      "decisionNeeded": "chưa — chờ dữ liệu; không đổi ngưỡng 50.",
+      "evidence": [
+        "scripts/monitor-slo.mjs",
+        "config/slo-alerts.json"
+      ],
+      "dataNeeded": "chuỗi reports_open theo thời gian từ D1 production khi có người chơi thật."
+    },
+    {
+      "id": "a-005",
+      "claim": "30 ngày replay là đủ để giải quyết tranh chấp",
+      "status": "insufficient_data",
+      "verdict": "Đã có retention 30 ngày cho match_events (cron dọn hàng ngày trong wrangler.toml) và replay participant-gated. Chưa có tranh chấp thực tế nào được ghi nhận nên chưa kiểm chứng được.",
+      "consequence": "nếu sai: tăng hạn lưu và tính lại chi phí D1.",
+      "decisionNeeded": "chưa — chờ dữ liệu; không đổi hạn 30 ngày.",
+      "evidence": [
+        "wrangler.toml",
+        "docs/33-data-persistence.md"
+      ],
+      "dataNeeded": "số tranh chấp thực tế sau v1.1 và tuổi ván của các tranh chấp đó."
+    }
+  ]
+}
