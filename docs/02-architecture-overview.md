@@ -74,7 +74,7 @@ nguyên tắc xuyên suốt:
 | ràng buộc | hệ quả | nguồn |
 | --- | --- | --- |
 | github pages chỉ phục vụ file tĩnh | không ssr, không header tuỳ biến, spa fallback bằng `404.html`, csp đặt bằng thẻ meta | 21, 40 |
-| cloudflare gói miễn phí | 100 phòng đồng thời, hibernation bắt buộc, d1 chỉ dùng sau khi ván kết thúc | 32, 41 |
+| cloudflare gói miễn phí | 100 phòng đồng thời, hibernation bắt buộc, d1 chỉ dùng sau khi ván kết thúc. **a-001 đã bác cho tải liên tục** (`test-perf-004`, 2026-12-26): mỗi khung client ghi 2 rows written nên 100 phòng × 40 khung/phút vượt hạn mức 100.000/ngày sau 12,5 phút; quyết định (workers paid, hạ trần, hay giảm lượng ghi) chờ owner chốt ở `41` và `61` | 32, 41 |
 | webgl2 cho cảnh 3d | thiếu webgl2 hoặc mất drawing context thì bàn 2d thay thế vẫn tung và đi được (`req-cli-018`), không phải màn cảnh báo chặn chơi | 21, 22 |
 | không có server tự dựng | không job nền riêng, không hàng đợi riêng; mọi việc định kỳ dùng cron của worker | 32 |
 | không tài khoản ở v1.0 và v1.1 | quyền sở hữu ghế bằng resume token, không bằng danh tính | 30, 31 |
@@ -91,7 +91,7 @@ nguyên tắc xuyên suốt:
 | 5 | dịch vụ ổn định | command thành công | ≥ 99.5% | 41 |
 | 6 | không mất event | `seq` liên tục, không lỗ hổng | 0 lỗ hổng | dự kiến: prop-006 |
 | 7 | công bằng kiểm chứng được | event log dựng lại khớp `matchended` | 100% | dự kiến: prop-008 (v1.1); test-e2e-013 (v1.2, adr-0042) |
-| 8 | chi phí trong gói miễn phí | số phòng đồng thời | 100 phòng | dự kiến: perf-003 |
+| 8 | chi phí trong gói miễn phí | số phòng đồng thời | 100 phòng | test-perf-004 |
 | 9 | tiếp cận được | wcag 2.1 aa | 0 vi phạm serious hoặc critical | test-a11y-001 |
 | 10 | hiểu được với người mới ở ba ngôn ngữ | khung hình và ngôn ngữ | 5 khung hình × 3 ngôn ngữ, không tràn | test-i18n-002 |
 
@@ -213,3 +213,4 @@ flowchart LR
 | 2026-12-24 | sửa giới hạn webgl2: thiếu webgl2 hoặc mất drawing context không còn chặn chơi, bàn 2d thay thế vẫn tung và đi được (`req-cli-018`) | diaryofagianna |
 | 2026-12-25 | mục tiêu 3/6/7/8 không còn ghi id chưa tồn tại: `test-perf-001`, `test-prop-006`, `test-prop-008`, `test-perf-003` chuyển thành `dự kiến:` (mục 7 vẫn giữ `test-e2e-013` cho v1.2); bảng vào phạm vi `check:trace:audit` | diaryofagianna |
 | 2026-12-25 | DIA-82 (adr-0049): đồng bộ C4 mức 2 và runtime view với mã thật — bỏ container web worker bot và package `@zodiac/rules`, dùng react hooks + three.js trực tiếp + tailwind, engine tại `src/game/rules.ts` dùng chung cho web app và room do, bot local chạy main thread với độ trễ 600–900 ms | diaryofagianna |
+| 2026-12-26 | DIA-141: mục tiêu 8 (chi phí gói miễn phí) kiểm bằng `test-perf-004` thay cho `dự kiến: perf-003` — `tests/assumptions.test.mjs` đo rows written/khung trên `RoomDurableObject` thật và kết luận a-001 sai cho tải liên tục (12,5 phút hết hạn mức ở 100 phòng, xem `61` và `41`); ràng buộc "cloudflare gói miễn phí" ghi kèm kết luận bác bỏ này | diaryofagianna |

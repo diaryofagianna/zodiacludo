@@ -342,7 +342,7 @@ con số **must** được xác thực bằng load test trước phát hành.
 | req-be-005 | quyết định bot ghi event kèm `reason` | dự kiến: unit-043 |
 | req-be-006 | deadline lượt do server đặt | test-e2e-007 |
 | req-be-007 | giữ chỗ 45 giây và 60 giây do server | test-e2e-008 |
-| req-be-008 | 100 phòng đồng thời | dự kiến: perf-003 |
+| req-be-008 | 100 phòng đồng thời | dự kiến: perf-005 |
 | req-be-009 | không dùng kv hoặc d1 để tra mã phòng | test-sec-028; dự kiến: unit-044 |
 | req-be-010 | phòng đóng sau retention, do bị xoá | dự kiến: unit-045 |
 | req-be-011 | điều kiện tính điểm đúng | test-unit-046 |
@@ -383,3 +383,4 @@ bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. nh�
 | 2026-12-23 | alarm: mọi batch phòng còn sống đều `setAlarm` (batch chỉ đọc chỉ đặt khi hạn lớn hơn `now`); `GET /api/rooms/:code` chặn origin trước khi đọc trạng thái và giới hạn theo ip băm (`lookup_1m`) | diaryofagianna |
 | 2026-12-24 | P1 bảo mật/tải: mở rộng shard sang `auth_start`, POST `/api/auth/*` đổi phiên bắt buộc JSON, bot lỗi lùi alarm 250 ms→30 s; tách delta chat `room_chat_v1`, giới hạn replay `match_events` 5000 dòng và cache leaderboard 30/60 giây (`test-sec-031/032/034/035`, `test-e2e-033/035`) | diaryofagianna |
 | 2026-12-25 | bảng yêu cầu backend: 4 ô hạ xuống `dự kiến:`, 3 ô repoint sang test thật đang claim cùng req (`req-be-001`→`test-e2e-016`, `req-be-002`→`test-e2e-017`, `req-be-009`→`test-sec-028`) và vẫn giữ ô `dự kiến` cho phần chưa phủ; cổng `check:trace:audit` phủ tài liệu này | diaryofagianna |
+| 2026-12-26 | DIA-141: `req-be-008` giữ id dự kiến mới `perf-005` thay `perf-003` (id đó do `test-perf-003` của SLO nắm); hạn mức gói miễn phí đo được ở `test-perf-004` ghi trong `41` và `61` | diaryofagianna |
