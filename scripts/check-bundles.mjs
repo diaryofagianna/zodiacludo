@@ -7,8 +7,8 @@ const ASSETS_DIR = path.resolve('dist/assets');
 const DIST_DIR = path.resolve('dist');
 const SHELL_LIMIT_BYTES = 300 * 1024;
 const LAZY_3D_LIMIT_BYTES = 400 * 1024;
-// DIA-186: after dropping legacy woff, lazy 3D chunks and converting large icons to webp,
-// the install-time precache is ~1.22 MB. Keep headroom up to 1.5 MB (the acceptance ceiling).
+// DIA-186: after dropping legacy woff and the lazy 3D chunks, the install-time precache
+// measures 53 entries / 1.496,95 kB (byte/1024); the ceiling is 1.5 MiB = 1.536 kB.
 const PRECACHE_LIMIT_BYTES = 1.5 * 1024 * 1024;
 const LAZY_3D_CHUNK_RE = /^(?:ThreeBoardCanvas|zodiacModels|clayEarthBootScene)-.*\.js$/;
 

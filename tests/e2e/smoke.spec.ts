@@ -200,16 +200,22 @@ test('test-e2e-005 [req-cli-017] bot match still starts offline after the first 
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
+  // The contract is that every lazy 3D chunk family named by the `zodiac-lazy-3d-js`
+  // route reached the cache, not that the cache holds a fixed entry count: a warm-up
+  // re-fetch under a second query string, or a fourth lazy chunk appearing, moves the
+  // count without changing whether the offline match below can start.
   await expect
     .poll(
       () =>
         page.evaluate(async () => {
           const cache = await caches.open('zodiac-lazy-3d-js');
-          return (await cache.keys()).length;
+          const paths = (await cache.keys()).map((request) => new URL(request.url).pathname);
+          const warmed = ['ThreeBoardCanvas', 'zodiacModels', 'clayEarthBootScene'];
+          return warmed.filter((family) => !paths.some((p) => p.includes(`/assets/${family}-`))).join(',');
         }),
       { timeout: 20_000 }
     )
-    .toBe(3);
+    .toBe('');
 
   await context.setOffline(true);
   try {

@@ -215,17 +215,17 @@ ngân sách 300/400 kb chỉ tính **JS gzip** (`scripts/check-bundles.mjs`); cs
 
 | hạng mục | trước (HEAD `fed947a`) | sau (DIA-186) | thay đổi |
 | --- | --- | --- | --- |
-| precache | 83 entries / 2.690,98 KiB | 50 entries / 1.406,95 KiB | **giảm 1.284,03 KiB ≈ 1,25 MB** |
+| precache | 83 entries / 2.690,98 KiB | 53 entries / 1.496,95 KiB | **giảm 1.194,03 KiB ≈ 1,17 MB** |
 | `.woff` | 19 file / 233,7 KiB | 0 | bỏ khỏi `globPatterns` (giữ `woff2`) |
 | chunk 3D lazy | 3 file / 779,5 KiB | 0 trong precache | runtime `zodiac-lazy-3d-js` (CacheFirst, 30 ngày) |
-| asset không dùng khi chạy app | `social-preview.jpg` 142,3 · `game-icon.jpg/webp` 21,5 · `apple-touch-icon.png` 87,9 · `404.html` + `spa-fallback.js` 1,6 · JPEG fallback của `GameIconPicture` 14,8 | 0 trong precache (vẫn nằm trong `dist`) | thêm vào `globIgnores` |
+| asset không dùng khi chạy app | `social-preview.jpg` 142,3 · `game-icon.jpg/webp` 21,5 · `apple-touch-icon.png` 87,9 · `404.html` + `spa-fallback.js` 1,6 · JPEG fallback của `GameIconPicture` 14,8 | chỉ **ảnh** ra khỏi precache; `apple-touch-icon.png` 87,85 và cặp `404.html` + `spa-fallback.js` 1,57 **ở lại** precache | `globIgnores` chỉ còn ảnh không dùng khi chạy |
 | icon manifest PNG | 3 file / 530,9 KiB | 3 file / 530,9 KiB | **giữ PNG**: đã cân nhắc WebP/AVIF nhưng giữ PNG cho manifest và iOS; thay vào đó bỏ các ảnh không cần lúc chạy khỏi precache |
 | `.woff2` | 16 file / 245,3 KiB | 19 file / 257,0 KiB | externalize 3 font nhỏ khỏi CSS để CSP `font-src 'self'` không chặn `data:` |
-| JS còn precache | 24 file | 20 file | bỏ 3 chunk 3D và `spa-fallback.js` |
+| JS còn precache | 24 file | 21 file | bỏ 3 chunk 3D lazy; `spa-fallback.js` quay lại precache |
 
-thay đổi trong `vite.config.ts`: bỏ `woff` khỏi `globPatterns` (giữ `woff2`); `globIgnores` cho `ThreeBoardCanvas-*`, `zodiacModels-*`, `clayEarthBootScene-*` và các asset không cần khi chạy app (`social-preview.jpg`, `game-icon.jpg/webp`, `apple-touch-icon.png`, `404.html`, `spa-fallback.js`, JPEG fallback của `GameIconPicture`); runtime cache `zodiac-lazy-3d-js` (CacheFirst, `ignoreVary`) và `zodiac-glb-cache` (regex khớp cả `?v=<buildId>`, DIA-168); `includeManifestIcons: false` để không sinh entry trùng; font không inline vào CSS. `src/pwa/warmLazy3dCache.ts` nạp lại 3 chunk đã tải trước khi service worker kiểm soát trang để lần tải đầu vẫn chơi offline (`test-e2e-005`).
+thay đổi trong `vite.config.ts`: bỏ `woff` khỏi `globPatterns` (giữ `woff2`); `globIgnores` cho `ThreeBoardCanvas-*`, `zodiacModels-*`, `clayEarthBootScene-*` và các ảnh không cần khi chạy app (`social-preview.jpg`, `game-icon.jpg/webp`, JPEG fallback của `GameIconPicture`); `apple-touch-icon.png`, `404.html` và `spa-fallback.js` vẫn nằm trong precache; runtime cache `zodiac-lazy-3d-js` (CacheFirst, `ignoreVary`) và `zodiac-glb-cache` (regex khớp cả `?v=<buildId>`, DIA-168); `includeManifestIcons: false` để không sinh entry trùng; font không inline vào CSS. `src/pwa/warmLazy3dCache.ts` nạp lại 3 chunk đã tải trước khi service worker kiểm soát trang để lần tải đầu vẫn chơi offline (`test-e2e-005`).
 
-hệ quả: precache giảm **1,25 MB** (từ 2,69 MB xuống 1,37 MB; `check:bundles` báo 1.407,45 kB theo byte/1024), nằm trong khoảng nghiệm thu 1,2–1,5 MB; app vẫn chạy offline sau lần tải đầu và `check:bundles` xanh. manifest icon vẫn là PNG nên không đổi hợp đồng cài đặt PWA trên iOS/Android.
+hệ quả: precache giảm **1,17 MB** (2.690,98 → 1.496,95 KiB; `check:bundles` báo 1.496,95 kB theo byte/1024, còn dư 39,05 kB dưới trần 1.536 kB), nằm trong khoảng nghiệm thu 1,2–1,5 MB; app vẫn chạy offline sau lần tải đầu và `check:bundles` xanh. manifest icon vẫn là PNG nên không đổi hợp đồng cài đặt PWA trên iOS/Android.
 
 ## animation và âm thanh
 
@@ -334,3 +334,4 @@ bản cũ của tài liệu client mô tả cảnh 3d khác. những điểm đ�
 | 2026-12-25 | DIA-85: triển khai suy giảm chất lượng theo đặc tả ở `src/perf/qualityGovernor.ts` (đo fps mỗi 3 giây, 10 giây đầu chọn vừa/thấp, lưu mức theo thiết bị `zodiacludo.qualityTier`, người chơi tự chọn trong `SettingsMenu`) và áp vào cảnh: tắt bóng + `dpr` 1 + giảm particle (tia lửa 16 → 6, sao/spark vũ trụ 320/46 → 120/18) + tắt chuyển cảnh, báo người chơi bằng `role="status"`; 6 test mới trong `tests/perf.test.mjs` (coverage `qualityGovernor.ts` 100%) | diaryofagianna |
 | 2026-12-25 | DIA-82 (adr-0049): sửa dòng nội suy chuyển camera từ gsap sang `lerp` + `1 - Math.exp(-6 * dt)` trong `threeBoardRuntime.ts` đúng mã thật | diaryofagianna |
 | 2026-12-26 | DIA-186: giảm precache PWA 2.690,98 → 1.406,95 KiB (−1.284,03 KiB ≈ 1,25 MB): bỏ `.woff` khỏi precache, 3 chunk 3D lazy sang runtime cache `zodiac-lazy-3d-js` + warm-up lần tải đầu, bỏ ảnh/asset không dùng khi chạy app khỏi precache (giữ icon manifest PNG), sửa route GLB khớp `?v=<buildId>`; `check:bundles` chặn precache ≤ 1,5 MB; thêm `test-e2e-005` (offline sau lần tải đầu) | diaryofagianna |
+| 2026-12-26 | DIA-186 (sau review): `404.html`, `spa-fallback.js` và `apple-touch-icon.png` về lại precache để deep link offline trên GitHub Pages và icon màn hình chính iOS không phụ thuộc mạng; `globIgnores` chỉ còn ảnh không dùng khi chạy. Đo lại `check:bundles`: 53 entry / 1.496,95 kB, dư 39,05 kB dưới trần 1.536 kB, mức giảm so với `fed947a` còn 1.194,03 kB ≈ 1,17 MB. `test-e2e-005` kiểm đủ ba họ chunk 3D thay vì đúng 3 entry | diaryofagianna |

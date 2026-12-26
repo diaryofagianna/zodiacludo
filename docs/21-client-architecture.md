@@ -197,7 +197,7 @@ trong bản hiện tại của repo, các khóa `localStorage` thực tế đang
 
 | tài nguyên | chiến lược cache | cách cập nhật phiên bản |
 | --- | --- | --- |
-| shell (html, js shell/lazy màn hình, css, woff2, icon manifest) | precache (không gồm `.woff` cũ, social preview, apple-touch, game-icon không dùng, 404/spa fallback) | bản mới chờ, hiện "có bản mới" rồi `skipWaiting` khi người dùng đồng ý |
+| shell (html, js shell/lazy màn hình, css, woff2, icon manifest) | precache (không gồm `.woff` cũ, social preview, game-icon và JPEG fallback không dùng khi chạy; giữ `apple-touch-icon.png` cùng cặp `404.html` + `spa-fallback.js` cho icon iOS và deep link offline) | bản mới chờ, hiện "có bản mới" rồi `skipWaiting` khi người dùng đồng ý |
 | 3 chunk 3D lazy (`ThreeBoardCanvas`, `zodiacModels`, `clayEarthBootScene`) | runtime `CacheFirst` 30 ngày (`zodiac-lazy-3d-js`), nạp lại sau khi SW kiểm soát trang để lần tải đầu vẫn offline | theo hash tên file, `ignoreVary` |
 | 12 mô hình GLB | runtime `CacheFirst` 30 ngày (`zodiac-glb-cache`), khoá theo `?v=<buildId>` (DIA-168) | theo hash tên file + build id |
 | texture và asset phụ | `stale-while-revalidate`, 30 ngày | theo hash |
@@ -260,3 +260,4 @@ ngân sách bundle (shell ≤ 300 kb JS gzip, 3d tải trễ ≤ 400 kb JS gzip,
 | 2026-12-25 | `req-cli-014` và `req-cli-017` hạ `test-e2e-012`/`test-e2e-005` xuống `dự kiến:` theo đúng ô danh mục 50; bảng vào phạm vi `check:trace:audit` | diaryofagianna |
 | 2026-12-25 | DIA-82 (adr-0049): stack bổ sung oxlint và ghi đúng runner script node + `assert`/`check()`; chốt bot/local chạy main thread không web worker; `req-cli-001` gán thêm test-unit-090. DIA-139/DIA-17: cập nhật khóa `localStorage` (`zodiacludo.qualityTier`, `zodiacludo.onboarding.v1`) và sửa mô tả resume token sang cookie HttpOnly (`risk-016`) | diaryofagianna |
 | 2026-12-26 | DIA-186: precache PWA bỏ `.woff` và 3 chunk 3D lazy (chuyển sang runtime cache `zodiac-lazy-3d-js` + warm-up lần tải đầu), bỏ ảnh/asset không dùng khi chạy app khỏi precache (giữ icon manifest PNG), sửa route GLB khớp `?v=<buildId>`; `req-cli-017` có `test-e2e-005` | diaryofagianna |
+| 2026-12-26 | DIA-186 (sau review): thu hẹp phạm vi loại khỏi precache xuống đúng ảnh không dùng khi chạy — `apple-touch-icon.png` và cặp `404.html` + `spa-fallback.js` trở lại precache; số đo mới ở `22` | diaryofagianna |

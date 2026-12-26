@@ -157,9 +157,11 @@ export default defineConfig(({ mode }) => {
         globPatterns: ['**/*.{js,css,html,ico,png,jpg,webp,avif,svg,woff2}'],
         // Lazy 3D chunks are fetched on demand and cached by the runtime route below,
         // so the service worker does not download the whole 3D bundle during install.
-        // Non-runtime images and GitHub Pages fallback files stay in dist but are not
-        // fetched at install (DIA-186): social preview/OG image, unused public game icons,
-        // the iOS home-screen icon, 404 redirect files and the <picture> JPEG fallback.
+        // Only images that no running screen requests stay out of the install-time
+        // precache (DIA-186): social preview/OG image, unused public game icons and the
+        // <picture> JPEG fallback. `404.html`, `spa-fallback.js` and
+        // `apple-touch-icon.png` are precached: offline deep links need the Pages
+        // fallback pair and iOS needs its home-screen icon without a network.
         globIgnores: [
           '**/ThreeBoardCanvas-*.js',
           '**/zodiacModels-*.js',
@@ -167,9 +169,6 @@ export default defineConfig(({ mode }) => {
           'social-preview.jpg',
           'game-icon.jpg',
           'game-icon.webp',
-          'apple-touch-icon.png',
-          '404.html',
-          'spa-fallback.js',
           '**/game_icon-*.jpg',
         ],
         runtimeCaching: [
