@@ -78,6 +78,19 @@
       "runbook": "#runbook-p2-bao-cao"
     },
     {
+      "id": "p2-d1-backup-freshness",
+      "severity": "p2",
+      "sev": "sev-2",
+      "condition": "không có run `D1 off-site backup` success trong 30 giờ gần nhất",
+      "metric": "offsite_backup_age_hours",
+      "operator": ">",
+      "threshold": 30,
+      "windowMinutes": 1800,
+      "responseMinutes": 60,
+      "owner": "diaryofagianna",
+      "runbook": "#runbook-p2-sao-luu-d1"
+    },
+    {
       "id": "p3-reconnect",
       "severity": "p3",
       "sev": "sev-3",

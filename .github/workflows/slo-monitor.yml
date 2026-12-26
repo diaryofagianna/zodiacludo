@@ -7,6 +7,8 @@ name: SLO monitor
 # - job `d1`: reuses the `backup` environment / Infisical OIDC token to query D1
 #   for slo_samples (command_success_rate, event_latency_ms p95, reconnect_*),
 #   reports_open, archive_loss_rate and replay_match_events_available.
+# - job `backup`: calls the GitHub Actions API for the latest successful d1-backup.yml
+#   run and derives offsite_backup_age_hours (p2-d1-backup-freshness, 30 hours).
 
 on:
   schedule:
@@ -88,3 +90,24 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
         run: node scripts/monitor-slo.mjs --d1
+
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Check D1 off-site backup freshness (30 hours)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SLO_MONITOR_DRY_RUN: ${{ inputs.dry_run }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/monitor-slo.mjs --backup

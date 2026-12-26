@@ -14,7 +14,9 @@ import {
   DOCS_RUNBOOK_BASE,
   RESPONSE_TEXT,
   aggregateSliMetrics,
+  backupFreshnessHours,
   buildAlertIssue,
+  collectBackupFreshness,
   d1Queries,
   evaluateMetrics,
   evaluateRule,
@@ -93,7 +95,7 @@ check('[test-perf-003][req-ops-004] config/slo-alerts.json: every alert has a me
   assert.match(opsDoc, /postmortem không đổ lỗi trong 5 ngày/);
 
   const metricsLine = opsDoc.match(/^\| metrics \|(.+)\|$/m)?.[1] ?? '';
-  assert.equal(config.alerts.length, 6);
+  assert.equal(config.alerts.length, 7);
   for (const alert of config.alerts) {
     assert.equal(alert.owner, config.owner, `${alert.id} has no owner`);
     assert.match(alert.metric, /^[a-z_]+$/, `${alert.id} has no metric`);
@@ -113,8 +115,27 @@ check('[test-perf-003][req-ops-004] config/slo-alerts.json: every alert has a me
   }
   assert.deepEqual(
     config.alerts.map((a) => a.id),
-    ['p1-availability', 'p1-data-loss', 'p1-replay-24h', 'p2-latency', 'p2-reports', 'p3-reconnect']
+    ['p1-availability', 'p1-data-loss', 'p1-replay-24h', 'p2-latency', 'p2-reports', 'p2-d1-backup-freshness', 'p3-reconnect']
   );
+});
+
+check('[test-perf-003][req-ops-004] config/slo-alerts.json: D1 off-site backup must have a success run within 30 hours', () => {
+  const rule = config.alerts.find((alert) => alert.id === 'p2-d1-backup-freshness');
+  assert.ok(rule, 'missing backup freshness rule');
+  assert.equal(rule.metric, 'offsite_backup_age_hours');
+  assert.equal(rule.operator, '>');
+  assert.equal(rule.threshold, 30);
+  assert.equal(rule.windowMinutes, 1800);
+  assert.equal(rule.severity, 'p2');
+  assert.equal(rule.sev, 'sev-2');
+  assert.equal(rule.responseMinutes, 60);
+  assert.ok(opsDoc.includes(`<a id="${rule.runbook.slice(1)}"></a>`), 'missing backup runbook anchor');
+  const finding = (metrics) => evaluateMetrics(metrics).find((item) => item.alert.id === rule.id);
+  assert.equal(finding({ offsite_backup_age_hours: 29.5 }).firing, false);
+  assert.equal(finding({ offsite_backup_age_hours: 30 }).firing, false);
+  assert.equal(finding({ offsite_backup_age_hours: 30.01 }).firing, true);
+  assert.equal(finding({ offsite_backup_age_hours: Number.POSITIVE_INFINITY }).firing, true);
+  assert.equal(finding({}).evaluated, false);
 });
 
 check('[test-perf-003][req-ops-004] docs/41: every alert row points to an existing runbook with the right owner and response time', () => {
@@ -189,6 +210,53 @@ check('[test-perf-003][req-ops-004] .github/workflows/slo-monitor.yml: schedule 
   assert.ok(monitorWorkflow.includes('node scripts/monitor-slo.mjs --d1'));
   assert.ok(monitorWorkflow.includes('issues: write'));
   assert.ok(monitorWorkflow.includes('environment: backup'));
+  assert.ok(monitorWorkflow.includes('actions: read'), 'backup freshness job needs actions: read');
+  assert.ok(monitorWorkflow.includes('node scripts/monitor-slo.mjs --backup'));
+});
+
+await check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: backup freshness derives from the latest successful d1-backup run', async () => {
+  const now = Date.parse('2026-12-26T12:00:00Z');
+  const runs = [
+    { created_at: '2026-12-26T11:50:00Z', conclusion: 'failure' },
+    { created_at: '2026-12-26T11:45:00Z', status: 'in_progress', conclusion: null },
+    { created_at: '2026-12-26T10:28:50Z', conclusion: 'success' },
+    { created_at: '2026-12-25T10:56:55Z', conclusion: 'success' },
+  ];
+  assert.equal(backupFreshnessHours(runs, now), 1.52);
+  assert.equal(backupFreshnessHours([], now), Number.POSITIVE_INFINITY);
+  assert.equal(backupFreshnessHours([runs[0]], now), Number.POSITIVE_INFINITY);
+
+  let requested = '';
+  const request = async (_token, _method, urlPath) => {
+    requested = urlPath;
+    return { workflow_runs: runs };
+  };
+  assert.equal(
+    await collectBackupFreshness({ token: 't', repo: 'diaryofagianna/zodiacludo', now, request }),
+    1.52
+  );
+  assert.equal(requested, '/repos/diaryofagianna/zodiacludo/actions/workflows/d1-backup.yml/runs?status=success&per_page=10');
+  assert.equal(
+    await collectBackupFreshness({
+      token: 't',
+      repo: 'diaryofagianna/zodiacludo',
+      now,
+      request: async () => ({ workflow_runs: [] }),
+    }),
+    Number.POSITIVE_INFINITY
+  );
+  assert.equal(
+    await collectBackupFreshness({
+      token: 't',
+      repo: 'diaryofagianna/zodiacludo',
+      now,
+      request: async () => {
+        throw new Error('GitHub API 403');
+      },
+    }),
+    null,
+    'API failure must yield no-data rather than a false alarm'
+  );
 });
 
 check('[test-perf-003][req-ops-004] workers/room/sloMetrics.ts: buckets aggregate command success, latency histogram and reconnect outcomes', () => {

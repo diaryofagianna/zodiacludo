@@ -5,7 +5,9 @@
  * Modes:
  *   --health          probe /health and report health_probe_success_rate (outage fails the job)
  *   --d1              query D1 via wrangler (needs Cloudflare ids + token) and derive all 6
- *                     alert metrics from slo_samples, matches and reports
+ *                     D1 alert metrics from slo_samples, matches and reports
+ *   --backup          check the latest successful d1-backup.yml run via GitHub API and derive
+ *                     offsite_backup_age_hours (the 7th rule: 30-hour backup freshness)
  *   --metrics <json>  evaluate a supplied JSON object of metric values (tests / manual)
  *   --dry-run         evaluate and print without opening or closing issues
  *
@@ -42,7 +44,9 @@ export function loadConfig() {
 }
 
 function formatNumber(value) {
-  return value === null || value === undefined ? 'no-data' : Number(value).toFixed(2);
+  if (value === null || value === undefined || value === '') return 'no-data';
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric.toFixed(2) : 'no-success-run';
 }
 
 /** Pure threshold evaluation shared by every rule in config/slo-alerts.json. */
@@ -228,6 +232,42 @@ async function githubRequest(token, method, urlPath, body) {
   return response.json();
 }
 
+/** Age in hours of the latest successful D1 off-site backup run; Infinity when none exists. */
+export function backupFreshnessHours(runs, now = Date.now()) {
+  const successes = (Array.isArray(runs) ? runs : [])
+    .filter((run) => run?.conclusion === 'success')
+    .map((run) => Date.parse(run.created_at))
+    .filter((ms) => Number.isFinite(ms))
+    .sort((a, b) => b - a);
+  if (successes.length === 0) return Number.POSITIVE_INFINITY;
+  return Number(((now - successes[0]) / 3_600_000).toFixed(2));
+}
+
+/** Derive offsite_backup_age_hours from GitHub Actions; null on API failure (never a false alarm). */
+export async function collectBackupFreshness({
+  token,
+  repo,
+  now = Date.now(),
+  workflow = 'd1-backup.yml',
+  request = githubRequest,
+}) {
+  if (!token || !repo) {
+    console.log('Backup freshness skipped: missing GH_TOKEN / GITHUB_REPOSITORY');
+    return null;
+  }
+  try {
+    const payload = await request(
+      token,
+      'GET',
+      `/repos/${repo}/actions/workflows/${workflow}/runs?status=success&per_page=10`
+    );
+    return backupFreshnessHours(payload?.workflow_runs, now);
+  } catch (error) {
+    console.error(`Backup freshness query failed: ${error.message}`);
+    return null;
+  }
+}
+
 /** Open or refresh an issue on breach; close it with a recovery comment when back within budget. */
 export async function syncAlertIssues({ findings, token, repo, runUrl = '', dryRun = false }) {
   // Never close an active incident because a probe or D1 query failed to produce data.
@@ -347,6 +387,7 @@ function parseArgs(argv) {
   const args = {
     health: false,
     d1: false,
+    backup: false,
     dryRun: false,
     metricsInput: null,
     url: process.env.SLO_MONITOR_URL ?? 'https://zodiac-ludo-worker.diaryofagianna.workers.dev/health',
@@ -357,6 +398,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--health') args.health = true;
     else if (arg === '--d1') args.d1 = true;
+    else if (arg === '--backup') args.backup = true;
     else if (arg === '--dry-run') args.dryRun = true;
     else if (arg === '--metrics') args.metricsInput = argv[++i];
     else if (arg === '--url') args.url = argv[++i];
@@ -376,6 +418,12 @@ async function main(argv) {
     console.log(`health probes: ${results.filter((r) => r.ok).length}/${results.length} ok`);
   }
   if (args.d1) Object.assign(metrics, collectD1Metrics());
+  if (args.backup) {
+    metrics.offsite_backup_age_hours = await collectBackupFreshness({
+      token: process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN,
+      repo: process.env.GITHUB_REPOSITORY,
+    });
+  }
   if (args.metricsInput) {
     const raw = args.metricsInput.startsWith('{')
       ? args.metricsInput
@@ -399,7 +447,7 @@ async function main(argv) {
   return findings.some((finding) => finding.firing) || healthDown ? 1 : 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2))
     .then((code) => {
       process.exitCode = code;
