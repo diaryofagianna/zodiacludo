@@ -7,17 +7,32 @@ import { dismissOnboarding } from './helpers.ts';
  * stubs the Worker API so no live OAuth provider is required.
  */
 async function dismissBoot(page: Page): Promise<void> {
-  const boot = page.getByTestId('boot-screen');
-  const home = page.locator('[data-start="true"]').first();
-  // The boot screen auto-dismisses on a timer, so it can be gone (or unmounting)
-  // before we press anything; wait for boot or home, then dismiss only if still there.
-  await expect(boot.or(home)).toBeVisible({ timeout: 15_000 });
-  if (await boot.isVisible().catch(() => false)) {
-    await page.keyboard.press('Escape');
+  // Mirror enterHome() in helpers.ts: boot auto-dismiss depends on software-WebGL
+  // timers that can stall under CI load, so retry once with a fresh load instead of
+  // failing the whole online suite on a boot-screen race.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const boot = page.getByTestId('boot-screen');
+    const home = page.locator('[data-start="true"]').first();
+    // The boot screen auto-dismisses on a timer, so it can be gone (or unmounting)
+    // before we press anything; wait for boot or home, then dismiss only if still there.
+    await expect(boot.or(home)).toBeVisible({ timeout: 20_000 });
+    if (await boot.isVisible().catch(() => false)) {
+      // DOM click invokes BootScreen's dismiss() directly; pointer/keyboard
+      // actionability checks can time out while SwiftShader occupies the main thread.
+      await boot
+        .getByRole('button', { name: /Vào chơi|Enter|Войти/ })
+        .evaluate((el: HTMLElement) => el.click())
+        .catch(() => {});
+    }
+    try {
+      await expect(home).toBeVisible({ timeout: 30_000 });
+      break;
+    } catch (error) {
+      if (attempt === 1) throw error;
+      await page.reload();
+    }
   }
-  await expect(boot).toHaveCount(0, { timeout: 15_000 });
   await dismissOnboarding(page);
-  await expect(home).toBeVisible({ timeout: 15_000 });
 }
 
 async function enterOnlineV12(page: Page): Promise<void> {
