@@ -118,15 +118,8 @@ export default defineConfig(({ mode }) => {
     VitePWA({
       registerType: 'autoUpdate',
       manifestFilename: 'manifest.webmanifest',
-      includeAssets: [
-        'favicon.ico',
-        'favicon-16x16.png',
-        'favicon-32x32.png',
-        'apple-touch-icon.png',
-        'icon-192.png',
-        'icon-512.png',
-        'icon-512-maskable.png',
-      ],
+      // globPatterns already precaches the manifest icons; including them again creates duplicate entries.
+      includeManifestIcons: false,
       manifest: {
         id: './',
         name: 'Zodiac Ludo',
@@ -159,10 +152,48 @@ export default defineConfig(({ mode }) => {
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,jpg,webp,avif,svg,woff,woff2}'],
+        // woff2 only: every browser that runs the service worker supports woff2.
+        // .woff (233.7 kB of dead weight in the old precache) stays in dist but is not fetched at install.
+        globPatterns: ['**/*.{js,css,html,ico,png,jpg,webp,avif,svg,woff2}'],
+        // Lazy 3D chunks are fetched on demand and cached by the runtime route below,
+        // so the service worker does not download the whole 3D bundle during install.
+        // Only images that no running screen requests stay out of the install-time
+        // precache (DIA-186): social preview/OG image, unused public game icons and the
+        // <picture> JPEG fallback. `404.html`, `spa-fallback.js` and
+        // `apple-touch-icon.png` are precached: offline deep links need the Pages
+        // fallback pair and iOS needs its home-screen icon without a network.
+        globIgnores: [
+          '**/ThreeBoardCanvas-*.js',
+          '**/zodiacModels-*.js',
+          '**/clayEarthBootScene-*.js',
+          'social-preview.jpg',
+          'game-icon.jpg',
+          'game-icon.webp',
+          '**/game_icon-*.jpg',
+        ],
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/zodiac\/.*\.glb$/i,
+            // Hashed lazy chunks are immutable per build: cache them the first time the app imports them.
+            urlPattern:
+              /\/assets\/(?:ThreeBoardCanvas|zodiacModels|clayEarthBootScene)-[^/]+\.js(?:\?.*)?$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'zodiac-lazy-3d-js',
+              expiration: {
+                maxEntries: 12,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+              // Hashed assets are origin-independent; ignore Vary: Origin so module-script
+              // requests still hit the cache when the response was stored by a plain fetch.
+              matchOptions: { ignoreVary: true },
+            },
+          },
+          {
+            // GLB URLs carry ?v=<buildId> (DIA-168), so the pattern must allow a query string.
+            urlPattern: /\/assets\/zodiac\/.*\.glb(?:\?.*)?$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'zodiac-glb-cache',
@@ -173,6 +204,7 @@ export default defineConfig(({ mode }) => {
               cacheableResponse: {
                 statuses: [0, 200],
               },
+              matchOptions: { ignoreVary: true },
             },
           },
         ],
@@ -185,6 +217,10 @@ export default defineConfig(({ mode }) => {
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1400,
+    // CSP `font-src 'self'` blocks data: fonts. Keep every font as a real precached
+    // file so the browser uses woff2 instead of falling back to the non-precached .woff.
+    assetsInlineLimit: (filePath) =>
+      filePath.endsWith('.woff2') || filePath.endsWith('.woff') ? false : undefined,
   },
   server: {
     host: '0.0.0.0',

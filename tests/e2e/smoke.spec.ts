@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enterHome, startBotMatch } from './helpers.ts';
+import { dismissOnboarding, enterHome, startBotMatch } from './helpers.ts';
 
 const ROLL = /Tung xúc xắc|Roll dice|Бросить кости|Tung lại|Roll again|Бросить ещё/;
 const DIE = /Xúc xắc \d|Die \d|Кость \d/;
@@ -188,4 +188,42 @@ test('test-e2e-034 [req-cli-002][req-ops-002] direct deep link and Pages 404.htm
   const scriptRes = await page.request.get('/spa-fallback.js');
   expect(scriptRes.status()).toBe(200);
   expect(await scriptRes.text()).toContain('location.replace');
+});
+
+test('test-e2e-005 [req-cli-017] bot match still starts offline after the first load', async ({
+  page,
+  context,
+}) => {
+  // DIA-186: the lazy 3D chunks are runtime-cached instead of precached, so the first
+  // load must populate that cache before the network goes away.
+  await enterHome(page);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  // The contract is that every lazy 3D chunk family named by the `zodiac-lazy-3d-js`
+  // route reached the cache, not that the cache holds a fixed entry count: a warm-up
+  // re-fetch under a second query string, or a fourth lazy chunk appearing, moves the
+  // count without changing whether the offline match below can start.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const cache = await caches.open('zodiac-lazy-3d-js');
+          const paths = (await cache.keys()).map((request) => new URL(request.url).pathname);
+          const warmed = ['ThreeBoardCanvas', 'zodiacModels', 'clayEarthBootScene'];
+          return warmed.filter((family) => !paths.some((p) => p.includes(`/assets/${family}-`))).join(',');
+        }),
+      { timeout: 20_000 }
+    )
+    .toBe('');
+
+  await context.setOffline(true);
+  try {
+    await enterHome(page);
+    await dismissOnboarding(page);
+    await startBotMatch(page);
+    await expect(page.getByRole('button', { name: ROLL }).first()).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
 });
