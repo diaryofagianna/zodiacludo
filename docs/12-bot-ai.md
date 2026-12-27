@@ -67,6 +67,7 @@ bảng trọng số là chuẩn duy nhất; 10 giữ luật, tài liệu này gi
 
 - cùng một hàm luật sinh nước đi cho người chơi, bot và server. **must not** có ba bộ luật riêng.
 - bot online dùng mức chủ phòng chọn. bot tiếp quản do hết giờ, mất kết nối hoặc rời trận luôn dùng `casual`.
+- trên worker, một alarm chạy trọn lượt bot: gọi `chooseBotChain` **một lần** rồi áp toàn bộ bước còn hợp lệ của chuỗi (tối đa `BOT_MAX_STEPS_PER_ALARM = 8`), dừng khi đổi phase; cùng lựa chọn với bản cục bộ trên cùng state (DIA-185).
 - mỗi hành động bot có độ trễ 600–900 ms; tắt được khi chạy mô phỏng.
 
 ## auto-move khi hết giờ
@@ -110,3 +111,4 @@ cùng seed và mức khó phải cho cùng ván; xem 50 cho simulation hàng lo�
 | 2026-12-20 | chốt ngưỡng đo độ khó theo adr-0038: 35-55%, mục tiêu 40% | openhands |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-25 | DIA-72: nêu rõ cổng đo p95 chọn nước `test-sim-003` và gắn adr-0049 (bot chạy main thread dựa trên ngân sách ≤ 5 ms) | diaryofagianna |
+| 2026-12-27 | DIA-185: worker chạy trọn lượt bot trong một alarm bằng `chooseBotChain` một lần, áp toàn bộ bước còn hợp lệ (tối đa `BOT_MAX_STEPS_PER_ALARM = 8`) và dừng khi đổi phase | diaryofagianna |

@@ -993,4 +993,164 @@ await check('test-e2e-035 [req-be-007][req-sec-006]: chat writes a bounded delta
   assert.ok(snap.snapshot.seq >= chatSeq, 'seq stays monotonic');
 });
 
+/** Host + native-bot seat 3 in a started match, with deterministic dice forced via `rngState`. */
+function splitBotRoom(code, rngState, RoomClass = RoomCore) {
+  const room = new RoomClass(code);
+  const t0 = 1_700_000_000_000;
+  const send = (conn, payload, at) =>
+    room.handleRawMessage(conn, JSON.stringify({ v: 2, ...payload }), 'ip1', at);
+  const created = send('c1', {
+    type: 'hello',
+    roomCode: code,
+    intent: 'create',
+    guestId: 'g-host',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+  }, t0);
+  assert.equal(created.direct[0].type, 'welcome');
+  send('c1', { type: 'ready', cmdId: 'rd-1', characterId: 'ty' }, t0 + 10);
+  send(
+    'c1',
+    { type: 'updatesettings', cmdId: 'set-1', settings: { startingSeatMode: 3, seatBotDifficulty: { 3: 'smart' } } },
+    t0 + 20,
+  );
+  const started = send('c1', { type: 'startmatch', cmdId: 'st-1' }, t0 + 30);
+  assert.equal(started.broadcast[0].type, 'matchstarted');
+  assert.equal(room.gameState.currentSeat, 3);
+  assert.equal(room.gameState.phase, 'ROLL');
+  // Two horses already on track so dice 2+3 offer a real two-step split chain.
+  const g = room.gameState;
+  g.horses[3][0] = { ...g.horses[3][0], zone: 'TRACK', progress: 1 };
+  g.horses[3][1] = { ...g.horses[3][1], zone: 'TRACK', progress: 2 };
+  g.rng = { ...g.rng, state: rngState, draws: 0 };
+  return { room, now: t0 + 30, started };
+}
+
+check('test-e2e-037 [req-be-007][req-seat-004] native-bot completes its roll and two-step split chain in one alarm', () => {
+  const { room, now } = splitBotRoom('SPL237', '1715609f7c746c69');
+  const outcome = room.processTimers(now);
+  const rolled = outcome.broadcast.filter((m) => m.type === 'rolled');
+  const moved = outcome.broadcast.filter((m) => m.type === 'moved');
+  assert.equal(rolled.length, 1, 'the bot rolls once');
+  assert.deepEqual(rolled[0].dice, [2, 3], 'forced deterministic dice');
+  assert.equal(moved.length, 2, 'both split steps execute in the same alarm');
+  assert.deepEqual(moved.map((m) => m.diceUsed), [[3], [2]], 'chain order is chosen once and preserved');
+  assert.equal(room.gameState.currentSeat, 0, 'the turn returns to the human host');
+  assert.ok(outcome.nextAlarmAt > now, 'a human turn waits for the deadline, not an immediate bot alarm');
+  assert.equal(outcome.broadcast.at(-1).type, 'snapshot', 'one snapshot closes the batch');
+});
+
+await check('test-e2e-038 [req-be-007] a split bot turn writes room state once across one Durable Object alarm', async () => {
+  const code = 'SPL238';
+  const store = new Map();
+  const writeCounts = new Map();
+  const state = {
+    storage: {
+      get: async (key) => store.get(key),
+      put: async (key, value) => {
+        writeCounts.set(key, (writeCounts.get(key) ?? 0) + 1);
+        store.set(key, structuredClone(value));
+      },
+      delete: async (key) => store.delete(key),
+      deleteAll: async () => store.clear(),
+      setAlarm: async () => {},
+    },
+    blockConcurrencyWhile: async (fn) => fn(),
+  };
+  const env = {
+    CHAT_ENABLED: 'true',
+    DB: {
+      prepare: () => ({
+        bind() {
+          return this;
+        },
+        run: async () => ({}),
+        all: async () => ({ results: [] }),
+      }),
+      batch: async () => [],
+    },
+  };
+  const room = new RoomDurableObject(state, env);
+  const sent = [];
+  const ws = {
+    send: (data) => sent.push(JSON.parse(data)),
+    close: () => {},
+    serializeAttachment: () => {},
+    deserializeAttachment: () => ({ connectionId: 'conn-1', roomCode: code, clientIpKey: 'ip_test' }),
+  };
+  const send = (payload) => room.webSocketMessage(ws, JSON.stringify({ v: 2, ...payload }));
+  await send({
+    type: 'hello',
+    roomCode: code,
+    intent: 'create',
+    guestId: 'g-host',
+    clientVersion: '1.1.0',
+    rulesVersion: RULES_VERSION,
+    displayName: 'Host',
+  });
+  await send({ type: 'ready', cmdId: 'rd-1', characterId: 'ty' });
+  await send({
+    type: 'updatesettings',
+    cmdId: 'set-1',
+    settings: { startingSeatMode: 3, seatBotDifficulty: { 3: 'smart' } },
+  });
+  await send({ type: 'startmatch', cmdId: 'st-1' });
+
+  const core = room.core;
+  assert.ok(core?.gameState, 'DO keeps its live core after startmatch');
+  assert.equal(core.gameState.currentSeat, 3, 'seat 3 native bot starts');
+  core.gameState.horses[3][0] = { ...core.gameState.horses[3][0], zone: 'TRACK', progress: 1 };
+  core.gameState.horses[3][1] = { ...core.gameState.horses[3][1], zone: 'TRACK', progress: 2 };
+  core.gameState.rng = { ...core.gameState.rng, state: '1715609f7c746c69', draws: 0 };
+
+  sent.length = 0;
+  const writesBefore = writeCounts.get('room_state_v2') ?? 0;
+  await room.alarm();
+  const moved = sent.filter((m) => m.type === 'moved');
+  assert.equal(moved.length, 2, 'the single alarm broadcasts both split steps');
+  assert.equal(
+    (writeCounts.get('room_state_v2') ?? 0) - writesBefore,
+    1,
+    'one alarm commits the full room state exactly once',
+  );
+  assert.equal(core.gameState.currentSeat, 0, 'turn passed back to the human host in the same alarm');
+});
+
+class MidChainFailureRoom extends RoomCore {
+  failOnMoved = true;
+
+  translateEngineEvents(events, prevSeat, prevTurn, actor, nowMs, reason) {
+    if (this.failOnMoved && events.some((ev) => ev.type === 'moved')) {
+      this.failOnMoved = false;
+      throw new Error('injected mid-chain failure');
+    }
+    return super.translateEngineEvents(events, prevSeat, prevTurn, actor, nowMs, reason);
+  }
+}
+
+check('test-e2e-039 [req-be-007] a bot failure during the split chain still backs off and recovers', () => {
+  const { room, now } = splitBotRoom('SPL239', '1715609f7c746c69', MidChainFailureRoom);
+  const errors = [];
+  const realError = console.error;
+  console.error = (line) => errors.push(JSON.parse(line));
+  let failed;
+  try {
+    failed = room.processTimers(now);
+  } finally {
+    console.error = realError;
+  }
+  assert.equal(errors.length, 1, 'the mid-chain failure is logged once');
+  assert.equal(errors[0].event, 'bot_step_failed');
+  assert.equal(errors[0].failures, 1, 'failure streak starts at one');
+  assert.equal(room.serialize().botBackoff.failures, 1, 'backoff is persisted');
+  assert.equal(failed.nextAlarmAt, now + 250, 'the alarm backs off instead of retrying immediately');
+  assert.ok(failed.broadcast.some((m) => m.type === 'rolled'), 'the earlier roll in the same turn was kept');
+  assert.equal(failed.broadcast.some((m) => m.type === 'moved'), false, 'the failed move is not broadcast');
+
+  const recovered = room.processTimers(failed.nextAlarmAt);
+  assert.equal(room.serialize().botBackoff, null, 'a successful retry clears the backoff');
+  assert.equal(recovered.broadcast.filter((m) => m.type === 'moved').length, 1, 'remaining chain step completes');
+  assert.equal(room.gameState.currentSeat, 0, 'the turn eventually finishes on the human seat');
+});
+
 console.log(`\nroomTimers.test.mjs: ${passed} passed`);

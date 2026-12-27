@@ -34,6 +34,8 @@ export const MAX_CHAT_HISTORY = 50;
 export const BOT_STEP_BACKOFF_BASE_MS = 250;
 export const BOT_STEP_BACKOFF_MAX_MS = 30_000;
 export const BOT_STEP_MAX_CONSECUTIVE_FAILURES = 6;
+/** Upper bound on engine steps (roll + chain moves) a bot may execute in one alarm (DIA-185). */
+export const BOT_MAX_STEPS_PER_ALARM = 8;
 
 export interface BotStepBackoff {
   seat: SeatIndex;

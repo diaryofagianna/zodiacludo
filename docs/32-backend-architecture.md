@@ -191,6 +191,8 @@ Mỗi batch xử lý xong **must** đặt lại alarm (`setAlarm`), kể cả ba
 
 - bot chạy trong do, dùng `@zodiac/rules` và `bot.ts`.
 - quyết định của bot ghi event với `actor = "bot:<seat>"`, `reason = timeout | disconnect | forfeited`.
+- một alarm chạy trọn lượt bot: tung xúc xắc nếu phase `ROLL`, rồi gọi `chooseBotChain` **một lần** cho phase `MOVE` và áp toàn bộ bước còn hợp lệ của chuỗi (dừng khi đổi phase, đổi ghế hoặc chạm `BOT_MAX_STEPS_PER_ALARM = 8`). Chuỗi tách hai bước vì vậy chỉ cần một alarm và một lần ghi `room_state_v2`, không chọn lại giữa chuỗi (`test-e2e-037/038`, DIA-185).
+- lỗi giữa chuỗi vẫn ghi backoff 250 ms → 30 s, giữ các event đã phát trước đó và không re-arm alarm tại `now` (`test-e2e-039`, DIA-144).
 - độ trễ 600–900 ms mô phỏng bằng alarm nhỏ; trong mô phỏng tắt.
 - bot **must** dùng `casual` khi tiếp quản ghế người.
 
@@ -385,3 +387,4 @@ bản cũ của tài liệu này mô tả một backend lớn hơn nhiều. nh�
 | 2026-12-25 | bảng yêu cầu backend: 4 ô hạ xuống `dự kiến:`, 3 ô repoint sang test thật đang claim cùng req (`req-be-001`→`test-e2e-016`, `req-be-002`→`test-e2e-017`, `req-be-009`→`test-sec-028`) và vẫn giữ ô `dự kiến` cho phần chưa phủ; cổng `check:trace:audit` phủ tài liệu này | diaryofagianna |
 | 2026-12-26 | DIA-141: thêm ghi chú đo được dưới bảng chi phí room do — bảng bỏ sót khoản rows written của durable object: mỗi khung client ghi 1 `put` (`room_state_v2`) + 1 `setAlarm` = 2 rows written, nên 100 phòng × 40 khung/phút cần 11,52 triệu rows/ngày, gấp 115 lần hạn mức gói miễn phí và hết sau 12,5 phút; duration vẫn đạt (28,4% hạn mức); giả định a-001 và quyết định chi phí dẫn ở `61` và `41` | diaryofagianna |
 | 2026-12-26 | DIA-141: `req-be-008` đổi id dự kiến từ `perf-003` sang `load-005` — `perf-003` do `test-perf-003` của SLO nắm, còn tải 100 phòng thuộc tầng `load` (k6, trước release) theo bảng tầng ở `50`; hạn mức gói miễn phí đo được ở `test-perf-004` ghi trong `41` và `61` | diaryofagianna |
+| 2026-12-27 | DIA-185: bot trong room do chạy trọn lượt trong một alarm — tung xúc xắc rồi chọn chuỗi một lần bằng `chooseBotChain`, áp các bước còn hợp lệ (tối đa `BOT_MAX_STEPS_PER_ALARM = 8`), dừng khi đổi phase; lỗi giữa chuỗi vẫn backoff (DIA-144) và giữ event đã phát (`test-e2e-037/038/039`) | diaryofagianna |

@@ -1,5 +1,5 @@
 import type { SeatIndex } from '../../src/game/boardGeometry.ts';
-import { chooseBotMove } from '../../src/game/bot.ts';
+import { chooseBotChain } from '../../src/game/bot.ts';
 
 import {
   HEARTBEAT_TIMEOUT_MS,
@@ -13,8 +13,10 @@ import {
 import {
   apply,
   getStandings,
+  legalMoves,
   type DomainEvent,
   type GameCommand,
+  type MoveOption,
 } from '../../src/game/rules.ts';
 import {
   generateOpaqueId,
@@ -27,6 +29,7 @@ import {
 import { RoomCoreState } from './coreState.ts';
 import {
   ALLOWED_REACTIONS,
+  BOT_MAX_STEPS_PER_ALARM,
   FINISHED_RETENTION_MS,
   LOBBY_TTL_MS,
   MAX_CHAT_HISTORY,
@@ -41,6 +44,11 @@ import {
   type MatchArchivePayload,
   type RoomActionOutcome,
 } from './coreTypes.ts';
+
+/** Stable identity of a move across engine states (mirrors `moveKey` in rules.ts). */
+function moveOptionKey(move: MoveOption): string {
+  return `${move.seat}|${move.horseId}|${move.kind}|${move.toZone}|${move.toProgress}|${move.dieIndices.join(',')}`;
+}
 
 export class RoomCoreGameplay extends RoomCoreState {
   /**
@@ -652,7 +660,10 @@ export class RoomCoreGameplay extends RoomCoreState {
     }
 
     // If the active seat is bot-driven (native-bot seat fill, or a human seat taken
-    // over after disconnect/timeout), execute one safe step with that bot.
+    // over after disconnect/timeout), play its turn in this alarm: roll once, then
+    // choose the move chain once and apply every still-valid step (DIA-185). This
+    // matches the local bot decision and avoids one DO wake + storage commit per
+    // split step. Failures keep the DIA-144 backoff.
     if (this.lifecycle === 'playing' && this.gameState) {
       const active = this.seats[this.gameState.currentSeat];
       if (active.controller === 'bot' && active.humanStatus !== 'forfeited') {
@@ -661,23 +672,22 @@ export class RoomCoreGameplay extends RoomCoreState {
         // Native bots keep the host-configured difficulty; a human seat taken over
         // by a bot always plays `casual` (docs/31).
         const botLevel = active.seatType === 'native-bot' ? active.botDifficulty : active.botReason ? 'casual' : active.botDifficulty;
-        const cmd: GameCommand | null =
-          this.gameState.phase === 'ROLL'
-            ? { type: 'roll', at: nowMs }
-            : this.gameState.phase === 'MOVE'
-              ? (() => {
-                  const chosen = chooseBotMove(this.gameState, botLevel);
-                  return chosen && this.gameState.roll
-                    ? { type: 'move', move: chosen, rollId: this.gameState.roll.id, at: nowMs }
-                    : null;
-                })()
-              : null;
-        if (cmd) {
+        let steps = 0;
+        let failed = false;
+
+        const sameBotTurn = (): boolean => {
+          if (this.lifecycle !== 'playing' || !this.gameState) return false;
+          if (this.gameState.currentSeat !== active.seat) return false;
+          const seat = this.seats[active.seat];
+          return seat.controller === 'bot' && seat.humanStatus !== 'forfeited';
+        };
+
+        const runStep = (cmd: GameCommand): boolean => {
           try {
-            const applied = apply(this.gameState, cmd);
+            const applied = apply(this.gameState!, cmd);
             this.gameState = applied.state;
             mutated = true;
-            this.clearBotStepFailure(active.seat);
+            steps += 1;
             broadcast.push(
               ...this.translateEngineEvents(
                 applied.events,
@@ -688,12 +698,14 @@ export class RoomCoreGameplay extends RoomCoreState {
                 active.botReason,
               ),
             );
+            return true;
           } catch (err) {
             // Never crash the Durable Object on a bot step. Back off exponentially
             // and hand the seat to the turn timer after repeated failures instead
             // of re-arming the alarm at `now` on every tick (DIA-144).
             const backoff = this.recordBotStepFailure(active.seat, nowMs);
             mutated = true;
+            failed = true;
             console.error(
               JSON.stringify(
                 redactForLog({
@@ -706,8 +718,32 @@ export class RoomCoreGameplay extends RoomCoreState {
                 }),
               ),
             );
+            return false;
+          }
+        };
+
+        if (this.gameState.phase === 'ROLL' && sameBotTurn()) {
+          runStep({ type: 'roll', at: nowMs });
+        }
+
+        if (!failed && this.gameState.phase === 'MOVE' && sameBotTurn()) {
+          const chain = chooseBotChain(this.gameState, botLevel) ?? [];
+          for (const step of chain) {
+            if (steps >= BOT_MAX_STEPS_PER_ALARM) break;
+            if (!sameBotTurn()) break;
+            if (this.gameState.phase !== 'MOVE' || !this.gameState.roll) break;
+            const matched = legalMoves(this.gameState).find(
+              (move) => moveOptionKey(move) === moveOptionKey(step),
+            );
+            // The chain was scored on this state; if a step is no longer legal the
+            // turn/phase changed, so stop cleanly instead of recording a failure.
+            if (!matched) break;
+            const rollId = this.gameState.roll.id;
+            if (!runStep({ type: 'move', move: matched, rollId, at: nowMs })) break;
           }
         }
+
+        if (!failed && steps > 0) this.clearBotStepFailure(active.seat);
       }
     }
 
