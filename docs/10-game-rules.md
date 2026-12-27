@@ -29,7 +29,7 @@ yêu cầu miền `req-rule-001`…`req-rule-020` và `req-dice-001`…`req-dice
   - online: chủ phòng gán; mặc định theo thứ tự tham gia.
 - lượt đi theo chiều kim đồng hồ qua các ghế đang dùng.
 - người đi trước: ngẫu nhiên, hoặc do chủ phòng (online) / người chơi (bot, tại chỗ) chỉ định.
-- một xúc xắc sáu mặt, hoặc biến thể hai xúc xắc. chế độ xúc xắc chọn trước khi bắt đầu và không đổi giữa trận.
+- một xúc xắc sáu mặt, hoặc biến thể hai xúc xắc. chế độ xúc xắc chọn trước khi bắt đầu và không đổi giữa trận. hai xúc xắc là mặc định (adr-0047); một xúc xắc là **biến thể ván dài** (adr-0050): mô phỏng 1000 ván 4 ghế cho thấy trung vị 1903 lượt gốc so với 1125 của hai xúc xắc, và 44,8% ván chạm trần 2000 lượt so với 6,1%. người chơi vẫn chọn được một xúc xắc, nhưng nhãn ở màn chọn luật và hộp luật phải ghi rõ ván dài.
 - đồng hồ lượt: chỉ ở chế độ online, 20/30/60 giây, mặc định 30.
 - 12 con giáp chỉ là ngoại hình đại diện, **must not** ảnh hưởng màu ghế, luật hay xác suất.
 
@@ -351,6 +351,7 @@ type matchended = {
 - mỗi ván có trần **2000 lượt gốc** (adr-0041, thay 400 của adr-0019); mỗi lượt của một người chơi tính là 1.
 - khi đạt trần, ván kết thúc với `turn_cap` và **ghế dẫn đầu thắng**: so số quân về đích, rồi `progresspoints`, đúng thứ tự xếp hạng. ghế bot cũng được so sánh (nếu không, một người thật đấu ba bot sẽ luôn thắng khi chạm trần). ghế người thật `forfeited` không đủ điều kiện. đồng hạng ở đầu bảng thì không có người thắng (hoà). trong code là `turnCapWinner` ở `src/game/rules.ts`.
 - luật chặn đường không tạo bế tắc vĩnh viễn trên vòng ngoài, vì quân đứng đầu mỗi chuỗi luôn có khoảng trống phía trước. trần lượt là biện pháp an toàn và là điều kiện kết thúc bắt buộc để server không giữ phòng vô hạn.
+- trần 2000 không rút ngắn biến thể một xúc xắc: `test-sim-002` (1000 ván 4 ghế, `1 smart + 3 casual`) đo 448/1000 ván một xúc xắc kết thúc bằng `turn_cap` so với 61/1000 của hai xúc xắc, và trung vị của ván một xúc xắc là 1903 lượt nên phần lớn ván tự nó đã gần chạm trần. hướng giải quyết đã chốt là công bố một xúc xắc là biến thể ván dài (adr-0050), **không** đổi `TURN_CAP` và không đổi dải thắng của bot (adr-0038); muốn rút ngắn thật sự phải sửa luật làm ván tự kết thúc sớm hơn (ô an toàn, cho vượt — adr-0041 còn để ngỏ) rồi mô phỏng riêng.
 
 ## edge cases
 
@@ -373,7 +374,7 @@ type matchended = {
 
 | tùy chọn | mặc định | ảnh hưởng | release |
 | --- | --- | --- | --- |
-| số xúc xắc | 2 | 1: xuất quân bằng 1 hoặc 6, thưởng lần tung khi ra 6; 2: xuất quân khi có 1, 6 hoặc bộ đôi, có tổng/tách, thưởng lần tung khi bộ đôi hoặc cặp 1–6 | v1.0 |
+| số xúc xắc | 2 | 1: xuất quân bằng 1 hoặc 6, thưởng lần tung khi ra 6; **biến thể ván dài** — trung vị 1903 lượt, 44,8% chạm trần (adr-0050); 2: xuất quân khi có 1, 6 hoặc bộ đôi, có tổng/tách, thưởng lần tung khi bộ đôi hoặc cặp 1–6 | v1.0 |
 | số người chơi | 4 | 2 người dùng ghế 0 và 2; 3 người dùng ghế 0, 1, 2 | v1.0 |
 | người đi trước | ngẫu nhiên | ngẫu nhiên hoặc chỉ định | v1.0 |
 | đồng hồ lượt | 30 giây | chỉ chế độ online; 20/30/60 | v1.1 |
@@ -443,7 +444,7 @@ hết hành động -> được tung thưởng. tổng cộng tối đa 3 lần 
 | req-rule-019 | không có ô an toàn | dự kiến: unit-022 |
 | req-rule-020 | kết quả dùng xuất quân không di chuyển quân vừa thêm | dự kiến: unit-019 |
 | req-dice-001 | server sinh xúc xắc; kết quả đã xác nhận ghi trong event log; seed không công bố | test-prop-004 |
-| req-dice-002 | một hoặc hai xúc xắc, chọn trước trận, không đổi giữa trận | (chưa cấp) |
+| req-dice-002 | một hoặc hai xúc xắc, chọn trước trận, không đổi giữa trận; một xúc xắc là biến thể ván dài và phải được nhãn rõ ở màn chọn luật (adr-0050) | (chưa cấp) |
 | req-dice-003 | server tung đồng thời hai xúc xắc; client không gửi giá trị | test-prop-004 |
 | req-dice-004 | hai xúc xắc: xuất quân khi có 1, 6 hoặc bộ đôi; tối đa một quân mỗi lần tung; chọn xuất quân thì dùng cả phiên | test-unit-025 |
 | req-dice-005 | dùng tổng `d1 + d2` trên một quân, tiêu thụ cả hai viên | test-unit-026 |
@@ -485,3 +486,4 @@ bản luật gốc có sáu dòng chưa cấp id. kết luận:
 | 2026-12-22 | mặc định hai xúc xắc theo [adr-0047](adr/ADR-0047-default-two-dice.md) | diaryofagianna |
 | 2026-12-25 | bảng yêu cầu hết id ma: 13 ô hạ xuống `dự kiến:`, `req-rule-008` repoint sang `test-unit-012` (test mang tag `ac-11`), `req-rule-022` ghi `test-unit-082` đang có kèm `dự kiến: prop-005`; ghi chú hình học ở đầu tài liệu cũng hạ `unit-055` về dự kiến. Cổng `check:trace:audit` nay chặn bảng này | diaryofagianna |
 | 2026-12-25 | đối chiếu lại `req-rule-009`/`req-rule-010` với tag thật: `test-unit-012` chỉ mang `[req-rule-008][req-rule-012]` nên `req-rule-009` hạ về `dự kiến: unit-089` (cấp id giữ chỗ, chưa có test nào kiểm đáp lên quân cùng phe), `req-rule-010` trỏ `test-unit-011` (test mang tag `[req-rule-010]` khi bắt quân ở ô xuất phát); danh mục `docs/50` sửa theo | diaryofagianna |
+| 2026-12-27 | DIA-183: công bố một xúc xắc là biến thể ván dài theo [adr-0050](adr/ADR-0050-one-die-long-mode-scope.md) — thêm số liệu nhịp ván vào §tổng quan ván chơi, §trần lượt, bảng biến thể luật và `req-dice-002`; không đổi `TURN_CAP`, không đổi dải adr-0038 | diaryofagianna |

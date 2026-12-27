@@ -94,6 +94,7 @@ export interface I18nStrings {
   defaultDiceLabel: string;
   twoDiceTrad: string;
   oneDice: string;
+  oneDiceLong: string;
   botDifficultyLabel: string;
 
   rulesSections: { title: string; body: string }[];
@@ -109,7 +110,6 @@ export interface I18nStrings {
   setupLocal: string;
   playersLabel: string;
   diceLabel: string;
-  diceOne: string;
   diceOneDesc: string;
   diceTwo: string;
   diceTwoDesc: string;

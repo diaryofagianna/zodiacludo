@@ -138,7 +138,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   }`}
                 >
                   <span className="block text-xs font-extrabold text-[#321E14]">
-                    {mode === 'one' ? t.diceOne : t.diceTwo}
+                    {mode === 'one' ? t.oneDiceLong : t.diceTwo}
                   </span>
                   <span className="mt-0.5 block text-[10px] font-semibold leading-snug text-[#5B4435]">
                     {mode === 'one' ? t.diceOneDesc : t.diceTwoDesc}

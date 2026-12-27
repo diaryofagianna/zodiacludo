@@ -110,6 +110,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0047](adr/ADR-0047-default-two-dice.md) | mặc định hai xúc xắc | approved | 2026-12-22 | — |
 | [adr-0048](adr/ADR-0048-draw-call-budget-160.md) | nới ngân sách draw call mỗi khung từ ≤ 80 lên ≤ 160 | approved | 2026-12-25 | — |
 | [adr-0049](adr/ADR-0049-client-stack-and-main-thread-bot.md) | hoàn thiện hợp đồng stack client và bot chạy main thread | approved | 2026-12-25 | — |
+| [adr-0050](adr/ADR-0050-one-die-long-mode-scope.md) | một xúc xắc là biến thể ván dài; giữ trần 2000 và dải thắng bot | approved | 2026-12-27 | — |
 
 ## đối chiếu với sổ quyết định nguồn
 
@@ -179,3 +180,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-24 | DIA-136 xác minh lại private key age: `scripts/verify-d1-backup-key.ps1` trả `PASS` cho artifact `51568974628`, age v1.4.0, SHA-256 khớp, decrypt exit code 0; key ở ngoài repository, không phát hiện quyền đọc rộng trong ACL, không tạo plaintext trên ổ đĩa (evidence metadata: `reports/backup-key-verification-51568974628-20261224.json`) | diaryofagianna |
 | 2026-12-25 | thêm adr-0048 (DIA-177): chốt ngân sách draw call mỗi khung ≤ 160 thay cho ≤ 80 cũ, theo số đo pc-002 run4 109 max trên iPhone 17 Pro Max và Samsung Galaxy S10+; giữ nguyên ngân sách tam giác ≤ 150k và ngưỡng fps; cập nhật liên kết ở docs/22, docs/50, docs/61 | diaryofagianna |
 | 2026-12-25 | DIA-139: owner `diaryofagianna` duyệt adr-0029 `proposed` → `approved` (khớp `30` §backoff và `netClient.ts`); chuẩn hoá chiều cột `thay thế` (file ADR: mới → cũ) và `thay thế bởi` (danh mục: cũ → mới) ở 0040/0041/0042/0047, 0013/0019/0026/0031; link hoá ô `thay thế bởi` của 0019/0026; sửa mapping adr-023; thêm adr-0049 (stack client và bot main thread, DIA-82); thêm cổng `npm run check:adr` | diaryofagianna |
+| 2026-12-27 | thêm adr-0050 (DIA-183): công bố một xúc xắc là biến thể ván dài; giữ `TURN_CAP` 2000 và dải adr-0038; cập nhật 10 §tổng quan ván chơi, §trần lượt, §biến thể luật, `req-dice-002` và nhãn `oneDiceLong` ở năm điểm chọn một xúc xắc trong UI | diaryofagianna |
