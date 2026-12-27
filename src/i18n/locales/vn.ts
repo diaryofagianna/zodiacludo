@@ -66,6 +66,7 @@ export const vn: I18nStrings = {
   defaultDiceLabel: 'Luật xúc xắc mặc định',
   twoDiceTrad: '2 viên (cổ điển)',
   oneDice: '1 viên',
+  oneDiceLong: '1 viên · ván dài',
   botDifficultyLabel: 'Độ khó của bot',
 
   rulesSections: [
@@ -87,7 +88,7 @@ export const vn: I18nStrings = {
     },
     {
       title: 'Xúc xắc',
-      body: 'Một viên: ra 6 được tung tiếp, ba lần 6 liên tiếp thì mất lượt. Hai viên: cộng hoặc tách, ưu tiên chuỗi dài nhất; ra đôi hoặc cặp 1–6 được tung thêm, tối đa 3 lượt.',
+      body: 'Một viên: ra 6 được tung tiếp, ba lần 6 liên tiếp thì mất lượt. Hai viên: cộng hoặc tách, ưu tiên chuỗi dài nhất; ra đôi hoặc cặp 1–6 được tung thêm, tối đa 3 lượt. Một viên làm ván dài hơn rõ rệt và gần nửa số ván phải phân thắng bằng trần lượt — chỉ chọn khi có thời gian.',
     },
     {
       title: 'Kết thúc',
@@ -106,7 +107,6 @@ export const vn: I18nStrings = {
   setupLocal: 'Chơi cùng máy',
   playersLabel: 'Số người chơi',
   diceLabel: 'Xúc xắc',
-  diceOne: '1 viên',
   diceOneDesc: 'Xuất quân khi ra 1 hoặc 6 · ra 6 được tung tiếp',
   diceTwo: '2 viên',
   diceTwoDesc: 'Có tổng và tách viên · thưởng khi bộ đôi hoặc cặp 1–6',

@@ -137,7 +137,7 @@ export const ModeScreen: React.FC<ModeScreenProps> = ({
                 localDiceMode === 'one' ? 'bg-[#321E14] text-[#FAF0DC]' : 'text-[#321E14]'
               }`}
             >
-              {t.oneDice}
+              {t.oneDiceLong}
             </button>
           </div>
         </div>

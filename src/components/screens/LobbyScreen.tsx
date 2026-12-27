@@ -316,7 +316,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     room.diceMode === dm ? 'bg-[#321E14] text-[#FAF0DC]' : 'text-[#321E14]'
                   }`}
                 >
-                  {dm === 'two' ? t.twoDiceShort : t.oneDice}
+                  {dm === 'two' ? t.twoDiceShort : t.oneDiceLong}
                 </button>
               ))}
             </div>

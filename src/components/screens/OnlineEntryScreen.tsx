@@ -244,7 +244,7 @@ export const OnlineEntryScreen: React.FC<OnlineEntryScreenProps> = ({
                 localDiceMode === dm ? 'bg-[#321E14] text-[#FAF0DC]' : 'text-[#321E14]'
               }`}
             >
-              {dm === 'two' ? t.twoDiceShort : t.oneDice}
+              {dm === 'two' ? t.twoDiceShort : t.oneDiceLong}
             </button>
           ))}
         </div>

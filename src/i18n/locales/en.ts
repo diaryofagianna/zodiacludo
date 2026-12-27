@@ -66,6 +66,7 @@ export const en: I18nStrings = {
   defaultDiceLabel: 'Default dice rule',
   twoDiceTrad: '2 dice (classic)',
   oneDice: '1 die',
+  oneDiceLong: '1 die · long game',
   botDifficultyLabel: 'Bot difficulty',
 
   rulesSections: [
@@ -87,7 +88,7 @@ export const en: I18nStrings = {
     },
     {
       title: 'Dice rules',
-      body: 'One die: a 6 grants an extra roll, three 6s in a row lose the turn. Two dice: sum or split, longest chain wins; doubles or a 1–6 pair grant a bonus roll, capped at 3 rolls per turn.',
+      body: 'One die: a 6 grants an extra roll, three 6s in a row lose the turn. Two dice: sum or split, longest chain wins; doubles or a 1–6 pair grant a bonus roll, capped at 3 rolls per turn. One die makes matches clearly longer and nearly half of them are decided by the turn cap — pick it only when you have time.',
     },
     {
       title: 'Ending a match',
@@ -106,7 +107,6 @@ export const en: I18nStrings = {
   setupLocal: 'Pass & Play',
   playersLabel: 'Players',
   diceLabel: 'Dice',
-  diceOne: 'One die',
   diceOneDesc: 'Deploy on 1 or 6 · rolling 6 grants another roll',
   diceTwo: 'Two dice',
   diceTwoDesc: 'Sum or split · bonus on doubles or a 1–6 pair',
