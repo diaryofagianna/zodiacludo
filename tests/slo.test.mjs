@@ -3,7 +3,8 @@
  *
  * Checks that config/slo-alerts.json, the alert/SLO tables in docs/41, the runbook anchors,
  * the incident policy and scripts/monitor-slo.mjs + .github/workflows/slo-monitor.yml cannot
- * drift apart. Worker-side SLI instrumentation for p95 latency and reconnect remains open.
+ * drift apart. Worker-side SLI instrumentation lives in workers/room/sloMetrics.ts (migration
+ * 0005) and is covered by the bucket, flush and resume checks below.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,6 +24,7 @@ import {
   parseD1Result,
   parseD1Rows,
   probeSuccessRate,
+  serializeMetrics,
   sliQueries,
 } from '../scripts/monitor-slo.mjs';
 import { RoomCore } from '../workers/room/core.ts';
@@ -153,6 +155,12 @@ check('[test-perf-003][req-ops-004] docs/41: every alert row points to an existi
     assert.equal(row[3], alert.owner, `${alert.id} owner drift`);
     assert.ok(row[4].includes(`](${alert.runbook})`), `${alert.id}: runbook link drift`);
   }
+  const anchors = [...opsDoc.matchAll(/<a id="([^"]+)"><\/a>/g)].map((match) => match[1]);
+  assert.equal(
+    new Set(anchors).size,
+    anchors.length,
+    'a duplicated anchor makes every link resolve to the first heading instead of its runbook'
+  );
 });
 
 check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: rule evaluation uses config operators and thresholds', () => {
@@ -257,6 +265,16 @@ await check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: backup freshn
     null,
     'API failure must yield no-data rather than a false alarm'
   );
+  const backupFinding = evaluateMetrics({ offsite_backup_age_hours: Number.POSITIVE_INFINITY }).find(
+    (finding) => finding.alert.id === 'p2-d1-backup-freshness'
+  );
+  assert.equal(backupFinding.firing, true, 'a page with no successful run must fire, not go quiet');
+  assert.equal(
+    serializeMetrics({ offsite_backup_age_hours: Number.POSITIVE_INFINITY, reports_open: 3 }),
+    '{"offsite_backup_age_hours":"no-success-run","reports_open":3}',
+    'the step summary must not render the missing-backup age as null'
+  );
+  assert.equal(serializeMetrics({ reports_open: null }), '{"reports_open":null}');
 });
 
 check('[test-perf-003][req-ops-004] workers/room/sloMetrics.ts: buckets aggregate command success, latency histogram and reconnect outcomes', () => {
@@ -339,7 +357,7 @@ check('[test-perf-003][req-ops-004] workers/room/coreRoom.ts: resume hello marks
   assert.equal(invalid.direct[0].code, 'invalid_token');
 });
 
-check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: slo_samples aggregates derive all six alert metrics', () => {
+check('[test-perf-003][req-ops-004] scripts/monitor-slo.mjs: slo_samples aggregates derive the four streaming metrics behind three alerts', () => {
   assert.ok(migration.includes('CREATE TABLE IF NOT EXISTS slo_samples'));
   const sql = sliQueries(1_700_000_000_000);
   assert.ok(sql.fiveMin.includes('bucket_start >= 1699999500000 AND bucket_start < 1699999800000'));

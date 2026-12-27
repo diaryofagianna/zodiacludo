@@ -312,6 +312,13 @@ export async function syncAlertIssues({ findings, token, repo, runUrl = '', dryR
   }
 }
 
+/** `JSON.stringify` renders Infinity as null, which would hide the no-success-run case from the summary. */
+export function serializeMetrics(metrics) {
+  return JSON.stringify(metrics, (key, value) =>
+    typeof value === 'number' && !Number.isFinite(value) ? formatNumber(value) : value
+  );
+}
+
 function writeSummary(findings, metrics) {
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (!summaryPath) return;
@@ -327,7 +334,7 @@ function writeSummary(findings, metrics) {
           `| ${finding.alert.id} | \`${finding.alert.metric}\` | ${formatNumber(finding.observed)} | ${finding.firing ? 'yes' : 'no'} | ${finding.alert.runbook} |`
       ),
     '',
-    `Metrics raw: \`${JSON.stringify(metrics)}\``,
+    `Metrics raw: \`${serializeMetrics(metrics)}\``,
     '',
   ];
   appendFileSync(summaryPath, `${lines.join('\n')}\n`);
