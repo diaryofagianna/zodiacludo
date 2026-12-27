@@ -132,7 +132,7 @@ jobs:
 
       - name: Upload browser failure artifacts (DIA-166)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-failure-artifacts
           path: |
@@ -266,7 +266,7 @@ jobs:
       # Báo cáo JSON mang commitSha, gắn đúng commit chạy job (push main, dispatch trước release hoặc nightly).
       - name: Upload simulation JSON report (DIA-72)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sim-report-${{ github.run_id }}
           path: reports/sim-latest.json
