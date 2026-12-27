@@ -34,8 +34,8 @@ giữ nguyên luật và mọi ngưỡng; công bố một xúc xắc là **bi�
 
 - tích cực: kỳ vọng của người chơi khớp hành vi thật, và việc chốt hướng không cần adr thay adr-0038 hay adr-0041.
 - tiêu cực phải ghi rõ: trong kịch bản một xúc xắc, dải adr-0038 **không đo được khả năng đưa đủ 4 quân về đích**. Ở 552 ván tự kết thúc, smart chỉ thắng 33,33% — dưới sàn 35%; ở 448 ván chạm trần smart thắng 39,96%, và chính nhóm này kéo tỷ lệ chung lên 36,3%. Hai xúc xắc không méo: 53,35% nhóm tự kết thúc so với 53,1% tổng.
-- chưa làm, cần adr mới nếu muốn áp dụng: kiểm dải 35–55% trên cả `finished.smartWinPct` (báo cáo `test-sim-002` đã lưu sẵn trường này) — hiện chỉ kiểm trên tỷ lệ tổng.
-- chưa làm, cần trước khi sửa luật: đo tỷ lệ "ghế dẫn đầu ở lượt N thắng chung cuộc" cho N = 800/1200/1600, vì đây là dữ liệu còn thiếu để chọn trần nếu quay lại hướng sửa ngưỡng.
+- chưa làm, có issue theo dõi DIA-190, cần adr mới nếu muốn áp dụng: kiểm dải 35–55% trên cả `finished.smartWinPct` (báo cáo `test-sim-002` đã lưu sẵn trường này) — hiện chỉ kiểm trên tỷ lệ tổng.
+- chưa làm, có issue theo dõi DIA-191, cần trước khi sửa luật: đo tỷ lệ "ghế dẫn đầu ở lượt N thắng chung cuộc" cho N = 800/1200/1600, vì đây là dữ liệu còn thiếu để chọn trần nếu quay lại hướng sửa ngưỡng.
 - `reports/sim-latest.json` nằm ngoài repo (`.gitignore` loại `reports/*`), nên số liệu dẫn ở đây lấy từ lần chạy lại nêu trong bối cảnh; muốn đối chiếu phải chạy `npm run test:sim` (toàn suite tốn khoảng 7,5 phút).
 
-liên kết: 10 §tổng quan ván chơi, 10 §trần lượt, 10 §biến thể luật; req-dice-002; test-sim-001; test-sim-002; adr-0010; adr-0038; adr-0041; adr-0047.
+liên kết: 10 §tổng quan ván chơi, 10 §trần lượt, 10 §biến thể luật; req-dice-002; test-sim-001; test-sim-002; adr-0010; adr-0038; adr-0041; adr-0047; dia-190; dia-191.
