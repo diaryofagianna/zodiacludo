@@ -409,7 +409,7 @@ suy giảm chất lượng (req-cli-006, DIA-85): lúc chạy, cảnh tự đo f
 | req-ops-004 | giám sát và cảnh báo theo bảng ở trên | test-perf-003 |
 | req-ops-005 | rollback dưới 5 phút, không mất ván đang chơi | test-sec-012; dự kiến: e2e-015 |
 | req-ops-006 | 100 phòng đồng thời trên gói miễn phí | test-perf-004 (ngân sách gói miễn phí; a-001 sai cho tải liên tục — xem 61) |
-| req-ops-007 | độ trễ event p95 ≤ 300 ms | dự kiến: perf-001 |
+| req-ops-007 | độ trễ event p95 ≤ 300 ms | đo k6 ngoài repo: p95 19 ms, 100 phòng (61 exempt-001); không có test tự động |
 | req-ops-008 | bundle shell, 3d và mô hình trong ngân sách | test-perf-002 |
 
 ### phần bản cũ không dùng
@@ -506,3 +506,4 @@ suy giảm chất lượng (req-cli-006, DIA-85): lúc chạy, cảnh tự đo f
 | 2026-12-28 | DIA-193: `/api/auth/token` trả `204 No Content` khi không có cookie refresh (khách ẩn danh) thay vì `401` → hết console error ở mỗi lần tải trang; cookie sai/hết hạn vẫn `401 invalid_refresh_token`; client coi `204` là trạng thái khách (`src/game/authClient.ts`); test `test-sec-047`, `test-unit-064` | diaryofagianna |
 | 2026-12-28 | DIA-154: sửa hướng dẫn chạy pc-001 cho khớp giao diện thật trên demo — **Đấu với AI** → `Thiết lập ván`, mức `smart` hiển thị là **Khó** (mặc định màn là `Dễ`), **Người đi trước** phải chọn `Đỏ` (mặc định `Ngẫu nhiên`); thêm cảnh báo nhãn `Khó` trùng với nhãn chấm `khó`; ngưỡng và mẫu json không đổi | diaryofagianna |
 | 2026-12-28 | DIA-154: thêm bộ tổng hợp pc-001 (`scripts/pc-001-aggregate.mjs`, `npm run pc001:aggregate`, `test:pc001` trong CI): ngưỡng cố định 0,6 / 30 / 50, từ chối ghi `summary` khi còn ô `null`, in khối `> pc-001 ...`; thêm `reports/pc-001-results.json` dạng biểu mẫu `null` và `docs/pc-001-ratings.csv`; chưa có dữ liệu người chơi thật nên DIA-154 vẫn mở | diaryofagianna |
+| 2026-12-28 | DIA-187: `req-ops-007` trỏ phép đo k6 ngoài repo (p95 19 ms, 100 phòng; `61` exempt-001) thay cho `dự kiến: perf-001`; danh mục `50` ghi `không áp dụng: perf-001` — không viết test tự động cho độ trễ event | diaryofagianna |

@@ -86,11 +86,11 @@ nguyên tắc xuyên suốt:
 | --- | --- | --- | --- | --- |
 | 1 | vào chơi nhanh trên mạng di động | tti trên 4g | ≤ 3 s | test-perf-002 |
 | 2 | khung hình đủ mượt trên máy tầm trung | fps | ≥ 30 fps đầy đủ hiệu ứng; ≥ 60 fps khi khoá camera và tắt bóng đổ | test-perf-002 |
-| 3 | một lượt đi phản hồi nhanh khi chơi online | độ trễ event p95 | ≤ 300 ms | dự kiến: perf-001 |
+| 3 | một lượt đi phản hồi nhanh khi chơi online | độ trễ event p95 | ≤ 300 ms | đo k6 ngoài repo: p95 19 ms, 100 phòng (61 exempt-001) |
 | 4 | ván online chịu được rớt mạng ngắn | tỷ lệ reconnect thành công | ≥ 99% | test-e2e-007 |
 | 5 | dịch vụ ổn định | command thành công | ≥ 99.5% | 41 |
-| 6 | không mất event | `seq` liên tục, không lỗ hổng | 0 lỗ hổng | dự kiến: prop-006 |
-| 7 | công bằng kiểm chứng được | event log dựng lại khớp `matchended` | 100% | dự kiến: prop-008 (v1.1); test-e2e-013 (v1.2, adr-0042) |
+| 6 | không mất event | `seq` liên tục, không lỗ hổng | 0 lỗ hổng | test-prop-006 |
+| 7 | công bằng kiểm chứng được | event log dựng lại khớp `matchended` | 100% | test-prop-008; test-e2e-013 (v1.2, adr-0042) |
 | 8 | chi phí trong gói miễn phí | số phòng đồng thời | 100 phòng | test-perf-004 |
 | 9 | tiếp cận được | wcag 2.1 aa | 0 vi phạm serious hoặc critical | test-a11y-001 |
 | 10 | hiểu được với người mới ở ba ngôn ngữ | khung hình và ngôn ngữ | 5 khung hình × 3 ngôn ngữ, không tràn | test-i18n-002 |
@@ -214,3 +214,4 @@ flowchart LR
 | 2026-12-25 | mục tiêu 3/6/7/8 không còn ghi id chưa tồn tại: `test-perf-001`, `test-prop-006`, `test-prop-008`, `test-perf-003` chuyển thành `dự kiến:` (mục 7 vẫn giữ `test-e2e-013` cho v1.2); bảng vào phạm vi `check:trace:audit` | diaryofagianna |
 | 2026-12-25 | DIA-82 (adr-0049): đồng bộ C4 mức 2 và runtime view với mã thật — bỏ container web worker bot và package `@zodiac/rules`, dùng react hooks + three.js trực tiếp + tailwind, engine tại `src/game/rules.ts` dùng chung cho web app và room do, bot local chạy main thread với độ trễ 600–900 ms | diaryofagianna |
 | 2026-12-26 | DIA-141: mục tiêu 8 (chi phí gói miễn phí) kiểm bằng `test-perf-004` thay cho `dự kiến: perf-003` — `tests/assumptions.test.mjs` đo rows written/khung trên `RoomDurableObject` thật và kết luận a-001 sai cho tải liên tục (12,5 phút hết hạn mức ở 100 phòng, xem `61` và `41`); ràng buộc "cloudflare gói miễn phí" ghi kèm kết luận bác bỏ này | diaryofagianna |
+| 2026-12-28 | DIA-187: bảng mục tiêu chất lượng hết `dự kiến:` — mục tiêu 3 ghi rõ đo k6 ngoài repo (p95 19 ms, 100 phòng, `61` exempt-001; không có test tự động trong repo), mục tiêu 6 → `test-prop-006`, mục tiêu 7 → `test-prop-008` + `test-e2e-013`; mục tiêu 8 đã là `test-perf-004` từ DIA-141 | diaryofagianna |

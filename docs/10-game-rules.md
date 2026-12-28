@@ -423,26 +423,26 @@ hết hành động -> được tung thưởng. tổng cộng tối đa 3 lần 
 
 | id | yêu cầu | test |
 | --- | --- | --- |
-| req-rule-001 | 52 ô, chỉ số 0–51, tối đa một quân/ô | dự kiến: prop-001 |
-| req-rule-002 | `start(k)=13k`, `gate(k)=(13k+51) mod 52` | dự kiến: unit-010 |
+| req-rule-001 | 52 ô, chỉ số 0–51, tối đa một quân/ô | test-prop-001 |
+| req-rule-002 | `start(k)=13k`, `gate(k)=(13k+51) mod 52` | test-unit-010 |
 | req-rule-003 | ghế dùng theo số người 2/3/4 | dự kiến: unit-018 |
 | req-rule-004 | lượt đi theo chiều kim đồng hồ qua ghế đang dùng | dự kiến: unit-018 |
 | req-rule-005 | xuất quân bằng 1 hoặc 6 (1 xúc xắc) | test-unit-011 |
 | req-rule-006 | xuất quân bắt quân đối thủ, chặn bởi quân mình | test-unit-011 |
-| req-rule-007 | mỗi lần tung một hành động | dự kiến: unit-019 |
+| req-rule-007 | mỗi lần tung một hành động | test-unit-019 |
 | req-rule-008 | không đi xuyên qua bất kỳ quân nào | test-unit-012 |
 | req-rule-009 | không đáp lên quân cùng phe | dự kiến: unit-089 |
 | req-rule-010 | bắt quân đối thủ, mất toàn bộ tiến độ | test-unit-011 |
 | req-rule-011 | đường đích riêng tư, không bắt, không chặn đối thủ | test-unit-013 |
 | req-rule-012 | chỉ vào đích từ ô cửa, ở lần tung sau, không vượt cửa | test-unit-013 |
 | req-rule-013 | gán nấc đích 6, 5, 4, 3 theo thứ tự vào | test-unit-014 |
-| req-rule-014 | không vượt nhau trong đường đích | dự kiến: prop-003 |
-| req-rule-015 | khoá quân tại nấc đích | dự kiến: unit-015 |
-| req-rule-016 | thắng khi cả 4 quân hoàn tất | dự kiến: unit-015 |
+| req-rule-014 | không vượt nhau trong đường đích | test-prop-003 |
+| req-rule-015 | khoá quân tại nấc đích | test-unit-015 |
+| req-rule-016 | thắng khi cả 4 quân hoàn tất | test-unit-015 |
 | req-rule-017 | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu thắng | test-unit-016 |
 | req-rule-018 | ghế `forfeited` xếp sau ghế người thật chưa forfeit | test-unit-017 |
-| req-rule-019 | không có ô an toàn | dự kiến: unit-022 |
-| req-rule-020 | kết quả dùng xuất quân không di chuyển quân vừa thêm | dự kiến: unit-019 |
+| req-rule-019 | không có ô an toàn | test-unit-022 |
+| req-rule-020 | kết quả dùng xuất quân không di chuyển quân vừa thêm | test-unit-019 |
 | req-dice-001 | server sinh xúc xắc; kết quả đã xác nhận ghi trong event log; seed không công bố | test-prop-004 |
 | req-dice-002 | một hoặc hai xúc xắc, chọn trước trận, không đổi giữa trận; một xúc xắc là biến thể ván dài và phải được nhãn rõ ở màn chọn luật (adr-0050) | (chưa cấp) |
 | req-dice-003 | server tung đồng thời hai xúc xắc; client không gửi giá trị | test-prop-004 |
@@ -487,3 +487,4 @@ bản luật gốc có sáu dòng chưa cấp id. kết luận:
 | 2026-12-25 | bảng yêu cầu hết id ma: 13 ô hạ xuống `dự kiến:`, `req-rule-008` repoint sang `test-unit-012` (test mang tag `ac-11`), `req-rule-022` ghi `test-unit-082` đang có kèm `dự kiến: prop-005`; ghi chú hình học ở đầu tài liệu cũng hạ `unit-055` về dự kiến. Cổng `check:trace:audit` nay chặn bảng này | diaryofagianna |
 | 2026-12-25 | đối chiếu lại `req-rule-009`/`req-rule-010` với tag thật: `test-unit-012` chỉ mang `[req-rule-008][req-rule-012]` nên `req-rule-009` hạ về `dự kiến: unit-089` (cấp id giữ chỗ, chưa có test nào kiểm đáp lên quân cùng phe), `req-rule-010` trỏ `test-unit-011` (test mang tag `[req-rule-010]` khi bắt quân ở ô xuất phát); danh mục `docs/50` sửa theo | diaryofagianna |
 | 2026-12-27 | DIA-183: công bố một xúc xắc là biến thể ván dài theo [adr-0050](adr/ADR-0050-one-die-long-mode-scope.md) — thêm số liệu nhịp ván vào §tổng quan ván chơi, §trần lượt, bảng biến thể luật và `req-dice-002`; không đổi `TURN_CAP`, không đổi dải adr-0038 | diaryofagianna |
+| 2026-12-28 | DIA-187: repoint 7 yêu cầu còn `dự kiến:` sang test thật vừa viết — `req-rule-001` → `test-prop-001`, `req-rule-002` → `test-unit-010`, `req-rule-007` và `req-rule-020` → `test-unit-019`, `req-rule-014` → `test-prop-003`, `req-rule-015`/`req-rule-016` → `test-unit-015`, `req-rule-019` → `test-unit-022` | diaryofagianna |

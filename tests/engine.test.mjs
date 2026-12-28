@@ -16,8 +16,13 @@ import {
   getStandings,
   rankSeats,
   turnCapWinner,
+  computeStateHash,
+  trackGlobalIndex,
+  TRACK_LAST,
+  GATE_INDEX,
   TURN_CAP,
 } from '../src/game/rules.ts';
+import { OUTER_TRACK_COORDS, SEAT_THEMES, getGlobalTrackIndex } from '../src/game/boardGeometry.ts';
 import {
   chooseBotChain,
   chooseBotMove,
@@ -1266,6 +1271,286 @@ test('test-unit-088 [req-eng-006] command-log replay matches replayGame and pres
   });
   assert.equal(saved.history[0].replay, undefined, 'redundant snapshot must be dropped when commandLog exists');
   assert.equal(saved.history[0].commandLog.commands.length, commands.length, 'commandLog must be preserved untruncated');
+});
+
+// DIA-187: resolve the planned ids that the AC table and quality goals still pointed at
+// (prop-001, unit-010, prop-003, unit-015, unit-022, unit-019, prop-006, prop-008).
+
+test('test-unit-010 [req-rule-002][ac-09] start(k)=13k and gate(k)=(13k+51) mod 52 for every seat', () => {
+  for (let k = 0; k < 4; k++) {
+    assert.equal(SEAT_THEMES[k].startTrackIndex, 13 * k, `seat ${k} startTrackIndex`);
+    assert.equal(SEAT_THEMES[k].gateTrackIndex, (13 * k + 51) % 52, `seat ${k} gateTrackIndex`);
+    assert.equal(trackGlobalIndex(k, 0), 13 * k, `seat ${k} trackGlobalIndex(0)`);
+    assert.equal(trackGlobalIndex(k, 51), (13 * k + 51) % 52, `seat ${k} trackGlobalIndex(51)`);
+    assert.equal(getGlobalTrackIndex(k, 51), (13 * k + 51) % 52, `seat ${k} getGlobalTrackIndex(51)`);
+  }
+  assert.deepEqual([0, 1, 2, 3].map((k) => SEAT_THEMES[k].startTrackIndex), [0, 13, 26, 39]);
+  assert.deepEqual([0, 1, 2, 3].map((k) => SEAT_THEMES[k].gateTrackIndex), [51, 12, 25, 38]);
+});
+
+test('test-prop-001 [req-rule-001][ac-08] board has 52 outer cells and at most one piece per cell', () => {
+  assert.equal(OUTER_TRACK_COORDS.length, 52, '52 outer track coordinates');
+  assert.equal(TRACK_LAST, 51);
+  assert.equal(GATE_INDEX, 51);
+  for (let g = 0; g < 30; g++) {
+    const rng = mulberry32(2000 + g);
+    let s = createGame({
+      diceMode: 'one',
+      seats: [
+        { control: 'human', character: 'ty' },
+        { control: 'off' },
+        { control: 'human', character: 'dan' },
+        { control: 'off' },
+      ],
+      firstSeat: 0,
+    });
+    let steps = 0;
+    while (s.phase !== 'ENDED' && steps < 6000) {
+      if (s.phase === 'ROLL') {
+        s = rollDice(s, rng);
+      } else {
+        const moves = legalMoves(s);
+        s = applyMove(s, moves[Math.floor(rng() * moves.length)]);
+      }
+      const cells = new Set();
+      for (const seat of [0, 1, 2, 3]) {
+        for (const horse of s.horses[seat]) {
+          if (horse.zone !== 'TRACK') continue;
+          const cell = trackGlobalIndex(seat, horse.progress);
+          assert.ok(Number.isInteger(cell) && cell >= 0 && cell <= 51, `cell ${cell} within 0..51`);
+          assert.ok(!cells.has(cell), `cell ${cell} holds at most one piece`);
+          cells.add(cell);
+        }
+      }
+      steps++;
+    }
+    assert.equal(s.phase, 'ENDED', `playout ${g} should end`);
+  }
+  // negative: two pieces sharing a cell must trip inv-02
+  const dup = baseGame();
+  dup.horses[0][0] = { ...dup.horses[0][0], zone: 'TRACK', progress: 0 };
+  dup.horses[2][0] = { ...dup.horses[2][0], zone: 'TRACK', progress: 26 };
+  assert.throws(() => assertInvariants(dup), /inv-02/);
+});
+
+test('test-prop-003 [req-rule-014][ac-15] home lane never overtakes (inv-07) across playouts and rejects overtaking state', () => {
+  for (let g = 0; g < 30; g++) {
+    const rng = mulberry32(3000 + g);
+    let s = createGame({
+      diceMode: 'one',
+      seats: [
+        { control: 'human', character: 'ty' },
+        { control: 'off' },
+        { control: 'human', character: 'dan' },
+        { control: 'off' },
+      ],
+      firstSeat: 0,
+    });
+    let steps = 0;
+    while (s.phase !== 'ENDED' && steps < 6000) {
+      if (s.phase === 'ROLL') {
+        s = rollDice(s, rng);
+      } else {
+        const moves = legalMoves(s);
+        s = applyMove(s, moves[Math.floor(rng() * moves.length)]);
+      }
+      for (const seat of [0, 1, 2, 3]) {
+        const lane = s.horses[seat]
+          .filter((h) => h.zone === 'FINISH' && h.entryOrder !== null)
+          .sort((a, b) => (a.entryOrder ?? 0) - (b.entryOrder ?? 0));
+        for (let i = 1; i < lane.length; i++) {
+          assert.ok(
+            lane[i].progress < lane[i - 1].progress,
+            `playout ${g} seat ${seat}: piece entering later (${lane[i].progress}) overtook earlier (${lane[i - 1].progress})`
+          );
+        }
+      }
+      steps++;
+    }
+    assert.equal(s.phase, 'ENDED', `playout ${g} should end`);
+  }
+  // negative: entryOrder 1 at progress 3 and entryOrder 2 at progress 4 is overtaking
+  const bad = baseGame();
+  bad.horses[0][0] = { ...bad.horses[0][0], zone: 'FINISH', progress: 3, target: 6, entryOrder: 1 };
+  bad.horses[0][1] = { ...bad.horses[0][1], zone: 'FINISH', progress: 4, target: 5, entryOrder: 2 };
+  assert.throws(() => assertInvariants(bad), /inv-07/);
+});
+
+test('test-unit-015 [req-rule-015][req-rule-016][ac-16] all four pieces finished ends the match with winner and matchended', () => {
+  let s = baseGame();
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'FINISH', progress: 6, target: 6, entryOrder: 1 };
+  s.horses[0][1] = { ...s.horses[0][1], zone: 'FINISH', progress: 5, target: 5, entryOrder: 2 };
+  s.horses[0][2] = { ...s.horses[0][2], zone: 'FINISH', progress: 4, target: 4, entryOrder: 3 };
+  s.horses[0][3] = { ...s.horses[0][3], zone: 'FINISH', progress: 2, target: 3, entryOrder: 4 };
+  assert.equal(completedPieces(s, 0), 3, 'three completed before the final move');
+  s = rollDice(s, seqRng([1]));
+  assert.deepEqual(s.lastDice, [1]);
+  const finishing = legalMoves(s).filter((m) => m.kind === 'home-move' && m.finishes);
+  assert.equal(finishing.length, 1, 'exactly one finishing move with die 1');
+  assert.equal(finishing[0].horseId, 3);
+  const res = apply(s, { type: 'move', move: finishing[0] });
+  assert.equal(res.state.phase, 'ENDED');
+  assert.equal(res.state.winner, 0);
+  assert.equal(res.state.endReason, 'finished');
+  assert.equal(completedPieces(res.state, 0), 4);
+  const ended = res.events.filter((e) => e.type === 'matchended');
+  assert.equal(ended.length, 1, 'one matchended event');
+  assert.equal(ended[0], res.events[res.events.length - 1], 'matchended is last');
+  assert.equal(ended[0].payload.winner, 0);
+  assert.equal(ended[0].payload.endReason, 'finished');
+  assert.equal(res.state.ranking[0].seat, 0);
+});
+
+test('test-unit-019 [req-rule-007][req-rule-020][ac-30] die used to deploy never moves the piece that just entered the board in the same roll', () => {
+  // two dice [1,5]: deploy consumes both dice; the 5 cannot move the freshly deployed piece
+  let s = createGame({
+    diceMode: 'two',
+    seats: [
+      { control: 'human', character: 'ty' },
+      { control: 'off' },
+      { control: 'human', character: 'dan' },
+      { control: 'off' },
+    ],
+    firstSeat: 0,
+  });
+  s.horses[0][0] = { ...s.horses[0][0], zone: 'TRACK', progress: 10 };
+  s = rollDice(s, seqRng([1, 5]));
+  assert.deepEqual(s.lastDice, [1, 5]);
+  const chains = legalChains(s);
+  const deployChains = chains.filter((c) => c[0].kind === 'deploy');
+  assert.ok(deployChains.length > 0, 'deploy is offered');
+  for (const chain of deployChains) {
+    assert.equal(chain.length, 1, 'deploy consumes the whole roll: no follow-up move on the deployed piece');
+    assert.deepEqual(chain[0].dieIndices, [0, 1]);
+  }
+  const after = applyMove(s, deployChains[0][0]);
+  assert.equal(after.horses[0][1].zone, 'TRACK');
+  assert.equal(after.horses[0][1].progress, 0, 'deployed piece stays at progress 0 for the whole roll');
+  assert.equal(after.roll, null, 'no die left after deploy');
+  assert.equal(after.currentSeat, 2, 'turn passes to the next active seat');
+  for (const chain of chains.filter((c) => c[0].kind !== 'deploy')) {
+    assert.ok(chain.every((m) => m.horseId !== 1), 'stable piece only enters the board via deploy');
+  }
+  // one die [1]: deploy is the only action; the turn ends without a second move
+  let one = baseGame();
+  one = rollDice(one, seqRng([1]));
+  const oneDeploy = legalMoves(one).filter((m) => m.kind === 'deploy');
+  assert.ok(oneDeploy.length > 0);
+  const afterOne = applyMove(one, oneDeploy[0]);
+  assert.equal(afterOne.horses[0][0].progress, 0);
+  assert.notEqual(afterOne.phase, 'MOVE', 'no extra move after deploying with one die');
+});
+
+test('test-unit-022 [req-rule-019][ac-29] no safe cell: every seat start and gate cell can be captured', () => {
+  // every outer cell is on some seat's path, so no cell is exempt from capture
+  const reachable = new Set();
+  for (let seat = 0; seat < 4; seat++) {
+    for (let o = 0; o <= GATE_INDEX; o++) reachable.add(trackGlobalIndex(seat, o));
+  }
+  assert.equal(reachable.size, 52, 'all 52 outer cells lie on a seat path');
+  const seatsFor = (k, oppSeat) =>
+    [0, 1, 2, 3].map((seat) => ({
+      control: seat === k || seat === oppSeat ? 'human' : 'off',
+      character: ['ty', 'suu', 'dan', 'mao'][seat],
+    }));
+  for (let k = 0; k < 4; k++) {
+    const oppSeat = (k + 1) % 4;
+    const startCell = 13 * k;
+    const gateCell = (13 * k + 51) % 52;
+    // start cell of seat k: opponent sits there, seat k deploys on 6 and captures it
+    let start = createGame({ diceMode: 'one', seats: seatsFor(k, oppSeat), firstSeat: k });
+    start.horses[oppSeat][0] = { ...start.horses[oppSeat][0], zone: 'TRACK', progress: (startCell - 13 * oppSeat + 52) % 52 };
+    start = rollDice(start, seqRng([6]));
+    assert.equal(start.currentSeat, k);
+    const startDeploy = legalMoves(start).find((m) => m.kind === 'deploy' && m.kicks.length === 1);
+    assert.ok(startDeploy, `seat ${k} can capture on its start cell ${startCell}`);
+    const afterStart = applyMove(start, startDeploy);
+    assert.equal(afterStart.horses[oppSeat][0].zone, 'STABLE', `opponent kicked from start cell ${startCell}`);
+    // gate cell of seat k: opponent sits on the gate, seat k lands there from progress 50 with die 1
+    let gate = createGame({ diceMode: 'one', seats: seatsFor(k, oppSeat), firstSeat: k });
+    gate.horses[k][0] = { ...gate.horses[k][0], zone: 'TRACK', progress: 50 };
+    gate.horses[oppSeat][1] = {
+      ...gate.horses[oppSeat][1],
+      zone: 'TRACK',
+      progress: (gateCell - 13 * oppSeat + 52) % 52,
+    };
+    gate = rollDice(gate, seqRng([1]));
+    const gateMove = legalMoves(gate).find((m) => m.kind === 'track' && m.kicks.length === 1);
+    assert.ok(gateMove, `seat ${k} can capture on its gate cell ${gateCell}`);
+    const afterGate = applyMove(gate, gateMove);
+    assert.equal(afterGate.horses[oppSeat][1].zone, 'STABLE', `opponent kicked from gate cell ${gateCell}`);
+  }
+});
+
+test('test-prop-006 [req-eng-004] seq increases by exactly the number of events on every command', () => {
+  for (let g = 0; g < 20; g++) {
+    const rng = mulberry32(6000 + g);
+    let s = baseGame({ matchId: `seq-${g}`, seed: `seq-seed-${g}` });
+    let totalEvents = 0;
+    let steps = 0;
+    while (s.phase !== 'ENDED' && steps < 6000) {
+      let res;
+      if (s.phase === 'ROLL') {
+        res = apply(s, { type: 'roll', rng });
+      } else {
+        const moves = legalMoves(s);
+        res = apply(s, { type: 'move', move: moves[Math.floor(rng() * moves.length)] });
+      }
+      assert.equal(res.state.seq, s.seq + res.events.length, `state.seq after step ${steps}`);
+      res.events.forEach((ev, i) => assert.equal(ev.seq, s.seq + 1 + i, `event seq ${i} after step ${steps}`));
+      totalEvents += res.events.length;
+      s = res.state;
+      steps++;
+    }
+    assert.equal(s.phase, 'ENDED', `playout ${g} should end`);
+    assert.equal(s.seq, totalEvents, 'final seq equals total events');
+  }
+});
+
+test('test-prop-008 [req-eng-006] replaying a command log reproduces the same state hash and one final matchended', () => {
+  for (let g = 0; g < 12; g++) {
+    const config = {
+      diceMode: 'one',
+      firstSeat: 0,
+      matchId: `replay-prop-${g}`,
+      seed: `replay-prop-seed-${g}`,
+      seats: [
+        { control: 'human', character: 'ty' },
+        { control: 'off' },
+        { control: 'human', character: 'dan' },
+        { control: 'off' },
+      ],
+    };
+    const rollRng = mulberry32(7000 + g);
+    const pickRng = mulberry32(9000 + g);
+    let s = createGame(config);
+    const commands = [];
+    const events = [];
+    let steps = 0;
+    while (s.phase !== 'ENDED' && steps < 6000) {
+      let cmd;
+      if (s.phase === 'ROLL') {
+        cmd = { type: 'roll', rng: rollRng };
+      } else {
+        const moves = legalMoves(s);
+        cmd = { type: 'move', move: moves[Math.floor(pickRng() * moves.length)] };
+      }
+      commands.push(cmd);
+      const res = apply(s, cmd);
+      s = res.state;
+      events.push(...res.events);
+      steps++;
+    }
+    assert.equal(s.phase, 'ENDED', `playout ${g} should end`);
+    const replayRng = mulberry32(7000 + g);
+    const replayCommands = commands.map((c) => (c.type === 'roll' ? { type: 'roll', rng: replayRng } : c));
+    const replayed = replayGame(config, replayCommands);
+    assert.equal(computeStateHash(replayed.state), computeStateHash(s), 'same state hash after replay');
+    assert.deepEqual(replayed.events, events, 'same event log after replay');
+    const ended = replayed.events.filter((e) => e.type === 'matchended');
+    assert.equal(ended.length, 1, 'matchended exactly once');
+    assert.equal(ended[0], replayed.events[replayed.events.length - 1], 'matchended is the last event');
+  }
 });
 
 console.log(`\n${passed} tests passed`);

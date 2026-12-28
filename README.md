@@ -29,7 +29,7 @@
 
 **status — v1.2.0 released 2026-12-22**: online rooms, chat/reports, resume token, reconnect and bot seat fill (v1.1), plus linked accounts, leaderboard scoring and participant-gated online replay (v1.2) are deployed on Cloudflare Workers + D1. CI is green on the tagged commit; prod `k6` baseline is 100 rooms at p95 19 ms. Post-v1.2.0 `main` adds onboarding/how-to-play (DIA-17), SLO monitoring workflow (`slo-monitor.yml`), and bot decision-latency + ADR lifecycle gates (`test-sim-003`, `npm run check:adr`). OIDC sign-in secrets live in Infisical (`zodiacludo-worker-deploy`, env `prod`, path `/oidc`, see [docs/62](./docs/62-infisical-secrets.md)) and are synced to the Worker by the `deploy-worker` workflow via `wrangler deploy --secrets-file`: Google sign-in is configured on prod (`/api/auth/config` → `providers: ["google"]`, `signingReady: true`) and covered by a real-browser smoke test (`reports/`), while Apple sign-in is pending an Apple Developer account (no `OIDC_APPLE_*` secrets yet; `/api/auth/start?provider=apple` fails closed with `503`). See [ADR-0042](./docs/adr/ADR-0042-replay-online-deferred-to-v1.2.md) for the replay rollout and [docs/41](./docs/41-operations-delivery.md) for the release checklist.
 
-This repository started as a documentation-first project (19 specs + 49 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
+This repository started as a documentation-first project (19 specs + 51 ADRs in `docs/`, written in vietnamese) and now carries the playable vite app, the Worker/Durable Object backend, CI gates and release evidence.
 
 ## demo preview
 
@@ -58,20 +58,21 @@ npm run build           # tsc --noEmit && vite build → dist/
 npm run preview         # serve the production build
 
 # gates used by CI (plus nightly/scheduled workflows in .github/workflows/)
-npm test                # 79 core rules/assets/pregame/retry/perf/slo/bot checks (node >= 22)
+npm test                # 96 core rules/assets/pregame/retry/perf/slo/bot/assumption checks (node >= 22)
+npm run test:pc001      # 17 pc-001 playtest aggregator checks (fixed thresholds, refuses null ratings)
 npm run test:v11        # 9 v1.1 engine/command/commit-reveal tests
-npm run test:proto      # 15 protocol checks + 11 seat-hold/timer/alarm checks
-npm run test:sec        # 23 origin/CSP/token/chat/rate-limit/flag checks (needs a fresh dist/)
-npm run test:v12        # 18 v1.2 auth/account/scoring/replay/board-tap checks (in-memory SQLite D1)
+npm run test:proto      # 16 protocol checks + 14 seat-hold/timer/alarm checks
+npm run test:sec        # 26 origin/CSP/token/chat/rate-limit/flag checks + 5 OIDC secret-sync checks (needs a fresh dist/)
+npm run test:v12        # 21 v1.2 auth/account/scoring/replay/board-tap checks (in-memory SQLite D1)
 npm run test:fixtures   # 12 canonical json rule fixtures
 npm run test:standings  # 9 ssr tests: VictoryModal, online results from matchended, BoardFallback, replay/leaderboard fetch states
 npm run test:coverage   # LCOV gate: engine rules.ts 95/90, guestId 80/80, whole Node-testable UI scope 80/80 (unloaded scope files count as 0%; runs clientLogic incl. test-unit-090)
 npm run test:sim        # dice fairness (10^6 rolls chi-square) + 2,200 bot games + test-sim-003 decision p95 <= 5 ms gate; writes reports/sim-latest.json (use -- --out <path> to override)
 npm run check:trace     # AC/req → test matrix in docs/50 must match test tags
-npm run check:trace:audit  # every test id named in repo markdown prose/table edges (README + docs/) must exist in tests/
+npm run check:trace:audit  # every test id named in repo markdown prose/table edges (README + docs/) must exist in tests/, and every dự kiến placeholder must be registered in the docs/50 catalog (or recorded as không áp dụng)
 npm run check:adr       # ADR lifecycle gate: allowed statuses (no open/draft), header schema, docs/60 catalog 1:1, supersession links both ways
 npm run check:bundles   # verify docs/22 gzip bundle limits after build
-npm run test:all        # every local gate above + 25 browser e2e (playwright)
+npm run test:all        # every local gate above + 26 browser e2e (playwright)
 ```
 
 Online E2E needs a local Worker: `npx wrangler dev --local --port 8787 --var ALLOW_LOCALHOST_ORIGINS:true` (loopback origins are trusted only while that flag is on, req-sec-002) then `npm run test:e2e:online` (11 tests: 6 online, 5 v1.2 account/leaderboard). The `k6` load script is `npm run load:online` against a running Worker.
@@ -170,9 +171,10 @@ zodiacludo/
 ├── .github/workflows/      ci.yml (lint, node gates, trace, browser e2e, local worker + D1, build,
 │                           bundles, sim, pages deploy) and d1-backup.yml (daily age-encrypted export as artifact)
 ├── reports/                durable release evidence (rollback drills, flag continuity, anonymized migration)
-├── tests/                  node gates: engine 35, assets 4, pregame 6, retry 5, perf 8, bot 2, v11 9,
-│                           protocol 15 + timers 11, security 23, v12 18, fixtures 12, SSR 9, sim 3
-│                           (= 160 node checks) plus 24 browser e2e (smoke 5, a11y 3, i18n 16)
+├── tests/                  node gates: engine 43, assets 5, pregame 6, retry 6, perf 15, slo 13,
+│                           bot 2, assumptions 6, v11 9, protocol 16 + timers 14, security 26 + oidc 5,
+│                           v12 21, fixtures 12, SSR 9, clientLogic 18, pc001 17, sim 4
+│                           (= 247 node checks) plus 26 browser e2e (smoke 7, a11y 3, i18n 16)
 │                           and 11 online e2e (online 6, onlinev12 5)
 └── docs/                   19 specs + 51 adrs + privacy policy (source of truth)
 ```

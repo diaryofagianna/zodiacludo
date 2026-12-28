@@ -16,6 +16,12 @@
  * hand-written table cell or prose line in any repo markdown is backed by a test under
  * `tests/`. `--check` cannot catch a planned id that was never granted, because it only
  * ever renders ids the tests already carry.
+ *
+ * DIA-187: planned ids written as `dự kiến: <layer>-<n>` (prop-001, unit-010, perf-001,
+ * e2e-013, a11y-003, load-005, sec-007) used to be invisible because `test-<layer>-<n>`
+ * is the only shape the matrix reads. `--audit` now also collects those placeholders and
+ * fails when one is not registered in the `docs/50` catalog (`dự kiến: <id>` or
+ * `không áp dụng: <id>` row) or when its real `test-<layer>-<n>` already exists (stale).
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -45,6 +51,18 @@ const endMarker = '<!-- TRACE:END -->';
 const checkOnly = process.argv.includes('--check');
 const auditOnly = process.argv.includes('--audit');
 const testIdRe = /\btest-[a-z0-9]+-\d+\b/g;
+// Planned-id placeholders use a layer prefix that is not `test-`; the lookbehind keeps
+// `unit-010` from matching inside `test-unit-010`.
+const plannedIdRe = /(?<![\w-])(?:prop|unit|perf|e2e|a11y|load|sec)-\d+\b/g;
+
+// The docs/50 catalog is the registry of planned ids: a `dự kiến: <id>` row reserves the
+// id until a real test takes it over, and a `không áp dụng: <id>` row records a decision
+// not to write an automated test for it (e.g. perf-001 is measured by k6 outside the repo).
+const doc = readFileSync(docPath, 'utf8').replace(/\r\n/g, '\n');
+const catalogText = doc.slice(doc.indexOf('## danh mục test'), doc.indexOf('## client'));
+const catalogRegisteredIds = new Set(
+  Array.from(catalogText.matchAll(/\|\s*(?:dự kiến|không áp dụng):\s*([a-z0-9]+-\d+)/g), (m) => m[1])
+);
 
 const modulesForFile = {
   'engine.test.mjs': 'src/game/rules.ts',
@@ -133,17 +151,26 @@ function expandIds(text) {
   return found;
 }
 
+function expandPlannedIds(text) {
+  return Array.from(text.matchAll(plannedIdRe), (match) => match[0]);
+}
+
 /**
  * Id claims made by hand-written markdown: a table row whose id lives in the claim
  * column — the first cell in docs/50, the last cell in docs/11 — plus any non-empty
  * prose line outside a blockquote (the `liên kết:` lines in docs/adr). Reading only
  * those places keeps the changelog (first cell is a date) and blockquotes (which
- * narrate removed ids) from asserting old ids.
+ * narrate removed ids) from asserting old ids. Both `test-*` ids and planned
+ * placeholders (`prop-001`, `unit-010`, …) are collected.
  */
 function plannedIdClaims(file) {
   const rel = path.relative(root, file).replaceAll('\\', '/');
   const claims = [];
   let inGenerated = false;
+  const addClaims = (text, at) => {
+    for (const id of expandIds(text)) claims.push({ id, kind: 'test', at });
+    for (const id of expandPlannedIds(text)) claims.push({ id, kind: 'planned', at });
+  };
   readFileSync(file, 'utf8')
     .split(/\r?\n/)
     .forEach((line, i) => {
@@ -152,10 +179,10 @@ function plannedIdClaims(file) {
       if (!inGenerated && trimmed.startsWith('|')) {
         const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
         for (const cell of new Set([cells[0], cells[cells.length - 1]])) {
-          for (const id of expandIds(cell ?? '')) claims.push({ id, at: `${rel}:${i + 1}` });
+          addClaims(cell ?? '', `${rel}:${i + 1}`);
         }
       } else if (!inGenerated && trimmed && !trimmed.startsWith('>')) {
-        for (const id of expandIds(line)) claims.push({ id, at: `${rel}:${i + 1}` });
+        addClaims(line, `${rel}:${i + 1}`);
       }
       if (line.includes(endMarker)) inGenerated = false;
     });
@@ -166,25 +193,41 @@ if (auditOnly) {
   const claims = planDocs.flatMap(plannedIdClaims);
   const missing = new Map();
   const untraceable = new Map();
+  const stalePlanned = new Map();
+  const unregisteredPlanned = new Map();
+  const registeredPlanned = new Set();
   for (const claim of claims) {
+    if (claim.kind === 'planned') {
+      if (titleIds.has(`test-${claim.id}`) || mentionedIds.has(`test-${claim.id}`)) {
+        stalePlanned.set(claim.id, [...(stalePlanned.get(claim.id) ?? []), claim.at]);
+      } else if (catalogRegisteredIds.has(claim.id)) {
+        registeredPlanned.add(claim.id);
+      } else {
+        unregisteredPlanned.set(claim.id, [...(unregisteredPlanned.get(claim.id) ?? []), claim.at]);
+      }
+      continue;
+    }
     const bucket = mentionedIds.has(claim.id) ? (titleIds.has(claim.id) ? null : untraceable) : missing;
     if (!bucket) continue;
     bucket.set(claim.id, [...(bucket.get(claim.id) ?? []), claim.at]);
   }
   const report = (level, map, detail) => {
     if (!map.size) return;
-    console.error(`${level}: ${map.size} planned test id(s) ${detail}`);
+    console.error(`${level}: ${map.size} planned id(s) ${detail}`);
     for (const [id, at] of [...map].sort((a, b) => a[0].localeCompare(b[0]))) {
       console.error(`  ${id.padEnd(16)} ${at.join(', ')}`);
     }
   };
   report('FAIL', missing, 'appear in no file under tests/');
   report('WARN', untraceable, 'are not carried in a test title, so the matrix cannot trace them');
-  const distinct = new Set(claims.map((c) => c.id));
+  report('FAIL', stalePlanned, 'are still marked dự kiến but their test-<layer>-<n> already exists');
+  report('FAIL', unregisteredPlanned, 'are dự kiến placeholders not registered in the docs/50 catalog');
+  const testClaims = new Set(claims.filter((c) => c.kind === 'test').map((c) => c.id));
+  const plannedClaims = new Set(claims.filter((c) => c.kind === 'planned').map((c) => c.id));
   console.log(
-    `Traceability audit: ${distinct.size} planned id(s) in repo markdown (${planDocs.length} files), ${distinct.size - missing.size} backed by a test, ${missing.size} missing.`
+    `Traceability audit: ${testClaims.size} claimed test id(s) in repo markdown (${planDocs.length} files), ${testClaims.size - missing.size} backed by a test, ${missing.size} missing; ${plannedClaims.size} planned placeholder(s), ${registeredPlanned.size} registered in docs/50 catalog (dự kiến/không áp dụng), ${stalePlanned.size} stale, ${unregisteredPlanned.size} unregistered.`
   );
-  process.exit(missing.size ? 1 : 0);
+  process.exit(missing.size || stalePlanned.size || unregisteredPlanned.size ? 1 : 0);
 }
 
 // Merge rows that share a runnable test id (DIA-179: one id, one matrix row).
@@ -205,8 +248,7 @@ for (const r of rawRows) {
 const rows = Array.from(byId.values());
 
 // Normalize CRLF so `--check` compares the same text on Windows checkouts and Linux CI.
-const doc = readFileSync(docPath, 'utf8').replace(/\r\n/g, '\n');
-const catalogText = doc.slice(doc.indexOf('## danh mục test'), doc.indexOf('## client'));
+// (`doc` and `catalogText` are read above so `--audit` can use the planned-id registry.)
 const catalogReqs = Array.from(new Set(catalogText.match(/\breq-[a-z]+-\d+\b/g) ?? [])).sort();
 const coveredReqs = new Set(
   rows.filter((r) => r.testId !== '—').flatMap((r) => r.req.split(', ').filter((s) => s.startsWith('req-')))

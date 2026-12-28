@@ -183,7 +183,7 @@ Lịch nightly và chặn trước release trong `.github/workflows/ci.yml` (kh�
 
 ## danh mục test
 
-> Danh mục này là **bản đồ id**, không phải danh sách test đã chạy. Ô id ghi `test-<tầng>-NNN` nghĩa là đã có test thật mang id đó; ô ghi `dự kiến: <tầng>-NNN` là id chưa có test, giữ chỗ cho đợt viết test kế tiếp. Nguồn sự thật của test đang có là ma trận truy vết sinh tự động ở cuối tài liệu; đừng đọc danh mục này như coverage. Cổng `npm run check:trace:audit` chặn CI nếu một ô hay một dòng văn xuôi nêu `test-<tầng>-NNN` mà `tests/` không có id đó, áp cho ô id của bảng kế hoạch và dòng văn xuôi ngoài bảng/blockquote trong **mọi** tài liệu markdown của repo (`README.md` + `docs/**/*.md`, hiện 70 file, kể cả dòng `liên kết:` của `docs/adr`), và cảnh báo (không chặn) khi id chỉ nằm trong comment hay dòng `ok  -` chứ không nằm trong tên test. Đợt rà 2026-12-25 chuyển 62 id chưa có test sang dạng dự kiến; sau khi hợp nhất với main, `test-unit-035` đã có test thật nên hai ô trả về dạng claim. Hiện trạng: 121 id đang claim, 0 id thiếu, 0 id chỉ nằm trong comment (`test-proto-011` và `test-proto-015` đã gắn vào tên test thật ngày 2026-12-25). Đợt cấp id cùng ngày cho `tests/engine.test.mjs` thăng 14 ô `dự kiến: unit-…` (`011`, `012`, `013`, `014`, `016`, `017`, `024`, `025`, `026`, `029`, `030`, `031`, `034`, `036`) thành claim thật, repoint một test `recordMatch` sang `test-unit-068` đã tồn tại, và cấp bảy id mới `test-unit-082`–`088` cho các test engine chưa từng có id; số req danh mục chưa có test giảm từ 54 còn 36. Vòng mở rộng cùng ngày thêm `docs/31` vào phạm vi và xoá hai id ma ở tài liệu đó: `test-unit-061` (`req-seat-010`, chưa từng tồn tại — `rules.ts` không chặn trùng con giáp, phần này do `test-proto-015` kiểm ở tầng room) và `test-e2e-010` (`req-seat-006`, vẫn là `dự kiến: e2e-010` ở danh mục trên nên ô test hạ về `(chưa cấp)`).
+> Danh mục này là **bản đồ id**, không phải danh sách test đã chạy. Ô id ghi `test-<tầng>-NNN` nghĩa là đã có test thật mang id đó; ô ghi `dự kiến: <tầng>-NNN` là id chưa có test, giữ chỗ cho đợt viết test kế tiếp; ô ghi `không áp dụng: <tầng>-NNN` là quyết định không viết test tự động (đo bằng công cụ ngoài repo, xem `61`). Nguồn sự thật của test đang có là ma trận truy vết sinh tự động ở cuối tài liệu; đừng đọc danh mục này như coverage. Cổng `npm run check:trace:audit` chặn CI theo hai hướng trên ô id của bảng kế hoạch và dòng văn xuôi ngoài bảng/blockquote trong **mọi** tài liệu markdown của repo (`README.md` + `docs/**/*.md`, hiện 74 file, kể cả dòng `liên kết:` của `docs/adr`): (1) mọi `test-<tầng>-NNN` được nêu phải có trong `tests/`, và cảnh báo (không chặn) khi id chỉ nằm trong comment hay dòng `ok  -` chứ không nằm trong tên test; (2) từ DIA-187, mọi placeholder `prop-`/`unit-`/`perf-`/`e2e-`/`a11y-`/`load-`/`sec-` được nêu phải đăng ký ở danh mục này bằng dòng `dự kiến:` hoặc `không áp dụng:`, và không được trỏ tới id đã có test thật (`test-<tầng>-NNN` tồn tại — placeholder cũ). Đợt rà 2026-12-25 chuyển 62 id chưa có test sang dạng dự kiến; sau khi hợp nhất với main, `test-unit-035` đã có test thật nên hai ô trả về dạng claim. Hiện trạng 2026-12-28: 141 id claim / 141 có test / 0 thiếu / 0 cảnh báo; 37 placeholder / 37 đã đăng ký / 0 placeholder cũ / 0 chưa đăng ký. Đợt cấp id 2026-12-25 cho `tests/engine.test.mjs` thăng 14 ô `dự kiến: unit-…` (`011`, `012`, `013`, `014`, `016`, `017`, `024`, `025`, `026`, `029`, `030`, `031`, `034`, `036`) thành claim thật, repoint một test `recordMatch` sang `test-unit-068` đã tồn tại, và cấp bảy id mới `test-unit-082`–`088` cho các test engine chưa từng có id; số req danh mục chưa có test giảm từ 54 còn 36. Vòng mở rộng cùng ngày thêm `docs/31` vào phạm vi và xoá hai id ma ở tài liệu đó: `test-unit-061` (`req-seat-010`, chưa từng tồn tại — `rules.ts` không chặn trùng con giáp, phần này do `test-proto-015` kiểm ở tầng room) và `test-e2e-010` (`req-seat-006`, vẫn là `dự kiến: e2e-010` ở danh mục trên nên ô test hạ về `(chưa cấp)`).
 
 ### unit
 
@@ -191,19 +191,19 @@ Lịch nightly và chặn trước release trong `.github/workflows/ci.yml` (kh�
 | --- | --- | --- |
 | test-unit-001 | guest id là uuid v4, lưu cục bộ, không gửi trong ván bot | req-prod-002 |
 | test-unit-002 | hợp nhất tài khoản giữ cài đặt, lịch sử, thành tích | req-prod-004 |
-| dự kiến: unit-010 | `start(k)` và `gate(k)` đúng cho mọi ghế | req-rule-002 |
+| test-unit-010 | `start(k)` và `gate(k)` đúng cho mọi ghế | req-rule-002 |
 | test-unit-011 | xuất quân bằng 1 hoặc 6, bắt quân, bị quân mình chặn | req-rule-005, req-rule-006, req-rule-010 |
 | test-unit-012 | không đi xuyên qua quân nào; không vượt cửa | req-rule-008, req-rule-012 |
 | test-unit-013 | vào đường đích từ ô cửa; vượt cửa bị từ chối | req-rule-011, req-rule-012 |
 | test-unit-014 | gán nấc đích 6, 5, 4, 3 theo thứ tự vào | req-rule-013 |
-| dự kiến: unit-015 | dừng tạm, hoàn tất, khoá quân | req-rule-015, req-rule-016 |
+| test-unit-015 | dừng tạm, hoàn tất, khoá quân; cả 4 quân hoàn tất thì kết thúc ván | req-rule-015, req-rule-016 |
 | test-unit-016 | trần 2000 lượt gốc; chạm trần thì ghế dẫn đầu thắng | req-rule-017 |
 | test-unit-017 | xếp hạng nhóm a và b, đồng hạng | req-rule-018 |
 | dự kiến: unit-018 | số ghế theo số người, thứ tự lượt | req-rule-003, req-rule-004 |
-| dự kiến: unit-019 | một hành động mỗi lần tung; xuất quân không di chuyển thêm | req-rule-007, req-rule-020 |
+| test-unit-019 | một hành động mỗi lần tung; xuất quân không di chuyển thêm | req-rule-007, req-rule-020 |
 | test-unit-020 | ràng buộc cực đại khi tách hai xúc xắc | req-dice-006, req-dice-008 |
 | test-unit-021 | không vào đường đích trong cùng phiên tung | req-dice-010 |
-| dự kiến: unit-022 | không có ô an toàn: mọi ô đều bị bắt | req-rule-019 |
+| test-unit-022 | không có ô an toàn: mọi ô đều bị bắt, kể cả ô xuất phát và ô cửa mọi ghế | req-rule-019 |
 | dự kiến: unit-023 | số xúc xắc cố định trước ván | req-dice-002 |
 | test-unit-024 | một xúc xắc: ra 6 được thêm một lần tung; ba lần 6 liên tiếp thì mất lượt | req-dice-011 |
 | test-unit-030 | `apply` thuần, không i/o, không đọc đồng hồ | req-eng-001 |
@@ -272,14 +272,13 @@ Lịch nightly và chặn trước release trong `.github/workflows/ci.yml` (kh�
 
 | id | tính chất | req |
 | --- | --- | --- |
-| dự kiến: prop-001 | mỗi ô vòng ngoài tối đa một quân | req-rule-001 |
+| test-prop-001 | mỗi ô vòng ngoài tối đa một quân | req-rule-001 |
 | dự kiến: prop-002 | không nước đi nào đi xuyên qua quân | req-rule-008 |
-| dự kiến: prop-003 | không vượt nhau trong đường đích | req-rule-014 |
+| test-prop-003 | không vượt nhau trong đường đích | req-rule-014 |
 | test-prop-004 | xúc xắc trong [1,6] và phân phối đều | req-dice-001 |
 | dự kiến: prop-005 | không tồn tại trạng thái treo lượt | req-rule-022 |
-| dự kiến: prop-006 | `seq` tăng đúng bằng số event | req-eng-004 |
-| dự kiến: prop-007 | bất biến inv-01..inv-14 giữ sau mọi command | req-eng-005 |
-| dự kiến: prop-008 | replay cho cùng state hash; `matchended` đúng một lần | req-eng-006 |
+| test-prop-006 | `seq` tăng đúng bằng số event | req-eng-004 |
+| test-prop-008 | replay cho cùng state hash; `matchended` đúng một lần | req-eng-006 |
 
 ### simulation
 
@@ -361,7 +360,7 @@ Lịch nightly và chặn trước release trong `.github/workflows/ci.yml` (kh�
 | dự kiến: a11y-004 | biểu tượng khác nhau cả màu và hình | req-cli-010 |
 | test-i18n-001 | vi, en, ru đủ key, không hard-code | req-cli-011, req-prod-005 |
 | test-i18n-002 | 5 khung hình không tràn, không cắt | req-cli-012 |
-| dự kiến: perf-001 | độ trễ event p95 ≤ 300 ms | req-ops-007 |
+| không áp dụng: perf-001 | độ trễ event p95 ≤ 300 ms — đo k6 ngoài repo (p95 19 ms, 100 phòng; `61` exempt-001), không viết test tự động trong repo | req-ops-007 |
 | test-perf-002 | bundle shell, 3d và mô hình trong ngân sách; precache PWA ≤ 1,5 MB, không `.woff`/3 chunk 3D lazy, route runtime khớp GLB có query (DIA-186); draw call ≤ 160; ci chạy đủ bước | req-cli-006, req-ops-001, req-ops-008 |
 | test-perf-003 | cảnh báo SLO theo 41: mỗi rule có SLI, ngưỡng, cửa sổ, người nhận, runbook, thời gian phản hồi và khớp `config/slo-alerts.json`; dây nối `scripts/monitor-slo.mjs`, `workers/room/sloMetrics.ts`, migration `0005` và lịch `slo-monitor.yml`; dẫn xuất `offsite_backup_age_hours` từ trang run `success` của `d1-backup.yml` (rule thứ bảy `p2-d1-backup-freshness`) | req-ops-004 |
 | test-perf-004 | kiểm chứng a-001..a-005 bằng dữ liệu: `scripts/measure-room-cost.mjs` đo rows written/khung trên `RoomDurableObject` thật, tính ngân sách gói miễn phí từ `config/free-plan-limits.json`, đối chiếu `reports/room-cost-2026-12-26.json` và trạng thái trong `docs/61`; a-002 đối chiếu snapshot thiết bị, a-003 45 + 60 = 105 s | req-ops-006 |
@@ -453,7 +452,6 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-dice-007 | — | — | `—` | — | chưa có test |
 | req-dice-009 | — | — | `—` | — | chưa có test |
 | req-eng-003 | — | — | `—` | — | chưa có test |
-| req-eng-004 | — | — | `—` | — | chưa có test |
 | req-eng-009 | — | — | `tests/bot.test.mjs` | — | tag trong mã nguồn (chưa có test) |
 | req-ops-001 | — | — | `—` | — | chưa có test |
 | req-ops-003 | — | — | `—` | — | chưa có test |
@@ -469,20 +467,13 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-proto-016 | — | — | `src/hooks/useOnlineRoom.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-proto-016 | — | — | `src/game/onlineStandings.ts` | — | tag trong mã nguồn (chưa có test) |
 | req-proto-016, req-seat-011 | ac-31 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
-| req-rule-001 | — | — | `—` | — | chưa có test |
-| req-rule-002 | — | — | `—` | — | chưa có test |
 | req-rule-004 | — | — | `—` | — | chưa có test |
-| req-rule-007 | — | — | `—` | — | chưa có test |
 | req-rule-009 | — | — | `—` | — | chưa có test |
 | req-rule-011 | — | — | `—` | — | chưa có test |
-| req-rule-015 | — | — | `—` | — | chưa có test |
-| req-rule-016 | — | — | `—` | — | chưa có test |
 | req-rule-016, req-rule-018 | ac-16 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
 | req-rule-017 | ac-17 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
 | req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
 | req-rule-018 | ac-18 | — | `src/components/GameModals.tsx` | — | tag trong mã nguồn (chưa có test) |
-| req-rule-019 | — | — | `—` | — | chưa có test |
-| req-rule-020 | — | — | `—` | — | chưa có test |
 | req-rule-021 | — | — | `—` | — | chưa có test |
 | req-seat-001 | — | — | `—` | — | chưa có test |
 | req-seat-005 | — | — | `—` | — | chưa có test |
@@ -531,7 +522,11 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-cli-006 | — | — | `src/perf/devicePerf.ts, src/perf/qualityGovernor.ts, src/scene/deviceTier.ts, tests/perf.test.mjs` | test-perf-002 | pass (CI) |
 | req-ops-004 | — | — | `config/slo-alerts.json, scripts/monitor-slo.mjs, workers/room/coreRoom.ts, workers/room/sloMetrics.ts` | test-perf-003 | pass (CI) |
 | req-ops-006 | — | — | `tests/assumptions.test.mjs` | test-perf-004 | pass (CI) |
+| req-rule-001 | ac-08 | — | `src/game/rules.ts` | test-prop-001 | pass (CI) |
+| req-rule-014 | ac-15 | — | `src/game/rules.ts` | test-prop-003 | pass (CI) |
 | req-dice-001 | — | — | `src/game/bot.ts` | test-prop-004 | pass (CI) |
+| req-eng-004 | — | — | `src/game/rules.ts` | test-prop-006 | pass (CI) |
+| req-eng-006 | — | — | `src/game/rules.ts` | test-prop-008 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-000 | pass (CI) |
 | req-proto-001 | — | — | `src/game/protocol.ts` | test-proto-001 | pass (CI) |
 | req-proto-002, req-proto-003, req-proto-004, req-sec-010 | — | — | `src/game/protocol.ts` | test-proto-002 | pass (CI) |
@@ -593,14 +588,18 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | — | — | r-adr-0049 | `src/game/bot.ts` | test-sim-003 | pass (CI) |
 | req-prod-002 | ac-02 | — | `src/game/guestId.ts` | test-unit-001 | pass (CI) |
 | req-prod-004 | ac-04 | — | `workers/room/auth.ts` | test-unit-002 | pass (CI) |
+| req-rule-002 | ac-09 | — | `src/game/rules.ts` | test-unit-010 | pass (CI) |
 | req-dice-011, req-rule-005, req-rule-006, req-rule-010 | ac-10, ac-12 | — | `src/game/rules.ts` | test-unit-011 | pass (CI) |
 | req-rule-008, req-rule-012 | ac-11, ac-13 | — | `src/game/rules.ts` | test-unit-012 | pass (CI) |
 | req-rule-012, req-rule-013, req-dice-010 | ac-13, ac-14, ac-21 | — | `src/game/rules.ts` | test-unit-013 | pass (CI) |
 | req-rule-013, req-rule-014, req-dice-006 | ac-14 | — | `src/game/rules.ts` | test-unit-014 | pass (CI) |
+| req-rule-015, req-rule-016 | ac-16 | — | `src/game/rules.ts` | test-unit-015 | pass (CI) |
 | req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | test-unit-016 | pass (CI) |
 | req-rule-017, req-rule-018 | ac-17, ac-18 | — | `src/game/rules.ts` | test-unit-017 | pass (CI) |
+| req-rule-007, req-rule-020 | ac-30 | — | `src/game/rules.ts` | test-unit-019 | pass (CI) |
 | req-dice-006, req-dice-008 | ac-20 | — | `src/game/rules.ts` | test-unit-020 | pass (CI) |
 | req-dice-010 | ac-21 | — | `src/game/rules.ts` | test-unit-021 | pass (CI) |
+| req-rule-019 | ac-29 | — | `src/game/rules.ts` | test-unit-022 | pass (CI) |
 | req-dice-011 | — | r-adr-0040 | `src/game/rules.ts` | test-unit-024 | pass (CI) |
 | req-dice-004, req-dice-011 | — | — | `src/game/rules.ts` | test-unit-025 | pass (CI) |
 | req-dice-005 | — | — | `src/game/rules.ts` | test-unit-026 | pass (CI) |
@@ -725,3 +724,4 @@ script đọc tag trong test để sinh bảng này (`npm run gen:trace`); khôn
 | 2026-12-27 | DIA-129 (dọn ba điểm lệch nhỏ trên `main`): đổi tựa check `slo_samples` từ "all six alert metrics" sang "the four streaming metrics behind three alerts" (bảy rule từ `f437b1b` nhưng `aggregateSliMetrics` chỉ dẫn 4 metric streaming, ba trong số đó cấp cho `p1-availability`/`p2-latency`/`p3-reconnect`); thêm `serializeMetrics` để `∞` của `offsite_backup_age_hours` in thành `no-success-run` thay vì `null` trong dòng `Metrics raw` của step summary; check docs/41 giờ buộc mỏ neo runbook duy nhất (mỏ neo `runbook-p2-bao-cao` từng trùng ở `41`) — vẫn 13 check, ma trận 213 dòng / 154 id, audit 133/133 | diaryofagianna |
 | 2026-12-28 | DIA-191: `test-sim-002` ghi thêm `leaderAtTurn` — tỷ lệ ghế dẫn đầu ở lượt N = 800/1200/1600 thắng chung cuộc cho cả hai chế độ xúc xắc, tách `all`/`finished`/`turnCap`, kèm `ties`; thêm assertion báo cáo có đủ ba mốc; không đổi luật, fixture, `TURN_CAP` hay ngưỡng adr-0038; cập nhật bảng mục tiêu simulation, mô tả JSON, danh mục và adr-0050 | diaryofagianna |
 | 2026-12-28 | DIA-190: thêm adr-0051 — `test-sim-002` chặn thêm `finished.smartWinPct` (hai xúc xắc 35–55%, một xúc xắc 30–55%); báo cáo ghi `finished.winBandPct`/`inBand`, `finishedWinBandPct`, `thresholds.finishedSmartWinPct`; cập nhật bảng mục tiêu simulation, mô tả JSON, danh mục, docs/12, adr-0038 và adr-0050 | diaryofagianna |
+| 2026-12-28 | DIA-187: `check:trace:audit` bắt thêm placeholder `prop-`/`unit-`/`perf-`/`e2e-`/`a11y-`/`load-`/`sec-` — phải đăng ký ở danh mục (`dự kiến:` hoặc `không áp dụng:`) và không được trỏ tới test đã tồn tại; thăng 8 placeholder thành test thật (`test-prop-001/003/006/008`, `test-unit-010/015/019/022` trong `tests/engine.test.mjs`, engine 35→43 test), bỏ `prop-007` (đã có `test-unit-082`/`test-unit-084`), ghi `không áp dụng: perf-001` (đo k6 ngoài repo, `61` exempt-001); sửa các placeholder cũ ở `docs/11` và ADR-0027; ma trận 214 dòng / 163 id, 23 req danh mục chưa có test | diaryofagianna |

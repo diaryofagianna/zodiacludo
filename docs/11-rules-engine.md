@@ -382,18 +382,18 @@ cột **test** theo quy ước của `docs/50`: `test-<tầng>-NNN` là id đã 
 
 | id | yêu cầu | test |
 | --- | --- | --- |
-| req-eng-001 | `apply` là pure, không i/o, không đọc thời gian hệ thống | dự kiến: unit-030 |
-| req-eng-002 | state json round-trip không mất dữ liệu | dự kiến: unit-031 |
+| req-eng-001 | `apply` là pure, không i/o, không đọc thời gian hệ thống | test-unit-030 |
+| req-eng-002 | state json round-trip không mất dữ liệu | test-unit-031 |
 | req-eng-003 | một `generateMoves` dùng cho người, bot, server | dự kiến: unit-032 |
-| req-eng-004 | `seq` tăng đúng bằng số event | dự kiến: prop-006 |
-| req-eng-005 | bất biến inv-01..inv-14 giữ sau mọi command | dự kiến: prop-007 |
-| req-eng-006 | replay từ event log cho cùng state hash | dự kiến: prop-008 |
+| req-eng-004 | `seq` tăng đúng bằng số event | test-prop-006 |
+| req-eng-005 | bất biến inv-01..inv-14 giữ sau mọi command | test-unit-082; test-unit-084 |
+| req-eng-006 | replay từ event log cho cùng state hash | test-prop-008; test-unit-088 |
 | req-eng-007 | bot `casual` đúng thứ tự ưu tiên | test-unit-033 |
-| req-eng-008 | bot `smart` đúng bảng điểm | dự kiến: unit-034 |
+| req-eng-008 | bot `smart` đúng bảng điểm | test-unit-034 |
 | req-eng-009 | bot delay 600–900 ms, tắt được | test-unit-035 |
-| req-eng-010 | `progressPoints` đúng công thức | dự kiến: unit-036 |
+| req-eng-010 | `progressPoints` đúng công thức | test-unit-036 |
 
-`prop-005` vẫn dự kiến; `req-rule-022` ở 10 (không có trạng thái treo lượt) hiện do `test-unit-082` giữ ở tầng unit, nên ba yêu cầu prop ở đây dùng 006–008.
+`prop-005` vẫn dự kiến; `req-rule-022` ở 10 (không có trạng thái treo lượt) hiện do `test-unit-082` giữ ở tầng unit; `req-eng-004`, `req-eng-005` và `req-eng-006` đã có test thật (`test-prop-006`, `test-unit-082`/`test-unit-084`, `test-prop-008`).
 
 ### phần bản cũ không dùng
 
@@ -422,3 +422,4 @@ bản cũ của tài liệu này mô tả một engine khác. những điểm đ
 | 2026-12-21 | bảng bản cũ ghi lại điều kiện lượt thưởng theo adr-0040: ra 6 ở một xúc xắc, bộ đôi hoặc cặp 1–6 ở hai xúc xắc | diaryofagianna |
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-25 | câu phân bổ id prop sửa cho khớp hiện trạng: `prop-005` vẫn dự kiến còn `req-rule-022` đang do `test-unit-082` giữ ở tầng unit | diaryofagianna |
+| 2026-12-28 | DIA-187: repoint các ô `dự kiến:` đã có test thật — `req-eng-001` → `test-unit-030`, `req-eng-002` → `test-unit-031`, `req-eng-004` → `test-prop-006`, `req-eng-005` → `test-unit-082`/`test-unit-084`, `req-eng-006` → `test-prop-008`/`test-unit-088`, `req-eng-008` → `test-unit-034`, `req-eng-010` → `test-unit-036`; bỏ `prop-007` khỏi danh mục | diaryofagianna |
