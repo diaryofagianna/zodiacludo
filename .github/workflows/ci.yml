@@ -130,6 +130,9 @@ jobs:
           sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
           gitleaks detect --source . --no-git --redact --exit-code 1
 
+      # Informational proxy only (docs/50): scripts/measure-perf.mjs records a
+      # failure as ok:false + a ::warning:: annotation and exits 0, so UI drift
+      # or a slow runner never turns this step into a red error annotation.
       - name: Measure TTI / contrast proxy (informational)
         run: npm run measure:perf
         continue-on-error: true
