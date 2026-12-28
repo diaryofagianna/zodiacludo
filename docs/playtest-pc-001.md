@@ -9,14 +9,25 @@
 ## mẫu và thiết lập
 
 - **10 người ngoài nhóm** (không tham gia viết code, không đọc `docs/12-bot-ai.md` hay bảng điểm `smart` trước khi chấm), đánh số `P01`–`P10`; không thu tên, email hay tài khoản.
-- **5 ván/người → 50 ván** tổng cộng. Mỗi ván: **2 ghế, 1 người + 1 bot `smart`**, chế độ **2 xúc xắc** (mặc định của bản phát hành), người chơi chọn ghế đỏ đi trước để không phải chờ bot mở màn.
+- **5 ván/người → 50 ván** tổng cộng. Mỗi ván: **2 ghế, 1 người + 1 bot `smart`**, chế độ **2 xúc xắc** (mặc định của bản phát hành), người chơi ngồi ghế **Đỏ** và được chọn làm **người đi trước** để không phải chờ bot mở màn.
 - Không đổi mức bot, không bật trợ giúp, không xem nhật ký lượt hay thống kê trước khi chấm. Cho phép đổi ngôn ngữ `vi`/`en`/`ru` và chọn linh vật tuỳ thích.
 - Mỗi người chấm **sau mỗi ván** đúng một nhãn: `dễ`, `vừa` hoặc `khó` — cảm nhận cá nhân, không đối chiếu với kết quả thắng/thua của bot. Sau 5 ván, thêm **một đánh giá chung** cũng theo ba nhãn.
+- **cẩn thận nhãn trùng tên:** trong giao diện tiếng Việt, mức bot `smart` hiển thị đúng chữ **Khó**, trùng với một trong ba nhãn chấm (`dễ`/`vừa`/`khó`). Người điều phối chỉ nói "mức cao nhất của bot" thay vì đọc chữ "Khó", và nhắc người thử rằng nhãn chấm là cảm nhận của họ, không phải tên mức bot. Không suy nhãn chấm từ việc đã chọn mức nào.
 
 ## cách chạy
 
 1. mở demo chính thức https://diaryofagianna.github.io/zodiacludo/ trên trình duyệt của người thử (không cần tài khoản).
-2. *play vs bots* → 2 ghế → đặt mức bot còn lại là `smart` → chọn ghế đỏ → *start match*.
+2. ở màn **chọn cách chơi** bấm **Đấu với AI** (en: *Play vs AI*, ru: *Игра с ИИ*) → màn **Thiết lập ván**, đặt đúng như sau:
+
+   | mục | giá trị cần đặt | ghi chú |
+   | --- | --- | --- |
+   | **Số người chơi** | `2` | mặc định; 2 ghế là **Đỏ** và **Vàng** |
+   | **Xúc xắc** | `2 viên` | mặc định |
+   | **Độ khó của bot** | `Khó` | đây là mức `smart` trong code; màn này mặc định là `Dễ` (`casual`) nên **phải bấm đổi** — en: *Smart*, ru: *Сложно* |
+   | **Bạn chơi màu** | `Đỏ` | mặc định |
+   | **Người đi trước** | `Đỏ` | màn này mặc định là `Ngẫu nhiên`; **phải bấm chọn `Đỏ`**, nếu để nguyên thì khoảng một nửa số ván bot sẽ đi trước |
+
+   rồi bấm **Bắt đầu** (en: *Start match*, ru: *Начать*).
 3. chơi đủ 5 ván; sau mỗi ván ghi nhãn `dễ`/`vừa`/`khó` vào cột tương ứng của `Pxx` trong [`docs/playtest-pc-001-template.json`](playtest-pc-001-template.json). ghi chú ngắn tối đa một câu nếu có điểm bất tiện (ví dụ "bot bắt quân quá nhiều", "không hiểu vì sao bị mất lượt").
 4. ghi đánh giá chung của người đó sau 5 ván vào `overallRating`. lặp lại tới đủ `P10`.
 5. tổng hợp: đếm số phiếu `vừa` + `khó` trên **50 ván**, chia 50. ngưỡng đạt **≥ 60% (≥ 30/50)**. đồng thời báo cáo số người có `overallRating` là `vừa`/`khó` (tham chiếu, ≥ 6/10 để phát hiện lệch mẫu do 5 ván cùng một người không hoàn toàn độc lập).
