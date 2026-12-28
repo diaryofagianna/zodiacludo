@@ -13,7 +13,7 @@
   <a href="https://zodiac-ludo-worker.diaryofagianna.workers.dev/health"><img src="./docs/assets/badge-multiplayer-server.svg" alt="multiplayer server — online" height="42" /></a>
   <a href="https://github.com/diaryofagianna/zodiacludo/releases/latest"><img src="https://img.shields.io/github/v/release/diaryofagianna/zodiacludo?label=Release&style=for-the-badge&labelColor=555&color=df695b&logo=github&logoColor=white" alt="latest release" height="42"></a>
   <a href="https://github.com/diaryofagianna/zodiacludo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/diaryofagianna/zodiacludo/ci.yml?branch=main&label=CI&style=for-the-badge&labelColor=555&color=5cb184&logo=githubactions&logoColor=white" alt="ci status" height="42"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/github/license/diaryofagianna/zodiacludo?style=for-the-badge&labelColor=555&color=df695b&logo=opensourceinitiative&logoColor=white" alt="license: MIT" height="42"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/diaryofagianna/zodiacludo?label=License&style=for-the-badge&labelColor=555&color=df695b&logo=opensourceinitiative&logoColor=white" alt="license: MIT" height="42"></a>
 </p>
 
 <p align="center">
