@@ -1,0 +1,39 @@
+{
+  "issue": "DIA-182",
+  "kind": "prod-google-oidc-smoke-test",
+  "date": "2026-12-28",
+  "result": "passed",
+  "environment": "production",
+  "app_url": "https://diaryofagianna.github.io/zodiacludo/",
+  "worker_url": "https://zodiac-ludo-worker.diaryofagianna.workers.dev",
+  "browser": "Cốc Cốc (owner's desktop browser) — screenshots 01/02 captured separately in headless Chromium along the same flow",
+  "flow": [
+    "gear -> tài khoản -> đăng nhập với google",
+    "popup to accounts.google.com consent",
+    "callback to /api/auth/callback, session issued",
+    "account panel shows the linked account (NGUYEN LAM NHU / đã liên kết) with đăng xuất + xoá tài khoản"
+  ],
+  "observations": {
+    "guest_profile_handoff": "panel reported 'đã giữ cài đặt, lịch sử và thành tích của bạn' — guestId from /api/auth/start was migrated",
+    "second_sign_in_notice": "after sign-out and re-sign-in the panel showed the guest-link conflict notice (guest id on that device is linked to another account); by design, see linkGuestToAccount() conflict branch and tests/v12.test.mjs",
+    "3d_board": "rendered normally in the owner's browser; headless sandbox has no WebGL and shows the fallback banner"
+  },
+  "endpoint_checks": {
+    "GET /api/auth/config": "{\"providers\":[\"google\"],\"signingReady\":true}",
+    "GET /health": "{\"ok\":true,\"protocol\":\"zodiac-ludo.v2\"}",
+    "GET /api/auth/start?provider=google (no redirect)": "400 {\"error\":\"invalid_redirect\"}",
+    "GET /api/auth/callback?code=x&state=y": "400 {\"error\":\"invalid_state\"}",
+    "GET /api/auth/start?provider=apple": "503 {\"error\":\"auth_provider_unconfigured\",\"provider\":\"apple\"}",
+    "GET /api/leaderboard": "{\"entries\":[]}"
+  },
+  "screenshots": {
+    "dia-182-smoke-01-account-panel-google-button.png": "account panel as guest, single 'đăng nhập với google' button",
+    "dia-182-smoke-02-google-consent-popup.png": "Google identifier page opened in the sign-in popup, 'Tiếp tục tới diaryofagianna.workers.dev'",
+    "dia-182-smoke-03-google-login-success.jpg": "owner's browser after consent: linked account, guest data preserved"
+  },
+  "follow_ups": {
+    "apple_sign_in": "pending Apple Developer Program enrollment",
+    "leaderboard": "DIA-194 (needs real players)",
+    "token_401": "DIA-193 (fixed in a7b7a27)"
+  }
+}

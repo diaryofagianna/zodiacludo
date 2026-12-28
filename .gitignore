@@ -18,6 +18,11 @@ reports/*
 !reports/restore-rehearsal-51568974628-remote.json
 !reports/backup-key-verification-51568974628-20261224.json
 !reports/room-cost-2026-12-26.json
+# DIA-182 Google OIDC production smoke-test evidence (screenshots + metadata).
+!reports/dia-182-smoke-01-account-panel-google-button.png
+!reports/dia-182-smoke-02-google-consent-popup.png
+!reports/dia-182-smoke-03-google-login-success.jpg
+!reports/dia-182-smoke-test.json
 test-results/
 playwright-report/
 .wrangler/

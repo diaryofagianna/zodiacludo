@@ -140,7 +140,7 @@ curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' \
 
 **6. Rollback.** Vì `--secrets-file` là additive, xoá khoá khỏi `/oidc` **không** tự xoá secret trên Worker. Muốn tắt hẳn provider: xoá khoá trong `/oidc` (để deploy sau không ghi lại) **và** chạy break-glass `npx wrangler secret delete <TÊN> --config /tmp/wrangler.ci.toml` cho từng biến của provider: provider biến mất khỏi `/api/auth/config`, client tự ẩn nút, `/api/auth/start` về `503`. Không xoá kèm `AUTH_SIGNING_KEYS`: các route sau cổng `verifyAccessToken` (`/api/auth/me`, `/api/auth/ws-ticket`, `/api/auth/delete`) sẽ không còn verify được access token 15 phút đã cấp và trả `401` cho người đang đăng nhập (`workers/room/auth.ts:1134`); `/api/auth/logout` chỉ đọc refresh cookie và thu hồi theo `family_id` trong D1 nên vẫn chạy (`workers/room/auth.ts:1117`).
 
-Trạng thái (2026-12-28): Google đã bật trên prod qua Infisical `/oidc` + `deploy-worker`; Apple **pending** vì chưa có tài khoản Apple Developer (chưa thể tạo Services ID / Key). Bằng chứng smoke test Google ghi trong `reports/` và lịch sử thay đổi cuối file.
+Trạng thái (2026-12-28): Google đã bật trên prod qua Infisical `/oidc` + `deploy-worker`; Apple **pending** vì chưa có tài khoản Apple Developer (chưa thể tạo Services ID / Key). Bằng chứng smoke test Google: `reports/dia-182-smoke-01-account-panel-google-button.png`, `reports/dia-182-smoke-02-google-consent-popup.png`, `reports/dia-182-smoke-03-google-login-success.jpg` và `reports/dia-182-smoke-test.json`; lịch sử thay đổi cuối file.
 
 ## rollback
 
