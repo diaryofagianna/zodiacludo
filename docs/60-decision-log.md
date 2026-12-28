@@ -111,6 +111,7 @@ tích cực, tiêu cực, việc phải làm, liên kết tới req, doc, test.
 | [adr-0048](adr/ADR-0048-draw-call-budget-160.md) | nới ngân sách draw call mỗi khung từ ≤ 80 lên ≤ 160 | approved | 2026-12-25 | — |
 | [adr-0049](adr/ADR-0049-client-stack-and-main-thread-bot.md) | hoàn thiện hợp đồng stack client và bot chạy main thread | approved | 2026-12-25 | — |
 | [adr-0050](adr/ADR-0050-one-die-long-mode-scope.md) | một xúc xắc là biến thể ván dài; giữ trần 2000 và dải thắng bot | approved | 2026-12-27 | — |
+| [adr-0051](adr/ADR-0051-finished-win-band-one-die.md) | dải thắng trên nhóm ván tự kết thúc; sàn riêng 30–55% cho một xúc xắc | approved | 2026-12-28 | — |
 
 ## đối chiếu với sổ quyết định nguồn
 
@@ -182,3 +183,4 @@ bản đặc tả nguồn đánh số adr-001 đến adr-034 theo một hệ kh�
 | 2026-12-25 | DIA-139: owner `diaryofagianna` duyệt adr-0029 `proposed` → `approved` (khớp `30` §backoff và `netClient.ts`); chuẩn hoá chiều cột `thay thế` (file ADR: mới → cũ) và `thay thế bởi` (danh mục: cũ → mới) ở 0040/0041/0042/0047, 0013/0019/0026/0031; link hoá ô `thay thế bởi` của 0019/0026; sửa mapping adr-023; thêm adr-0049 (stack client và bot main thread, DIA-82); thêm cổng `npm run check:adr` | diaryofagianna |
 | 2026-12-27 | thêm adr-0050 (DIA-183): công bố một xúc xắc là biến thể ván dài; giữ `TURN_CAP` 2000 và dải adr-0038; cập nhật 10 §tổng quan ván chơi, §trần lượt, §biến thể luật, `req-dice-002` và nhãn `oneDiceLong` ở năm điểm chọn một xúc xắc trong UI | diaryofagianna |
 | 2026-12-27 | mở DIA-190 (kiểm dải 35–55% trên `finished.smartWinPct`) và DIA-191 (đo ghế dẫn đầu ở lượt N thắng chung cuộc, N = 800/1200/1600) cho hai mục chưa làm của adr-0050; ghi liên kết vào §hệ quả và dòng liên kết của adr-0050 | diaryofagianna |
+| 2026-12-28 | thêm adr-0051 (DIA-190): giữ dải tổng 35–55% (adr-0038) và thêm assert `finished.smartWinPct` — hai xúc xắc 35–55%, một xúc xắc 30–55% (số đo 33,33% dưới sàn 35%); cập nhật `test-sim-002`, `docs/50` và liên kết ở adr-0038/adr-0050 | diaryofagianna |

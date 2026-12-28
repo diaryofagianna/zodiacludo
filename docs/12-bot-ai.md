@@ -98,7 +98,7 @@ cùng seed và mức khó phải cho cùng ván; xem 50 cho simulation hàng lo�
 
 | chỉ số | ngưỡng | cách đo |
 | --- | --- | --- |
-| tỷ lệ thắng giữa các mức | 35% đến 55%, mục tiêu 40% (adr-0038) | 1000 ván 4 người (1 `smart`, 3 `casual`), seed cố định, ghế `smart` luân phiên 250 ván mỗi vị trí |
+| tỷ lệ thắng giữa các mức | 35% đến 55%, mục tiêu 40% (adr-0038) trên tỷ lệ tổng; nhóm tự kết thúc (`finished.smartWinPct`): hai xúc xắc 35–55%, một xúc xắc 30–55% (adr-0051) | 1000 ván 4 người (1 `smart`, 3 `casual`), seed cố định, ghế `smart` luân phiên 250 ván mỗi vị trí |
 | thời gian chọn nước | ≤ 5 ms mỗi nước trên thiết bị tầm trung, không tính độ trễ 600–900 ms | đo p95 `chooseBotChain` bằng `performance.now()` trong simulation (`test-sim-003`, cổng chặn hồi quy cho bot main thread adr-0049; số đo node/runner ghi trong JSON `reports/sim-latest.json`) |
 
 ## lịch sử thay đổi
@@ -112,3 +112,4 @@ cùng seed và mức khó phải cho cùng ván; xem 50 cho simulation hàng lo�
 | 2026-12-21 | chuyển trạng thái từ draft sang approved sau khi chốt gate v1.0 | diaryofagianna |
 | 2026-12-25 | DIA-72: nêu rõ cổng đo p95 chọn nước `test-sim-003` và gắn adr-0049 (bot chạy main thread dựa trên ngân sách ≤ 5 ms) | diaryofagianna |
 | 2026-12-27 | DIA-185: worker chạy trọn lượt bot trong một alarm bằng `chooseBotChain` một lần, áp toàn bộ bước còn hợp lệ (tối đa `BOT_MAX_STEPS_PER_ALARM = 8`) và dừng khi đổi phase | diaryofagianna |
+| 2026-12-28 | DIA-190 / adr-0051: thêm dải trên `finished.smartWinPct` — hai xúc xắc 35–55%, một xúc xắc 30–55%; giữ dải tổng 35–55% (adr-0038) | diaryofagianna |

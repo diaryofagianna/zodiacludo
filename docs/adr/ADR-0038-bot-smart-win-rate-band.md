@@ -38,5 +38,6 @@ ngoài ngưỡng thì **sửa trọng số heuristic, không sửa ngưỡng**. 
 - seed của cả bộ 1000 ván cố định và ghi vào báo cáo, để lần sau so sánh được.
 - đổi heuristic mà kết quả rơi khỏi dải thì chặn merge.
 - chỉ số này đo bot đấu bot; độ khó cảm nhận với người thử tay ở 41, mục kiểm sau phát hành, pc-001.
+- DIA-190 / [adr-0051](ADR-0051-finished-win-band-one-die.md): bổ sung kiểm dải trên nhóm ván tự kết thúc (`finished.smartWinPct`) — hai xúc xắc 35–55%, một xúc xắc dải riêng 30–55%; dải tổng 35–55% ở trên giữ nguyên.
 
-liên kết: 12; 50; test-sim-002; q-008.
+liên kết: 12; 50; test-sim-002; adr-0051; q-008.

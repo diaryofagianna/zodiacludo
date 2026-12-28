@@ -19,6 +19,8 @@ import {
 // (chỉ đo chooseBotChain, không tính apply() và không tính độ trễ UI 600–900 ms).
 const DECISION_P95_BUDGET_MS = 5;
 const WIN_BAND_PCT = [35, 55];
+// DIA-190 / adr-0051: dải riêng cho finished.smartWinPct; một xúc xắc dùng sàn 30%.
+const FINISHED_WIN_BAND_PCT = { one: [30, 55], two: [35, 55] };
 // DIA-191: các mốc lượt đo "ghế dẫn đầu ở lượt N thắng chung cuộc".
 const LEADER_CHECKPOINTS = [800, 1200, 1600];
 
@@ -234,10 +236,17 @@ function runSmartVsCasual(label, diceMode, games) {
   const winPct = (wins / games) * 100;
   const turnCapPct = (turnCaps / games) * 100;
   const inBand = winPct >= WIN_BAND_PCT[0] && winPct <= WIN_BAND_PCT[1];
+  const finishedWinPct = finishedGames ? (finishedWins / finishedGames) * 100 : 0;
+  const finishedBand = FINISHED_WIN_BAND_PCT[diceMode] ?? WIN_BAND_PCT;
+  const finishedInBand =
+    finishedGames > 0 && finishedWinPct >= finishedBand[0] && finishedWinPct <= finishedBand[1];
   const band = inBand ? 'IN ADR-0038 BAND' : 'OUTSIDE ADR-0038 BAND';
   const status = inBand ? 'ok  ' : 'warn';
   console.log(
     `${status}- ${label} (${diceMode} die, ${games} games): smartWins=${wins}/${games} (${winPct.toFixed(1)}%, ${band}), finishedWins=${finishedWins}/${finishedGames}, turnCaps=${turnCaps}/${games} (${turnCapPct.toFixed(1)}%, draws=${capDraws}), p50=${stats.p50} p75=${stats.p75} p95=${stats.p95}, blockedTurns=${blockedTurns} (${round((blockedTurns / turns.reduce((a, b) => a + b, 0)) * 100, 2)}% lượt), blockedRolls=${blockedRolls}, avgCaptures=${(totalCaptures / games).toFixed(2)}, bySeat=[${winsBySeat.join(',')}], smartWinPctBySeat=[${smartWinsBySeat.map((w, s) => round((w / smartGamesBySeat[s]) * 100, 1)).join(',')}]%, decisionP95Ms(smart/all)=${smartDecision.summary.p95Ms}/${allDecision.summary.p95Ms} (budget ≤ ${DECISION_P95_BUDGET_MS})`
+  );
+  console.log(
+    `     ${label} finished band — finishedSmartWinPct=${finishedWinPct.toFixed(2)}% (${finishedWins}/${finishedGames}), band=${finishedBand[0]}–${finishedBand[1]}% ${finishedInBand ? 'IN BAND' : 'OUTSIDE BAND'}`
   );
   const leaderAtTurn = {
     checkpoints: LEADER_CHECKPOINTS,
@@ -265,6 +274,11 @@ function runSmartVsCasual(label, diceMode, games) {
     inBand,
     `${label}: smart bot win rate (${winPct.toFixed(1)}%) fell outside ADR-0038 band (35%–55%)`
   );
+  assert.ok(finishedGames > 0, `${label}: expected at least one finished game for the DIA-190 band check`);
+  assert.ok(
+    finishedInBand,
+    `${label}: finished smart win rate (${finishedWinPct.toFixed(2)}%) fell outside ${finishedBand[0]}%–${finishedBand[1]}% band (adr-0051)`
+  );
 
   const result = {
     label,
@@ -277,11 +291,14 @@ function runSmartVsCasual(label, diceMode, games) {
     targetSmartWinPct: 40,
     winBandPct: WIN_BAND_PCT,
     inBand,
+    finishedWinBandPct: finishedBand,
     finished: {
       games: finishedGames,
       pct: round((finishedGames / games) * 100, 2),
       smartWins: finishedWins,
-      smartWinPct: finishedGames ? round((finishedWins / finishedGames) * 100, 2) : 0,
+      smartWinPct: round(finishedWinPct, 2),
+      winBandPct: finishedBand,
+      inBand: finishedInBand,
     },
     turnCap: {
       games: turnCaps,
@@ -442,6 +459,7 @@ const report = {
     'Ngưỡng chặn merge: p95 ≤ 5 ms (docs/12 §đo chất lượng); mô phỏng chạy trong Node trên runner CI/máy dev, không thay thế phép đo thiết bị thật.',
     'blockedRolls = số event rolled có skipped=true; blockedTurns = số event turnended với reason="no_moves" (lượt gốc kết thúc vì bị chặn).',
     'leaderAtTurn (DIA-191): ghế dẫn đầu tại lượt N = turnCapWinner(state) ngay sau event turnended thứ N; báo cáo tách theo all / finished / turnCap cho N = 800, 1200, 1600 và cho từng chế độ xúc xắc.',
+    'DIA-190 / adr-0051: test-sim-002 chặn cả tỷ lệ thắng tổng (35–55%) lẫn finished.smartWinPct — hai xúc xắc 35–55%, một xúc xắc 30–55%.',
   ],
   definitions: {
     blockedRolls: 'count(rolled.payload.skipped === true)',
@@ -449,6 +467,10 @@ const report = {
   },
   thresholds: {
     smartWinPct: { min: WIN_BAND_PCT[0], max: WIN_BAND_PCT[1], target: 40 },
+    finishedSmartWinPct: {
+      one: { min: FINISHED_WIN_BAND_PCT.one[0], max: FINISHED_WIN_BAND_PCT.one[1] },
+      two: { min: FINISHED_WIN_BAND_PCT.two[0], max: FINISHED_WIN_BAND_PCT.two[1] },
+    },
     decisionP95Ms: DECISION_P95_BUDGET_MS,
     turnCap: TURN_CAP,
   },

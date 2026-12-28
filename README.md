@@ -174,7 +174,7 @@ zodiacludo/
 │                           protocol 15 + timers 11, security 23, v12 18, fixtures 12, SSR 9, sim 3
 │                           (= 160 node checks) plus 24 browser e2e (smoke 5, a11y 3, i18n 16)
 │                           and 11 online e2e (online 6, onlinev12 5)
-└── docs/                   19 specs + 48 adrs + privacy policy (source of truth)
+└── docs/                   19 specs + 51 adrs + privacy policy (source of truth)
 ```
 
 ## rules engine (`src/game/rules.ts`)
