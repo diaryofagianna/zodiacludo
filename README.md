@@ -13,6 +13,7 @@
   <a href="https://zodiac-ludo-worker.diaryofagianna.workers.dev/health"><img src="./docs/assets/badge-multiplayer-server.svg" alt="multiplayer server — online" height="42" /></a>
   <a href="https://github.com/diaryofagianna/zodiacludo/releases/latest"><img src="https://img.shields.io/github/v/release/diaryofagianna/zodiacludo?label=Release&style=for-the-badge&labelColor=555&color=df695b&logo=github&logoColor=white" alt="latest release" height="42"></a>
   <a href="https://github.com/diaryofagianna/zodiacludo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/diaryofagianna/zodiacludo/ci.yml?branch=main&label=CI&style=for-the-badge&labelColor=555&color=5cb184&logo=githubactions&logoColor=white" alt="ci status" height="42"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/diaryofagianna/zodiacludo?style=for-the-badge&labelColor=555&color=df695b&logo=opensourceinitiative&logoColor=white" alt="license: MIT" height="42"></a>
 </p>
 
 <p align="center">
@@ -122,6 +123,10 @@ zodiacludo/
 ├── playwright.online.config.ts  online E2E against a local Worker
 ├── wrangler.toml           worker, Durable Object and D1 bindings, flags, cron
 ├── tsconfig.json           strict ts, bundler resolution, .ts/.tsx import extensions
+├── LICENSE                 MIT
+├── CONTRIBUTING.md         local setup, CI gates and PR rules
+├── SECURITY.md             private vulnerability reporting and scope
+├── CODE_OF_CONDUCT.md      contributor covenant 2.1
 ├── public/
 │   ├── assets/zodiac/      12 glb mascot models (ty-chuot.glb … hoi-heo.glb)
 │   └── …                   favicons, pwa icons, manifest.webmanifest, social-preview.jpg
@@ -225,6 +230,13 @@ implemented per `docs/10-game-rules.md` and `docs/11-rules-engine.md`:
 - the specs in `docs/` remain the source of truth. the repo ships the local engine + v1.1 commands (`start`, `take_control`, `leave`, `timeout`, sha-256 commit–reveal), 12 canonical json fixtures, dice fairness (`χ² = 5.450` over 10⁶ rolls), 2,200-game simulations with a bot decision-latency p95 ≤ 5 ms gate and JSON report artifact (`simulation` job runs on push to `main`, manual `workflow_dispatch`, and nightly at 03:17 UTC; `verify` and `deploy` skip the nightly schedule), traceability matrix (202 rows, plus an id audit gate and the ADR lifecycle gate `npm run check:adr`), bundle budget checks, and the workflows in `.github/workflows/` (`ci.yml`, `slo-monitor.yml`, `d1-backup.yml`, `infisical-backup-smoke-test.yml`).
 - still pending (manual): OIDC provider registration/secrets for Google + Apple. `pc-002` passed on 2026-12-23 (iPhone 17 Pro Max build `e916af6730a9`: 109 draw calls, 59.99 fps ≥ 60; low-end Samsung Galaxy S10+ build `aabe6853075f`: 109 draw calls, 59.88 fps ≥ 30 at quality `cao`), closing `exempt-002` and `risk-002`. Local state lives in `localStorage` (`zodiacludo.profile.v1`, `zodiacludo.guestId.v1`, `zodiacludo_characters`, `zodiacludo.lang`, `zodiacludo.turnHandoff`, `zodiacludo_muted`, `zodiacludo.qualityTier`, `zodiacludo.onboarding.v1`, `zodiacludo.online.resume.v1` keeps only the room code); the online resume token is in the HttpOnly `zl_resume` cookie, access JWTs are memory-only and refresh tokens are httpOnly cookies.
 - data handling: see the [privacy policy](./docs/privacy-policy.md) for guest ids, resume tokens, the 30-day event log, age-encrypted 30-day backups and how to request deletion.
+
+## contributing & community
+
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — local setup, the gates CI runs, traceability/ADR rules and PR conventions.
+- [SECURITY.md](./SECURITY.md) — report vulnerabilities privately (never in a public issue); scope, expectations and safe harbour.
+- [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) — Contributor Covenant 2.1; reports go to diaryofagianna@gmail.com.
+- [LICENSE](./LICENSE) — MIT. [privacy policy](./docs/privacy-policy.md) — what data is stored, for how long, and how to delete it.
 
 ---
 

@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.2.0",
   "description": "zodiac ludo — a 3D zodiac-themed ludo horse race (React + Three.js + pure rules engine).",
+  "license": "MIT",
   "homepage": "https://diaryofagianna.github.io/zodiacludo/",
   "type": "module",
   "engines": {
