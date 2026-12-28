@@ -14,6 +14,11 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/diaryofagianna/zodiacludo/releases/latest"><img src="https://img.shields.io/github/v/release/diaryofagianna/zodiacludo?label=Release" alt="latest release"></a>
+  <a href="https://github.com/diaryofagianna/zodiacludo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/diaryofagianna/zodiacludo/ci.yml?branch=main&label=CI" alt="ci status"></a>
+</p>
+
+<p align="center">
   <a href="#quick-start">quick start</a>
   ·
   <a href="#what-works-now">features</a>
