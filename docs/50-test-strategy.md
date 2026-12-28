@@ -583,6 +583,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-sec-005, req-sec-006 | — | — | `workers/room/security.ts` | test-sec-039 | pass (CI) |
 | req-sec-004, req-sec-006 | — | — | `workers/room/security.ts` | test-sec-040 | pass (CI) |
 | req-sec-006 | — | — | `workers/room/security.ts` | test-sec-041 | pass (CI) |
+| req-sec-008 | — | — | `workers/room/auth.ts` | test-sec-047 | pass (CI) |
 | req-eng-005 | — | — | `src/game/bot.ts` | test-sim-001 | pass (CI) |
 | — | — | r-adr-0038, r-adr-0041 | `src/game/bot.ts` | test-sim-002 | pass (CI) |
 | — | — | r-adr-0049 | `src/game/bot.ts` | test-sim-003 | pass (CI) |
@@ -612,7 +613,7 @@ Samsung Galaxy S10+ (Android 12, Chrome) là thiết bị tầm thấp tham chi�
 | req-seat-003 | — | — | `src/game/rules.ts` | test-unit-054 | pass (CI) |
 | req-sec-008 | — | — | `workers/room/auth.ts` | test-unit-062 | pass (CI) |
 | req-cli-013 | — | — | `src/hooks/useGameSession.ts` | test-unit-063 | pass (CI) |
-| req-be-004 | — | r-adr-0042 | `src/components/GameModals.tsx` | test-unit-064 | pass (CI) |
+| req-be-004, req-sec-008 | — | r-adr-0042 | `src/components/GameModals.tsx, workers/room/auth.ts` | test-unit-064 | pass (CI) |
 | req-prod-004, req-prod-009 | — | — | `src/components/GameModals.tsx` | test-unit-065 | pass (CI) |
 | req-prod-008 | — | — | `src/game/playerProfile.ts` | test-unit-066 | pass (CI) |
 | req-prod-004 | ac-04 | — | `src/game/playerProfile.ts` | test-unit-067 | pass (CI) |

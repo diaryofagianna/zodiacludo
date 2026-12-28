@@ -1214,4 +1214,55 @@ await check('test-sec-038 [req-sec-008] OIDC JWKS is cached by Cache-Control TTL
   assert.equal(rotatedCalls, 1, 'exactly one refresh after cached key fails');
 });
 
+await check('test-sec-047 [req-sec-008] anonymous refresh without a cookie returns 204 instead of 401 (DIA-193)', async () => {
+  const db = createMemoryD1();
+  const env = await makeAuthEnv(db);
+  const origin = 'https://diaryofagianna.github.io';
+  const call = (headers = {}) =>
+    handleAuthRequest(
+      new Request('https://api.example/api/auth/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin, ...headers },
+        body: JSON.stringify({ grant_type: 'refresh_token' }),
+      }),
+      new URL('https://api.example/api/auth/token'),
+      env,
+    );
+
+  // Guest boot: no refresh cookie at all -> no session to restore, and no error.
+  const anon = await call();
+  assert.equal(anon.status, 204, 'anonymous refresh must not surface as an error');
+  assert.equal(await anon.text(), '', '204 carries no body');
+  assert.equal(anon.headers.get('access-control-allow-origin'), origin, 'CORS headers still allow the Pages origin');
+  assert.equal(anon.headers.get('access-control-allow-credentials'), 'true');
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM auth_sessions').get().n, 0, 'no session rows created');
+
+  // A cookie that is present but unknown is still a 401 — only "no cookie" is the guest path.
+  const bogus = await call({ cookie: 'zl_refresh=not-a-real-token' });
+  assert.equal(bogus.status, 401);
+  assert.equal((await bogus.json()).error, 'invalid_refresh_token');
+
+  // Same for an empty cookie value: treated as no session.
+  const empty = await call({ cookie: 'zl_refresh=' });
+  assert.equal(empty.status, 204);
+});
+
+await check('test-unit-064 [req-sec-008] auth client treats a 204 restore as guest state with no error (DIA-193)', async () => {
+  const originalFetch = globalThis.fetch;
+  authClient.configure('https://api.example', 'guest-1');
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/api/auth/token')) return new Response(null, { status: 204 });
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    const state = await authClient.restore();
+    assert.equal(state.accessToken, null);
+    assert.equal(state.account, null);
+    assert.equal(state.error ?? null, null, '204 must not set an error code');
+    assert.equal(authClient.getState().accessToken, null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 console.log(`\nv12.test.mjs: ${passed} passed`);

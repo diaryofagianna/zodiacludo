@@ -113,6 +113,12 @@ class AuthClient {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
+      // 204 = anonymous visitor with no session to restore (DIA-193). Not an error:
+      // clear any stale auth state and stay on the guest path without a console error.
+      if (res.status === 204) {
+        this.setState({ accessToken: null, account: null }, 0);
+        return this.state;
+      }
       if (!res.ok) return this.failSignIn(reportError, 'token_failed');
       const data = (await res.json()) as { accessToken?: string; account?: AccountInfo; guestLinked?: boolean };
       if (!data.accessToken || !data.account) return this.failSignIn(reportError, 'token_failed');

@@ -1138,7 +1138,15 @@ export async function handleAuthRequest(
       guestLinked = status === 'linked' ? true : status === 'conflict' ? false : null;
       refreshRaw = await issueRefreshSession(db, accountId, nowMs);
     } else if (body.grant_type === 'refresh_token') {
-      const rotated = await rotateRefreshSession(db, readRefreshCookie(request), nowMs);
+      const rawRefresh = readRefreshCookie(request);
+      // Anonymous visitor: no refresh cookie at all means there is no session to
+      // restore. Answer 204 instead of 401 so a normal guest boot does not log a
+      // console error (DIA-193). A cookie that is present but unknown, expired or
+      // reused still falls through to the 401 paths below.
+      if (!rawRefresh) {
+        return new Response(null, { status: 204, headers: corsHeaders(request, env, true) });
+      }
+      const rotated = await rotateRefreshSession(db, rawRefresh, nowMs);
       if (!rotated.ok) {
         return authJson(
           request,
