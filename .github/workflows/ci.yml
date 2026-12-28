@@ -218,6 +218,21 @@ jobs:
         run: |
           [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_API_TOKEN"; exit 1; }
 
+      # Dedicated Infisical project: provider keys are isolated from deploy credentials.
+      - name: Fetch OIDC provider secrets from Infisical
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          export-type: env
+          identity-id: ${{ vars.INFISICAL_OIDC_IDENTITY_ID }}
+          oidc-audience: https://github.com/diaryofagianna
+          project-id: ${{ vars.INFISICAL_OIDC_PROJECT_ID }}
+          env-slug: prod
+          secret-path: /
+          # Fetch every key from this dedicated project root; keep unrelated secrets out.
+          recursive: false
+          include-imports: false
+
       - name: Preflight (Workers + D1 reachable)
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -230,6 +245,78 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler d1 migrations apply DB --remote --config "$RUNNER_TEMP/wrangler.ci.toml"
 
+      # Build one redacted bulk payload. Only secret names are read from Wrangler;
+      # actual values stay masked, never enter argv/logs, and live in a 0600 temp file.
+      - name: Sync OIDC secrets to Worker (redacted bulk)
+        run: |
+          set -euo pipefail
+          set +x
+          secret_file="$RUNNER_TEMP/worker-oidc-secrets.json"
+          binding_list="$RUNNER_TEMP/worker-secret-names.json"
+          trap 'rm -f "$secret_file" "$binding_list"' EXIT
+          npx wrangler secret list --config "$RUNNER_TEMP/wrangler.ci.toml" > "$binding_list"
+
+          node --input-type=module - "$secret_file" "$binding_list" <<'NODE'
+          import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+
+          function required(name) {
+            const value = process.env[name];
+            if (typeof value !== "string" || value.length === 0) {
+              throw new Error("Missing required Infisical secret: " + name);
+            }
+            return value;
+          }
+
+          const appleClientSecret = process.env.OIDC_APPLE_CLIENT_SECRET || "";
+          const appleKeyNames = ["OIDC_APPLE_TEAM_ID", "OIDC_APPLE_KEY_ID", "OIDC_APPLE_PRIVATE_KEY"];
+          const presentAppleKeyNames = appleKeyNames.filter((name) => Boolean(process.env[name]));
+          const hasAppleKeySet = presentAppleKeyNames.length === appleKeyNames.length;
+          const hasPartialAppleKeySet = presentAppleKeyNames.length > 0 && !hasAppleKeySet;
+
+          if (hasPartialAppleKeySet || (Boolean(appleClientSecret) === hasAppleKeySet)) {
+            throw new Error("Configure exactly one Apple mode: OIDC_APPLE_CLIENT_SECRET, or all three of OIDC_APPLE_TEAM_ID / OIDC_APPLE_KEY_ID / OIDC_APPLE_PRIVATE_KEY.");
+          }
+
+          const values = {
+            OIDC_GOOGLE_CLIENT_ID: required("OIDC_GOOGLE_CLIENT_ID"),
+            OIDC_GOOGLE_CLIENT_SECRET: required("OIDC_GOOGLE_CLIENT_SECRET"),
+            OIDC_APPLE_CLIENT_ID: required("OIDC_APPLE_CLIENT_ID")
+          };
+
+          if (appleClientSecret) {
+            values.OIDC_APPLE_CLIENT_SECRET = appleClientSecret;
+          } else {
+            const privateKey = required("OIDC_APPLE_PRIVATE_KEY");
+            const normalizedPrivateKey = privateKey.replace(/\\n/g, "\n");
+            if (!normalizedPrivateKey.includes("-----BEGIN PRIVATE KEY-----") ||
+                !normalizedPrivateKey.includes("-----END PRIVATE KEY-----")) {
+              throw new Error("OIDC_APPLE_PRIVATE_KEY must be an Apple PKCS#8 .p8 private key.");
+            }
+            values.OIDC_APPLE_TEAM_ID = required("OIDC_APPLE_TEAM_ID");
+            values.OIDC_APPLE_KEY_ID = required("OIDC_APPLE_KEY_ID");
+            values.OIDC_APPLE_PRIVATE_KEY = privateKey;
+          }
+
+          const existingBindings = JSON.parse(readFileSync(process.argv[3], "utf8"));
+          if (!Array.isArray(existingBindings) || existingBindings.some((item) => typeof item?.name !== "string")) {
+            throw new Error("Wrangler secret list returned an unexpected name-only binding list.");
+          }
+          const existingNames = new Set(existingBindings.map((item) => item.name));
+          const staleAppleNames = appleClientSecret ? appleKeyNames : ["OIDC_APPLE_CLIENT_SECRET"];
+          for (const name of staleAppleNames) {
+            if (existingNames.has(name)) values[name] = null;
+          }
+
+          const outputPath = process.argv[2];
+          writeFileSync(outputPath, JSON.stringify(values), { encoding: "utf8", mode: 0o600, flag: "wx" });
+          chmodSync(outputPath, 0o600);
+          const configuredCount = Object.values(values).filter((value) => value !== null).length;
+          const removedCount = Object.values(values).filter((value) => value === null).length;
+          console.log("Prepared " + configuredCount + " OIDC values and " + removedCount + " stale-binding deletions; values redacted.");
+          NODE
+
+          npx wrangler secret bulk "$secret_file" --config "$RUNNER_TEMP/wrangler.ci.toml"
+
       - name: Deploy Worker
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -237,14 +324,36 @@ jobs:
 
       - name: Verify health
         run: |
+          set -euo pipefail
           for i in $(seq 1 30); do
-            if curl -fsS https://zodiac-ludo-worker.diaryofagianna.workers.dev/health; then
+            if curl -fsS https://zodiac-ludo-worker.diaryofagianna.workers.dev/health > /dev/null; then
+              echo "Worker health endpoint is healthy."
               exit 0
             fi
             sleep 2
           done
           echo "::error::Worker không phản hồi /health sau khi deploy"
           exit 1
+
+      - name: Verify Google and Apple providers are enabled
+        run: |
+          set -euo pipefail
+          config_file="$RUNNER_TEMP/production-auth-config.json"
+          trap 'rm -f "$config_file"' EXIT
+          curl -fsS https://zodiac-ludo-worker.diaryofagianna.workers.dev/api/auth/config > "$config_file"
+          node --input-type=module - "$config_file" <<'NODE'
+          import { readFileSync } from "node:fs";
+
+          const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
+          const providers = new Set(config.providers || []);
+          const missing = ["google", "apple"].filter((provider) => !providers.has(provider));
+          if (missing.length || config.signingReady !== true) {
+            console.error("Production auth config gate failed; missing providers: " +
+              (missing.join(",") || "none") + "; signingReady=" + String(config.signingReady) + ".");
+            process.exit(1);
+          }
+          console.log("Production auth config verified: Google + Apple; signingReady=true.");
+          NODE
 
   simulation:
     runs-on: ubuntu-latest
