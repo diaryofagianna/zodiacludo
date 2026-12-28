@@ -65,7 +65,7 @@ chỉ ba môi trường; không có staging riêng vì preview đã chạy đủ
 
 ### runbook secret OIDC đăng nhập <a id="runbook-oidc"></a>
 
-Mã `/api/auth/*` đã triển khai xong; prod chỉ thiếu client OAuth và secret, nên `/api/auth/config` trả `providers: []` và client ẩn nút đăng nhập. Runbook này bật từng provider mà không đổi code. Tên biến lấy từ `AuthEnv` (`workers/room/auth.ts:80`) và điều kiện bật ở `providerConfigured` (`workers/room/auth.ts:696`).
+Mã `/api/auth/*` đã triển khai xong. Nguồn chuẩn của secret OIDC là Infisical project `zodiacludo-worker-deploy`, env `prod`, path `/oidc` (xem `docs/62`); job `deploy-worker` đọc `/oidc` qua GitHub OIDC, lọc allowlist bằng `scripts/worker-oidc-secrets.mjs` rồi truyền `--secrets-file` cho `wrangler deploy`. Runbook này bật từng provider mà không đổi code; `wrangler secret put/delete` tay chỉ còn là đường khẩn cấp (break-glass). Tên biến lấy từ `AuthEnv` (`workers/room/auth.ts:80`) và điều kiện bật ở `providerConfigured` (`workers/room/auth.ts:696`).
 
 **1. Lấy redirect URI trước khi đăng ký client.** Worker luôn gửi `` `${origin}/api/auth/callback` `` suy từ chính request (`workers/room/auth.ts:908` và `workers/room/auth.ts:942`); không có biến môi trường nào ghi đè. Trên prod đó là:
 
@@ -79,18 +79,23 @@ https://zodiac-ludo-worker.diaryofagianna.workers.dev/api/auth/callback
 
 | provider | nơi đăng ký | phải khớp |
 | --- | --- | --- |
-| google | Google Cloud Console → APIs & Services → Credentials → Create Credentials → **OAuth client ID**, type *Web application* | *Authorized redirect URI* đúng chuỗi ở trên, không thêm slash cuối. Scope xin là `openid email profile` (`workers/room/auth.ts:909`) — Google tự đủ, không cần bật API riêng. Lấy **Client ID** + **Client Secret** |
-| apple | Developer → Certificates, Identifiers & Devices → **Identifiers** (dạng *Services ID*) rồi **Keys** (type *Sign in with Apple*) | *Return URL* và *Enabled Domains* đều là hostname worker ở bước 1. **Service ID** chính là `OIDC_APPLE_CLIENT_ID`. Sau đó chọn một trong hai đường ở bước 3. *Response Mode* để `formPost` hay `query` đều chạy được: callback nhận cả GET lẫn POST (`workers/room/auth.ts:917`) |
+| google | Google Cloud Console → Google Auth Platform → **Clients** → Create client → **OAuth client ID**, type *Web application* | *Authorized JavaScript origin* là `https://diaryofagianna.github.io`, *Authorized redirect URI* đúng chuỗi ở trên, không thêm slash cuối. Scope xin là `openid email profile` (`workers/room/auth.ts:909`) — Google tự đủ, không cần bật API riêng. Lấy **Client ID** + **Client Secret**. Google Auth Platform mới không xem/tải lại được secret cũ (chỉ hiện 4 ký tự cuối); nếu không còn secret gốc, bấm **Add client secret** để tạo secret mới — secret cũ vẫn Enabled nên không downtime — lưu ngay vào `/oidc`, deploy + test đăng nhập xong mới **Disable** secret cũ |
+| apple | Developer → Certificates, Identifiers & Devices → **Identifiers** (dạng *Services ID*) rồi **Keys** (type *Sign in with Apple*) | *Return URL* và *Enabled Domains* đều là hostname worker ở bước 1. **Service ID** chính là `OIDC_APPLE_CLIENT_ID`. Sau đó chọn một trong hai đường ở bước 3. *Response Mode* để `formPost` hay `query` đều chạy được: callback nhận cả GET lẫn POST (`workers/room/auth.ts:917`). Apple yêu cầu tài khoản Apple Developer Program; hiện chưa có nên Apple để **pending** (DIA-182) |
 
-**3. Đặt secret.** `wrangler.toml` không chứa account id, nên chuẩn bị config tạm y như mục deploy ở pipeline rồi dán giá trị khi wrangler hỏi:
+**3. Đặt secret trong Infisical (`/oidc`) — đường chuẩn.** Dùng UI Infisical hoặc CLI đã đăng nhập; không in giá trị ra terminal, log hay chat:
 
 ```bash
-export CLOUDFLARE_ACCOUNT_ID=<id>
-export CLOUDFLARE_D1_DATABASE_ID=<id>
-npm run wrangler:config -- --out /tmp/wrangler.ci.toml
-npx wrangler secret put OIDC_GOOGLE_CLIENT_ID   --config /tmp/wrangler.ci.toml
-npx wrangler secret put OIDC_GOOGLE_CLIENT_SECRET --config /tmp/wrangler.ci.toml
+export INFISICAL_DEPLOY_PROJECT=<project-id của zodiacludo-worker-deploy>
+infisical secrets-manager folders create oidc --path / --env prod --projectId "$INFISICAL_DEPLOY_PROJECT"
+# ghi từng dòng KEY=value vào một file tạm (chmod 600) rồi nạp; CLI che giá trị khi in
+infisical secrets-manager secrets create --file /tmp/oidc.env --env prod --path /oidc --projectId "$INFISICAL_DEPLOY_PROJECT"
+rm -f /tmp/oidc.env
 ```
+
+Không dùng `--show-values`, không `echo` giá trị. `scripts/worker-oidc-secrets.mjs` chỉ chuyển các biến trong bảng dưới đây vào file `--secrets-file` của wrangler và **fail job trước khi deploy** nếu cấu hình nửa vời:
+
+- Google: có đủ `OIDC_GOOGLE_CLIENT_ID` + `OIDC_GOOGLE_CLIENT_SECRET`, hoặc không có biến nào.
+- Apple: không có biến nào, **hoặc** `OIDC_APPLE_CLIENT_ID` + `OIDC_APPLE_CLIENT_SECRET`, **hoặc** `OIDC_APPLE_CLIENT_ID` + `OIDC_APPLE_TEAM_ID` + `OIDC_APPLE_KEY_ID` + `OIDC_APPLE_PRIVATE_KEY`; trộn hai đường hoặc thiếu biến → lỗi.
 
 | biến | bật gì |
 | --- | --- |
@@ -100,13 +105,28 @@ npx wrangler secret put OIDC_GOOGLE_CLIENT_SECRET --config /tmp/wrangler.ci.toml
 
 Hai đường Apple loại trừ nhau trên thực tế: đặt `OIDC_APPLE_CLIENT_SECRET` thì worker dùng luôn, bộ ba `TEAM_ID`/`KEY_ID`/`PRIVATE_KEY` chỉ cần khi muốn tự ký (`workers/room/auth.ts:705`). Với `OIDC_APPLE_PRIVATE_KEY`: dán nguyên khối PEM PKCS#8 (bắt đầu bằng `-----BEGIN PRIVATE KEY-----`, đúng loại file `.p8` Apple tải về). Worker tự bỏ dòng PEM đầu/cuối rồi import ECDSA P-256, và đổi chuỗi `\n` nguyên văn thành xuống dòng trước khi import (`workers/room/auth.ts:707`) — nên nếu dán một dòng thì thay mỗi lần xuống dòng bằng `\n`.
 
-**4. Không cần deploy lại.** `wrangler secret put` tự tạo version worker mới; ghi version id vào lịch sử thay đổi ở cuối file. Đợi ~10 giây cho độ lan edge, giống cờ tính năng.
+Nếu `/oidc` không có biến nào trong allowlist, helper không ghi file và `deploy-worker` chạy `wrangler deploy` không kèm `--secrets-file`. Cờ `--secrets-file` là **additive**: secret vắng mặt trong payload không bị xoá khỏi Worker — muốn tắt hẳn provider phải xoá secret trên Worker bằng đường break-glass ở bước 6.
+
+**Đường break-glass (chỉ khi workflow không dùng được).** `wrangler.toml` không chứa account id, nên chuẩn bị config tạm y như mục deploy ở pipeline rồi dán giá trị khi wrangler hỏi:
+
+```bash
+export CLOUDFLARE_ACCOUNT_ID=<id>
+export CLOUDFLARE_D1_DATABASE_ID=<id>
+npm run wrangler:config -- --out /tmp/wrangler.ci.toml
+npx wrangler secret put OIDC_GOOGLE_CLIENT_ID   --config /tmp/wrangler.ci.toml
+npx wrangler secret put OIDC_GOOGLE_CLIENT_SECRET --config /tmp/wrangler.ci.toml
+```
+
+Sau khi dùng break-glass, cập nhật lại `/oidc` cho khớp: lần deploy workflow kế tiếp có `--secrets-file` sẽ ghi đè các khoá có trong Infisical.
+
+**4. Deploy để đồng bộ.** Đường chuẩn: commit thay đổi lên `main`, vào Actions → workflow **CI** → **Run workflow** trên `main`, duyệt môi trường `production`. Job `deploy-worker` đọc `/` (token Cloudflare) và `/oidc` (secret OIDC) rồi deploy kèm `--secrets-file`; ghi version id vào lịch sử thay đổi ở cuối file. Đường break-glass `wrangler secret put` tự tạo version worker mới ngay, không cần deploy lại. Đợi ~10 giây cho độ lan edge, giống cờ tính năng.
 
 **5. Nghiệm thu.**
 
 ```bash
 curl -fsS https://zodiac-ludo-worker.diaryofagianna.workers.dev/api/auth/config
-# mong đợi: {"providers":["google","apple"],"signingReady":true}
+# hiện tại (Google bật, Apple pending): {"providers":["google"],"signingReady":true}
+# khi Apple có secret:                {"providers":["google","apple"],"signingReady":true}
 
 curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' \
   'https://zodiac-ludo-worker.diaryofagianna.workers.dev/api/auth/start?provider=google&redirect=https://diaryofagianna.github.io/'
@@ -118,9 +138,9 @@ curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' \
 - `signingReady` chỉ phản ánh `AUTH_SIGNING_KEYS`, không liên quan secret OIDC (`workers/room/auth.ts:860`). Nó đã `true` từ v1.2.0; nếu thành `false` thì khoá ký đã bị xoá chứ không phải bước OIDC nào sai.
 - Vòng thật cuối cùng vẫn phải làm bằng trình duyệt: mở client, bấm đăng nhập, xác nhận `/api/auth/me` trả hồ sơ và vào được phòng online qua `/api/auth/ws-ticket`.
 
-**6. Rollback.** `npx wrangler secret delete <TÊN> --config /tmp/wrangler.ci.toml` cho từng biến của một provider: provider biến mất khỏi `/api/auth/config`, client tự ẩn nút, `/api/auth/start` về `503`. Không xoá kèm `AUTH_SIGNING_KEYS`: các route sau cổng `verifyAccessToken` (`/api/auth/me`, `/api/auth/ws-ticket`, `/api/auth/delete`) sẽ không còn verify được access token 15 phút đã cấp và trả `401` cho người đang đăng nhập (`workers/room/auth.ts:1134`); `/api/auth/logout` chỉ đọc refresh cookie và thu hồi theo `family_id` trong D1 nên vẫn chạy (`workers/room/auth.ts:1117`).
+**6. Rollback.** Vì `--secrets-file` là additive, xoá khoá khỏi `/oidc` **không** tự xoá secret trên Worker. Muốn tắt hẳn provider: xoá khoá trong `/oidc` (để deploy sau không ghi lại) **và** chạy break-glass `npx wrangler secret delete <TÊN> --config /tmp/wrangler.ci.toml` cho từng biến của provider: provider biến mất khỏi `/api/auth/config`, client tự ẩn nút, `/api/auth/start` về `503`. Không xoá kèm `AUTH_SIGNING_KEYS`: các route sau cổng `verifyAccessToken` (`/api/auth/me`, `/api/auth/ws-ticket`, `/api/auth/delete`) sẽ không còn verify được access token 15 phút đã cấp và trả `401` cho người đang đăng nhập (`workers/room/auth.ts:1134`); `/api/auth/logout` chỉ đọc refresh cookie và thu hồi theo `family_id` trong D1 nên vẫn chạy (`workers/room/auth.ts:1117`).
 
-Trạng thái: runbook chưa chạy end-to-end trên prod; các bước 2 và 3 chờ người vận hành có quyền tạo client Google/Apple.
+Trạng thái (2026-12-28): Google đã bật trên prod qua Infisical `/oidc` + `deploy-worker`; Apple **pending** vì chưa có tài khoản Apple Developer (chưa thể tạo Services ID / Key). Bằng chứng smoke test Google ghi trong `reports/` và lịch sử thay đổi cuối file.
 
 ## rollback
 
@@ -144,7 +164,7 @@ cờ là biến môi trường của worker; đổi cờ là một lần deploy 
 | `leaderboard` | bật từ v1.2.0 (`LEADERBOARD_ENABLED = "true"`) | bật endpoint đọc `GET /api/leaderboard` (`WHERE games >= 10`, `LIMIT 100`, join `accounts` để lấy tên/con giáp) từ bảng d1 | đã triển khai + bật ở v1.2.0 (`test-unit-046/047`, `test-sec-020`); tắt bằng `--var LEADERBOARD_ENABLED:false` |
 | `replay` | bật từ v1.2.0 (`PUBLIC_REPLAY_ENABLED = "true"`) | cổng bật endpoint `GET /api/matches/:id/replay`; **kể cả khi bật**, endpoint vẫn kiểm `Authorization` + `match_players.participant_token_hash` và trả `403 replay_forbidden` cho người ngoài ván (`test-sec-016`); archive `match_events` vẫn chạy | đã triển khai + bật ở v1.2.0 (`test-e2e-013`), SLO 24 giờ và cảnh báo P1 đã cập nhật (`risk-012`); tắt bằng `--var PUBLIC_REPLAY_ENABLED:false` |
 | `allow-localhost` | **tắt** (`ALLOW_LOCALHOST_ORIGINS = "false"`) | cửa sau dev: khi bật, origin vòng lặp lại (`http://localhost`, `http://127.0.0.1`) được tin ở CORS, `redirect_uri` và `postMessage` của luồng đăng nhập. Prod **must not** bật — origin này máy người chơi kiểm soát (`test-sec-026/027`) | đã triển khai; CI bật cục bộ cho online E2E bằng `wrangler dev --var ALLOW_LOCALHOST_ORIGINS:true` |
-| auth (không có cờ) | tắt khi thiếu secret | `GET /api/auth/config` chỉ liệt kê provider khi có `OIDC_GOOGLE_*` / `OIDC_APPLE_*` và `AUTH_SIGNING_KEYS`; endpoint trả `503 auth_provider_unconfigured` / `503 auth_not_configured` thay vì lộ cấu hình | mã đã triển khai; trên prod v1.2.0 `AUTH_SIGNING_KEYS` đã đặt (`signingReady: true`) nhưng `providers: []` — cần đặt secret `OIDC_GOOGLE_*`/`OIDC_APPLE_*` trước khi người dùng thấy nút đăng nhập; cách đặt ở [runbook OIDC](#runbook-oidc) |
+| auth (không có cờ) | tắt khi thiếu secret | `GET /api/auth/config` chỉ liệt kê provider khi có `OIDC_GOOGLE_*` / `OIDC_APPLE_*` và `AUTH_SIGNING_KEYS`; endpoint trả `503 auth_provider_unconfigured` / `503 auth_not_configured` thay vì lộ cấu hình | mã đã triển khai; prod đã đặt `AUTH_SIGNING_KEYS` (`signingReady: true`) và secret Google trong Infisical `/oidc`, đồng bộ qua `deploy-worker` → `providers: ["google"]`; Apple **pending** vì chưa có tài khoản Apple Developer (chưa có `OIDC_APPLE_*`); cách đặt ở [runbook OIDC](#runbook-oidc) |
 
 đổi cờ: `wrangler deploy --config /tmp/wrangler.ci.toml --var ONLINE_ENABLED:false`, `--var CHAT_ENABLED:false`, `--var LEADERBOARD_ENABLED:false`, `--var PUBLIC_REPLAY_ENABLED:false` (có thể gộp nhiều `--var` trong một lần deploy); `wrangler deploy` không kèm `--var` sẽ khôi phục toàn bộ giá trị trong `[vars]` (`wrangler.toml` hiện đặt `true` cho bốn cờ vận hành và `false` cho `ALLOW_LOCALHOST_ORIGINS`), không cần sửa mã. `isWorkerFlagEnabled` mặc định bật khi biến vắng mặt để deploy thiếu biến không tự tắt game; riêng `leaderboard`, `replay` và `allow-localhost` mặc định tắt trong code (`defaultValue = false` / chỉ bật khi `PUBLIC_REPLAY_ENABLED === "true"`) vì hai cái là tính năng v1.2 còn cái sau là cửa sau bảo mật. Sau đổi cờ cần đợi ~10 giây để lan tới edge trước khi khẳng định kết quả.
 

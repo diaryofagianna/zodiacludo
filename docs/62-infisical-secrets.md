@@ -1,6 +1,6 @@
 # Infisical secrets integration
 
-> Status: integration merged on `main`; production secret retrieval, Worker deployment, and D1 backup still require end-to-end verification.
+> Status: integration live on `main`. `deploy-worker` retrieves `CLOUDFLARE_API_TOKEN` from `/` and sign-in provider secrets from `/oidc` through GitHub OIDC (added 2026-12-28, DIA-182; production run evidence is in `docs/41` changelog). D1 backup and Worker deployment are verified end-to-end on production; Apple sign-in remains pending an Apple Developer account.
 
 This repository contains no secret values. Infisical is the source of record for CI credentials.
 
@@ -11,9 +11,12 @@ Use one Infisical organization as the central control plane for `diaryofagianna`
 | Infisical project | Environment | Path | Secret | Purpose |
 | --- | --- | --- | --- | --- |
 | `zodiacludo-worker-deploy` | `prod` | `/` | `CLOUDFLARE_API_TOKEN` | Worker deploy + remote D1 migrations |
+| `zodiacludo-worker-deploy` | `prod` | `/oidc` | `OIDC_GOOGLE_CLIENT_ID`, `OIDC_GOOGLE_CLIENT_SECRET`, `OIDC_APPLE_*` | Sign-in provider secrets synced by `deploy-worker` |
 | `zodiacludo-d1-backup` | `prod` | `/` | `CLOUDFLARE_API_TOKEN` | Scheduled D1 export only |
 
-Use different Cloudflare tokens: deploy requires Workers Scripts Edit and D1 Edit/Write as needed; backup requires D1 Edit/Write only. Keep the project single-purpose and do not add imports. The pinned GitHub Secrets Action (`v1.0.18`) supports `secret-name` (verified in `action.yaml` and `src/index.ts` at that commit): the workflows set `secret-name: CLOUDFLARE_API_TOKEN`, `recursive: false`, and `include-imports: false`, so only that single secret is read from `/`. Keeping only that secret at the project root remains good hygiene.
+Use different Cloudflare tokens: deploy requires Workers Scripts Edit and D1 Edit/Write as needed; backup requires D1 Edit/Write only. Keep the project single-purpose and do not add imports. The pinned GitHub Secrets Action (`v1.0.18`) supports `secret-name` (verified in `action.yaml` and `src/index.ts` at that commit): the root fetch in `deploy-worker` and the one in `d1-backup` both set `secret-name: CLOUDFLARE_API_TOKEN`, `recursive: false`, and `include-imports: false`, so only that single secret is read from `/`. Keeping only `CLOUDFLARE_API_TOKEN` at the project root remains good hygiene.
+
+OIDC provider secrets live in the same project under `/oidc`, not at the root. `deploy-worker` runs the pinned action a second time with `secret-path: /oidc` and no `secret-name`, so the action exports every secret in that folder with `core.setSecret` masking. `scripts/worker-oidc-secrets.mjs` then copies only the allowlisted provider keys into `$RUNNER_TEMP/oidc-secrets.json` after validating provider shapes (Google both-or-neither; Apple unset, static client secret, or signed-key triple), and `wrangler deploy --secrets-file` uploads them atomically with the Worker version. The flag is additive: omitted keys are never deleted from the Worker, and when `/oidc` holds no allowlisted key the helper writes no file and the deploy runs without `--secrets-file`. Provider setup and the break-glass `wrangler secret put/delete` path stay in `docs/41` ([runbook OIDC](41-operations-delivery.md#runbook-oidc)).
 
 For later repositories, create separate projects such as `fengtu-yicang-runtime`, `thelittlesoundarchive-deploy`, and `littleride-deploy`. Do not put all production credentials in one project.
 
@@ -86,6 +89,8 @@ Identity IDs, project IDs, and resource IDs are identifiers, not credentials. Fo
 
 The workflows pin `Infisical/secrets-action` to commit `d2e351f16c6ca20d17c85e6c992e04bdeb64e87d` (tag `v1.0.18`). It exchanges the GitHub OIDC JWT at `POST https://app.infisical.com/api/v1/auth/oidc-auth/login` (`identityId` + `jwt`), then exports `CLOUDFLARE_API_TOKEN` via `core.setSecret` (log masking) and `core.exportVariable` (`GITHUB_ENV`, visible to subsequent steps). Both workflows set `oidc-audience: https://github.com/diaryofagianna` explicitly (this is also GitHub's default audience for repository tokens when `oidc-audience` is omitted). They fetch the token only after `npm ci`, config rendering, and `wrangler deploy --dry-run` (dry-run does not call the Cloudflare API, verified exit 0 without a token). Remote `Preflight` calls (`deployments list`, `d1 migrations list --remote`) run **after** the fetch because they fail with exit 1 when `CLOUDFLARE_API_TOKEN` is absent. Never log environment values or enable shell tracing after injection.
 
+In `deploy-worker`, the same action runs again for `secret-path: /oidc` (no `secret-name`, `recursive: false`, `include-imports: false`) right after the root credential fetch. `Prepare OIDC secrets file` runs `scripts/worker-oidc-secrets.mjs --out "$RUNNER_TEMP/oidc-secrets.json"` under `umask 077`; the script fails the job on a partial or mixed provider shape and prints key names only, never values. The deploy step traps `EXIT` to `rm -f` the file and passes `--secrets-file` only when the file is non-empty. Because the upload is additive, deleting a key from `/oidc` stops future updates but does not remove the existing Worker secret; use the break-glass `wrangler secret delete` command in `docs/41` when a provider must be turned off.
+
 ## 5. Local CLI on Windows
 
 Install with the official Winget package:
@@ -128,7 +133,7 @@ Limitations: Agent Vault proxy supports HTTP/1.1, not WebSocket or HTTP/2-only t
 3. Set GitHub Actions repository variables and create the `backup` environment. Keep `production` restricted to `main` with the existing required reviewer; restrict `backup` to `main`.
 4. Review the draft PR; verify project IDs, identity IDs, environments, action pin, and exact OIDC subjects. Never paste secret values into PR comments or chat.
 5. Run PR CI. The ordinary `verify` job must remain secret-free; PR CI does not authenticate to production Infisical.
-6. After merge, dispatch the Worker deployment workflow from `main`, approve `production`, and verify that Infisical secret retrieval, deployment, and the `/health` endpoint all succeed.
+6. After merge, dispatch the Worker deployment workflow from `main`, approve `production`, and verify that Infisical secret retrieval (`/` and `/oidc`), deployment, and the `/health` endpoint all succeed.
 7. Run the D1 backup workflow and verify that Infisical secret retrieval succeeds, an encrypted artifact is produced, and it can be decrypted with the separately held age private key. Never upload the private key to Infisical, GitHub, or this repository.
 8. If either production workflow fails, retain the old GitHub repository secret `CLOUDFLARE_API_TOKEN` and troubleshoot OIDC / Infisical configuration before retrying.
 9. Only after both production paths pass, remove the old GitHub repository secret `CLOUDFLARE_API_TOKEN`, after checking for remaining references.

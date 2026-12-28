@@ -242,7 +242,7 @@ người chơi bấm báo cáo
 | bí mật | lưu ở | xoay |
 | --- | --- | --- |
 | khoá ký access token | cloudflare secrets store | 90 ngày |
-| client secret của oidc | cloudflare secrets store | 180 ngày |
+| client secret của oidc | infisical `zodiacludo-worker-deploy` path `/oidc` (nguồn chuẩn) → cloudflare worker secret qua `deploy-worker` | 180 ngày |
 | token triển khai cho ci | github oidc, ngắn hạn theo job | mỗi job |
 | thông tin d1 | binding của worker, không có secret rời | — |
 

@@ -214,6 +214,28 @@ jobs:
           recursive: false
           include-imports: false
 
+      # DIA-182: OIDC provider secrets live under /oidc (docs/62) and are synced
+      # additively through `wrangler deploy --secrets-file`. The pinned action masks
+      # every exported value; the helper copies only the allowlisted provider keys
+      # and never prints values.
+      - name: Fetch OIDC provider secrets from Infisical
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          export-type: env
+          identity-id: ${{ vars.INFISICAL_DEPLOY_IDENTITY_ID }}
+          oidc-audience: https://github.com/diaryofagianna
+          project-id: ${{ vars.INFISICAL_DEPLOY_PROJECT_ID }}
+          env-slug: prod
+          secret-path: /oidc
+          recursive: false
+          include-imports: false
+
+      - name: Prepare OIDC secrets file
+        run: |
+          umask 077
+          node scripts/worker-oidc-secrets.mjs --out "$RUNNER_TEMP/oidc-secrets.json"
+
       - name: Check Cloudflare credentials
         run: |
           [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { echo "::error::Infisical did not provide CLOUDFLARE_API_TOKEN"; exit 1; }
@@ -233,7 +255,14 @@ jobs:
       - name: Deploy Worker
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy --config "$RUNNER_TEMP/wrangler.ci.toml"
+        run: |
+          secrets_file="$RUNNER_TEMP/oidc-secrets.json"
+          trap 'rm -f "$secrets_file"' EXIT
+          if [ -s "$secrets_file" ]; then
+            npx wrangler deploy --config "$RUNNER_TEMP/wrangler.ci.toml" --secrets-file "$secrets_file"
+          else
+            npx wrangler deploy --config "$RUNNER_TEMP/wrangler.ci.toml"
+          fi
 
       - name: Verify health
         run: |

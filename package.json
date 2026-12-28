@@ -17,7 +17,7 @@
     "test": "node tests/engine.test.mjs && node tests/assets.test.mjs && node tests/pregame.test.mjs && node tests/roomEntryRetry.test.mjs && node tests/perf.test.mjs && node tests/slo.test.mjs && node tests/bot.test.mjs && node tests/assumptions.test.mjs",
     "test:v11": "node tests/v11.test.mjs",
     "test:proto": "node tests/proto.test.mjs && node tests/roomTimers.test.mjs",
-    "test:sec": "node tests/sec.test.mjs && node scripts/scan-secrets.mjs",
+    "test:sec": "node tests/sec.test.mjs && node tests/oidcSecrets.test.mjs && node scripts/scan-secrets.mjs",
     "test:v12": "node tests/v12.test.mjs",
     "test:fixtures": "node tests/fixtures.test.mjs",
     "test:sim": "node tests/sim.test.mjs",
