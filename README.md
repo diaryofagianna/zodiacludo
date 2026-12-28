@@ -16,15 +16,11 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">quick start</a>
-  ·
-  <a href="#what-works-now">features</a>
-  ·
-  <a href="https://github.com/diaryofagianna/zodiacludo/releases/tag/v1.2.0">v1.2.0 release</a>
-  ·
-  <a href="./docs/50-test-strategy.md">test strategy</a>
-  ·
-  <a href="./docs/privacy-policy.md">privacy policy</a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/quick_start-555?style=for-the-badge&logo=rocket&logoColor=white" alt="quick start" height="42"></a>
+  <a href="#what-works-now"><img src="https://img.shields.io/badge/features-555?style=for-the-badge&logo=magic&logoColor=white" alt="features" height="42"></a>
+  <a href="https://github.com/diaryofagianna/zodiacludo/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/v1.2.0_release-555?style=for-the-badge&logo=semver&logoColor=white" alt="v1.2.0 release" height="42"></a>
+  <a href="./docs/50-test-strategy.md"><img src="https://img.shields.io/badge/test_strategy-555?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="test strategy" height="42"></a>
+  <a href="./docs/privacy-policy.md"><img src="https://img.shields.io/badge/privacy_policy-555?style=for-the-badge&logo=readme&logoColor=white" alt="privacy policy" height="42"></a>
 </p>
 
 3d ludo-style horse race themed on the 12 vietnamese zodiac animals. built with react 19 + typescript (strict) + vite + three.js + tailwind css (no r3f/drei, gsap, zustand or external i18n library — see adr-0001 and adr-0049), with a pure, deterministic rules engine (`src/game/rules.ts`) shared by the browser and the cloudflare worker that hosts online rooms, and bot turns decided on the main thread (`chooseBotChain`).
