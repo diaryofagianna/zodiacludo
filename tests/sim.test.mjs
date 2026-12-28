@@ -19,6 +19,8 @@ import {
 // (chỉ đo chooseBotChain, không tính apply() và không tính độ trễ UI 600–900 ms).
 const DECISION_P95_BUDGET_MS = 5;
 const WIN_BAND_PCT = [35, 55];
+// DIA-191: các mốc lượt đo "ghế dẫn đầu ở lượt N thắng chung cuộc".
+const LEADER_CHECKPOINTS = [800, 1200, 1600];
 
 function percentile(sorted, p) {
   if (sorted.length === 0) return 0;
@@ -29,6 +31,19 @@ function percentile(sorted, p) {
 function round(value, digits = 4) {
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
+}
+
+function emptyLeaderBucket() {
+  return { gamesReached: 0, leaderWins: 0, ties: 0 };
+}
+
+function finalizeLeaderBucket(bucket) {
+  return {
+    gamesReached: bucket.gamesReached,
+    leaderWins: bucket.leaderWins,
+    ties: bucket.ties,
+    pct: bucket.gamesReached ? round((bucket.leaderWins / bucket.gamesReached) * 100, 2) : null,
+  };
 }
 
 function summarizeDecisionTimes(timesMs) {
@@ -70,7 +85,7 @@ function check(title, fn) {
   console.log(`ok  - ${title} (${Date.now() - started} ms)`);
 }
 
-function playBotGame(diceMode, matchId, seed, levels, timing = null) {
+function playBotGame(diceMode, matchId, seed, levels, timing = null, checkpoints = []) {
   let state = createGame({
     diceMode,
     matchId,
@@ -86,6 +101,19 @@ function playBotGame(diceMode, matchId, seed, levels, timing = null) {
   let blockedTurns = 0;
   let invariantChecks = 0;
   let guard = 0;
+  const leadersAtTurn = {};
+  const pendingCheckpoints = new Set(checkpoints);
+  const recordLeaders = (events, nextState) => {
+    if (pendingCheckpoints.size === 0) return;
+    for (const ev of events) {
+      if (ev.type !== 'turnended') continue;
+      const n = ev.payload?.turnCount;
+      if (!pendingCheckpoints.has(n)) continue;
+      // State right after the N-th turn ended (turnCount === N, before turn N+1 rolls).
+      leadersAtTurn[n] = turnCapWinner(nextState);
+      pendingCheckpoints.delete(n);
+    }
+  };
   while (state.phase !== 'ENDED') {
     guard += 1;
     // một lượt gốc tối đa 3 lần tung + 3 pha đi quân, nên 8 vòng lặp mỗi lượt gốc là đủ rộng
@@ -98,6 +126,7 @@ function playBotGame(diceMode, matchId, seed, levels, timing = null) {
       }
       assertInvariants(res.state, { prevSeq: state.seq, events: res.events });
       invariantChecks += 1;
+      recordLeaders(res.events, res.state);
       state = res.state;
       continue;
     }
@@ -119,6 +148,7 @@ function playBotGame(diceMode, matchId, seed, levels, timing = null) {
       }
       assertInvariants(res.state, { prevSeq: state.seq, events: res.events });
       invariantChecks += 1;
+      recordLeaders(res.events, res.state);
       state = res.state;
     }
   }
@@ -134,6 +164,7 @@ function playBotGame(diceMode, matchId, seed, levels, timing = null) {
     blockedRolls,
     blockedTurns,
     invariantChecks,
+    leadersAtTurn,
   };
 }
 
@@ -155,18 +186,34 @@ function runSmartVsCasual(label, diceMode, games) {
   const smartWinsBySeat = [0, 0, 0, 0];
   const smartGamesBySeat = [0, 0, 0, 0];
   const timing = { all: [], smart: [] };
+  const leaderStats = Object.fromEntries(
+    LEADER_CHECKPOINTS.map((n) => [
+      n,
+      { all: emptyLeaderBucket(), finished: emptyLeaderBucket(), turnCap: emptyLeaderBucket() },
+    ])
+  );
 
   for (let i = 0; i < games; i++) {
     const smartSeat = Math.floor(i / (games / 4));
     const levels = ['casual', 'casual', 'casual', 'casual'];
     levels[smartSeat] = 'smart';
-    const res = playBotGame(diceMode, `${label}-${i}`, `${label}-seed-${i}`, levels, timing);
+    const res = playBotGame(diceMode, `${label}-${i}`, `${label}-seed-${i}`, levels, timing, LEADER_CHECKPOINTS);
     turns.push(res.turns);
     totalCaptures += res.captures;
     blockedTurns += res.blockedTurns;
     blockedRolls += res.blockedRolls;
     invariantChecks += res.invariantChecks;
     smartGamesBySeat[smartSeat] += 1;
+    for (const n of LEADER_CHECKPOINTS) {
+      if (!(n in res.leadersAtTurn)) continue;
+      const leader = res.leadersAtTurn[n];
+      const group = res.endReason === 'turn_cap' ? 'turnCap' : 'finished';
+      for (const bucket of [leaderStats[n].all, leaderStats[n][group]]) {
+        bucket.gamesReached += 1;
+        if (leader === null) bucket.ties += 1;
+        else if (leader === res.winner) bucket.leaderWins += 1;
+      }
+    }
     if (res.endReason === 'turn_cap') {
       turnCaps += 1;
       if (res.winner === smartSeat) turnCapSmartWins += 1;
@@ -192,6 +239,28 @@ function runSmartVsCasual(label, diceMode, games) {
   console.log(
     `${status}- ${label} (${diceMode} die, ${games} games): smartWins=${wins}/${games} (${winPct.toFixed(1)}%, ${band}), finishedWins=${finishedWins}/${finishedGames}, turnCaps=${turnCaps}/${games} (${turnCapPct.toFixed(1)}%, draws=${capDraws}), p50=${stats.p50} p75=${stats.p75} p95=${stats.p95}, blockedTurns=${blockedTurns} (${round((blockedTurns / turns.reduce((a, b) => a + b, 0)) * 100, 2)}% lượt), blockedRolls=${blockedRolls}, avgCaptures=${(totalCaptures / games).toFixed(2)}, bySeat=[${winsBySeat.join(',')}], smartWinPctBySeat=[${smartWinsBySeat.map((w, s) => round((w / smartGamesBySeat[s]) * 100, 1)).join(',')}]%, decisionP95Ms(smart/all)=${smartDecision.summary.p95Ms}/${allDecision.summary.p95Ms} (budget ≤ ${DECISION_P95_BUDGET_MS})`
   );
+  const leaderAtTurn = {
+    checkpoints: LEADER_CHECKPOINTS,
+    definition:
+      'ghế dẫn đầu ở lượt N = turnCapWinner(state) ngay sau event turnended thứ N (turnCount === N, trước khi lượt N+1 tung); ván kết thúc trước khi hoàn tất N lượt bị loại khỏi mẫu số; ties = số ván đồng hạng ở đầu bảng tại mốc N (không có ghế dẫn đầu duy nhất)',
+    byCheckpoint: Object.fromEntries(
+      LEADER_CHECKPOINTS.map((n) => [
+        String(n),
+        {
+          all: finalizeLeaderBucket(leaderStats[n].all),
+          finished: finalizeLeaderBucket(leaderStats[n].finished),
+          turnCap: finalizeLeaderBucket(leaderStats[n].turnCap),
+        },
+      ])
+    ),
+  };
+  const leaderLine = LEADER_CHECKPOINTS.map((n) => {
+    const all = leaderAtTurn.byCheckpoint[String(n)].all;
+    const fin = leaderAtTurn.byCheckpoint[String(n)].finished;
+    const cap = leaderAtTurn.byCheckpoint[String(n)].turnCap;
+    return `N=${n}: all=${all.pct}% (${all.leaderWins}/${all.gamesReached}, ties=${all.ties}), finished=${fin.pct}% (${fin.leaderWins}/${fin.gamesReached}), turnCap=${cap.pct}% (${cap.leaderWins}/${cap.gamesReached})`;
+  }).join(' | ');
+  console.log(`     ${label} leaderAtTurn — ${leaderLine}`);
   assert.ok(
     inBand,
     `${label}: smart bot win rate (${winPct.toFixed(1)}%) fell outside ADR-0038 band (35%–55%)`
@@ -222,6 +291,7 @@ function runSmartVsCasual(label, diceMode, games) {
       smartWinPct: turnCaps ? round((turnCapSmartWins / turnCaps) * 100, 2) : 0,
     },
     turnLength: stats,
+    leaderAtTurn,
     blockedTurns,
     blockedTurnPct: round((blockedTurns / turns.reduce((a, b) => a + b, 0)) * 100, 2),
     blockedRolls,
@@ -313,6 +383,14 @@ check('[req-eng-005] test-sim-001: 200 ván casual 4 ngườoi kết thúc 100%,
 check('[r-adr-0038][r-adr-0041] test-sim-002: 1000 ván 1 smart + 3 casual, tỷ lệ thắng smart trong dải 35–55% (adr-0038)', () => {
   runSmartVsCasual('test-sim-002-one', 'one', 1000);
   runSmartVsCasual('test-sim-002-two', 'two', 1000);
+  // DIA-191: báo cáo phải có đủ ba mốc cho cả hai chế độ xúc xắc.
+  for (const label of ['test-sim-002-one', 'test-sim-002-two']) {
+    const report = simulationResults[label].report;
+    for (const n of LEADER_CHECKPOINTS) {
+      const entry = report.leaderAtTurn.byCheckpoint[String(n)];
+      assert.ok(entry && entry.all.gamesReached > 0, `${label}: leaderAtTurn N=${n} has games reaching the checkpoint`);
+    }
+  }
 });
 
 // 4. test-sim-003: bot decision latency p95 ≤ 5 ms (DIA-72 / 12 §đo chất lượng, nền tảng cho adr-0049 main thread)
@@ -363,6 +441,7 @@ const report = {
     'Thởi gian chọn nước đo bằng performance.now() quanh chooseBotChain, không gồm apply() và không gồm độ trễ UI 600–900 ms.',
     'Ngưỡng chặn merge: p95 ≤ 5 ms (docs/12 §đo chất lượng); mô phỏng chạy trong Node trên runner CI/máy dev, không thay thế phép đo thiết bị thật.',
     'blockedRolls = số event rolled có skipped=true; blockedTurns = số event turnended với reason="no_moves" (lượt gốc kết thúc vì bị chặn).',
+    'leaderAtTurn (DIA-191): ghế dẫn đầu tại lượt N = turnCapWinner(state) ngay sau event turnended thứ N; báo cáo tách theo all / finished / turnCap cho N = 800, 1200, 1600 và cho từng chế độ xúc xắc.',
   ],
   definitions: {
     blockedRolls: 'count(rolled.payload.skipped === true)',
