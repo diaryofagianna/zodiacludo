@@ -23,6 +23,8 @@ reports/*
 !reports/dia-182-smoke-02-google-consent-popup.png
 !reports/dia-182-smoke-03-google-login-success.jpg
 !reports/dia-182-smoke-test.json
+# pc-001 playtest record (DIA-154): tracked as an all-null template until real ratings are collected.
+!reports/pc-001-results.json
 test-results/
 playwright-report/
 .wrangler/
