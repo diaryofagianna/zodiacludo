@@ -282,7 +282,7 @@ function isRankedEligible(m: Match): boolean {
 - `/api/auth/*` (worker stateless) thực hiện authorization code + PKCE cho google/apple, đổi code lấy access JWT ES256 15 phút (chỉ trong bộ nhớ) và refresh opaque 30 ngày (cookie `httpOnly`/`secure`/`sameSite=lax` (hoặc `sameSite=none` khi frontend và worker khác site), xoay theo họ + phát hiện dùng lại).
 - WebSocket không gửi được `Authorization`: client xin `POST /api/auth/ws-ticket` (ticket dùng một lần, 60 giây) rồi đưa vào `hello.accountTicket`; worker đổi ticket lấy `accountId` và gắn vào ghế trước khi trận bắt đầu — đây là một trong các điều kiện tính điểm.
 - Khoá ký xoay 90 ngày, hai khoá song song `active`/`retiring`; phần riêng chỉ ở secrets store, phần công khai ở `signing_keys`.
-- `POST /api/auth/delete` ghi `delete_requested_at`, thu hồi session, xoá liên kết guest và làm ẩn danh tên/`provider_sub`; cron xoá cứng sau 30 ngày mà không xoá `leaderboard`/`match_players` (kết quả ván vẫn ẩn danh). Trên prod v1.2.0, `AUTH_SIGNING_KEYS` đã cấu hình (`signingReady: true`) nhưng `OIDC_GOOGLE_*`/`OIDC_APPLE_*` chưa đặt nên `/api/auth/config` trả `providers: []`; đăng nhập chỉ hoạt động sau khi đặt secret OIDC.
+- `POST /api/auth/delete` ghi `delete_requested_at`, thu hồi session, xoá liên kết guest và làm ẩn danh tên/`provider_sub`; cron xoá cứng sau 30 ngày mà không xoá `leaderboard`/`match_players` (kết quả ván vẫn ẩn danh). Trên prod (2026-12-28), `AUTH_SIGNING_KEYS` đã cấu hình (`signingReady: true`), secret Google nằm trong Infisical `/oidc` và được `deploy-worker` đồng bộ nên `/api/auth/config` trả `providers: ["google"]`; Apple chưa có secret (pending tài khoản Apple Developer) nên chưa xuất hiện.
 
 định dạng và endpoint ở 30; bảng và retention ở 33.
 

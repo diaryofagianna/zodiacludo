@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-22 · áp dụng cho bản v1.2.0 (phòng online, chat/báo cáo, tài khoản liên kết, bảng xếp hạng, replay online) · tiếng Việt là bản gốc.
 
-Trang này nói ngắn gọn dữ liệu nào được tạo ra khi bạn chơi, được giữ bao lâu và bạn làm gì được với dữ liệu đó. Không bắt buộc có tài khoản: bạn vẫn chơi bot/tại chỗ hoặc phòng online bằng guest id và resume token. Đăng nhập Google hoặc Apple là tuỳ chọn để liên kết guest id của thiết bị với tài khoản và tham gia bảng xếp hạng; phần lớn dữ liệu chơi vẫn nằm trên thiết bị của bạn. Ở bản v1.2.0 hiện tại, đăng nhập Google/Apple chưa được cấu hình trên máy chủ (`/api/auth/config` trả `providers: []`), nên phần tài khoản chỉ hoạt động khi nhà vận hành đặt secret OIDC; phần mô tả dưới đây áp dụng khi tính năng được bật.
+Trang này nói ngắn gọn dữ liệu nào được tạo ra khi bạn chơi, được giữ bao lâu và bạn làm gì được với dữ liệu đó. Không bắt buộc có tài khoản: bạn vẫn chơi bot/tại chỗ hoặc phòng online bằng guest id và resume token. Đăng nhập Google hoặc Apple là tuỳ chọn để liên kết guest id của thiết bị với tài khoản và tham gia bảng xếp hạng; phần lớn dữ liệu chơi vẫn nằm trên thiết bị của bạn. Trên prod hiện tại (2026-12-28), đăng nhập Google đã được bật (`/api/auth/config` trả `providers: ["google"]`), còn đăng nhập Apple chưa được cấu hình (chờ tài khoản Apple Developer); phần mô tả dưới đây áp dụng cho từng provider khi được bật.
 
 ## 1. Dữ liệu trên thiết bị
 
